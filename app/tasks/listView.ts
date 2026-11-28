@@ -219,3 +219,64 @@ export function fullDate(iso: string): string {
   if (Number.isNaN(d.getTime())) return "";
   return plain(d.toLocaleString("en-US", { timeZone: ZONE, dateStyle: "medium", timeStyle: "short" })) + " MT";
 }
+
+/*
+ * Which task controls the list offers the signed-in member, from what their
+ * role may do (WC-254). The database and core/tasks.ts are what actually
+ * refuse a write (WC-248); this only keeps the screen from offering a
+ * control that would be refused, and from hiding one the role allows.
+ */
+
+/** The member's role and its permissions, or null when they could not be read. */
+export type ListAccess = { roleName: string; permissions: readonly string[] } | null;
+
+/** May the member add a task? Never when their permissions could not be read. */
+export function mayAddFromList(access: ListAccess): boolean {
+  return access?.permissions.includes("task.create") ?? false;
+}
+
+/** What shows in place of the Add task box when it is hidden: one line saying why (rule 7). */
+export function addBlockedLine(access: ListAccess): string {
+  return access
+    ? `Your role (${access.roleName}) can read tasks but not add them.`
+    : "Your role could not be read, so the Add task box is hidden until you reload the page.";
+}
+
+/** The controls one row offers. */
+export interface RowControls {
+  /** Title, details, Done, parent and priority. */
+  edit: boolean;
+  delete: boolean;
+  /** The owner's own score box: the owner's alone, and only when their role may change their tasks. */
+  points: boolean;
+}
+
+const NO_CONTROLS: RowControls = { edit: false, delete: false, points: false };
+
+/**
+ * The controls on a task row: on the member's own task with `task.edit` /
+ * `task.delete` (or the `.any` ones), on anyone's with `task.edit.any` /
+ * `task.delete.any`. The points box never shows on another member's task.
+ */
+export function rowControls(access: ListAccess, mine: boolean): RowControls {
+  if (!access) return NO_CONTROLS;
+  const has = (p: string) => access.permissions.includes(p);
+  const edit = has("task.edit.any") || (mine && has("task.edit"));
+  const del = has("task.delete.any") || (mine && has("task.delete"));
+  return { edit, delete: del, points: mine && edit };
+}
+
+/** The note under the Tasks heading: what the member may do, in plain words. */
+export function listIntro(access: ListAccess): string {
+  const vote = "vote on what any task is worth and how urgent it is.";
+  const own = rowControls(access, true);
+  const any = rowControls(access, false);
+  if (any.edit) return `Every member’s tasks. You can change any of them, and ${vote}`;
+  if (own.edit) return `Every member’s tasks. You can change your own, and ${vote}`;
+  return `Every member’s tasks. You can ${vote}`;
+}
+
+/** Said when there are no tasks at all. */
+export function noTasksLine(access: ListAccess): string {
+  return mayAddFromList(access) ? "No tasks yet — add your first one above." : "No tasks yet.";
+}

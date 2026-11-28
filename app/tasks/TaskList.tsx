@@ -21,13 +21,16 @@
  * (listView.ts), and sub-tasks stay under their parent either way.
  *
  * Every member's tasks are listed, each saying whose it is (Dane,
- * 2026-10-27). A member changes only their own; on anyone's task they can
+ * 2026-10-27). Each member sees only the controls their role allows
+ * (WC-254, listView.ts rowControls): the Add task box with Create task, and
+ * edit and delete controls on their own tasks with Edit task / Delete task or
+ * on anyone's with Edit anyone's task / Delete anyone's task. On anyone's task they can
  * vote on its points and priority, and see the average and how many have
  * voted (core/votes.ts). Once a task has priority votes, their average is its
  * priority, so its owner's priority box gives way. Its points are its final
  * score (core/taskScore.ts): the average of the owner's own score, the AI
  * score and the other members' votes. The owner's box holds the owner's own
- * score, which is always theirs to change, with the final score beside it.
+ * score, which only the owner changes, with the final score beside it.
  *
  * A task added by anyone but an admin is Proposed (core/tasks.ts): it says
  * so, cannot be ticked off or handed to AI agents, and waits for an admin,
@@ -58,12 +61,16 @@ import AttachedFiles from "./AttachedFiles";
 import Discussion from "./Discussion";
 import { picked, screenFiles, UNREACHABLE, uploadFiles } from "./upload";
 import {
+  addBlockedLine,
   DEFAULT_FILTER,
   filterTasks,
   fullDate,
   isFiltering,
+  mayAddFromList,
   nextSort,
+  noTasksLine,
   PRIORITY_LABEL,
+  rowControls,
   sectionTasks,
   statusShowsDone,
   shortDate,
@@ -71,6 +78,8 @@ import {
   STATUS_FILTERS,
   STATUS_FILTER_LABEL,
   type Filter,
+  type ListAccess,
+  type RowControls,
   type Sort,
   type SortKey,
 } from "./listView.ts";
@@ -142,6 +151,7 @@ export default function TaskList({
   votes,
   userId,
   admin,
+  access,
 }: {
   /** The page heading, drawn on one line with the switch. */
   heading: ReactNode;
@@ -155,6 +165,8 @@ export default function TaskList({
   userId: string;
   /** The signed-in member is an admin, so they see Approve on proposed tasks. */
   admin: boolean;
+  /** Their role and what it may do, or null when that could not be read: then no add, edit or delete control shows. */
+  access: ListAccess;
   /** Every attached file, or why they could not be loaded. */
   files: { files: ListFile[]; error: string | null };
   /** Every Discussion comment, or why they could not be loaded. */
@@ -256,7 +268,9 @@ export default function TaskList({
   for (const v of votes.votes) votesByTask.set(v.taskId, [...(votesByTask.get(v.taskId) ?? []), v]);
   const withAgents = ownOpen.filter((t) => t.agentTicketUrl).length;
   // Tick-all covers the tasks still waiting; one already handed over stays with its ticket, and a proposed one waits for approval.
-  const tickable = ownOpen.filter((t) => !t.agentTicketUrl && t.status !== "proposed");
+  const mayChangeOwn = rowControls(access, true).edit;
+  const tickable = mayChangeOwn ? ownOpen.filter((t) => !t.agentTicketUrl && t.status !== "proposed") : [];
+  const mayAdd = mayAddFromList(access);
   const allTicked = tickable.length > 0 && tickable.every((t) => t.agentSelected);
   const someTicked = tickable.some((t) => t.agentSelected);
   const filtering = isFiltering(filter);
@@ -278,13 +292,15 @@ export default function TaskList({
       task={t}
       owner={t.ownerId === userId ? "you" : `member ${t.ownerId.slice(0, 8)}`}
       mine={t.ownerId === userId}
+      controls={rowControls(access, t.ownerId === userId)}
       votes={taskVotes}
       myVote={myVote}
       votesError={votes.error}
       sub={sub}
       context={contextOnly.has(t.id)}
       parentTitle={t.parentTaskId && !inSection.some((s) => s.id === t.parentTaskId) ? byId.get(t.parentTaskId)?.title : undefined}
-      parents={hasChildren.has(t.id) ? null : topLevel.filter((p) => p.id !== t.id)}
+      // A parent belongs to the same member as the task under it (core/tasks.ts), so an editor moving another member's task picks from that member's.
+      parents={hasChildren.has(t.id) ? null : tasks.filter((p) => !p.parentTaskId && p.ownerId === t.ownerId && p.id !== t.id)}
       files={filesByTask.get(t.id) ?? []}
       comments={comments.error ? null : commentsByTask.get(t.id) ?? []}
       commentFiles={filesByComment}
@@ -394,6 +410,9 @@ export default function TaskList({
       </div>
       {intro}
 
+      {!mayAdd ? (
+        <p className="note add-blocked">{addBlockedLine(access)}</p>
+      ) : (
       <form onSubmit={add} className="add box level-3" aria-labelledby="add-task-heading">
         <h2 id="add-task-heading">
           <button type="button" className="section-toggle" aria-expanded={addShown} aria-controls="add-task-fields" onClick={() => setAddOpen(!addShown)}>
@@ -459,6 +478,7 @@ export default function TaskList({
         )}
         {justProposed && <p className="note proposed-notice" role="status">{PROPOSED_NOTICE}</p>}
       </form>
+      )}
       {files.error && (
         <p className="error" role="alert">
           Attached files could not be loaded: {files.error}. They have not been lost; try reloading the page.
@@ -476,7 +496,7 @@ export default function TaskList({
       )}
 
       {tasks.length === 0 ? (
-        <p className="note">No tasks yet — add your first one above.</p>
+        <p className="note">{noTasksLine(access)}</p>
       ) : (
         <>
           <form className="filters task-filters" aria-label="Filter tasks" onSubmit={(e) => e.preventDefault()}>
@@ -553,7 +573,9 @@ export default function TaskList({
             <p className="note">Nothing open — every task is done.</p>
           ) : (
             <>
-              <p className="note hint">Tick the AI box on each of your tasks agents should work on; the top box ticks every open task of yours.</p>
+              {mayChangeOwn && (
+                <p className="note hint">Tick the AI box on each of your tasks agents should work on; the top box ticks every open task of yours.</p>
+              )}
               {shownOpen.length ? (
                 <ul className="tasks" role="table" aria-label="Open tasks">
                   {head(
@@ -638,6 +660,7 @@ function TaskRow({
   task,
   owner,
   mine,
+  controls,
   votes,
   myVote,
   votesError,
@@ -658,8 +681,10 @@ function TaskRow({
   task: ListTask;
   /** Whose task it is, in words: "you" or "member 1a2b3c4d". */
   owner: string;
-  /** The signed-in member's own task, so they may change it. */
+  /** The signed-in member's own task. */
   mine: boolean;
+  /** Which controls their role allows on it (listView.ts rowControls). */
+  controls: RowControls;
   /** Every member's votes on it. */
   votes: ListVote[];
   /** The signed-in member's own vote on it, if any. */
@@ -751,7 +776,7 @@ function TaskRow({
   return (
     <li className={["task", done && "done", sub && "sub", context && "context"].filter(Boolean).join(" ")} role="row">
       <span className="cell" role="cell">
-        {mine && !done && !proposed && !task.agentTicketUrl && (
+        {mine && controls.edit && !done && !proposed && !task.agentTicketUrl && (
           <input
             type="checkbox"
             className="ai"
@@ -807,7 +832,7 @@ function TaskRow({
         </span>
       )}
       <span className="col-priority" role="cell">
-        {mine && !priorityByVote ? (
+        {controls.edit && !priorityByVote ? (
           <select
             aria-label={`Priority of "${task.title}"`}
             value={task.priority}
@@ -824,7 +849,7 @@ function TaskRow({
       </span>
       {/* A done task's points are locked (core/points.ts), and only the owner may set their own score:
           otherwise the column shows the task's points, its final score, with no box to change it. */}
-      {done || !mine ? (
+      {done || !controls.points ? (
         <span className="col-points" role="cell" title={done ? undefined : FINAL_SCORE_TITLE}>
           <span className="points">{task.points}</span>
           <span className="unit note">pts</span>
@@ -854,7 +879,7 @@ function TaskRow({
         <span className="owner">by {owner}</span>
       </span>
       <span className="col-parent" role="cell">
-        {!mine ? (
+        {!controls.edit ? (
           <span className="note">{task.parentTaskId ? "Sub-task" : "—"}</span>
         ) : parents ? (
           <select
@@ -887,18 +912,18 @@ function TaskRow({
         )}
         <label
           className="done-box"
-          title={proposed ? "Proposed: an admin approves it before it can be ticked off" : mine ? undefined : `Only ${owner} can tick this off`}
+          title={proposed ? "Proposed: an admin approves it before it can be ticked off" : controls.edit ? undefined : mine ? "Your role may not change tasks" : `Only ${owner} can tick this off`}
         >
           <input
             type="checkbox"
             aria-label={done ? `Reopen "${task.title}"` : `Mark "${task.title}" done`}
             checked={done}
-            disabled={pending || !mine || proposed}
+            disabled={pending || !controls.edit || proposed}
             onChange={() => run(() => markDone(task.id, !done))}
           />
           <span aria-hidden="true">Done</span>
         </label>
-        {mine && (<>
+        {controls.edit && (
         <button
           type="button"
           className="icon-button"
@@ -909,6 +934,9 @@ function TaskRow({
         >
           <Icon name="edit" />
         </button>
+        )}
+        {/* Attaching files and the list's Discussion button stay on the member's own tasks, as before (WC-254 changes only edit and delete). */}
+        {mine && (<>
         <button
           type="button"
           className="icon-button"
@@ -944,6 +972,8 @@ function TaskRow({
           <Icon name="discuss" />
           {comments && comments.length > 0 && <span className="count" aria-hidden="true">{comments.length}</span>}
         </button>
+        </>)}
+        {controls.delete && (
         <button
           type="button"
           className="icon-button danger"
@@ -954,7 +984,7 @@ function TaskRow({
         >
           <Icon name="delete" />
         </button>
-        </>)}
+        )}
       </span>
       {files.length > 0 && (
         <div className="full" role="cell">
