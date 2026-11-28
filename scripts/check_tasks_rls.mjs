@@ -3628,6 +3628,65 @@ try {
     (await taskOf(scored.id))?.points === 33, JSON.stringify(await taskOf(scored.id)));
   await deleteTask(a.store, scored.id, TOOL);
 
+  // The AI sets the points of one owner's tasks (WC-266,
+  // 20261128180000_ai_rating_backfill.sql; Dane's "A": AI only). For every
+  // task of the owner that has an AI rating, done ones included, the owner's
+  // score is cleared and the points become the AI score averaged with other
+  // members' votes. The service key only; nothing is scored; no date moves;
+  // a second call changes nothing; nobody else's task is touched.
+  {
+    const backfill = (owner, key = SERVICE, token) => call('/rest/v1/rpc/ai_rating_backfill_points', { method: 'POST', key, token, body: { p_owner: owner } });
+    const row = async (id) => (await admin(`/rest/v1/tasks?id=eq.${id}&select=points,owner_points,status,tool,completed_at,updated_at`)).json?.[0];
+    const finished = await createTask(a.store, { title: 'A’s finished task the backfill sets', points: 7 }, TOOL, 'admin');
+    await updateTask(a.store, finished.id, { status: 'done' }, TOOL);
+    const open = await createTask(a.store, { title: 'A’s open task the backfill sets', points: 30 }, TOOL, 'admin');
+    const unrated = await createTask(a.store, { title: 'A’s task the AI has not rated', points: 4 }, TOOL, 'admin');
+    await recordRating(ratingPass({ task: finished.id, fingerprint: 'sha256:rls-backfill-1' }));
+    await recordRating(ratingPass({ task: open.id, fingerprint: 'sha256:rls-backfill-2' }));
+    await castVote(voteStore(b), open.id, { points: 20 }, TOOL);
+    const finishedBefore = await row(finished.id);
+    const othersBefore = await taskOf(taskB);
+    check('before the backfill: the done task is locked at its owner’s 7; the open one is owner 30, AI 11, others 20, so 20',
+      finishedBefore?.points === 7 && (await row(open.id))?.points === 20, JSON.stringify([finishedBefore, await row(open.id)]));
+
+    const byMember = await backfill(a.id, ANON, a.token);
+    const bySignedOut = await backfill(a.id, ANON);
+    check('no member, not even an admin, and no signed-out visitor may run the backfill', byMember.status >= 400 && bySignedOut.status >= 400,
+      `admin HTTP ${byMember.status}, signed out HTTP ${bySignedOut.status}`);
+    check('a refused backfill changed nothing', (await row(finished.id))?.points === 7, JSON.stringify(await row(finished.id)));
+
+    const engagementsBefore = (await admin(`/rest/v1/engagements?member_id=eq.${a.id}&select=id`)).json?.length;
+    const first = await backfill(a.id);
+    const changed = Array.isArray(first.json) ? first.json : [];
+    const finishedAfter = await row(finished.id);
+    const openAfter = await row(open.id);
+    check('the server’s backfill reports the two rated tasks it changed, with their points and owner’s score before',
+      first.status === 200 && changed.length === 2
+        && changed.some((c) => c.task_id === finished.id && c.before_points === 7 && c.after_points === 11 && c.owner_points_before === 7 && c.status === 'done')
+        && changed.some((c) => c.task_id === open.id && c.before_points === 20 && c.after_points === 16 && c.owner_points_before === 30),
+      `HTTP ${first.status} ${JSON.stringify(first.json)}`);
+    check('the done task now holds the AI score, 11, its owner’s score cleared, marked by the backfill, still done on the same date',
+      finishedAfter?.points === 11 && finishedAfter.owner_points === null && finishedAfter.tool === 'ai-rating-backfill' && finishedAfter.status === 'done'
+        && finishedAfter.completed_at === finishedBefore.completed_at && finishedAfter.updated_at === finishedBefore.updated_at,
+      JSON.stringify([finishedBefore, finishedAfter]));
+    check('the open task leaves its owner out: AI 11 and others 20 make 16', openAfter?.points === 16 && openAfter.owner_points === null, JSON.stringify(openAfter));
+    const unratedAfter = await row(unrated.id);
+    check('a task the AI has not rated keeps its points and owner’s score', unratedAfter?.points === 4 && unratedAfter.owner_points === 4, JSON.stringify(unratedAfter));
+    check('another member’s rated task is untouched', JSON.stringify(await taskOf(taskB)) === JSON.stringify(othersBefore), JSON.stringify([othersBefore, await taskOf(taskB)]));
+    const engagementsAfter = (await admin(`/rest/v1/engagements?member_id=eq.${a.id}&select=id`)).json?.length;
+    check('the backfill scores nobody', engagementsBefore === engagementsAfter, `A had ${engagementsBefore} engagements, then ${engagementsAfter}`);
+
+    const second = await backfill(a.id);
+    check('a second backfill changes nothing', second.status === 200 && Array.isArray(second.json) && second.json.length === 0, `HTTP ${second.status} ${JSON.stringify(second.json)}`);
+    const touchedAgain = await updateTask(a.store, open.id, { title: 'A’s open task the backfill set, renamed' }, TOOL);
+    check('the triggers are back on after it: a later change still moves the task’s “last changed” time and keeps the owner’s score out',
+      touchedAgain.updatedAt !== openAfter.updated_at && (await row(open.id))?.points === 16 && (await row(open.id))?.owner_points === null, JSON.stringify(await row(open.id)));
+    await updateTask(a.store, open.id, { status: 'done' }, TOOL);
+    check('finishing the open task later keeps it at 16: the owner’s old 30 does not come back', (await row(open.id))?.points === 16, JSON.stringify(await row(open.id)));
+
+    for (const t of [finished, open, unrated]) await deleteTask(a.store, t.id, TOOL);
+  }
+
   // Deleting the task takes its ratings with it, despite the rows being kept.
   // A adds it: B is a viewer by now, and a viewer adds no tasks.
   const ratedTask = await call('/rest/v1/tasks', { method: 'POST', token: a.token, prefer: 'return=representation', body: { title: 'rated, then deleted' } });
@@ -3680,8 +3739,9 @@ try {
   const votedA = await call(`/rest/v1/engagements?member_id=eq.${a.id}&kind=eq.voted_on_task&select=task_id`, { token: a.token });
   const votedB = await call(`/rest/v1/engagements?member_id=eq.${b.id}&kind=eq.voted_on_task&select=task_id`, { token: b.token });
   const bChanged = await call(`/rest/v1/engagements?member_id=eq.${b.id}&task_id=eq.${taskB}&kind=eq.changed_task&select=kind`, { token: b.token });
-  // B's three: a vote and its withdrawal on B's task, and the vote on A's task the AI rated.
-  check('every vote is scored once, for the voter', votedA.json?.length === 2 && votedB.json?.length === 3, `A ${JSON.stringify(votedA.json)}, B ${JSON.stringify(votedB.json)}`);
+  // B's four: a vote and its withdrawal on B's task, the vote on A's task the
+  // AI rated, and the vote on A's task the backfill set.
+  check('every vote is scored once, for the voter', votedA.json?.length === 2 && votedB.json?.length === 4, `A ${JSON.stringify(votedA.json)}, B ${JSON.stringify(votedB.json)}`);
   check('the votes and AI ratings landing on B’s task are not scored as B changing it', bChanged.json?.length === 0, JSON.stringify(bChanged.json));
 
   // A vote is the voter's engagement: the owner earns nothing for it, a task
