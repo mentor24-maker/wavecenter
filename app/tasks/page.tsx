@@ -3,16 +3,19 @@ import { currentUser, SIGN_IN_CHECK_FAILED, supabaseForRequest } from "../lib/su
 import { DEFAULT_MEMBER_SETTINGS } from "../../core/agents.ts";
 import { headerPoints } from "../lib/engagementStore";
 import { headerName } from "../lib/memberProfileStore";
-import { headerIsAdmin, myRole } from "../lib/memberRoleStore";
+import { headerIsAdmin, myRoleAndPermissions } from "../lib/memberRoleStore";
+import { ROLES } from "../../core/members.ts";
 import { loadComments, loadFiles } from "../lib/taskReads";
 import SiteHeader from "../SiteHeader";
 import { viewFrom } from "./evolutionView";
+import { listIntro, type ListAccess } from "./listView";
 import TaskList, { type ListVote } from "./TaskList";
 
 /**
  * Tasks: the to-do list with every member's tasks, open and done, and every
  * member's votes on them (Dane, 2026-10-27), read through the member's own
- * session. A member changes only their own tasks and votes on any. A visitor
+ * session. A member sees the add, edit and delete controls their role allows
+ * (WC-254: the database and core refuse the rest) and votes on any. A visitor
  * who is not signed in is sent to sign in. Every empty or failed state says
  * why (engineering rule 7).
  *
@@ -59,10 +62,10 @@ async function YourTasks({ supabase, user }: { supabase: Supabase; user: { id: s
     loadComments(supabase),
     supabase.from("task_votes").select("task_id, member_id, points, priority"),
     headerName(supabase, user),
-    // A failed read is said on the page; until then no Approve button shows.
-    myRole(supabase, userId).then(
-      (role) => ({ role, error: null }),
-      (err: unknown) => ({ role: null, error: err instanceof Error ? err.message : String(err) }),
+    // A failed read is said on the page; until then no Approve, add, edit or delete control shows.
+    myRoleAndPermissions(supabase, userId).then(
+      (mine) => ({ role: mine.role, permissions: mine.permissions, error: null }),
+      (err: unknown) => ({ role: null, permissions: null, error: err instanceof Error ? err.message : String(err) }),
     ),
     headerIsAdmin(supabase, user.id),
     headerPoints(supabase, user.id),
@@ -73,6 +76,10 @@ async function YourTasks({ supabase, user }: { supabase: Supabase; user: { id: s
     ? { on: null, error: settings.error.message }
     : { on: settings.data?.agents_on ?? DEFAULT_MEMBER_SETTINGS.agentsOn, error: null };
 
+  const access: ListAccess = role.role && role.permissions
+    ? { roleName: ROLES.find((r) => r.key === role.role)?.name ?? role.role, permissions: role.permissions }
+    : null;
+
   // The list puts the "Launch AI Agents" switch on the heading's line, so it
   // draws the heading itself; without a list, the page does.
   const heading = (
@@ -80,11 +87,7 @@ async function YourTasks({ supabase, user }: { supabase: Supabase; user: { id: s
       <h1>Tasks</h1>
     </div>
   );
-  const intro = (
-    <p className="note">
-      Every member&rsquo;s tasks. You can change your own, and vote on what any task is worth and how urgent it is.
-    </p>
-  );
+  const intro = <p className="note">{listIntro(access)}</p>;
 
   return (
     <>
@@ -102,7 +105,7 @@ async function YourTasks({ supabase, user }: { supabase: Supabase; user: { id: s
           <>
           {role.error && (
             <p className="error" role="alert">
-              Your role could not be read: {role.error}. Admins&rsquo; Approve buttons are hidden until you reload the page.
+              Your role could not be read: {role.error}. The add, edit, delete and Approve controls are hidden until you reload the page.
             </p>
           )}
           <TaskList
@@ -137,6 +140,7 @@ async function YourTasks({ supabase, user }: { supabase: Supabase; user: { id: s
             }
             userId={userId}
             admin={role.role === "admin"}
+            access={access}
           />
           </>
         )}
