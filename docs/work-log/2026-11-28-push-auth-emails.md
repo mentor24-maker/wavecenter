@@ -7,9 +7,12 @@ designs there was a hand-paste step nobody had done. Dane noticed on
 2026-11-27 when a reset email arrived looking plain.
 
 Now the relay does it on every merge that changes an email design or its
-subject. Just before merging, after the existing database step, it sends the
-three designs, their subjects and the sender name to the live project and
-reads each one back. If anything does not match, nothing is merged and the
+subject. Just before merging, it sends the three designs, their subjects and
+the sender name to the live project and reads each one back. It sends what
+`main` will hold after the merge, so a branch started before another email
+change cannot quietly put an older design back. It checks the token and reads
+the emails before the database step, so a pull request that cannot send its
+emails leaves live untouched; the send itself comes after the database step. If anything does not match, nothing is merged and the
 ticket says which piece failed. `npm run emails:check` shows whether live
 matches the repository, and `npm run emails:push` sends it by hand, for the
 first sync.
