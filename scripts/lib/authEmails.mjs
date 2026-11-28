@@ -219,27 +219,37 @@ export function touchesEmails(paths) {
 }
 
 /**
- * The relay's pre-merge email step: runs after the migration step, from the
- * same LOOP_* variables. It acts only when the PR changes a file under
- * supabase/templates/ or supabase/config.toml, and reads the files from the
- * exact commit about to merge (LOOP_HEAD_SHA), never the checkout. Safe to
- * run twice: pushing the same values again changes nothing.
+ * The relay's pre-merge email step, in two halves so nothing reaches live
+ * before every check that can fail has passed (WC-271 review):
  *
- * Returns { code, lines }. Never throws, never puts the token in a line.
+ *   prepareEmailStep  read-only: fetch, diff, token present, emails readable.
+ *   pushEmailStep     the one write: send to the live project, read it back.
+ *
+ * scripts/pre_merge.mjs runs prepare, then the database step, then push, so a
+ * PR whose emails cannot go out (no token, a missing design) never leaves its
+ * migrations on live with the PR unmerged.
+ *
+ * The emails are read from what `main` will hold AFTER the merge: git's own
+ * three-way merge of the base branch and LOOP_HEAD_SHA (`git merge-tree
+ * --write-tree`), never the PR's commit alone. A branch that left `main`
+ * before another email PR merged would otherwise push its own stale copy of
+ * the designs it did not touch, and the read-back would "match" while live
+ * went backwards. An email file the two sides both changed and git cannot
+ * merge stops the merge (GitHub would refuse it too).
  */
-export async function emailPreMergeStep({ env = process.env, repoDir, run = spawnSync, fetch = globalThis.fetch, budgetMs = EMAIL_STEP_BUDGET_MS } = {}) {
+
+/**
+ * Read-only half. Returns either a finished result, { code, lines } (a stop,
+ * or "no email change"), or { push: { token, body, name, files, tree } } for
+ * pushEmailStep. Never throws, never puts the token in a line.
+ */
+export function prepareEmailStep({ env = process.env, repoDir, run = spawnSync, budgetMs = EMAIL_STEP_BUDGET_MS } = {}) {
   const sha = String(env.LOOP_HEAD_SHA || '').trim();
   const base = String(env.LOOP_BASE_BRANCH || '').trim();
   const pr = String(env.LOOP_PR_NUMBER || '').trim();
   const token = String(env[TOKEN_SECRET] || '').trim();
   const name = pr ? `PR #${pr}` : 'This PR';
-  const stop = (why) => ({
-    code: 1,
-    lines: [
-      scrubToken(`Account emails: ${why}`, token),
-      `${name} was NOT merged. The relay tries again on its next pass and merges once this step passes.`,
-    ],
-  });
+  const stop = stopper(name, token);
   if (!/^[0-9a-f]{40}$/.test(sha)) return stop(`the relay did not give the commit about to merge (LOOP_HEAD_SHA is "${sha.slice(0, 60)}").`);
   if (!/^[A-Za-z0-9._/][A-Za-z0-9._/-]*$/.test(base) || base.includes('..')) return stop(`the relay did not give a usable branch to merge into (LOOP_BASE_BRANCH is "${base.slice(0, 60)}").`);
 
@@ -247,27 +257,58 @@ export async function emailPreMergeStep({ env = process.env, repoDir, run = spaw
   const left = () => Math.max(1, deadline - Date.now());
   const git = (args) => {
     const r = run('git', ['-C', repoDir, ...args], { encoding: 'utf8', cwd: repoDir, timeout: left(), maxBuffer: 16 * 1024 * 1024 });
-    return { ok: r.status === 0, stdout: String(r.stdout || ''), err: String(r.stderr || r.error?.message || '').trim().split('\n').slice(-2).join(' ').slice(0, 300) };
+    return { ok: r.status === 0, status: r.status, stdout: String(r.stdout || ''), err: String(r.stderr || r.error?.message || '').trim().split('\n').slice(-2).join(' ').slice(0, 300) };
   };
-  const fetched = git(['fetch', '--quiet', 'origin', `+refs/heads/${base}:refs/remotes/origin/${base}`, sha]);
+  const baseRef = `refs/remotes/origin/${base}`;
+  const fetched = git(['fetch', '--quiet', 'origin', `+refs/heads/${base}:${baseRef}`, sha]);
   if (!fetched.ok) return stop(`could not fetch ${base} and commit ${sha.slice(0, 12)} from GitHub: ${fetched.err || 'no message'}`);
-  const changed = git(['diff', '--name-only', `refs/remotes/origin/${base}...${sha}`, '--', TEMPLATES_DIR, CONFIG_PATH]);
+  const changed = git(['diff', '--name-only', `${baseRef}...${sha}`, '--', TEMPLATES_DIR, CONFIG_PATH]);
   if (!changed.ok) return stop(`could not tell which email files ${name} changes: ${changed.err || 'no message'}`);
   const files = changed.stdout.split('\n').map((l) => l.trim()).filter(Boolean);
   if (!touchesEmails(files)) return { code: 0, lines: ['Account emails: this PR has no email change.'] };
 
   if (!token) return stop(`${name} changes ${files.join(', ')}, but ${TOKEN_SECRET} is not set in Doppler (project wavecenter, config dev), so the new emails cannot be sent to the live Supabase project. Add it in the Doppler dashboard (a Supabase personal access token, supabase.com/dashboard/account/tokens).`);
 
+  // What main will hold after the merge. Exit 1 is a conflict, with the clashing files listed after
+  // the tree on the first line.
+  const merged = git(['merge-tree', '--write-tree', '--name-only', '--no-messages', baseRef, sha]);
+  const tree = merged.stdout.split('\n')[0].trim();
+  if (merged.status === 1) {
+    // Only a clash in an email file matters here: the rest of the tree is git's clean merge.
+    const clash = merged.stdout.split('\n').slice(1).map((l) => l.trim()).filter(Boolean).filter((p) => touchesEmails([p]));
+    if (clash.length || !merged.stdout.split('\n').slice(1).some((l) => l.trim())) {
+      return stop(`${name} and ${base} both changed ${clash.join(', ') || 'a file git does not name'}, and git cannot merge them, so the emails main would hold cannot be known. Merge ${base} into the branch first.`);
+    }
+  }
+  if ((merged.status !== 0 && merged.status !== 1) || !/^[0-9a-f]{40}$/.test(tree)) return stop(`could not work out what ${base} will hold after merging ${name}: ${merged.err || 'no message'}`);
+
   const built = buildAuthBody({
     read: (path) => {
-      const r = git(['show', `${sha}:${path}`]);
-      if (!r.ok) throw new Error(r.err || `not in commit ${sha.slice(0, 12)}`);
+      const r = git(['show', `${tree}:${path}`]);
+      if (!r.ok) throw new Error(r.err || `not in ${base} after the merge`);
       return r.stdout;
     },
   });
-  if (!built.ok) return stop(`${name} changes ${files.join(', ')}, and its emails could not be read from commit ${sha.slice(0, 12)}: ${built.error}`);
+  if (!built.ok) return stop(`${name} changes ${files.join(', ')}, and the emails ${base} would hold after the merge could not be read: ${built.error}`);
+  return { push: { token, body: built.body, name, files, tree } };
+}
 
-  const pushed = await pushLive({ token, body: built.body, fetch, signal: AbortSignal.timeout(left()) });
+function stopper(name, token) {
+  return (why) => ({
+    code: 1,
+    lines: [
+      scrubToken(`Account emails: ${why}`, token),
+      `${name} was NOT merged. The relay tries again on its next pass and merges once this step passes.`,
+    ],
+  });
+}
+
+/**
+ * The write half: send what prepareEmailStep built, read it back.
+ * Returns { code, lines }. Never throws, never puts the token in a line.
+ */
+export async function pushEmailStep({ token, body, name, files }, { fetch = globalThis.fetch, budgetMs = EMAIL_STEP_BUDGET_MS } = {}) {
+  const pushed = await pushLive({ token, body, fetch, signal: AbortSignal.timeout(budgetMs) });
   if (!pushed.ok) {
     return {
       code: 1,
@@ -280,6 +321,13 @@ export async function emailPreMergeStep({ env = process.env, repoDir, run = spaw
   }
   return {
     code: 0,
-    lines: [`Account emails: sent the three subjects, the three designs and the sender name to the live Supabase project from commit ${sha.slice(0, 12)}, and read every one back.`],
+    lines: [`Account emails: sent the three subjects, the three designs and the sender name that main will hold after merging ${name} to the live Supabase project, and read every one back.`],
   };
+}
+
+/** Both halves in a row (for a caller with no step between them). */
+export async function emailPreMergeStep({ env = process.env, repoDir, run = spawnSync, fetch = globalThis.fetch, budgetMs = EMAIL_STEP_BUDGET_MS } = {}) {
+  const prepared = prepareEmailStep({ env, repoDir, run, budgetMs });
+  if (!prepared.push) return prepared;
+  return pushEmailStep(prepared.push, { fetch, budgetMs });
 }

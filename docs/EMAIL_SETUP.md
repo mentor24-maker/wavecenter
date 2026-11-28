@@ -251,9 +251,14 @@ emails still come from Supabase's own address.
 a file in `supabase/templates/` or `supabase/config.toml`, the relay, just
 before it merges on Dane's `merge`, sends the three designs, their subjects and
 the sender name (**WaveCenter Admin**) to the live Supabase project and reads
-every one back (`scripts/pre_merge.mjs`, after the database step). If that
-fails, nothing is merged and the ticket gets a note saying which field or
-error stopped it. Nothing is pasted by hand any more.
+every one back (`scripts/pre_merge.mjs`). It sends what `main` will hold
+after the merge, not the branch's own copy, so a branch that started before
+another email change merged cannot put an older design back. It checks the
+token and reads the emails before the database step runs, so a pull request
+that cannot send its emails changes nothing on live; the push itself comes
+after the database step. If anything fails, nothing is merged and the ticket
+gets a note saying which field or error stopped it. Nothing is pasted by hand
+any more.
 
 It uses a Supabase **personal access token** (a key that lets a program change
 Supabase settings for Dane's account), kept in Doppler `dev` as

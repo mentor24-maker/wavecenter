@@ -5,9 +5,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { runPreMerge } from '../pre_merge.mjs';
 import {
   tomlStrings, emailSettings, buildAuthBody, compareFields, fieldLines, scrubToken, checkLive, pushLive,
-  touchesEmails, emailPreMergeStep, EMAIL_KINDS, LIVE_PROJECT_REF, TOKEN_SECRET,
+  touchesEmails, emailPreMergeStep, prepareEmailStep, EMAIL_KINDS, LIVE_PROJECT_REF, TOKEN_SECRET,
 } from './authEmails.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -35,11 +36,13 @@ function fakeApi({ state = {}, patchStatus = 200, getStatus = 200, keep = (body)
 }
 
 /** A fake git: the fetch, the diff, and `git show <sha>:<path>` from the repository's own files. */
-function fakeGit({ diff = '', fetchStatus = 0, show = (p) => readRepo(p) } = {}) {
+const TREE = 'c'.repeat(40);
+function fakeGit({ diff = '', fetchStatus = 0, show = (p) => readRepo(p), mergeTree = { status: 0, stdout: `${TREE}\n` } } = {}) {
   const ran = [];
   const run = (cmd, args) => {
     ran.push(args.join(' '));
     if (args.includes('fetch')) return { status: fetchStatus, stdout: '', stderr: fetchStatus ? 'fatal: could not read' : '' };
+    if (args.includes('merge-tree')) return { stderr: '', ...mergeTree };
     if (args.includes('diff')) return { status: 0, stdout: diff, stderr: '' };
     if (args.includes('show')) {
       const p = args[args.length - 1].split(':').slice(1).join(':');
@@ -185,14 +188,16 @@ test('pre-merge: a PR touching an email file with no token stops the merge, nami
   assert.equal(api.calls.length, 0);
 });
 
-test('pre-merge: the emails are read from the commit about to merge and pushed', async () => {
+test('pre-merge: the emails are read from what main will hold after the merge, and pushed', async () => {
   const shown = [];
   const git = fakeGit({ diff: 'supabase/templates/recovery.html\n', show: (p) => { shown.push(p); return p.endsWith('recovery.html') ? '<p>new design</p>' : readRepo(p); } });
   const api = fakeApi();
   const r = await emailPreMergeStep({ env: ENV, repoDir: '/repo', run: git.run, fetch: api.fetch });
   assert.equal(r.code, 0, allOutput(r));
   assert.match(allOutput(r), /read every one back/);
-  assert.ok(git.ran.some((l) => l.includes(`show ${SHA}:supabase/templates/recovery.html`)));
+  assert.ok(git.ran.some((l) => l.includes(`merge-tree --write-tree --name-only --no-messages refs/remotes/origin/main ${SHA}`)));
+  assert.ok(git.ran.some((l) => l.includes(`show ${TREE}:supabase/templates/recovery.html`)), 'read from the merged tree, not the PR commit');
+  assert.equal(git.ran.some((l) => l.includes(`show ${SHA}:`)), false);
   assert.equal(api.calls[0].body.mailer_templates_recovery_content, '<p>new design</p>');
   assert.ok(shown.includes('supabase/config.toml'));
 });
@@ -205,7 +210,7 @@ test('pre-merge: a failed push or read-back exits non-zero and says nothing merg
   }
   const missing = await emailPreMergeStep({ env: ENV, repoDir: '/repo', run: fakeGit({ diff: 'supabase/templates/recovery.html\n', show: (p) => { if (p.endsWith('.html')) throw new Error('gone'); return readRepo(p); } }).run, fetch: fakeApi().fetch });
   assert.equal(missing.code, 1);
-  assert.match(allOutput(missing), /could not be read from commit/);
+  assert.match(allOutput(missing), /would hold after the merge could not be read/);
 });
 
 test('pre-merge: an odd commit or branch, or a failed fetch, stops before the API', async () => {
@@ -220,10 +225,93 @@ test('pre-merge: an odd commit or branch, or a failed fetch, stops before the AP
   assert.match(allOutput(r), /could not fetch main/);
 });
 
-test('pre_merge.mjs runs the database step first, then the email step', () => {
-  const src = readFileSync(new URL('../pre_merge.mjs', import.meta.url), 'utf8');
-  const db = src.indexOf('preMergeStep({');
-  const mail = src.indexOf('emailPreMergeStep({');
-  assert.ok(db > 0 && mail > db, 'database step comes first');
-  assert.match(src.slice(db, mail), /if \(db\.code !== 0\)/, 'a failed database step stops before the email step');
+test('pre-merge: a stale branch never pushes its old copy of a design it did not touch', async () => {
+  // The branch changes only recovery.html; main has since merged a new confirmation design.
+  // The PR commit still holds the old one. What goes live is main's new one plus the PR's recovery.
+  const atPr = { 'supabase/templates/confirmation.html': '<p>OLD confirmation</p>', 'supabase/templates/recovery.html': '<p>PR recovery</p>' };
+  const merged = { 'supabase/templates/confirmation.html': '<p>NEW confirmation from main</p>', 'supabase/templates/recovery.html': '<p>PR recovery</p>' };
+  const ran = [];
+  const run = (cmd, args) => {
+    ran.push(args.join(' '));
+    if (args.includes('diff')) return { status: 0, stdout: 'supabase/templates/recovery.html\n', stderr: '' };
+    if (args.includes('merge-tree')) return { status: 0, stdout: `${TREE}\n`, stderr: '' };
+    if (args.includes('show')) {
+      const [rev, ...rest] = args[args.length - 1].split(':');
+      const p = rest.join(':');
+      const files = rev === TREE ? merged : atPr;
+      return { status: 0, stdout: files[p] ?? readRepo(p), stderr: '' };
+    }
+    return { status: 0, stdout: '', stderr: '' };
+  };
+  const api = fakeApi();
+  const r = await emailPreMergeStep({ env: ENV, repoDir: '/repo', run, fetch: api.fetch });
+  assert.equal(r.code, 0, allOutput(r));
+  assert.equal(api.calls[0].body.mailer_templates_confirmation_content, '<p>NEW confirmation from main</p>');
+  assert.equal(api.calls[0].body.mailer_templates_recovery_content, '<p>PR recovery</p>');
+});
+
+test('pre-merge: an email file main and the PR both changed and git cannot merge stops, with no API call', async () => {
+  const git = fakeGit({ diff: 'supabase/config.toml\n', mergeTree: { status: 1, stdout: `${TREE}\nsupabase/config.toml\n` } });
+  const r = await emailPreMergeStep({ env: ENV, repoDir: '/repo', run: git.run, fetch: () => assert.fail('no API call') });
+  assert.equal(r.code, 1);
+  assert.match(allOutput(r), /both changed supabase\/config\.toml, and git cannot merge them/);
+  assert.match(allOutput(r), /PR #240 was NOT merged/);
+  const elsewhere = fakeGit({ diff: 'supabase/config.toml\n', mergeTree: { status: 1, stdout: `${TREE}\ndocs/EMAIL_SETUP.md\n` } });
+  const api = fakeApi();
+  const ok = await emailPreMergeStep({ env: ENV, repoDir: '/repo', run: elsewhere.run, fetch: api.fetch });
+  assert.equal(ok.code, 0, 'a clash outside the email files does not stop the emails');
+  assert.equal(api.calls.length, 2);
+});
+
+test('prepare is read-only: it never calls the API, and hands the body to the push', () => {
+  const r = prepareEmailStep({ env: ENV, repoDir: '/repo', run: fakeGit({ diff: 'supabase/templates/recovery.html\n' }).run });
+  assert.ok(r.push, allOutput(r));
+  assert.equal(r.push.token, TOKEN);
+  assert.equal(r.push.body.smtp_sender_name, 'WaveCenter Admin');
+});
+
+/** runPreMerge with fakes for all three steps; records the order they ran in. */
+async function order({ prepared, dbCode = 0, pushCode = 0 }) {
+  const ran = [];
+  const out = [];
+  const code = await runPreMerge({
+    env: { LOOP_PR_NUMBER: '240' },
+    prepare: () => { ran.push('prepare'); return prepared; },
+    database: () => { ran.push('database'); return { code: dbCode, lines: [`db ${dbCode}`] }; },
+    push: async () => { ran.push('push'); return { code: pushCode, lines: [`push ${pushCode}`] }; },
+    out: (r) => out.push(...r.lines),
+  });
+  return { code, ran, out };
+}
+
+test('pre_merge: an email PR with no token stops before the database step, so live is untouched', async () => {
+  const r = await order({ prepared: { code: 1, lines: ['Account emails: no token', 'PR #240 was NOT merged.'] } });
+  assert.equal(r.code, 1);
+  assert.deepEqual(r.ran, ['prepare']);
+});
+
+test('pre_merge: the read-only email check, then migrations, then the push', async () => {
+  const ready = { push: { token: TOKEN, body: {}, name: 'PR #240', files: [] } };
+  assert.deepEqual((await order({ prepared: ready })).ran, ['prepare', 'database', 'push']);
+  const dbFailed = await order({ prepared: ready, dbCode: 1 });
+  assert.equal(dbFailed.code, 1);
+  assert.deepEqual(dbFailed.ran, ['prepare', 'database'], 'a failed database step never pushes');
+  assert.equal((await order({ prepared: ready, pushCode: 1 })).code, 1);
+  const none = await order({ prepared: { code: 0, lines: ['Account emails: this PR has no email change.'] } });
+  assert.equal(none.code, 0);
+  assert.deepEqual(none.ran, ['prepare', 'database']);
+  assert.deepEqual(none.out, ['db 0', 'Account emails: this PR has no email change.']);
+});
+
+test('pre_merge: a step that throws says why and names the PR', async () => {
+  const out = [];
+  const code = await runPreMerge({
+    env: { LOOP_PR_NUMBER: '240' },
+    prepare: () => { throw new RangeError('boom'); },
+    database: () => assert.fail('no database step'),
+    out: (r) => out.push(...r.lines),
+  });
+  assert.equal(code, 1);
+  assert.match(out.join('\n'), /RangeError: boom/);
+  assert.match(out.join('\n'), /PR #240 was NOT merged/);
 });
