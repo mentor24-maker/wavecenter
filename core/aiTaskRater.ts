@@ -24,6 +24,12 @@
  * open tasks only, never a done one, whose points are locked. A task is
  * rated when it has no rating yet, or when what the AI would read, or the
  * instructions, have changed since its last rating.
+ *
+ * One exception, asked for by name: the one-time backfill of Dane's own
+ * tasks (WC-266, scripts/ai_rating_backfill.mjs; Dane, 2026-11-28, "A": "I'll
+ * leave it to AI to set the value of my tasks algorithmically") passes
+ * `includeDone` and `ownerId`, so his finished tasks are rated too. The lane
+ * never passes either, so it still rates open tasks only.
  */
 import type { Task, TaskPriority } from './tasks.ts';
 import {
@@ -215,9 +221,18 @@ export interface LatestRating {
 
 export type RatingNeed = 'unrated' | 'changed' | 'new-instructions';
 
-/** Why an open task needs rating, or null when its newest rating is up to date. A done task never does. */
-export function ratingNeed(task: Task, fingerprint: string, latest: LatestRating | undefined): RatingNeed | null {
-  if (task.status === 'done') return null;
+/**
+ * Why a task needs rating, or null when its newest rating is up to date. A
+ * done task never does, unless the caller is the backfill and says
+ * `includeDone`.
+ */
+export function ratingNeed(
+  task: Task,
+  fingerprint: string,
+  latest: LatestRating | undefined,
+  options: { includeDone?: boolean } = {},
+): RatingNeed | null {
+  if (task.status === 'done' && !options.includeDone) return null;
   if (!latest) return 'unrated';
   if (latest.instructionVersion !== RATING_INSTRUCTION_VERSION) return 'new-instructions';
   if (latest.fingerprint !== fingerprint) return 'changed';
@@ -244,9 +259,11 @@ export interface RatingRunResult {
   failed: UnratedTask[];
   /** Open tasks whose newest rating is already up to date. */
   upToDate: number;
+  /** Their ids: the tasks whose newest rating matches the task as it stands and today's instructions. */
+  upToDateIds: string[];
   /** Open tasks still needing a rating after this run, because of the per-run cap. */
   remaining: number;
-  /** Done tasks, never rated: their points are locked. */
+  /** Done tasks not rated: their points are locked. 0 when the run included done tasks. */
   done: number;
 }
 
@@ -261,6 +278,16 @@ export interface RatingRunInput {
   tool: unknown;
   /** At most this many tasks; defaults to RATING_RUN_MAX_TASKS. */
   limit?: number;
+  /** Rate done tasks too. Only the backfill of Dane's tasks (WC-266) sets it; the lane never does. */
+  includeDone?: boolean;
+  /** Rate only this member's tasks (the others still give parent and sub-task titles). */
+  ownerId?: string;
+  /**
+   * Never ask the AI about these tasks this run (the backfill's tasks whose
+   * rating already failed once). They still give parent and sub-task titles,
+   * so the others' fingerprints stay right; they count in `remaining`.
+   */
+  skip?: ReadonlySet<string>;
 }
 
 const NEED_ORDER: Record<RatingNeed, number> = { unrated: 0, changed: 1, 'new-instructions': 2 };
@@ -279,18 +306,21 @@ export async function rateTasks(input: RatingRunInput): Promise<RatingRunResult>
   const limit = input.limit ?? RATING_RUN_MAX_TASKS;
   const instructions = ratingInstructions();
 
-  const open = input.tasks.filter((t) => t.status !== 'done');
+  const includeDone = input.includeDone === true;
+  const owned = input.ownerId === undefined ? input.tasks : input.tasks.filter((t) => t.ownerId === input.ownerId);
+  const open = owned.filter((t) => includeDone || t.status !== 'done');
   const candidates: { task: Task; subject: RatingSubject; fingerprint: string; need: RatingNeed }[] = [];
-  let upToDate = 0;
+  const upToDateIds: string[] = [];
   for (const task of open) {
     const subject = ratingSubject(task, input.tasks, input.fileNames.get(task.id) ?? []);
     const fingerprint = await ratingFingerprint(subject);
-    const need = ratingNeed(task, fingerprint, input.latest.get(task.id));
+    const need = ratingNeed(task, fingerprint, input.latest.get(task.id), { includeDone });
     if (need) candidates.push({ task, subject, fingerprint, need });
-    else upToDate += 1;
+    else upToDateIds.push(task.id);
   }
   candidates.sort((a, b) => NEED_ORDER[a.need] - NEED_ORDER[b.need] || a.task.createdAt.localeCompare(b.task.createdAt));
-  const now = candidates.slice(0, Math.max(0, limit));
+  const askable = input.skip ? candidates.filter((c) => !input.skip!.has(c.task.id)) : candidates;
+  const now = askable.slice(0, Math.max(0, limit));
 
   // The tasks are rated side by side, so a run takes about as long as one
   // task, not ten; each task's outcome is still its own.
@@ -316,7 +346,7 @@ export async function rateTasks(input: RatingRunInput): Promise<RatingRunResult>
   );
   const rated = outcomes.flatMap((o) => ('rated' in o ? [o.rated] : []));
   const failed = outcomes.flatMap((o) => ('failed' in o ? [o.failed] : []));
-  return { rated, failed, upToDate, remaining: candidates.length - now.length, done: input.tasks.length - open.length };
+  return { rated, failed, upToDate: upToDateIds.length, upToDateIds, remaining: candidates.length - now.length, done: owned.length - open.length };
 }
 
 /** How often the lane on the Mini runs a pass, and how long without one before the Admin page says it has stopped. */

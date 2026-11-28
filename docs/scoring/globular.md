@@ -30,6 +30,21 @@ exists today"):
 - **A member's finished-task score** adds up the points of their finished
   tasks (`core/score.ts`), shown on the Game page (`/game`).
 
+- **Dane's own tasks are set by the AI alone** (WC-266, 2026-11-28). Dane:
+  "this is me, as the founder, saying that I shouldn't set my own values on
+  the original tasks. I'll leave it to AI to set the value of my tasks
+  algorithmically", and, asked whether his own score should still count,
+  "A" (AI only). A one-time backfill (`npm run ai-rating:backfill`,
+  `scripts/ai_rating_backfill.mjs`) has the AI rate every task he owns,
+  **finished ones included**, clears his owner's score on each task whose
+  AI rating is up to date (a task whose re-rating failed keeps what it had),
+  and sets its points to the AI score averaged with other members' votes,
+  even on finished tasks whose points are otherwise locked. Those changes
+  carry the tool `ai-rating-backfill`. No engagement points are recorded and
+  no finished date moves. The AI rating lane itself still rates open tasks
+  only, and nobody else's tasks are touched. If he types a new score on an
+  open task later, that score counts again as usual.
+
 **Task points and ledger points are separate.** What a task is worth and
 what a member has earned in the ledger are not added together anywhere
 (`docs/SCORING_GAME_PLAN.md`, "What exists today"; `docs/DATA_MODEL.md`,

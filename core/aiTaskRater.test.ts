@@ -133,6 +133,8 @@ test('which tasks need rating: open and unrated, changed, or under older instruc
   assert.equal(ratingNeed(task('a'), 'fp', latest('fp', 'task-factors-v0')), 'new-instructions');
   assert.equal(ratingNeed(task('a'), 'fp', latest('fp')), null);
   assert.equal(ratingNeed(task('a', { status: 'done' }), 'fp', undefined), null);
+  assert.equal(ratingNeed(task('a', { status: 'done' }), 'fp', undefined, { includeDone: true }), 'unrated', 'only the backfill asks');
+  assert.equal(ratingNeed(task('a', { status: 'done' }), 'fp', latest('fp'), { includeDone: true }), null);
 });
 
 test('a run asks every model, saves the pass whole with its version, fingerprint and tool, and works out the AI score itself', async () => {
@@ -200,6 +202,45 @@ test('a run skips done and up-to-date tasks, takes unrated first, and stops at t
   assert.ok(result.rated.every((t) => t.need === 'unrated'));
   assert.equal(result.remaining, 3, 'two unrated and the changed one are left for the next run');
   assert.ok(!r.calls.some((c) => c.request.includes('Task done')));
+});
+
+test('the backfill rates one member’s tasks, done ones included; the lane’s run still skips done', async () => {
+  const tasks = [
+    task('mine-done', { status: 'done', ownerId: 'dane' }),
+    task('mine-open', { ownerId: 'dane' }),
+    task('theirs-done', { status: 'done' }),
+    task('theirs-open'),
+  ];
+  const r = rater();
+  const result = await run({ tasks, rater: r, includeDone: true, ownerId: 'dane' });
+  assert.deepEqual(result.rated.map((t) => t.taskId).sort(), ['mine-done', 'mine-open']);
+  assert.equal(result.done, 0);
+  assert.ok(!r.calls.some((c) => c.request.includes('Task theirs')));
+
+  const lane = await run({ tasks });
+  assert.deepEqual(lane.rated.map((t) => t.taskId).sort(), ['mine-open', 'theirs-open']);
+  assert.equal(lane.done, 2);
+});
+
+test('a skipped task is never asked about but still gives its title to its sub-task; up-to-date ids are listed', async () => {
+  const tasks = [
+    task('parent', { status: 'done', ownerId: 'dane' }),
+    task('child', { status: 'done', ownerId: 'dane', parentTaskId: 'parent' }),
+  ];
+  const r = rater();
+  const result = await run({ tasks, rater: r, includeDone: true, ownerId: 'dane', skip: new Set(['parent']) });
+  assert.deepEqual(result.rated.map((t) => t.taskId), ['child']);
+  assert.equal(result.remaining, 1, 'the skipped parent still needs a rating');
+  assert.ok(!r.calls.some((c) => c.request.includes('Title: Task parent')), 'the parent is never asked about');
+  assert.ok(r.calls.every((c) => c.request.includes('Parent task: Task parent')), 'the child’s request still names its parent');
+
+  const fp = await ratingFingerprint(ratingSubject(tasks[1], tasks, []));
+  const again = await run({
+    tasks, includeDone: true, ownerId: 'dane', limit: 0,
+    latest: new Map([['child', { fingerprint: fp, instructionVersion: RATING_INSTRUCTION_VERSION }]]),
+  });
+  assert.deepEqual(again.upToDateIds, ['child'], 'only the task whose newest rating is current');
+  assert.equal(again.upToDate, 1);
 });
 
 test('a pass must name its tool, and nothing is asked of the AI otherwise', async () => {
