@@ -20,6 +20,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { SITE_DEVICES, sitePageHasContent, sitePageHasContentOn, type SiteDevice, type SiteLatestMembers, type SiteSection } from "../../../../../core/website.ts";
 import type { LeaderboardTop } from "../../../../../core/leaderboard.ts";
+import type { RecentlyCompleted } from "../../../../../core/recentlyCompleted.ts";
 import SiteSections from "../../../../site/SiteSections";
 
 /** Shrink to fit, never enlarge. */
@@ -32,14 +33,16 @@ function emptyWords(sections: readonly SiteSection[], device: SiteDevice, label:
   if (sitePageHasContentOn(sections, device)) return null;
   if (sections.length === 0) return "This page has no sections yet, so there is nothing to preview. Add a section below.";
   if (sitePageHasContent(sections)) return `Every section with something in it is hidden on a ${label.toLowerCase()}, so a ${label.toLowerCase()} shows an empty page.`;
-  return "Nothing on this page shows to a visitor yet: add a heading, text, a picture, a button, a leaderboard or the latest members below.";
+  return "Nothing on this page shows to a visitor yet: add a heading, text, a picture, a button, a leaderboard, the recently completed tasks or the latest members below.";
 }
 
-export default function DevicePreview({ sections, device, leaderboard, latestMembers }: {
+export default function DevicePreview({ sections, device, leaderboard, completed, latestMembers }: {
   sections: readonly SiteSection[];
   device: SiteDevice;
   /** The leaderboard read on the server, for a Leaderboard module (WC-237). */
   leaderboard?: LeaderboardTop;
+  /** The recently completed tasks read on the server, for that module (WC-265). */
+  completed?: RecentlyCompleted;
   /** The newest members read on the server, for a Latest members module (WC-263). */
   latestMembers?: SiteLatestMembers;
 }) {
@@ -82,7 +85,7 @@ export default function DevicePreview({ sections, device, leaderboard, latestMem
       <div ref={stage} className="device-preview-stage" style={{ maxWidth: spec.width + 2, height: height ? Math.ceil(height * scale) : undefined }}>
         <div ref={screen} className="device-preview-screen" data-device={device} onClickCapture={stay}
           style={{ width: spec.width, transform: scale < 1 ? `scale(${scale})` : undefined }}>
-          <SiteSections sections={sections} leaderboard={leaderboard} latestMembers={latestMembers} />
+          <SiteSections sections={sections} leaderboard={leaderboard} completed={completed} latestMembers={latestMembers} />
         </div>
       </div>
     </section>

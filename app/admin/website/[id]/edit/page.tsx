@@ -4,6 +4,7 @@ import SiteHeader from "../../../../SiteHeader";
 import { readLeaderboardTop } from "../../../../lib/engagementStore";
 import { readLatestMembers } from "../../../../lib/memberRoleStore";
 import { listSavedSections } from "../../../../lib/sitePageStore";
+import { readRecentlyCompletedModule } from "../../../../lib/taskReads";
 import { currentUser, supabaseForRequest } from "../../../../lib/supabase";
 import { loadSitePage } from "../loadPage";
 import SectionEditor from "./SectionEditor";
@@ -16,17 +17,20 @@ async function readSavedSections(): Promise<SiteSavedSection[] | string> {
 }
 
 /**
- * The leaderboard's top ten (WC-237) and the newest members (WC-263), as the
- * signed-in editor sees them, for any Leaderboard or Latest members module.
+ * The leaderboard's top ten (WC-237), the most recently completed tasks
+ * (WC-265) and the newest members (WC-263), as the signed-in editor sees
+ * them, for any Leaderboard, Recently completed tasks or Latest members module.
  */
 async function readEditorModuleData() {
   const supabase = await supabaseForRequest();
   const { user, checkFailed } = supabase ? await currentUser(supabase) : { user: null, checkFailed: false };
-  const [leaderboard, latestMembers] = await Promise.all([
-    readLeaderboardTop(supabase, { signedIn: Boolean(user), checkFailed }),
+  const visitor = { signedIn: Boolean(user), checkFailed };
+  const [leaderboard, completed, latestMembers] = await Promise.all([
+    readLeaderboardTop(supabase, visitor),
+    readRecentlyCompletedModule(supabase, visitor),
     readLatestMembers(supabase, { memberId: user?.id ?? null, checkFailed }),
   ]);
-  return { leaderboard, latestMembers };
+  return { leaderboard, completed, latestMembers };
 }
 
 /**
@@ -36,9 +40,10 @@ async function readEditorModuleData() {
  * than leaving a blank (rule 7). Every linked section is shown with its saved
  * original's current content (WC-212, resolveSiteSections); if the saved
  * sections could not be read, the editor says so and offers none.
- * The leaderboard's top ten and the newest members are read here too, for
- * any Leaderboard (WC-237) or Latest members (WC-263) module, so the editor
- * and its preview show what a signed-in member sees.
+ * The leaderboard's top ten, the most recently completed tasks and the newest
+ * members are read here too, for any Leaderboard (WC-237), Recently completed
+ * tasks (WC-265) or Latest members (WC-263) module, so the editor and its
+ * preview show what a signed-in member sees.
  */
 export default async function EditSitePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -58,6 +63,7 @@ export default async function EditSitePage({ params }: { params: Promise<{ id: s
             saved={savedList}
             savedProblem={typeof saved === "string" ? saved : null}
             leaderboard={moduleData?.leaderboard}
+            completed={moduleData?.completed}
             latestMembers={moduleData?.latestMembers}
           />
         ) : (
