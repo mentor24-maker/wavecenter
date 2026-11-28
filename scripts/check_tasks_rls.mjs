@@ -2420,7 +2420,7 @@ try {
   }
 
   // The task permissions decide what each role does on tasks
-  // (20261127130000_task_role_permissions.sql, WC-248): a reviewer or viewer
+  // (20261128170000_task_role_permissions.sql, WC-248): a reviewer or viewer
   // cannot add a task, even straight at the table; a contributor adds tasks
   // and changes and deletes only their own; an editor and an admin change and
   // delete anyone's; nobody but a task's owner changes its points, and nobody
