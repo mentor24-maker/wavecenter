@@ -17,8 +17,11 @@
  *   the backfill's own SQL function, callable with the service key alone,
  *   may do it (supabase/migrations/20261128180000_ai_rating_backfill.sql).
  *
- * A task the AI has not rated yet is left as it is, so no task loses its
- * owner's score before it has an AI score to stand on.
+ * A task with no up-to-date AI rating is left as it is, so no task loses its
+ * owner's score before it has a current AI score to stand on. The caller
+ * passes only up-to-date scores (newest rating matching the task as it
+ * stands and today's instructions, `rateTasks`'s `upToDateIds`); a task whose
+ * re-rating failed this run, or was not reached, keeps its points and score.
  *
  * The database does the write (`ai_rating_backfill_points`); this module is
  * the same rule in plain code, so the tests prove it and a dry run can say
@@ -53,11 +56,14 @@ export interface BackfillPlan {
   changes: BackfillChange[];
   /** Tasks already set by the rule: a second run lands here. */
   alreadySet: number;
-  /** Tasks with no AI score yet, left as they are. */
+  /** Tasks with no up-to-date AI score, left as they are. */
   unrated: number;
-  /** The owner's total task points before and after. */
+  /** The owner's total points over all tasks, open ones included, before and after. */
   totalBefore: number;
   totalAfter: number;
+  /** The owner's points over finished tasks only, before and after: the number Game > My Points shows (core/score.ts). */
+  finishedBefore: number;
+  finishedAfter: number;
 }
 
 /**
@@ -71,18 +77,21 @@ export function backfillPlan(
   aiScores: ReadonlyMap<string, number>,
   votes: ReadonlyMap<string, readonly Pick<Vote, 'memberId' | 'points'>[]>,
 ): BackfillPlan {
-  const plan: BackfillPlan = { changes: [], alreadySet: 0, unrated: 0, totalBefore: 0, totalAfter: 0 };
+  const plan: BackfillPlan = { changes: [], alreadySet: 0, unrated: 0, totalBefore: 0, totalAfter: 0, finishedBefore: 0, finishedAfter: 0 };
   for (const t of tasks) {
     if (t.ownerId !== ownerId) continue;
-    plan.totalBefore += t.points;
     const ai = aiScores.get(t.id);
+    const after = ai === undefined ? t.points : aiOnlyPoints(ownerId, ai, votes.get(t.id) ?? []);
+    plan.totalBefore += t.points;
+    plan.totalAfter += after;
+    if (t.status === 'done') {
+      plan.finishedBefore += t.points;
+      plan.finishedAfter += after;
+    }
     if (ai === undefined) {
       plan.unrated += 1;
-      plan.totalAfter += t.points;
       continue;
     }
-    const after = aiOnlyPoints(ownerId, ai, votes.get(t.id) ?? []);
-    plan.totalAfter += after;
     if (after === t.points && t.ownerPoints === null) {
       plan.alreadySet += 1;
       continue;
@@ -92,8 +101,15 @@ export function backfillPlan(
   return plan;
 }
 
-/** The report's closing line, in plain words. */
-export function backfillSummary(p: { rated: number; changed: number; totalBefore: number; totalAfter: number }, dryRun = false): string {
+/** The report's closing line, in plain words. `owner` names whose tasks they are ("Dane's", or a member id on a test run). */
+export function backfillSummary(
+  p: { rated: number; changed: number; owner: string; finishedBefore: number; finishedAfter: number; totalBefore: number; totalAfter: number },
+  dryRun = false,
+): string {
   const verb = dryRun ? 'would change' : 'changed';
-  return `${p.rated} task(s) rated by the AI this run; ${verb} the points of ${p.changed} task(s); Dane's total ${p.totalBefore} -> ${p.totalAfter} points.`;
+  return (
+    `${p.rated} task(s) rated by the AI this run; ${verb} the points of ${p.changed} task(s). ` +
+    `${p.owner} finished-task total (what Game > My Points shows) ${p.finishedBefore} -> ${p.finishedAfter} points; ` +
+    `all tasks, open ones included, ${p.totalBefore} -> ${p.totalAfter} points.`
+  );
 }

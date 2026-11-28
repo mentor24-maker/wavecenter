@@ -17,16 +17,20 @@
  *      `includeDone` and `ownerId`): both models, every reason kept, the
  *      server's formula. The ratings carry the tool `ai-rating-backfill`.
  *   2. One call to ai_rating_backfill_points (service key only,
- *      20261128180000_ai_rating_backfill.sql) clears his owner's score on
- *      every rated task of his and sets its points to the AI score, averaged
- *      with other members' votes (core/aiRatingBackfill.ts), done tasks
- *      included. Nothing is scored and no date moves.
+ *      20261128180000_ai_rating_backfill.sql) with the ids of his tasks whose
+ *      newest rating is up to date (it matches the task as it stands and
+ *      today's instructions). On each, it clears his owner's score and sets
+ *      the points to the AI score, averaged with other members' votes
+ *      (core/aiRatingBackfill.ts), done tasks included. Nothing is scored
+ *      and no date moves.
  *   3. A plain report: tasks rated, tasks whose points changed (each with
  *      its points before and after, and the owner's score it had), and his
- *      old and new totals, read back from the database.
+ *      finished-task total before and after (the number Game > My Points
+ *      shows), plus the all-task total, read back from the database.
  *
- * A task whose rating fails keeps its points and owner's score; running the
- * script again rates it then. A second run with nothing left does nothing
+ * A task whose rating fails, or that the --max-batches limit did not reach,
+ * keeps its points and owner's score, even if it has an older rating from
+ * before; running the script again rates and sets it then. A second run with nothing left does nothing
  * and says so. Other members' tasks are never touched.
  *
  * Exit 0 = done (the report says if any task still needs a rating), 1 =
@@ -79,15 +83,28 @@ async function read(path) {
   return JSON.parse(text);
 }
 
-/** The owner's tasks, each one's newest AI score, and every vote on them. */
-async function scoreInputs(owner) {
-  const [tasks, ratings, votes] = await Promise.all([
-    read(`tasks?owner_id=eq.${owner}&select=id,title,status,owner_id,points,owner_points`),
-    read('ai_task_ratings?select=task_id,ai_score&order=created_at.desc,seq.desc'),
-    read('task_votes?select=task_id,member_id,points'),
-  ]);
+/**
+ * The owner's tasks, the newest AI score of each one whose newest rating is
+ * up to date (`upToDate`, task ids; a task outside it counts as unrated), and
+ * every vote on them. Ratings and votes are read for the owner's tasks only,
+ * a few at a time, so the database's 1000-row cap never cuts the read short.
+ */
+async function scoreInputs(owner, upToDate) {
+  const tasks = await read(`tasks?owner_id=eq.${owner}&select=id,title,status,owner_id,points,owner_points&limit=1000`);
+  if (tasks.length >= 1000) throw new Error('the owner has 1000 tasks or more, past what one read returns; nothing was set.');
+  const ratings = [];
+  const votes = [];
+  for (let i = 0; i < tasks.length; i += 50) {
+    const ids = tasks.slice(i, i + 50).map((t) => t.id).join(',');
+    const [r, v] = await Promise.all([
+      read(`ai_task_ratings?task_id=in.(${ids})&select=task_id,ai_score&order=created_at.desc,seq.desc`),
+      read(`task_votes?task_id=in.(${ids})&select=task_id,member_id,points`),
+    ]);
+    ratings.push(...r);
+    votes.push(...v);
+  }
   const aiScores = new Map();
-  for (const r of ratings) if (!aiScores.has(r.task_id)) aiScores.set(r.task_id, r.ai_score);
+  for (const r of ratings) if (upToDate.has(r.task_id) && !aiScores.has(r.task_id)) aiScores.set(r.task_id, r.ai_score);
   const byTask = new Map();
   for (const v of votes) byTask.set(v.task_id, [...(byTask.get(v.task_id) ?? []), { memberId: v.member_id, points: v.points }]);
   return {
@@ -97,24 +114,30 @@ async function scoreInputs(owner) {
   };
 }
 
-const total = (tasks) => tasks.reduce((sum, t) => sum + t.points, 0);
+const ownerLabel = opts.owner === DANE_ID ? "Dane's" : `member ${opts.owner}'s`;
+
+/** The ids of the owner's tasks whose newest AI rating is up to date, read fresh. */
+async function upToDateIds() {
+  const inputs = await readRatingInputs(db);
+  const count = await rateTasks({
+    ...inputs, store: restAiTaskRatingStore(db), rater: { rate: async () => { throw new Error('this read rates nothing'); } },
+    tool: AI_RATING_BACKFILL_TOOL, includeDone: true, ownerId: opts.owner, limit: 0,
+  });
+  return { ids: new Set(count.upToDateIds), remaining: count.remaining, upToDate: count.upToDate };
+}
 const ownerShown = (p) => (p === null ? 'not set' : String(p));
 
 async function main() {
-  const start = await scoreInputs(opts.owner);
-  const totalAtStart = total(start.tasks);
-  console.log(`ai-rating:backfill: ${opts.dryRun ? 'DRY RUN, nothing is rated or written. ' : ''}Database: ${new URL(url).host}. Owner ${opts.owner}: ${start.tasks.length} task(s), ${totalAtStart} points.`);
+  const start = await scoreInputs(opts.owner, new Set());
+  const startPlan = backfillPlan(start.tasks, opts.owner, new Map(), new Map());
+  console.log(`ai-rating:backfill: ${opts.dryRun ? 'DRY RUN, nothing is rated or written. ' : ''}Database: ${new URL(url).host}. Owner ${opts.owner}: ${start.tasks.length} task(s); ${startPlan.finishedBefore} points on finished tasks, ${startPlan.totalBefore} on all.`);
 
   // 1. Rate every task of the owner's that needs it, done ones included.
   let rated = 0;
   const failed = new Map();
   let remaining = 0;
   if (opts.dryRun) {
-    const inputs = await readRatingInputs(db);
-    const count = await rateTasks({
-      ...inputs, store: restAiTaskRatingStore(db), rater: { rate: async () => { throw new Error('a dry run rates nothing'); } },
-      tool: AI_RATING_BACKFILL_TOOL, includeDone: true, ownerId: opts.owner, limit: 0,
-    });
+    const count = await upToDateIds();
     remaining = count.remaining;
     console.log(`ai-rating:backfill: would have the AI rate ${remaining} task(s) (${count.upToDate} already up to date), in batches of ${RATING_RUN_MAX_TASKS}.`);
   } else {
@@ -124,9 +147,10 @@ async function main() {
     const rater = claudeCodeRater({ claudeBin: process.env.CLAUDE_BIN || 'claude', schema: RATING_ANSWER_SCHEMA });
     for (let batch = 1; batch <= opts.maxBatches; batch += 1) {
       const inputs = await readRatingInputs(db);
-      // A task that failed this run is not asked again until the next run.
+      // A task that failed this run is not asked again until the next run;
+      // it stays in the task list, so its sub-tasks still see its title.
       const result = await rateTasks({
-        ...inputs, tasks: inputs.tasks.filter((t) => !failed.has(t.id) || t.ownerId !== opts.owner),
+        ...inputs, skip: new Set(failed.keys()),
         store: restAiTaskRatingStore(db), rater, tool: AI_RATING_BACKFILL_TOOL, includeDone: true, ownerId: opts.owner,
       });
       rated += result.rated.length;
@@ -141,16 +165,19 @@ async function main() {
     }
   }
 
-  // 2. Set the points of every rated task of the owner's.
-  const now = await scoreInputs(opts.owner);
+  // 2. Set the points of every task of the owner's whose newest rating is
+  // up to date. One that failed or was not reached keeps what it has.
+  const current = await upToDateIds();
+  const now = await scoreInputs(opts.owner, current.ids);
   const plan = backfillPlan(now.tasks, opts.owner, now.aiScores, now.votes);
   let changes = plan.changes;
   let totalAfter = plan.totalAfter;
+  let finishedAfter = plan.finishedAfter;
   if (!opts.dryRun) {
     const res = await fetch(`${url}/rest/v1/rpc/ai_rating_backfill_points`, {
       method: 'POST',
       headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ p_owner: opts.owner }),
+      body: JSON.stringify({ p_owner: opts.owner, p_task_ids: [...current.ids] }),
       signal: AbortSignal.timeout(60_000),
     }).catch((err) => { throw new Error(`could not reach the database to set the points: ${err.message}. No points were set.`); });
     const text = await res.text();
@@ -158,9 +185,11 @@ async function main() {
     const rows = JSON.parse(text);
     changes = rows.map((r) => ({ taskId: r.task_id, title: r.title, status: r.status, before: r.before_points, after: r.after_points, ownerPointsBefore: r.owner_points_before }));
     // Read back: the total is what the database now holds, not what was asked for.
-    const after = await scoreInputs(opts.owner);
-    totalAfter = total(after.tasks);
-    const stillOff = backfillPlan(after.tasks, opts.owner, after.aiScores, after.votes).changes;
+    const after = await scoreInputs(opts.owner, current.ids);
+    const afterPlan = backfillPlan(after.tasks, opts.owner, after.aiScores, after.votes);
+    totalAfter = afterPlan.totalBefore;
+    finishedAfter = afterPlan.finishedBefore;
+    const stillOff = afterPlan.changes;
     if (stillOff.length) {
       for (const c of stillOff) console.error(`  NOT SET ${c.taskId}  holds ${c.before}, the rule gives ${c.after}  ${c.title}`);
       throw new Error(`${stillOff.length} task(s) do not hold the points the rule gives them after the save; see the lines above.`);
@@ -171,10 +200,13 @@ async function main() {
   for (const c of changes) {
     console.log(`  ${opts.dryRun ? 'would set' : 'set'}  ${c.taskId}  ${c.status}  ${c.before} -> ${c.after} points (owner's score was ${ownerShown(c.ownerPointsBefore)})  ${c.title}`);
   }
-  console.log(`ai-rating:backfill: ${plan.alreadySet} task(s) already set; ${plan.unrated} task(s) with no AI rating yet, left as they are.`);
+  console.log(`ai-rating:backfill: ${plan.alreadySet} task(s) already set; ${plan.unrated} task(s) with no up-to-date AI rating, left as they are.`);
   if (failed.size) console.log(`ai-rating:backfill: ${failed.size} task(s) could not be rated this run; run it again to rate them.`);
   if (!opts.dryRun && remaining > 0) console.log(`ai-rating:backfill: ${remaining} task(s) still need a rating (the --max-batches limit); run it again.`);
-  console.log(`ai-rating:backfill: ${backfillSummary({ rated, changed: changes.length, totalBefore: totalAtStart, totalAfter }, opts.dryRun)}`);
+  console.log(`ai-rating:backfill: ${backfillSummary({
+    rated, changed: changes.length, owner: ownerLabel,
+    finishedBefore: startPlan.finishedBefore, finishedAfter, totalBefore: startPlan.totalBefore, totalAfter,
+  }, opts.dryRun)}`);
   if (opts.dryRun && remaining > 0) console.log('ai-rating:backfill: (the dry run\'s new total counts only tasks the AI has rated already.)');
 }
 

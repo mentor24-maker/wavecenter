@@ -19,3 +19,13 @@ touched. The regular AI rating lane still rates open tasks only.
 
 It was tried for real on the private test database with the Mac Mini's
 Claude sign-in. It runs on live after the merge, from the Mini.
+
+Review sent it back once, and three things were fixed. First, the database
+step now only touches tasks whose AI rating is current. Before, a finished
+task rated back when it was open, whose new rating then failed, would have
+lost Dane's score and been set from the old rating; now it is left exactly
+as it was until a later run rates it. Second, a task whose rating failed
+still shows its title to its sub-tasks while they are rated, so their
+ratings stay correct. Third, the report now leads with the total of Dane's
+finished tasks, the same number Game > My Points shows (948 today), and
+gives the all-tasks total separately, labelled.

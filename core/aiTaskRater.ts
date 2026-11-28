@@ -259,6 +259,8 @@ export interface RatingRunResult {
   failed: UnratedTask[];
   /** Open tasks whose newest rating is already up to date. */
   upToDate: number;
+  /** Their ids: the tasks whose newest rating matches the task as it stands and today's instructions. */
+  upToDateIds: string[];
   /** Open tasks still needing a rating after this run, because of the per-run cap. */
   remaining: number;
   /** Done tasks not rated: their points are locked. 0 when the run included done tasks. */
@@ -280,6 +282,12 @@ export interface RatingRunInput {
   includeDone?: boolean;
   /** Rate only this member's tasks (the others still give parent and sub-task titles). */
   ownerId?: string;
+  /**
+   * Never ask the AI about these tasks this run (the backfill's tasks whose
+   * rating already failed once). They still give parent and sub-task titles,
+   * so the others' fingerprints stay right; they count in `remaining`.
+   */
+  skip?: ReadonlySet<string>;
 }
 
 const NEED_ORDER: Record<RatingNeed, number> = { unrated: 0, changed: 1, 'new-instructions': 2 };
@@ -302,16 +310,17 @@ export async function rateTasks(input: RatingRunInput): Promise<RatingRunResult>
   const owned = input.ownerId === undefined ? input.tasks : input.tasks.filter((t) => t.ownerId === input.ownerId);
   const open = owned.filter((t) => includeDone || t.status !== 'done');
   const candidates: { task: Task; subject: RatingSubject; fingerprint: string; need: RatingNeed }[] = [];
-  let upToDate = 0;
+  const upToDateIds: string[] = [];
   for (const task of open) {
     const subject = ratingSubject(task, input.tasks, input.fileNames.get(task.id) ?? []);
     const fingerprint = await ratingFingerprint(subject);
     const need = ratingNeed(task, fingerprint, input.latest.get(task.id), { includeDone });
     if (need) candidates.push({ task, subject, fingerprint, need });
-    else upToDate += 1;
+    else upToDateIds.push(task.id);
   }
   candidates.sort((a, b) => NEED_ORDER[a.need] - NEED_ORDER[b.need] || a.task.createdAt.localeCompare(b.task.createdAt));
-  const now = candidates.slice(0, Math.max(0, limit));
+  const askable = input.skip ? candidates.filter((c) => !input.skip!.has(c.task.id)) : candidates;
+  const now = askable.slice(0, Math.max(0, limit));
 
   // The tasks are rated side by side, so a run takes about as long as one
   // task, not ten; each task's outcome is still its own.
@@ -337,7 +346,7 @@ export async function rateTasks(input: RatingRunInput): Promise<RatingRunResult>
   );
   const rated = outcomes.flatMap((o) => ('rated' in o ? [o.rated] : []));
   const failed = outcomes.flatMap((o) => ('failed' in o ? [o.failed] : []));
-  return { rated, failed, upToDate, remaining: candidates.length - now.length, done: owned.length - open.length };
+  return { rated, failed, upToDate: upToDateIds.length, upToDateIds, remaining: candidates.length - now.length, done: owned.length - open.length };
 }
 
 /** How often the lane on the Mini runs a pass, and how long without one before the Admin page says it has stopped. */

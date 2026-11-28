@@ -3630,17 +3630,23 @@ try {
 
   // The AI sets the points of one owner's tasks (WC-266,
   // 20261128180000_ai_rating_backfill.sql; Dane's "A": AI only). For every
-  // task of the owner that has an AI rating, done ones included, the owner's
+  // task of the owner in the list it is given (those whose newest rating is
+  // up to date) that has an AI rating, done ones included, the owner's
   // score is cleared and the points become the AI score averaged with other
   // members' votes. The service key only; nothing is scored; no date moves;
   // a second call changes nothing; nobody else's task is touched.
   {
-    const backfill = (owner, key = SERVICE, token) => call('/rest/v1/rpc/ai_rating_backfill_points', { method: 'POST', key, token, body: { p_owner: owner } });
+    const backfill = (owner, ids, key = SERVICE, token) => call('/rest/v1/rpc/ai_rating_backfill_points', { method: 'POST', key, token, body: { p_owner: owner, p_task_ids: ids } });
     const row = async (id) => (await admin(`/rest/v1/tasks?id=eq.${id}&select=points,owner_points,status,tool,completed_at,updated_at`)).json?.[0];
     const finished = await createTask(a.store, { title: 'A’s finished task the backfill sets', points: 7 }, TOOL, 'admin');
     await updateTask(a.store, finished.id, { status: 'done' }, TOOL);
     const open = await createTask(a.store, { title: 'A’s open task the backfill sets', points: 30 }, TOOL, 'admin');
     const unrated = await createTask(a.store, { title: 'A’s task the AI has not rated', points: 4 }, TOOL, 'admin');
+    // Rated once while open, then done; its re-rating failed, so the script leaves it out of the list.
+    const stale = await createTask(a.store, { title: 'A’s task with only an outdated rating', points: 25 }, TOOL, 'admin');
+    await recordRating(ratingPass({ task: stale.id, fingerprint: 'sha256:rls-backfill-stale' }));
+    await updateTask(a.store, stale.id, { status: 'done' }, TOOL);
+    const staleBefore = await row(stale.id);
     await recordRating(ratingPass({ task: finished.id, fingerprint: 'sha256:rls-backfill-1' }));
     await recordRating(ratingPass({ task: open.id, fingerprint: 'sha256:rls-backfill-2' }));
     await castVote(voteStore(b), open.id, { points: 20 }, TOOL);
@@ -3649,14 +3655,19 @@ try {
     check('before the backfill: the done task is locked at its owner’s 7; the open one is owner 30, AI 11, others 20, so 20',
       finishedBefore?.points === 7 && (await row(open.id))?.points === 20, JSON.stringify([finishedBefore, await row(open.id)]));
 
-    const byMember = await backfill(a.id, ANON, a.token);
-    const bySignedOut = await backfill(a.id, ANON);
+    const upToDate = [finished.id, open.id, unrated.id, taskB];
+    const byMember = await backfill(a.id, upToDate, ANON, a.token);
+    const bySignedOut = await backfill(a.id, upToDate, ANON);
     check('no member, not even an admin, and no signed-out visitor may run the backfill', byMember.status >= 400 && bySignedOut.status >= 400,
       `admin HTTP ${byMember.status}, signed out HTTP ${bySignedOut.status}`);
     check('a refused backfill changed nothing', (await row(finished.id))?.points === 7, JSON.stringify(await row(finished.id)));
 
+    const noList = await backfill(a.id, null);
+    check('the backfill refuses without the list of up-to-date tasks, and changes nothing', noList.status >= 400 && (await row(finished.id))?.points === 7,
+      `HTTP ${noList.status} ${JSON.stringify(noList.json)}`);
+
     const engagementsBefore = (await admin(`/rest/v1/engagements?member_id=eq.${a.id}&select=id`)).json?.length;
-    const first = await backfill(a.id);
+    const first = await backfill(a.id, upToDate);
     const changed = Array.isArray(first.json) ? first.json : [];
     const finishedAfter = await row(finished.id);
     const openAfter = await row(open.id);
@@ -3672,11 +3683,14 @@ try {
     check('the open task leaves its owner out: AI 11 and others 20 make 16', openAfter?.points === 16 && openAfter.owner_points === null, JSON.stringify(openAfter));
     const unratedAfter = await row(unrated.id);
     check('a task the AI has not rated keeps its points and owner’s score', unratedAfter?.points === 4 && unratedAfter.owner_points === 4, JSON.stringify(unratedAfter));
+    const staleAfter = await row(stale.id);
+    check('a task with only an outdated rating, left out of the list, is left alone: points, owner’s score and tool',
+      staleBefore?.owner_points === 25 && staleBefore.status === 'done' && JSON.stringify(staleAfter) === JSON.stringify(staleBefore), JSON.stringify([staleBefore, staleAfter]));
     check('another member’s rated task is untouched', JSON.stringify(await taskOf(taskB)) === JSON.stringify(othersBefore), JSON.stringify([othersBefore, await taskOf(taskB)]));
     const engagementsAfter = (await admin(`/rest/v1/engagements?member_id=eq.${a.id}&select=id`)).json?.length;
     check('the backfill scores nobody', engagementsBefore === engagementsAfter, `A had ${engagementsBefore} engagements, then ${engagementsAfter}`);
 
-    const second = await backfill(a.id);
+    const second = await backfill(a.id, upToDate);
     check('a second backfill changes nothing', second.status === 200 && Array.isArray(second.json) && second.json.length === 0, `HTTP ${second.status} ${JSON.stringify(second.json)}`);
     const touchedAgain = await updateTask(a.store, open.id, { title: 'A’s open task the backfill set, renamed' }, TOOL);
     check('the triggers are back on after it: a later change still moves the task’s “last changed” time and keeps the owner’s score out',
@@ -3684,7 +3698,7 @@ try {
     await updateTask(a.store, open.id, { status: 'done' }, TOOL);
     check('finishing the open task later keeps it at 16: the owner’s old 30 does not come back', (await row(open.id))?.points === 16, JSON.stringify(await row(open.id)));
 
-    for (const t of [finished, open, unrated]) await deleteTask(a.store, t.id, TOOL);
+    for (const t of [finished, open, unrated, stale]) await deleteTask(a.store, t.id, TOOL);
   }
 
   // Deleting the task takes its ratings with it, despite the rows being kept.

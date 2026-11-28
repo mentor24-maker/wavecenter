@@ -38,6 +38,16 @@ test('the plan changes every rated task of his, done ones included, and leaves u
   assert.equal(plan.alreadySet, 0);
   assert.equal(plan.totalBefore, 0 + 50 + 22 + 5);
   assert.equal(plan.totalAfter, 12 + 36 + 17 + 5);
+  assert.equal(plan.finishedBefore, 0 + 50 + 5, 'finished tasks only, as Game > My Points counts them');
+  assert.equal(plan.finishedAfter, 12 + 36 + 5);
+});
+
+test('a task with only an outdated rating, left out of the up-to-date scores, keeps its points and owner’s score', () => {
+  // The script passes only up-to-date AI scores; a done task whose re-rating failed is not among them.
+  const plan = backfillPlan([t('stale', { points: 40, ownerPoints: 40 }), t('fresh', { points: 0 })], DANE, new Map([['fresh', 12]]), new Map());
+  assert.deepEqual(plan.changes.map((c) => c.taskId), ['fresh']);
+  assert.equal(plan.unrated, 1);
+  assert.equal(plan.finishedAfter, 40 + 12);
 });
 
 test('a second run changes nothing', () => {
@@ -54,10 +64,13 @@ test('a task already at the AI score but still holding his owner’s score is ch
   assert.deepEqual(plan.changes.map((c) => c.taskId), ['a']);
 });
 
-test('the summary says what moved', () => {
+test('the summary says what moved, names the owner, and leads with the finished-task total My Points shows', () => {
   assert.equal(
-    backfillSummary({ rated: 10, changed: 8, totalBefore: 948, totalAfter: 1500 }),
-    "10 task(s) rated by the AI this run; changed the points of 8 task(s); Dane's total 948 -> 1500 points.",
+    backfillSummary({ rated: 10, changed: 8, owner: "Dane's", finishedBefore: 948, finishedAfter: 1500, totalBefore: 1000, totalAfter: 1600 }),
+    "10 task(s) rated by the AI this run; changed the points of 8 task(s). Dane's finished-task total (what Game > My Points shows) 948 -> 1500 points; all tasks, open ones included, 1000 -> 1600 points.",
   );
-  assert.match(backfillSummary({ rated: 0, changed: 3, totalBefore: 1, totalAfter: 2 }, true), /would change/);
+  assert.match(
+    backfillSummary({ rated: 0, changed: 3, owner: "member m1's", finishedBefore: 1, finishedAfter: 2, totalBefore: 1, totalAfter: 2 }, true),
+    /would change.*member m1's finished-task total/,
+  );
 });
