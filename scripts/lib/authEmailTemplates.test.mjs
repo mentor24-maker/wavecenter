@@ -1,6 +1,6 @@
 // Guards WaveCenter's three account emails (WC-257): confirm your email,
-// confirm a new address, reset your password. Each is pasted by hand into the
-// live Supabase project (docs/EMAIL_SETUP.md, step 5), so a broken file here
+// confirm a new address, reset your password. The relay pushes each one to the
+// live Supabase project on merge (WC-271, docs/EMAIL_SETUP.md step 5), so a broken file here
 // would reach members as a broken email. These checks catch the mistakes that
 // are easy to make in hand-written email HTML.
 import { test } from 'node:test';

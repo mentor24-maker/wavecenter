@@ -242,34 +242,53 @@ All three emails Supabase sends for WaveCenter accounts share one look: the
 water-drop picture as the background, the logo and the WaveCenter name at
 the top, and the words and button inside a rounded pod of 75%-opaque white
 (WC-257). Each design lives in a file in
-[`supabase/templates/`](../supabase/templates/). The local test stack reads
-them from there; the live project needs a pasted copy of each. This step does
-not need step 4, but until step 4 is done the emails still come from
-Supabase's own address.
+[`supabase/templates/`](../supabase/templates/), and its subject in
+[`supabase/config.toml`](../supabase/config.toml). The local test stack reads
+them from there. This step does not need step 4, but until step 4 is done the
+emails still come from Supabase's own address.
 
-1. Open [supabase.com/dashboard/project/dewzjgnydxwwblfuvyhb/auth/templates](https://supabase.com/dashboard/project/dewzjgnydxwwblfuvyhb/auth/templates)
-   (Authentication → Emails → **Templates**).
-2. For each row of this table, click the template name, then:
-   - **Subject**: type the subject exactly as shown.
-   - **Message body**: select everything in the box and delete it, then
-     paste the whole of the file (an agent session can put it on your
-     clipboard). The preview beside it should show the water-drop picture,
-     the logo and the white pod.
-   - Click **Save changes**.
+**This step is automatic on merge (WC-271).** Whenever a pull request changes
+a file in `supabase/templates/` or `supabase/config.toml`, the relay, just
+before it merges on Dane's `merge`, sends the three designs, their subjects and
+the sender name (**WaveCenter Admin**) to the live Supabase project and reads
+every one back (`scripts/pre_merge.mjs`). It sends what `main` will hold
+after the merge, not the branch's own copy, so a branch that started before
+another email change merged cannot put an older design back. It checks the
+token and reads the emails before the database step runs, so a pull request
+that cannot send its emails changes nothing on live; the push itself comes
+after the database step. If anything fails, nothing is merged and the ticket
+gets a note saying which field or error stopped it. Nothing is pasted by hand
+any more.
 
-   | Template in Supabase | Subject | File to paste |
-   |---|---|---|
-   | **Confirm signup** | `Confirm your WaveCenter email` | [`confirmation.html`](../supabase/templates/confirmation.html) |
-   | **Change email address** | `Confirm your new WaveCenter email address` | [`email_change.html`](../supabase/templates/email_change.html) |
-   | **Reset password** | `Reset your WaveCenter password` | [`recovery.html`](../supabase/templates/recovery.html) |
+It uses a Supabase **personal access token** (a key that lets a program change
+Supabase settings for Dane's account), kept in Doppler `dev` as
+`SUPABASE_ACCESS_TOKEN`; see [INFRASTRUCTURE.md](INFRASTRUCTURE.md).
+
+Two commands, run by an agent session on the Mac Mini:
+
+- `npm run emails:check` (read-only): one line per field, three subjects,
+  three designs and the sender name, each `matches` or `DIFFERS`. Exit 0 all
+  match, 3 something differs, 1 could not tell.
+- `npm run emails:push`: sends this folder's copy and reads it back. For the
+  **first sync** (the designs merged in WC-257 before this existed) and for
+  repairs, e.g. after someone edits a template in the Supabase dashboard.
+
+Which emails, for reference:
+
+| Template in Supabase | Subject | File |
+|---|---|---|
+| **Confirm signup** | `Confirm your WaveCenter email` | [`confirmation.html`](../supabase/templates/confirmation.html) |
+| **Change email address** | `Confirm your new WaveCenter email address` | [`email_change.html`](../supabase/templates/email_change.html) |
+| **Reset password** | `Reset your WaveCenter password` | [`recovery.html`](../supabase/templates/recovery.html) |
+
+The SMTP host, password and rate limits are never pushed: those stay as set
+by hand in step 4.
 
 **Check it.** Open [app.wavecenter.com/forgot-password](https://app.wavecenter.com/forgot-password),
 type your own address and click the button. The email should come from
 **WaveCenter Admin** (once step 4 is done), show the water-drop background
 with the logo and the white pod, and its **Set a new password** button
 should open WaveCenter's set-a-new-password page.
-
-When any of the three files changes, paste that one again.
 
 ---
 

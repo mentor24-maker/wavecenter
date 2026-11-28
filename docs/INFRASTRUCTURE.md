@@ -392,6 +392,7 @@ dashboard.
 | `SUPABASE_SERVICE_ROLE_KEY` | bypasses row-level security entirely | **server only, never the browser** |
 | `DATABASE_URL` | the Postgres connection string, with the database password | **server only** |
 | `CLICKUP_API_TOKEN` | the ClickUp token, a reference to StarCaster's `dev` config | scripts only |
+| `SUPABASE_ACCESS_TOKEN` | a Supabase **personal access token**, made at supabase.com/dashboard/account/tokens. It can change the settings of **every Supabase project on Dane's account**, not just WaveCenter's, so it lives only in Doppler `dev`. WaveCenter uses it for one thing: the relay's pre-merge step and `npm run emails:push` / `emails:check` send and read the three account-email designs, subjects and sender name (WC-271, [EMAIL_SETUP.md](EMAIL_SETUP.md) step 5). Never printed or logged | **Mac Mini scripts only, never the browser or Vercel** |
 | `RESEND_API_KEY` | the Resend key (sending access only) that sends members' messages, and, as the SMTP password in Supabase, sign-in links. In `dev` and `prd`; setup in [EMAIL_SETUP.md](EMAIL_SETUP.md) | **server only** |
 | `MESSAGE_FROM` | optional; the address messages come from. Default `WaveCenter <noreply@wavecenter.com>` | server |
 
