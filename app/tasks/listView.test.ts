@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_FILTER, filterTasks, fullDate, isFiltering, matches, nextSort, NO_FILTER, sectionTasks, shortDate, sortTasks, statusShowsDone, type ViewTask } from './listView.ts';
+import { ROLES, STARTING_ROLE_PERMISSIONS } from '../../core/members.ts';
+import { addBlockedLine, DEFAULT_FILTER, filterTasks, fullDate, isFiltering, listIntro, matches, mayAddFromList, nextSort, NO_FILTER, noTasksLine, rowControls, sectionTasks, shortDate, sortTasks, statusShowsDone, type ListAccess, type ViewTask } from './listView.ts';
 
 function task(id: string, over: Partial<ViewTask> = {}): ViewTask {
   return {
@@ -152,4 +153,53 @@ test('dates are drawn in Mountain time whatever the clock of the machine drawing
   assert.equal(shortDate('2026-10-28T06:05:00Z', now), 'Oct 28, 12:05am');
   assert.equal(fullDate('2026-10-28T03:30:00Z'), 'Oct 27, 2026, 9:30 PM MT');
   assert.equal(shortDate('not a date', now), '');
+});
+
+// ── Which controls each role sees (WC-254) ──
+
+const as = (role: keyof typeof STARTING_ROLE_PERMISSIONS): ListAccess => ({
+  roleName: ROLES.find((r) => r.key === role)!.name,
+  permissions: STARTING_ROLE_PERMISSIONS[role],
+});
+
+test('an admin adds tasks and edits and deletes every task, but scores only their own', () => {
+  assert.equal(mayAddFromList(as('admin')), true);
+  assert.deepEqual(rowControls(as('admin'), true), { edit: true, delete: true, points: true });
+  assert.deepEqual(rowControls(as('admin'), false), { edit: true, delete: true, points: false });
+});
+
+test('an editor adds tasks and edits and deletes every task, but scores only their own', () => {
+  assert.equal(mayAddFromList(as('editor')), true);
+  assert.deepEqual(rowControls(as('editor'), true), { edit: true, delete: true, points: true });
+  assert.deepEqual(rowControls(as('editor'), false), { edit: true, delete: true, points: false });
+  assert.match(listIntro(as('editor')), /change any of them/);
+});
+
+test('a contributor adds tasks and edits and deletes only their own', () => {
+  assert.equal(mayAddFromList(as('contributor')), true);
+  assert.deepEqual(rowControls(as('contributor'), true), { edit: true, delete: true, points: true });
+  assert.deepEqual(rowControls(as('contributor'), false), { edit: false, delete: false, points: false });
+  assert.match(listIntro(as('contributor')), /change your own/);
+});
+
+test('a reviewer adds nothing and changes nothing, and is told why', () => {
+  assert.equal(mayAddFromList(as('reviewer')), false);
+  assert.deepEqual(rowControls(as('reviewer'), true), { edit: false, delete: false, points: false });
+  assert.deepEqual(rowControls(as('reviewer'), false), { edit: false, delete: false, points: false });
+  assert.equal(addBlockedLine(as('reviewer')), 'Your role (Reviewer) can read tasks but not add them.');
+});
+
+test('a viewer adds nothing and changes nothing, and is told why', () => {
+  assert.equal(mayAddFromList(as('viewer')), false);
+  assert.deepEqual(rowControls(as('viewer'), true), { edit: false, delete: false, points: false });
+  assert.deepEqual(rowControls(as('viewer'), false), { edit: false, delete: false, points: false });
+  assert.equal(addBlockedLine(as('viewer')), 'Your role (Viewer) can read tasks but not add them.');
+  assert.doesNotMatch(listIntro(as('viewer')), /change/);
+  assert.equal(noTasksLine(as('viewer')), 'No tasks yet.');
+});
+
+test('permissions that could not be read hide every add and edit control, and say so', () => {
+  assert.equal(mayAddFromList(null), false);
+  assert.deepEqual(rowControls(null, true), { edit: false, delete: false, points: false });
+  assert.match(addBlockedLine(null), /could not be read/);
 });
