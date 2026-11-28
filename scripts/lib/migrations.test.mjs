@@ -323,7 +323,9 @@ test('pre-merge step: the time limit fits inside the relay pass limit', async ()
   const relay = readFileSync(new URL('../run_relay.sh', import.meta.url), 'utf8');
   const limit = Number(relay.match(/RELAY_PASS_LIMIT_SECONDS:-(\d+)/)?.[1]);
   assert.ok(limit > 0, 'run_relay.sh still names its pass limit');
-  assert.ok(STEP_BUDGET_MS / 1000 <= limit - 120, `the step's ${STEP_BUDGET_MS / 1000}s leaves the relay at least 2 minutes of its ${limit}s`);
+  const { EMAIL_STEP_BUDGET_MS } = await import('./authEmails.mjs');
+  const both = (STEP_BUDGET_MS + EMAIL_STEP_BUDGET_MS) / 1000;
+  assert.ok(both <= limit - 120, `the database and email steps' ${both}s leave the relay at least 2 minutes of its ${limit}s`);
 });
 
 // The relay runs the step with cwd set to the vendored clickup.mjs's REPO_ROOT,
@@ -346,5 +348,5 @@ test('pre-merge step: the configured command resolves from the folder the relay 
   assert.equal(program, 'node');
   const resolved = resolve(relayCwd, script);
   assert.ok(existsSync(resolved), `${script} from ${relayCwd} must exist`);
-  assert.equal(realpathSync(resolved), realpathSync(fileURLToPath(new URL('../apply_migrations.mjs', import.meta.url))));
+  assert.equal(realpathSync(resolved), realpathSync(fileURLToPath(new URL('../pre_merge.mjs', import.meta.url))));
 });
