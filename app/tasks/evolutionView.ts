@@ -6,6 +6,7 @@
  * No database, no React; tested in evolutionView.test.ts.
  */
 import { cardCredit, type CreditShown, type MemberProfile } from "../../core/profiles.ts";
+import { siteTimelineKeeps, siteTimelineSince, siteTimelineTimeframeLabel, type SiteTimelineTimeframe } from "../../core/website.ts";
 
 export type TasksView = "list" | "evolution";
 
@@ -26,6 +27,8 @@ export type EvolutionCard = {
   threadUrl: string | null;
   /** The merge date in Mountain time, e.g. "Oct 31, 2026, 2:15 PM MT". */
   mergedAt: string;
+  /** The merge moment as the database stores it, for a Timeline slider's timeframe (WC-264). */
+  mergedOn: string;
   state: "captured" | "no screen" | "failed";
   /** The page the screenshot shows, e.g. "/tasks". */
   page: string | null;
@@ -139,4 +142,38 @@ export function cardNote(card: Pick<EvolutionCard, "state" | "imageUrl" | "failu
   if (card.state === "failed") return `The screen could not be rebuilt for this change: ${(card.failureReason ?? "no reason was recorded").trim().replace(/\.+$/, "")}.`;
   if (!card.imageUrl) return `The screenshot of ${card.page ?? "this screen"} could not be loaded. Try reloading the page.`;
   return null;
+}
+
+/**
+ * What a Timeline slider module on a website page (WC-264) has to draw, read
+ * on the server when the page is drawn, the same way as the other modules
+ * that show members' work (core's leaderboardTopAccess):
+ * - `signed-out`: the visitor is not signed in, so only a note to sign in,
+ *   and no picture link is ever made for them;
+ * - `failed`: the changes could not be read, in plain words;
+ * - `cards`: every card Home's scroller shows, with how many changes are
+ *   recorded in all and the smaller failures, as loadEvolution gives them.
+ *   Each module keeps only the cards inside its own timeframe (timelineCards).
+ */
+export type SiteTimeline =
+  | { kind: "signed-out" }
+  | { kind: "failed"; problem: string }
+  | { kind: "cards"; cards: EvolutionCard[]; recorded: number; problems: string[] };
+
+/** The cards a Timeline slider with `timeframe` shows at `now`, oldest first as on Home; All time is every card. */
+export function timelineCards(cards: readonly EvolutionCard[], timeframe: SiteTimelineTimeframe, now: Date): EvolutionCard[] {
+  const since = siteTimelineSince(timeframe, now);
+  return cards.filter((c) => siteTimelineKeeps(c.mergedOn, since));
+}
+
+/**
+ * Why a Timeline slider shows no cards (rule 7), or null when it has some:
+ * no change recorded at all, none that altered a screen (Home's own note),
+ * or none merged inside the module's timeframe.
+ */
+export function timelineEmptyNote(recorded: number, onHome: number, shown: number, timeframe: SiteTimelineTimeframe): string | null {
+  if (shown > 0) return null;
+  if (recorded === 0) return "No changes have been recorded yet, so there is nothing to show.";
+  if (onHome === 0) return emptyScrollerNote(recorded);
+  return `No change that altered a screen was merged in the ${siteTimelineTimeframeLabel(timeframe).toLowerCase()}, so there is nothing to show for that timeframe.`;
 }
