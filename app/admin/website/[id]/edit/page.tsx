@@ -2,6 +2,7 @@ import Link from "next/link";
 import { resolveSiteSections, type SiteSavedSection } from "../../../../../core/website.ts";
 import SiteHeader from "../../../../SiteHeader";
 import { readLeaderboardTop } from "../../../../lib/engagementStore";
+import { readTimelineModule } from "../../../../lib/evolutionReads";
 import { readLatestMembers } from "../../../../lib/memberRoleStore";
 import { listSavedSections } from "../../../../lib/sitePageStore";
 import { readRecentlyCompletedModule } from "../../../../lib/taskReads";
@@ -18,19 +19,21 @@ async function readSavedSections(): Promise<SiteSavedSection[] | string> {
 
 /**
  * The leaderboard's top ten (WC-237), the most recently completed tasks
- * (WC-265) and the newest members (WC-263), as the signed-in editor sees
- * them, for any Leaderboard, Recently completed tasks or Latest members module.
+ * (WC-265), the newest members (WC-263) and the changes behind Home's
+ * Evolution scroller (WC-264), as the signed-in editor sees them, for any
+ * Leaderboard, Recently completed tasks, Latest members or Timeline slider module.
  */
 async function readEditorModuleData() {
   const supabase = await supabaseForRequest();
   const { user, checkFailed } = supabase ? await currentUser(supabase) : { user: null, checkFailed: false };
   const visitor = { signedIn: Boolean(user), checkFailed };
-  const [leaderboard, completed, latestMembers] = await Promise.all([
+  const [leaderboard, completed, latestMembers, timeline] = await Promise.all([
     readLeaderboardTop(supabase, visitor),
     readRecentlyCompletedModule(supabase, visitor),
     readLatestMembers(supabase, { memberId: user?.id ?? null, checkFailed }),
+    readTimelineModule(supabase, visitor),
   ]);
-  return { leaderboard, completed, latestMembers };
+  return { leaderboard, completed, latestMembers, timeline };
 }
 
 /**
@@ -42,7 +45,7 @@ async function readEditorModuleData() {
  * sections could not be read, the editor says so and offers none.
  * The leaderboard's top ten, the most recently completed tasks and the newest
  * members are read here too, for any Leaderboard (WC-237), Recently completed
- * tasks (WC-265) or Latest members (WC-263) module, so the editor and its
+ * tasks (WC-265), Latest members (WC-263) or Timeline slider (WC-264) module, so the editor and its
  * preview show what a signed-in member sees.
  */
 export default async function EditSitePage({ params }: { params: Promise<{ id: string }> }) {
@@ -65,6 +68,7 @@ export default async function EditSitePage({ params }: { params: Promise<{ id: s
             leaderboard={moduleData?.leaderboard}
             completed={moduleData?.completed}
             latestMembers={moduleData?.latestMembers}
+            timeline={moduleData?.timeline}
           />
         ) : (
           <>

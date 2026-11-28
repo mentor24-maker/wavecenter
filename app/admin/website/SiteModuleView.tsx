@@ -27,12 +27,22 @@
  * (`latestMembers`, app/lib/memberRoleStore.ts readLatestMembers): the same
  * box as Home's, newest first, each as their profile lets other members see
  * them. A visitor who is not signed in sees only a note to sign in, no names.
+ *
+ * A Timeline slider (WC-264) draws Home's Evolution scroller, the same
+ * component (app/tasks/Evolution.tsx), with the cards the page read on the
+ * server (`timeline`, app/lib/evolutionReads.ts readTimelineModule) that fall
+ * inside its timeframe. A visitor who is not signed in sees only a note to
+ * sign in, and no picture link is ever made for them. In the editor (`live`
+ * false) it says how many changes it holds instead, so a click on a card's
+ * thread link never leaves unsaved work; the preview shows the scroller.
  */
 import type { LeaderboardTop } from "../../../core/leaderboard.ts";
 import { AVATARS } from "../../../core/profiles.ts";
 import { completedDay, type RecentlyCompleted } from "../../../core/recentlyCompleted.ts";
-import { siteButtonHref, siteImageUrl, siteModuleDrawsLive, type SiteLatestMembers, type SiteModule } from "../../../core/website.ts";
+import { siteButtonHref, siteImageUrl, siteModuleDrawsLive, siteTimelineTimeframeLabel, type SiteLatestMembers, type SiteModule, type SiteTimelineSettings } from "../../../core/website.ts";
 import { shownName } from "../../members/memberView";
+import Evolution from "../../tasks/Evolution";
+import { timelineCards, timelineEmptyNote, type SiteTimeline } from "../../tasks/evolutionView";
 import RichText from "../../tasks/RichText";
 
 /** Where the full leaderboard is. */
@@ -44,7 +54,7 @@ const ALL_MEMBERS = "/members";
 /** Join dates are shown in Mountain time, Dane's own, as on Home. */
 const DAY = new Intl.DateTimeFormat("en-US", { timeZone: "America/Denver", month: "short", day: "numeric", year: "numeric" });
 
-export default function SiteModuleView({ module: m, live = false, leaderboard, completed, latestMembers }: {
+export default function SiteModuleView({ module: m, live = false, leaderboard, completed, latestMembers, timeline }: {
   module: SiteModule;
   live?: boolean;
   /** The leaderboard read on the server, for a Leaderboard module; missing reads as not loaded. */
@@ -53,6 +63,8 @@ export default function SiteModuleView({ module: m, live = false, leaderboard, c
   completed?: RecentlyCompleted;
   /** The newest members read on the server, for a Latest members module; missing reads as not loaded. */
   latestMembers?: SiteLatestMembers;
+  /** The changes read on the server, for a Timeline slider; missing reads as not loaded. */
+  timeline?: SiteTimeline;
 }) {
   if (live && !siteModuleDrawsLive(m)) return null;
   const empty = (words: string) => (live ? null : <p className="note">{words}</p>);
@@ -96,7 +108,49 @@ export default function SiteModuleView({ module: m, live = false, leaderboard, c
       return <CompletedTasksModule heading={m.settings.heading} completed={completed} live={live} />;
     case "latestMembers":
       return <LatestMembersModule heading={m.settings.heading} latest={latestMembers} live={live} />;
+    case "timeline":
+      return <TimelineModule settings={m.settings} timeline={timeline} live={live} />;
   }
+}
+
+/**
+ * The Evolution scroller (WC-264), holding only the changes merged inside the
+ * module's timeframe, oldest first as on Home. Every empty case says why
+ * (rule 7); the smaller failures (pictures, credits) show above the cards,
+ * as on Home.
+ */
+function TimelineModule({ settings, timeline, live }: { settings: SiteTimelineSettings; timeline: SiteTimeline | undefined; live: boolean }) {
+  let body;
+  if (!timeline) {
+    body = <p className="error" role="alert">The changes could not be loaded just now. Try reloading in a minute.</p>;
+  } else if (timeline.kind === "signed-out") {
+    body = <p className="note">{live ? <a href="/sign-in">Sign in</a> : <span className="site-leaderboard-link">Sign in</span>} to see the timeline of changes to WaveCenter.</p>;
+  } else if (timeline.kind === "failed") {
+    body = <p className="error" role="alert">{timeline.problem}</p>;
+  } else {
+    const cards = timelineCards(timeline.cards, settings.timeframe, new Date());
+    const empty = timelineEmptyNote(timeline.recorded, timeline.cards.length, cards.length, settings.timeframe);
+    body = empty ? (
+      <p className="note" role="status">{empty}</p>
+    ) : (
+      <>
+        {timeline.problems.map((p) => <p key={p} className="error" role="alert">{p}</p>)}
+        {live ? (
+          <Evolution cards={cards} />
+        ) : (
+          <p className="note">
+            The Evolution scroller from Home, holding {cards.length} change{cards.length === 1 ? "" : "s"} ({siteTimelineTimeframeLabel(settings.timeframe).toLowerCase()}), oldest first. The preview shows it as visitors see it.
+          </p>
+        )}
+      </>
+    );
+  }
+  return (
+    <div className="site-timeline">
+      {settings.heading && <h3 className="site-heading">{settings.heading}</h3>}
+      {body}
+    </div>
+  );
 }
 
 /**

@@ -6,9 +6,10 @@
  * private, so a signed link is the only way to a picture, and a signed-out
  * visitor never gets one.
  */
+import { leaderboardTopAccess, type LeaderboardVisitor } from "../../core/leaderboard.ts";
 import { fullDate } from "../tasks/listView";
-import { cardWords, creditsByCommit, showsOnScroller, type CreditRow, type EvolutionCard } from "../tasks/evolutionView";
-import type { supabaseForRequest } from "./supabase";
+import { cardWords, creditsByCommit, showsOnScroller, type CreditRow, type EvolutionCard, type SiteTimeline } from "../tasks/evolutionView";
+import { SIGN_IN_CHECK_FAILED, type supabaseForRequest } from "./supabase";
 
 type Client = NonNullable<Awaited<ReturnType<typeof supabaseForRequest>>>;
 
@@ -55,6 +56,7 @@ export async function loadEvolution(supabase: Client): Promise<{ cards: Evolutio
       sha: r.commit_sha,
       ...cardWords(r),
       mergedAt: fullDate(r.merged_at),
+      mergedOn: r.merged_at,
       state: r.capture_state,
       page: r.page,
       imageUrl: r.screenshot_path ? (pictures.get(r.screenshot_path) ?? null) : null,
@@ -65,4 +67,30 @@ export async function loadEvolution(supabase: Client): Promise<{ cards: Evolutio
     error: null,
     problems,
   };
+}
+
+/**
+ * The cards for a Timeline slider module on a website page (WC-264): the same
+ * read as Home's scroller (loadEvolution), with the visitor's own session.
+ * Who may see it is decided first, by the rule the Leaderboard module uses
+ * (core's leaderboardTopAccess): a visitor who is not signed in is never read
+ * for, so no picture link is ever made for them, and a sign-in check that
+ * failed says so instead of asking them to sign in.
+ */
+export async function readTimelineModule(supabase: Client | null, visitor: LeaderboardVisitor): Promise<SiteTimeline> {
+  const access = leaderboardTopAccess(visitor, Boolean(supabase));
+  if (access === "no-database") return { kind: "failed", problem: "This copy of WaveCenter has no database settings, so there are no changes to show." };
+  if (access === "check-failed") return { kind: "failed", problem: SIGN_IN_CHECK_FAILED };
+  if (access === "signed-out" || !supabase) return { kind: "signed-out" };
+  try {
+    const read = await loadEvolution(supabase);
+    if (read.error !== null) {
+      console.error("The timeline slider module could not read the changes:", read.error);
+      return { kind: "failed", problem: `The changes could not be loaded: ${read.error}. Nothing has been lost; try reloading the page.` };
+    }
+    return { kind: "cards", cards: read.cards, recorded: read.recorded, problems: read.problems };
+  } catch (err) {
+    console.error("The timeline slider module could not read the changes:", err);
+    return { kind: "failed", problem: "The changes could not be loaded just now. Try reloading in a minute." };
+  }
 }

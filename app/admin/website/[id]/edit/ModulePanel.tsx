@@ -12,6 +12,7 @@ import { useId, useRef, useState } from "react";
 import {
   SITE_IMAGE_UPLOAD_TYPES, siteImageUploadProblem, siteImageUrl,
   SITE_ADDRESS_MAX, SITE_BUTTON_LABEL_MAX, SITE_HEADING_LEVELS, SITE_HEADING_MAX, SITE_IMAGE_ALT_MAX, SITE_IMAGE_WIDTH_MIN, SITE_TEXT_MAX,
+  SITE_TIMELINE_TIMEFRAMES, type SiteTimelineTimeframe,
   siteImageWidth, siteModuleLabel, siteModuleProblem, type SiteModule,
 } from "../../../../../core/website.ts";
 import CommentEditor from "../../../../tasks/CommentEditor";
@@ -133,6 +134,21 @@ export default function ModulePanel({
               placeholder="No heading" onChange={(e) => set({ heading: e.target.value })} />
             <span />
             <span className="note">Shows the five newest members, newest first, as Home&apos;s Latest members box does: each one&apos;s avatar, their name if their profile shows it, and the day they joined, with a link to all members. Visitors who are not signed in see only a note to sign in.</span>
+          </>
+        )}
+
+        {m.type === "timeline" && (
+          <>
+            <label htmlFor={`${id}-heading`}>Heading</label>
+            <input id={`${id}-heading`} type="text" maxLength={SITE_HEADING_MAX} value={m.settings.heading} disabled={disabled} autoFocus
+              placeholder="No heading" onChange={(e) => set({ heading: e.target.value })} />
+            <label htmlFor={`${id}-timeframe`}>Timeframe</label>
+            <select id={`${id}-timeframe`} value={m.settings.timeframe} disabled={disabled}
+              onChange={(e) => set({ timeframe: e.target.value as SiteTimelineTimeframe })}>
+              {SITE_TIMELINE_TIMEFRAMES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
+            </select>
+            <span />
+            <span className="note">Shows the Evolution scroller from Home, holding only the changes merged in this timeframe, counted back from the day the page is viewed. All time shows every change Home shows. Visitors who are not signed in see only a note to sign in.</span>
           </>
         )}
 
