@@ -36,7 +36,8 @@ exists today"):
   algorithmically", and, asked whether his own score should still count,
   "A" (AI only). A one-time backfill (`npm run ai-rating:backfill`,
   `scripts/ai_rating_backfill.mjs`) has the AI rate every task he owns,
-  **finished ones included**, clears his owner's score on each rated task,
+  **finished ones included**, clears his owner's score on each task whose
+  AI rating is up to date (a task whose re-rating failed keeps what it had),
   and sets its points to the AI score averaged with other members' votes,
   even on finished tasks whose points are otherwise locked. Those changes
   carry the tool `ai-rating-backfill`. No engagement points are recorded and
