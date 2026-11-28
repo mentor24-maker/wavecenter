@@ -787,7 +787,7 @@ export async function deleteSavedSection(
   return { name: original.name, pagesCopied: followers.length };
 }
 
-// ── Modules: headings, text, pictures, buttons, leaderboards, completed tasks and latest members (WC-209, WC-237, WC-265, WC-263) ──
+// ── Modules: headings, text, pictures, buttons, leaderboards, completed tasks, latest members and the timeline slider (WC-209, WC-237, WC-265, WC-263, WC-264) ──
 //
 // What fills a section's cells. Each module has an id (unique on its page), a
 // type, the cell it sits in, and that type's own settings. Ported from
@@ -810,6 +810,7 @@ export const SITE_MODULE_TYPES = [
   { key: 'leaderboard', label: 'Leaderboard' },
   { key: 'completed_tasks', label: 'Recently completed tasks' },
   { key: 'latestMembers', label: 'Latest members' },
+  { key: 'timeline', label: 'Timeline slider' },
 ] as const;
 
 export type SiteModuleType = (typeof SITE_MODULE_TYPES)[number]['key'];
@@ -867,6 +868,56 @@ export interface SiteLatestMembersSettings { /** Plain words; "" draws no headin
 /** The heading a new Latest members module starts with. */
 export const SITE_LATEST_MEMBERS_HEADING = 'Latest members';
 
+/**
+ * The Timeline slider module (WC-264): the Evolution scroller from Home
+ * ("Evolution of WaveCenter", app/tasks/Evolution.tsx), the same component,
+ * holding only the changes merged inside its timeframe. Dane chose (on the
+ * ticket, "C") to leave a filter by task type out for now.
+ */
+export const SITE_TIMELINE_TIMEFRAMES = [
+  { key: 'all', label: 'All time', days: null },
+  { key: '7d', label: 'Last 7 days', days: 7 },
+  { key: '30d', label: 'Last 30 days', days: 30 },
+  { key: '90d', label: 'Last 90 days', days: 90 },
+  { key: '1y', label: 'Last year', days: 365 },
+] as const;
+
+export type SiteTimelineTimeframe = (typeof SITE_TIMELINE_TIMEFRAMES)[number]['key'];
+
+export interface SiteTimelineSettings { /** Plain words; "" draws no heading. */ heading: string; timeframe: SiteTimelineTimeframe }
+
+/** The heading a new Timeline slider module starts with, as on Home. */
+export const SITE_TIMELINE_HEADING = 'Evolution of WaveCenter';
+
+function isTimelineTimeframe(value: unknown): value is SiteTimelineTimeframe {
+  return SITE_TIMELINE_TIMEFRAMES.some((t) => t.key === value);
+}
+
+/** The words for a timeframe ("Last 30 days"). */
+export function siteTimelineTimeframeLabel(timeframe: SiteTimelineTimeframe): string {
+  return SITE_TIMELINE_TIMEFRAMES.find((t) => t.key === timeframe)?.label ?? 'All time';
+}
+
+/**
+ * The earliest moment a change may have merged to be inside `timeframe`,
+ * counted back from `now` in whole days, or null for All time (every change).
+ */
+export function siteTimelineSince(timeframe: SiteTimelineTimeframe, now: Date): Date | null {
+  const days = SITE_TIMELINE_TIMEFRAMES.find((t) => t.key === timeframe)?.days ?? null;
+  return days === null ? null : new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+}
+
+/**
+ * Whether a change merged at `mergedAt` (as the database stores it) is inside
+ * the timeframe that starts at `since` (siteTimelineSince). All time keeps
+ * every change; a window drops a change with no readable merge date.
+ */
+export function siteTimelineKeeps(mergedAt: string | null | undefined, since: Date | null): boolean {
+  if (since === null) return true;
+  const when = mergedAt ? new Date(mergedAt).getTime() : NaN;
+  return Number.isFinite(when) && when >= since.getTime();
+}
+
 export interface SiteButtonSettings {
   label: string;
   /** An http: or https: address, a WaveCenter address starting "/", or "" for none yet. */
@@ -887,7 +938,8 @@ export type SiteModule =
   | (SiteModuleBase & { type: 'button'; settings: SiteButtonSettings })
   | (SiteModuleBase & { type: 'leaderboard'; settings: SiteLeaderboardSettings })
   | (SiteModuleBase & { type: 'completed_tasks'; settings: SiteCompletedTasksSettings })
-  | (SiteModuleBase & { type: 'latestMembers'; settings: SiteLatestMembersSettings });
+  | (SiteModuleBase & { type: 'latestMembers'; settings: SiteLatestMembersSettings })
+  | (SiteModuleBase & { type: 'timeline'; settings: SiteTimelineSettings });
 
 const BUTTON_COLOR = '#214c71';
 const BUTTON_TEXT_COLOR = '#ffffff';
@@ -1049,6 +1101,11 @@ function settingsOf(type: SiteModuleType, value: unknown): SiteModule['settings'
       return { heading: s.heading === undefined ? SITE_COMPLETED_TASKS_HEADING : text(s.heading, SITE_HEADING_MAX) };
     case 'latestMembers':
       return { heading: s.heading === undefined ? SITE_LATEST_MEMBERS_HEADING : text(s.heading, SITE_HEADING_MAX) };
+    case 'timeline':
+      return {
+        heading: s.heading === undefined ? SITE_TIMELINE_HEADING : text(s.heading, SITE_HEADING_MAX),
+        timeframe: isTimelineTimeframe(s.timeframe) ? s.timeframe : 'all',
+      };
   }
 }
 
@@ -1104,13 +1161,16 @@ const shown = (value: string) => (value.length > 60 ? `${value.slice(0, 57)}…`
  */
 export function siteModuleProblem(module: unknown): string | null {
   if (!isEntry(module)) return 'A module was not readable.';
-  if (!isModuleType(module.type)) return `"${shown(String(module.type))}" is not a kind of module WaveCenter has (heading, text, picture, button, leaderboard, recently completed tasks or latest members).`;
+  if (!isModuleType(module.type)) return `"${shown(String(module.type))}" is not a kind of module WaveCenter has (heading, text, picture, button, leaderboard, recently completed tasks, latest members or timeline slider).`;
   const s = isEntry(module.settings) ? module.settings : {};
   if (module.type === 'image' && s.url !== undefined && siteImageUrl(s.url) === null) {
     return `The picture address "${shown(String(s.url))}" cannot be used. A picture's address must be a secure web address, starting with https://.`;
   }
   if (module.type === 'button' && s.href !== undefined && siteButtonHref(s.href) === null) {
     return `The button link "${shown(String(s.href))}" cannot be used. A button may link to a web address starting with https:// or http://, or to a WaveCenter page such as /about.`;
+  }
+  if (module.type === 'timeline' && s.timeframe !== undefined && !isTimelineTimeframe(s.timeframe)) {
+    return `"${shown(String(s.timeframe))}" is not a timeframe the timeline slider has. Choose ${SITE_TIMELINE_TIMEFRAMES.map((t) => t.label).join(', ').replace(/, ([^,]*)$/, ' or $1')}.`;
   }
   return null;
 }
@@ -1156,6 +1216,8 @@ export function newSiteModule(type: SiteModuleType, cell: string, sections: read
       return { id, cell, type, settings: { heading: SITE_COMPLETED_TASKS_HEADING } };
     case 'latestMembers':
       return { id, cell, type, settings: { heading: SITE_LATEST_MEMBERS_HEADING } };
+    case 'timeline':
+      return { id, cell, type, settings: { heading: SITE_TIMELINE_HEADING, timeframe: 'all' } };
   }
 }
 
@@ -1255,7 +1317,8 @@ export function siteSectionStyle(section: SiteSection): {
  * Whether a module draws anything on a live page. A heading or text with no
  * words, or a picture with no usable address, draws nothing there (the
  * editor names what is missing instead); a button, a leaderboard, a
- * Recently completed tasks module and a Latest members module always draw
+ * Recently completed tasks module, a Latest members module and a Timeline
+ * slider always draw
  * (each says in words when it has nothing to show).
  * SiteModuleView asks this, so the two never disagree.
  */
@@ -1271,6 +1334,7 @@ export function siteModuleDrawsLive(module: SiteModule): boolean {
     case 'leaderboard':
     case 'completed_tasks':
     case 'latestMembers':
+    case 'timeline':
       return true;
   }
 }

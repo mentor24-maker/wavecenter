@@ -263,3 +263,37 @@ order.
 - No completed task says "No task has been completed yet."; a failed read
   says the tasks could not be loaded and to try again in a minute.
 - Stored in `layout_sections` like every module: no new table, no migration.
+
+## Built in WC-264: a Timeline slider module
+
+- A new module, **Timeline slider**, in the Add module picker. It draws the
+  Evolution scroller from Home ("Evolution of WaveCenter"), using the same
+  component (`app/tasks/Evolution.tsx`), so it always matches Home's latest
+  version. It is never a copy.
+- Its settings are a heading (it starts as "Evolution of WaveCenter"; an
+  empty heading draws none) and a **timeframe**: All time (the default), Last
+  7 days, Last 30 days, Last 90 days or Last year. The days are counted back
+  from the moment the page is viewed and compared with each change's merge
+  date. All time shows every card Home shows.
+- Dane chose "C" on the ticket: no filter by task type for now. WaveCenter
+  tasks have no type field yet. If one is added later, the filter is its own
+  ticket.
+- The rules are pure and tested: `SITE_TIMELINE_TIMEFRAMES`,
+  `siteTimelineSince` and `siteTimelineKeeps` in `core/website.ts`, and
+  `timelineCards` and `timelineEmptyNote` in `app/tasks/evolutionView.ts`.
+  A timeframe the module does not have is refused on save in plain words. A
+  stored one is tidied to All time on read.
+- Who sees it follows the Leaderboard module's rule (WC-237). A visitor who
+  is not signed in sees only "Sign in to see the timeline of changes to
+  WaveCenter", and nothing is read for them, so no link to a screenshot (the
+  `evolution` bucket is private) is ever made. The public page reads the
+  changes on the server through `readTimelineModule`
+  (`app/lib/evolutionReads.ts`), which is the same read as Home's
+  `loadEvolution`. It reads only when the page has one of these modules,
+  and it uses the visitor's own session.
+- An empty slider says why: no changes recorded yet, none that altered a
+  screen (Home's own note), or none merged in that timeframe. A failed read
+  gives the reason. In the editor's cell it says how many changes it holds,
+  so a click on a thread link never leaves unsaved work. The preview shows
+  the scroller itself.
+- Stored in `layout_sections` like every module: no new table, no migration.

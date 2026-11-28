@@ -17,7 +17,8 @@ import {
   publicSitePage, sitePageHasContent, sitePagePath, siteModuleDrawsLive, siteSectionStyle,
   SITE_DESKTOP_MIN_WIDTH, SITE_DEVICES, SITE_PHONE_MAX_WIDTH, sitePageHasContentOn, siteSectionClasses, siteSectionShowsOn,
   SITE_IMAGES_BUCKET, SITE_IMAGE_UPLOAD_MAX_BYTES, SITE_IMAGE_UPLOAD_TYPES, planSiteImageUpload, siteImagePath, siteImageUploadProblem, withSiteImageUrl,
-  SITE_COMPLETED_TASKS_HEADING, SITE_LATEST_MEMBERS_HEADING, SITE_LEADERBOARD_HEADING, SITE_MODULE_TYPES, latestMembersAccess, type SiteModule, type SitePage, type SitePageDeps, type SiteSection,
+  SITE_COMPLETED_TASKS_HEADING, SITE_LATEST_MEMBERS_HEADING, SITE_LEADERBOARD_HEADING, SITE_MODULE_TYPES, latestMembersAccess,
+  SITE_TIMELINE_HEADING, SITE_TIMELINE_TIMEFRAMES, siteTimelineKeeps, siteTimelineSince, siteTimelineTimeframeLabel, type SiteModule, type SitePage, type SitePageDeps, type SiteSection,
 } from './website.ts';
 
 const TOOL = 'wavecenter';
@@ -477,7 +478,7 @@ test('each of the four modules is added, saved and read back', async () => {
   const reread = (await deps.pages.list()).find((p) => p.id === page.id);
   assert.deepEqual(normalizeSiteSections(reread?.sections), [section]);
   // Each new module starts plain and is already tidy.
-  for (const type of ['heading', 'text', 'image', 'button', 'leaderboard', 'completed_tasks', 'latestMembers'] as const) {
+  for (const type of ['heading', 'text', 'image', 'button', 'leaderboard', 'completed_tasks', 'latestMembers', 'timeline'] as const) {
     const m = newSiteModule(type, 'main');
     assert.deepEqual(normalizeSiteModules([m], 'single'), [m], type);
   }
@@ -814,7 +815,7 @@ test('a page saved before the Leaderboard module reads exactly as it did', () =>
 
 // WC-265: the Recently completed tasks module.
 test('a Recently completed tasks module can be added beside the others, and starts with its plain heading', () => {
-  assert.deepEqual(SITE_MODULE_TYPES.map((t) => t.label), ['Heading', 'Text', 'Picture', 'Button', 'Leaderboard', 'Recently completed tasks', 'Latest members']);
+  assert.deepEqual(SITE_MODULE_TYPES.map((t) => t.label), ['Heading', 'Text', 'Picture', 'Button', 'Leaderboard', 'Recently completed tasks', 'Latest members', 'Timeline slider']);
   const m = newSiteModule('completed_tasks', 'main');
   assert.equal(m.type, 'completed_tasks');
   assert.deepEqual(m.settings, { heading: SITE_COMPLETED_TASKS_HEADING });
@@ -827,7 +828,7 @@ test('a Recently completed tasks module can be added beside the others, and star
 
 // WC-263: the Latest members module.
 test('a Latest members module can be added beside the others, and starts with its plain heading', () => {
-  assert.deepEqual(SITE_MODULE_TYPES.map((t) => t.label), ['Heading', 'Text', 'Picture', 'Button', 'Leaderboard', 'Recently completed tasks', 'Latest members']);
+  assert.deepEqual(SITE_MODULE_TYPES.map((t) => t.label), ['Heading', 'Text', 'Picture', 'Button', 'Leaderboard', 'Recently completed tasks', 'Latest members', 'Timeline slider']);
   const m = newSiteModule('latestMembers', 'main');
   assert.equal(m.type, 'latestMembers');
   assert.deepEqual(m.settings, { heading: SITE_LATEST_MEMBERS_HEADING });
@@ -1114,4 +1115,78 @@ test('the site-images bucket is public to read, its limits match core, and only 
   assert.equal(policies[0][2], 'insert');
   assert.equal(policies[0][3], 'authenticated');
   assert.match(policies[0][4], /bucket_id = 'site-images' and \(select private\.may\('site\.edit'\)\)/);
+});
+
+// WC-264: the Timeline slider module (Dane chose "C": the timeframe only, no type filter for now).
+test('a Timeline slider can be added beside the others, and starts on All time with Home\'s heading', () => {
+  assert.equal(SITE_MODULE_TYPES.at(-1)?.label, 'Timeline slider');
+  const m = newSiteModule('timeline', 'main');
+  assert.equal(m.type, 'timeline');
+  assert.deepEqual(m.settings, { heading: SITE_TIMELINE_HEADING, timeframe: 'all' });
+  assert.equal(SITE_TIMELINE_HEADING, 'Evolution of WaveCenter');
+  assert.equal(siteModuleProblem(m), null);
+  assert.equal(siteModulesProblem([{ modules: [m] }]), null);
+  // It always draws on a live page: it says in words when it has nothing to show.
+  assert.equal(siteModuleDrawsLive(m), true);
+  assert.equal(sitePageHasContent([{ ...newSiteSection(), modules: [m] }]), true);
+  assert.deepEqual(SITE_TIMELINE_TIMEFRAMES.map((t) => t.label), ['All time', 'Last 7 days', 'Last 30 days', 'Last 90 days', 'Last year']);
+  assert.equal(siteTimelineTimeframeLabel('30d'), 'Last 30 days');
+});
+
+test("a Timeline slider's stored settings are tidied on read, never breaking the page", () => {
+  const read = normalizeSiteModules([
+    { id: 'a', type: 'timeline', cell: 'main', settings: { heading: '  Lately  ', timeframe: '30d' } },
+    { id: 'b', type: 'timeline', cell: 'main', settings: { heading: 'x'.repeat(SITE_HEADING_MAX + 50), timeframe: '1y' } },
+    { id: 'c', type: 'timeline', cell: 'main', settings: { heading: '', timeframe: 'forever' } },
+    { id: 'd', type: 'timeline', cell: 'main' },
+    { id: 'e', type: 'timeline', cell: 'main', settings: { heading: 42, timeframe: 30, types: ['fix'] } },
+    { id: 'f', type: 'timeline', cell: 'nowhere', settings: 'not settings' },
+  ], 'single');
+  assert.deepEqual(read.map((m) => m.settings), [
+    { heading: 'Lately', timeframe: '30d' },
+    { heading: 'x'.repeat(SITE_HEADING_MAX), timeframe: '1y' },
+    { heading: '', timeframe: 'all' },
+    { heading: SITE_TIMELINE_HEADING, timeframe: 'all' },
+    { heading: '', timeframe: 'all' },
+    { heading: SITE_TIMELINE_HEADING, timeframe: 'all' },
+  ]);
+  assert.equal(read[5].cell, 'main');
+});
+
+test('a Timeline slider with a timeframe it does not have is refused in plain words, and nothing is saved', async () => {
+  const deps = setup();
+  const page = await addSitePage(deps, { actorId: 'dane', name: 'Story' }, TOOL);
+  const bad = { id: 'tl', type: 'timeline', cell: 'main', settings: { heading: 'Story', timeframe: 'forever' } };
+  assert.equal(siteModuleProblem(bad), '"forever" is not a timeframe the timeline slider has. Choose All time, Last 7 days, Last 30 days, Last 90 days or Last year.');
+  const problem = await refused(saveSitePageSections(deps, { actorId: 'dane', id: page.id, sections: [{ ...newSiteSection(), modules: [bad] }] }, TOOL));
+  assert.match(problem, /^Section 1, module 1: "forever" is not a timeframe/);
+  const reread = (await deps.pages.list()).find((p) => p.id === page.id);
+  assert.deepEqual(reread?.sections ?? [], []);
+});
+
+test('a Timeline slider is saved and read back as it was', async () => {
+  const deps = setup();
+  const page = await addSitePage(deps, { actorId: 'dane', name: 'Story' }, TOOL);
+  const m: SiteModule = { id: 'tl', type: 'timeline', cell: 'main', settings: { heading: 'This quarter', timeframe: '90d' } };
+  const saved = await saveSitePageSections(deps, { actorId: 'dane', id: page.id, sections: [{ ...newSiteSection(), modules: [m] }] }, TOOL);
+  assert.deepEqual(saved.sections[0].modules, [m]);
+  const reread = (await deps.pages.list()).find((p) => p.id === page.id);
+  assert.deepEqual(normalizeSiteSections(reread?.sections)[0].modules, [m]);
+});
+
+test("a Timeline slider's timeframe counts back whole days from now; All time keeps every change", () => {
+  const now = new Date('2026-11-28T21:00:00Z');
+  assert.equal(siteTimelineSince('all', now), null);
+  assert.equal(siteTimelineSince('7d', now)?.toISOString(), '2026-11-21T21:00:00.000Z');
+  assert.equal(siteTimelineSince('30d', now)?.toISOString(), '2026-10-29T21:00:00.000Z');
+  assert.equal(siteTimelineSince('90d', now)?.toISOString(), '2026-08-30T21:00:00.000Z');
+  assert.equal(siteTimelineSince('1y', now)?.toISOString(), '2025-11-28T21:00:00.000Z');
+  const since = siteTimelineSince('30d', now);
+  assert.equal(siteTimelineKeeps('2026-11-27T10:00:00+00:00', since), true);
+  assert.equal(siteTimelineKeeps('2026-10-29T21:00:00Z', since), true, 'the first moment of the window is inside it');
+  assert.equal(siteTimelineKeeps('2026-10-29T20:59:59Z', since), false);
+  assert.equal(siteTimelineKeeps(null, since), false, 'a change with no readable date is outside any window');
+  assert.equal(siteTimelineKeeps('not a date', since), false);
+  assert.equal(siteTimelineKeeps('2020-01-01T00:00:00Z', null), true);
+  assert.equal(siteTimelineKeeps(null, null), true);
 });

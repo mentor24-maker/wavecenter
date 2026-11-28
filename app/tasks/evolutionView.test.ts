@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { arrowStep, cardNote, cardWords, changeStatement, creditsByCommit, emptyScrollerNote, pointsLabel, prUrl, showsOnScroller, step, viewFrom } from './evolutionView.ts';
+import { arrowStep, cardNote, cardWords, changeStatement, creditsByCommit, emptyScrollerNote, pointsLabel, prUrl, showsOnScroller, step, timelineCards, timelineEmptyNote, viewFrom, type EvolutionCard } from './evolutionView.ts';
 
 test('only ?view=evolution opens the Evolution view; anything else is the list', () => {
   assert.equal(viewFrom('evolution'), 'evolution');
@@ -99,4 +99,33 @@ test('pointsLabel says point or points', () => {
   assert.equal(pointsLabel(1), '1 point');
   assert.equal(pointsLabel(0), '0 points');
   assert.equal(pointsLabel(12), '12 points');
+});
+
+// WC-264: the Timeline slider module keeps only the cards inside its timeframe.
+const card = (sha: string, mergedOn: string): EvolutionCard => ({
+  sha, words: sha, fromDane: false, threadUrl: null, mergedAt: mergedOn, mergedOn, state: 'captured', page: '/', imageUrl: null, failureReason: null, credit: null,
+});
+
+test('a Timeline slider keeps the changes merged inside its timeframe, oldest first; All time keeps every card Home shows', () => {
+  const now = new Date('2026-11-28T21:00:00Z');
+  const cards = [
+    card('old', '2025-06-01T12:00:00Z'),
+    card('summer', '2026-09-15T12:00:00Z'),
+    card('lastMonth', '2026-11-05T12:00:00Z'),
+    card('thisWeek', '2026-11-27T12:00:00Z'),
+  ];
+  assert.deepEqual(timelineCards(cards, 'all', now), cards);
+  assert.deepEqual(timelineCards(cards, '7d', now).map((c) => c.sha), ['thisWeek']);
+  assert.deepEqual(timelineCards(cards, '30d', now).map((c) => c.sha), ['lastMonth', 'thisWeek']);
+  assert.deepEqual(timelineCards(cards, '90d', now).map((c) => c.sha), ['summer', 'lastMonth', 'thisWeek']);
+  assert.deepEqual(timelineCards(cards, '1y', now).map((c) => c.sha), ['summer', 'lastMonth', 'thisWeek']);
+  assert.deepEqual(timelineCards([], '30d', now), []);
+});
+
+test('an empty Timeline slider says why: nothing recorded, nothing that altered a screen, or nothing in its timeframe', () => {
+  assert.equal(timelineEmptyNote(5, 3, 2, '30d'), null);
+  assert.equal(timelineEmptyNote(0, 0, 0, 'all'), 'No changes have been recorded yet, so there is nothing to show.');
+  assert.equal(timelineEmptyNote(4, 0, 0, '7d'), emptyScrollerNote(4));
+  assert.equal(timelineEmptyNote(4, 3, 0, '30d'), 'No change that altered a screen was merged in the last 30 days, so there is nothing to show for that timeframe.');
+  assert.equal(timelineEmptyNote(4, 3, 0, '1y'), 'No change that altered a screen was merged in the last year, so there is nothing to show for that timeframe.');
 });
