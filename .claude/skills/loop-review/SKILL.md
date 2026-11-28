@@ -130,6 +130,18 @@ look at; this is a check that runs in CI"*).
      says so, an empty screen says why, every tracker write read back)?
    - Check the premise: a defect ticket must cite its mechanism, and where the
      build found the premise wrong, the correction must be on the ticket.
+   - **Steps left after the merge have their own ticket.** Read the PR
+     body, the ticket's Non-goals and every doc the PR changes for a step
+     that can only happen after the merge (a dashboard paste, a setting in
+     a live service, a key, a DNS record). Each one must have a follow-up
+     ticket, named on an `After the merge: WC-<n> — <name>` line in the PR
+     body, that exists, is open, and carries `Waits on: <this ticket>`. A
+     PR with such a step and no follow-up ticket is a send-back to
+     `Rework`, its first line naming the step ("after-merge step with no
+     ticket: <the step>"). WC-257 went `Live` with its live email step
+     written only in a sentence of its card, and nothing on the live site
+     changed. The rule: `docs/LOOP_ENGINEERING.md`, "Work left after the
+     merge gets its own ticket".
    - **This repository is public.** Grep the diff for anything that looks
      like a key, token or password. One hit is a send-back, whatever else is
      right.
@@ -168,6 +180,10 @@ look at; this is a check that runs in CI"*).
      (Write it into the card as plain lines, not a blockquote — ClickUp deletes
      `> ` lines.) Then end `@@NEEDED` with **`Your move: Merge — PR #N`**: the
      ticket page draws the Merge button from that line. Do **NOT** merge.
+
+     **A PR with a follow-up ticket:** the card names it (`After the merge:
+     WC-<n> — <name>, queued, waits on this merge`) instead of describing
+     the step in a sentence, so the step stays open where he sees it.
 
      **A ticket with nothing of its own to merge** (a catch-up ticket whose
      work landed when the PR it unstuck merged, as Spirality's SP-64 did) is not a merge

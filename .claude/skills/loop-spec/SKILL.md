@@ -115,6 +115,21 @@ NOT write any code here. You produce well-formed tasks.
 
    Tag each task with the epic name so the queue stays legible.
 
+   **A live step the build cannot do gets its own ticket now, at spec
+   time.** When a spec puts a step outside the build because it can only
+   happen after the merge (a dashboard paste, a setting in a live service, a
+   key, a DNS record; WC-257's Non-goals did exactly this), first ask
+   whether the build could do it instead: a manual step is a finding. If
+   not, file that step as its own ticket, the same way as the rest (step
+   4), `status: Queued`, named for the step, saying what to do, where, and
+   how to tell it worked, with `Waits on: WC-<the build ticket>` on a line
+   of its own so no build pass takes it before that PR merges. Name it in
+   the build ticket's Non-goals (`after the merge: WC-<n>`), so the build
+   pass and review see it is already filed. WC-257 went `Live` with its live
+   step written only in its Non-goals, and nothing on the live site
+   changed. The rule: `docs/LOOP_ENGINEERING.md`, "Work left after the
+   merge gets its own ticket".
+
    To rewrite an existing task's description:
    `npm run clickup -- describe --task <id> --body-file -` (it REPLACES the
    whole left column and reads the result back).
