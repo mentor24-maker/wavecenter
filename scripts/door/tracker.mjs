@@ -13,7 +13,9 @@
  *
  *   GET   /tickets/<id>                read one ticket
  *   PATCH /tickets/<id>                change it (`type`, `startedBy`, `outcome`; and, for
- *                                      WC-281, `description`, and `tags` guarded on `ifVersion`)
+ *                                      WC-281, `description`, and `tags` guarded on `ifVersion`;
+ *                                      and, for WC-283, `status` and `assignee`, guarded on
+ *                                      `ifStatus`: a ticket no longer in that status answers 409)
  *   POST  /tickets/<id>/comments       post a note on it (WC-281)
  *   POST  /projects/<slug>/tickets     file a new ticket in one project (WC-282)
  *   GET   /projects/<slug>/tickets     every ticket in one project, closed ones too (WC-277),
