@@ -1,4 +1,4 @@
-## 2026-11-28 — Plan moving every other ticket command to WaveCenter's own door (#PR)
+## 2026-11-28 — Plan moving every other ticket command to WaveCenter's own door (#243)
 
 Dane decided on WC-269 that WaveCenter gets its own door to the tracker, written for WaveCenter and talking to it only through its API, not a copy of Spirality's code. The first piece (WC-274) read and set a ticket's Type. Everything else the lanes do to a ticket (reading it, listing the queue, commenting, filing, moving, claiming, recording a pull request) still runs through the old copy of Spirality's code in the `loop/` folder.
 
