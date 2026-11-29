@@ -216,6 +216,19 @@ Exit **0** nothing of his / **3** something IS his / **1** could not tell.
    are unknown: say so on the ticket and in your report, and never treat it
    as none.
 
+   **A Type Dane named is applied first.** When his reply on the ticket
+   (`comments`, his "go" on an intake card or an answer since) names a
+   Type ("make it a fix", "this is documentation"), set it before
+   building, and say so in a `comment`:
+
+   ```bash
+   npm run wavecenter -- set-type --ticket <id> --type <feature|fix|operational|documentation>
+   ```
+
+   Only the Type: who started it stays as filed. A non-zero exit: say so on
+   the ticket and in your report, then build anyway (a blank or old Type
+   breaks nothing).
+
    **Verify the premise before building it.** A defect ticket is a claim to
    check, not a spec to obey. If the premise is wrong, post the correction on
    the ticket FIRST (a `comment`), then build what is true.
@@ -281,8 +294,14 @@ Exit **0** nothing of his / **3** something IS his / **1** could not tell.
      twice. Otherwise file one per step, the
      WaveCenter way (`npm run wavecenter -- chat-task`, then
      `npm run clickup -- task --status Queued --tags "from-wavecenter,<epic>"`,
-     then `npm run wavecenter -- chat-record`; the recipe is `loop-spec`
-     step 4). Name it for the step, say what to do, where, and how to tell
+     then `npm run wavecenter -- chat-record`, then
+     `npm run wavecenter -- set-type --ticket WC-<n> --type operational
+     --started-by agent`; the recipe is `loop-spec` step 4). A follow-up
+     this pass found that is not a live step gets the Type it is
+     (`docs/LOOP_ENGINEERING.md`, "Type, Started By and How It Ended"),
+     still `--started-by agent`. A non-zero `set-type` exit is a failed
+     filing: say so in your report and the comment, naming the ticket.
+     Name it for the step, say what to do, where, and how to tell
      it worked, and put `Waits on: WC-<this ticket>` on a line of its own
      so no build pass claims it before this PR merges. Then write, on a
      line of its own in the PR body and in a `comment` on this ticket,

@@ -48,7 +48,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import {
   nextHandOff, recordHandOff, recordChatTicket, createChatTask, DANE_MEMBER_ID, serviceDb, syncBack, taskLine,
-  ticketPriority as ticketPriorityOf, ticketUrl, FROM_WAVECENTER_TAG, emptyTakes, withTake, skipLine,
+  ticketPriority as ticketPriorityOf, handOffStartedBy, ticketUrl, FROM_WAVECENTER_TAG, emptyTakes, withTake, skipLine,
 } from './lib/handoff.mjs';
 import { ticketRef } from './lib/ticketLinks.mjs';
 import { DOOR_COMMANDS, DOOR_USAGE, runDoorCommand } from './door/commands.mjs';
@@ -251,7 +251,7 @@ if (cmd === 'chat-task') {
   const t = next.task;
   console.log(JSON.stringify({
     id: t.id, title: t.title, notes: t.notes, priority: t.priority, ticketPriority: ticketPriorityOf(t),
-    createdAt: t.createdAt, taskLine: taskLine(t.id), tag: FROM_WAVECENTER_TAG,
+    createdAt: t.createdAt, startedBy: handOffStartedBy(t), taskLine: taskLine(t.id), tag: FROM_WAVECENTER_TAG,
     skipped: next.skipped.map((s) => ({ id: s.task.id, title: s.task.title, takes: s.count })),
   }, null, 2));
   console.error(`${next.waiting} ticked task(s) waiting; this is the first in line${lines.length ? ` after ${lines.length} skipped` : ''}.`);
