@@ -46,6 +46,11 @@
  *       read-only, through WaveCenter's own door (WC-279): the same lines
  *       and exit codes as `npm run clickup --` commands of the same names,
  *       which the skills keep using until they switch. See scripts/door/read.mjs.
+ *   queue [--claimable | --status S]
+ *   waiting [--task WC-<n>]
+ *       read-only, through WaveCenter's own door (WC-280): the same lines
+ *       and exit codes as today's `npm run clickup --` commands of the same
+ *       names. See scripts/door/queue.mjs.
  *
  * Exit codes: 0 done, 1 failed (nothing was changed), 2 usage, 3 as above.
  */
