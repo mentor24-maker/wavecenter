@@ -6,8 +6,13 @@
  * tasks the page already read on the server (finishedView.ts); nothing here
  * reads the database. The dates come in already written in Mountain time, so
  * the browser's own time zone never changes what they say.
+ *
+ * Each title opens the task's page in a new tab, and each points number opens
+ * a pop-up with how they were worked out (WC-300). That breakdown is drawn on
+ * the server and handed in by task id, so nothing is read in the browser.
  */
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import PointsDialog from "./PointsDialog";
 import {
   DEFAULT_FINISHED_SORT,
   filterFinished,
@@ -21,7 +26,11 @@ import {
 
 export type FinishedRow = ViewFinished & { startedLabel: string; finishedLabel: string };
 
-export default function FinishedTasksTable({ tasks }: { tasks: FinishedRow[] }) {
+export default function FinishedTasksTable({ tasks, scoring }: {
+  tasks: FinishedRow[];
+  /** How each task's points were worked out, by task id, shown in its points pop-up. */
+  scoring: Record<string, ReactNode>;
+}) {
   const [sort, setSort] = useState<FinishedSort>(DEFAULT_FINISHED_SORT);
   const [text, setText] = useState("");
   const filtering = isFiltering(text);
@@ -78,10 +87,14 @@ export default function FinishedTasksTable({ tasks }: { tasks: FinishedRow[] }) 
           ) : (
             shown.map((t) => (
               <tr key={t.id}>
-                <td className="task-title"><span>{t.title}</span></td>
+                <td className="task-title">
+                  <span><a href={`/tasks/${t.id}`} target="_blank" rel="noreferrer">{t.title}</a></span>
+                </td>
                 <td className="note date">{t.startedLabel}</td>
                 <td className="note date">{t.finishedLabel}</td>
-                <td className="num">{t.points}</td>
+                <td className="num">
+                  <PointsDialog title={t.title} points={t.points}>{scoring[t.id]}</PointsDialog>
+                </td>
               </tr>
             ))
           )}

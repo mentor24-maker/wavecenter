@@ -4,7 +4,8 @@
  * so row-level security decides what comes back. Pass a task id to read only
  * that task's; leave it out to read every one the member may see.
  *
- * Also the most recently completed tasks (WC-265), the one read behind
+ * Also each task's scoring breakdown for a list of tasks (WC-300), and the
+ * most recently completed tasks (WC-265), the one read behind
  * Home's "Recently completed tasks" box and the website manager's module of
  * the same name, so the two can never disagree.
  */
@@ -14,6 +15,8 @@ import {
   completedTaskFromRow, RECENTLY_COMPLETED, recentlyCompletedAccess, type CompletedTask, type RecentlyCompleted,
 } from "../../core/recentlyCompleted.ts";
 import type { LeaderboardVisitor } from "../../core/leaderboard.ts";
+import type { Task } from "../../core/tasks.ts";
+import { scoreBreakdowns, type ScoreBreakdown, type TaskAiRatingRow } from "../tasks/scoreView.ts";
 import type { ListFile } from "../tasks/TaskList";
 import { SIGN_IN_CHECK_FAILED, type supabaseForRequest } from "./supabase";
 import { commentFromRow } from "./taskCommentStore";
@@ -104,4 +107,40 @@ export async function readRecentlyCompletedModule(supabase: Client | null, visit
     console.error("The recently completed tasks module could not read the tasks:", err);
     return { kind: "failed", problem: "The recently completed tasks could not be loaded just now. Try reloading in a minute." };
   }
+}
+
+/** How many task ids go in one `in(...)` read, so a long list never makes an over-long request. */
+const IDS_PER_READ = 100;
+
+/**
+ * "How this task is scored" for many tasks at once (My Points' finished
+ * tasks, WC-300): every rating pass and every vote for them, one read per
+ * table per hundred tasks, turned into each task's breakdown by
+ * `scoreBreakdowns` (core's numbers, the task page's own). A failed read
+ * gives the error and no breakdowns, so a page says so instead of showing zeros.
+ */
+export async function readScoreBreakdowns(
+  supabase: Client,
+  tasks: readonly Task[],
+): Promise<{ breakdowns: Map<string, ScoreBreakdown>; error: string | null }> {
+  const ids = tasks.map((t) => t.id);
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += IDS_PER_READ) chunks.push(ids.slice(i, i + IDS_PER_READ));
+  const reads = await Promise.all(
+    chunks.map((chunk) => Promise.all([
+      supabase.from("ai_task_ratings")
+        .select("task_id, seq, scope, difficulty, relevance, demand, ai_score, instruction_version, created_at, ai_task_model_ratings(model, scope, difficulty, relevance, demand, scope_reason, difficulty_reason, relevance_reason, demand_reason)")
+        .in("task_id", chunk),
+      supabase.from("task_votes").select("task_id, member_id, points").in("task_id", chunk),
+    ])),
+  );
+  const ratings: TaskAiRatingRow[] = [];
+  const votes: { task_id: string; member_id: string; points: number | null }[] = [];
+  for (const [r, v] of reads) {
+    const error = r.error?.message ?? v.error?.message;
+    if (error) return { breakdowns: new Map(), error };
+    ratings.push(...((r.data ?? []) as unknown as TaskAiRatingRow[]));
+    votes.push(...(v.data ?? []));
+  }
+  return { breakdowns: scoreBreakdowns(tasks, ratings, votes), error: null };
 }

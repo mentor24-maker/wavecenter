@@ -577,6 +577,16 @@ table.game .rule-vote { display: flex; gap: 0.4rem; align-items: center; margin-
 table.game .rule-vote input { width: 4.5rem; }
 table.game.compact .vote-gap { padding-left: 1rem; }
 table.game.compact .num { padding-right: 0; }
+/* A finished task's points pop-up (WC-300): on top of the Explore pop-up, never taller than the screen, scrolling inside. */
+dialog.points-dialog {
+  --surface: var(--level-1);
+  background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 0; width: min(44rem, calc(100vw - 2rem)); max-width: none; max-height: calc(100vh - 2rem); overflow: auto;
+  text-align: left; white-space: normal;
+}
+dialog.points-dialog::backdrop { background: rgb(0 0 0 / 0.55); }
+.points-inner { padding: 0.75rem 1rem; }
+.points-inner .task-score { margin: 0; }
 table.game.compact .block { font-size: 0.85rem; }
 table.game.compact th { position: sticky; top: 0; background: var(--surface); }
 /* The finished-tasks table (WC-299): the Task column is capped so long

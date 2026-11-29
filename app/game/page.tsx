@@ -7,6 +7,9 @@ import type { Task } from "../../core/tasks.ts";
 import { headerCatchUp, supabaseEngagementLedger, supabaseScoringPhaseStore } from "../lib/engagementStore";
 import { finalWhen } from "../lib/scoringPhaseText";
 import { readFinishedTasks } from "../lib/taskStore";
+import { readScoreBreakdowns } from "../lib/taskReads";
+import TaskScore from "../tasks/TaskScore";
+import type { ScoreBreakdown } from "../tasks/scoreView";
 import { headerName } from "../lib/memberProfileStore";
 import { headerIsAdmin, myRole, readRolesAndPermissions } from "../lib/memberRoleStore";
 import { supabaseScoringRuleVoteStore } from "../lib/scoringRuleVoteStore";
@@ -100,6 +103,10 @@ export default async function Game() {
     read(() => supabaseScoringPhaseStore(supabase).phase()),
     read(async () => summarizeScoringRuleVotes(await supabaseScoringRuleVoteStore(supabase, user.id).all(), user.id)),
   ]);
+  // How each finished task's points were worked out, for its points pop-up (WC-300).
+  const breakdowns = finished.error === null && finished.value.length
+    ? await readScoreBreakdowns(supabase, finished.value)
+    : { breakdowns: new Map<string, ScoreBreakdown>(), error: null };
   // The menu's Manage item shows only when the role and grants were read and allow it.
   const mayManage = role.error === null && lists.error === null && mayManageScoring({ role: role.value, grants: lists.value.grants });
 
@@ -127,7 +134,7 @@ export default async function Game() {
             <PhaseLine phase={phase} />
           </section>
 
-          <FinishedTasks finished={finished} />
+          <FinishedTasks finished={finished} breakdowns={breakdowns} />
           <RulesTable rules={rules} votes={ruleVotes} />
           <History latest={latest} rules={rules.value ?? []} />
         </div>
@@ -178,7 +185,15 @@ function Facts({ facts }: { facts: [label: string, value: ReactNode][] }) {
   );
 }
 
-function FinishedTasks({ finished }: { finished: Read<Task[]> }) {
+/**
+ * The member's finished tasks. In the Explore table each title opens the
+ * task's page in a new tab, and each points number opens a pop-up with how
+ * they were worked out (WC-300), or says why that could not be loaded.
+ */
+function FinishedTasks({ finished, breakdowns }: {
+  finished: Read<Task[]>;
+  breakdowns: { breakdowns: Map<string, ScoreBreakdown>; error: string | null };
+}) {
   const title = "Your finished tasks";
   if (finished.error !== null) {
     return (
@@ -212,6 +227,15 @@ function FinishedTasks({ finished }: { finished: Read<Task[]> }) {
         startedLabel: DAY.format(new Date(t.createdAt)),
         finishedLabel: t.completedAt ? DAY.format(new Date(t.completedAt)) : "Not recorded",
       }))}
+      scoring={Object.fromEntries(finished.value.map((t) => [
+        t.id,
+        <TaskScore
+          key={t.id}
+          score={breakdowns.breakdowns.get(t.id)?.score ?? null}
+          rating={breakdowns.breakdowns.get(t.id)?.rating ?? null}
+          error={breakdowns.error}
+        />,
+      ]))}
     />
   );
   return (
@@ -223,7 +247,10 @@ function FinishedTasks({ finished }: { finished: Read<Task[]> }) {
           ["Last finished", lastDone ? DAY.format(new Date(lastDone)) : "Not recorded"],
         ]}
       />
-      <p className="note">The points here are the ones set on each task you have marked done.</p>
+      <p className="note">
+        The points here are the ones set on each task you have marked done. Explore, then click a task to open it or its
+        points to see how they were worked out.
+      </p>
     </Pod>
   );
 }
