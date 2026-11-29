@@ -12,7 +12,9 @@
  * needs so far:
  *
  *   GET   /tickets/<id>                read one ticket
- *   PATCH /tickets/<id>                change it (here only `type`, `startedBy`, `outcome`)
+ *   PATCH /tickets/<id>                change it (`type`, `startedBy`, `outcome`; and, for
+ *                                      WC-281, `description`, and `tags` guarded on `ifVersion`)
+ *   POST  /tickets/<id>/comments       post a note on it (WC-281)
  *   GET   /projects/<slug>/tickets     every ticket in one project, closed ones too (WC-277),
  *                                      or only the open ones with `?open=true` (WC-280)
  *   GET   /tickets/<id>/attachments    the list of a ticket's files, without their bytes (WC-279)
@@ -198,6 +200,8 @@ export function createTracker({ baseUrl, token, timeoutMs = 60_000, fetchImpl = 
     getTicket: (id) => call('GET', path(id)),
     /** Change only the fields given; the tracker refuses any it does not allow. */
     changeTicket: (id, fields) => call('PATCH', path(id), fields),
+    /** Post one top-level comment; the answer is the comment as stored (`{ id, body, ... }`). */
+    postComment: (id, text) => call('POST', `${path(id)}/comments`, { body: text }),
     /** Every ticket in one project, closed (Live) ones too, or only the open ones with `{ open: true }`: `body.tickets`. */
     listTickets: (project, { open = false } = {}) => call('GET', `/projects/${encodeURIComponent(String(project))}/tickets${open ? '?open=true' : ''}`),
     /** A ticket's files, oldest first, without their bytes: `body.attachments` = `[{ id, name, size, ... }]`. */

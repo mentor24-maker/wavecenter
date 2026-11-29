@@ -20,6 +20,10 @@
  *       read-only (WC-280), the same lines and exit codes as today's
  *       commands of the same names (waiting: 0 nothing of Dane's, 3 something
  *       is his, 1 could not tell); see queue.mjs.
+ *   comment | describe --task WC-<n> --body-file <f|->
+ *   tag --task WC-<n> --add <name> | --remove <name>
+ *       the plain writes (WC-281), each read back, with the lines and exit
+ *       codes of today's commands of the same names; see write.mjs.
  *
  * Exit codes: 0 done, 1 failed (a refused write, a read-back that does not
  * match, or a tracker that could not be reached), 2 usage (a value not on
@@ -29,14 +33,18 @@ import { CLASS_FIELDS, classLines, createTracker, readClassValue, readDoorConfig
 import { readClassTableFile, runBackfill } from './typeBackfill.mjs';
 import { READ_COMMANDS, READ_USAGE, runReadCommand } from './read.mjs';
 import { QUEUE_COMMANDS, QUEUE_USAGE, runQueue, runWaiting } from './queue.mjs';
+import { WRITE_COMMANDS, WRITE_USAGE, checkBody, runWriteCommand } from './write.mjs';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
-export const DOOR_COMMANDS = Object.freeze(['ticket-type', 'set-type', 'type-backfill', ...READ_COMMANDS, ...QUEUE_COMMANDS]);
+export const DOOR_COMMANDS = Object.freeze(['ticket-type', 'set-type', 'type-backfill', ...READ_COMMANDS, ...QUEUE_COMMANDS, ...WRITE_COMMANDS]);
 
 export const DOOR_USAGE = `  ticket-type --ticket WC-<n>
   set-type --ticket WC-<n> [--type <v>] [--started-by <v>] [--ended <v>]
   type-backfill [--apply]
 ${READ_USAGE}
-${QUEUE_USAGE}`;
+${QUEUE_USAGE}
+${WRITE_USAGE}`;
 
 /** The value after `--name`, or undefined; `true` when it is given with no value. */
 function option(argv, name) {
@@ -51,7 +59,7 @@ function option(argv, name) {
  * code; output goes to `out` and `err` (lines, no trailing newline).
  * `config`, `env`, `fetchImpl` and `cwd` are for the tests.
  */
-export async function runDoorCommand(argv, { env = process.env, out = console.log, err = console.error, config, fetchImpl, table, cwd, prState } = {}) {
+export async function runDoorCommand(argv, { env = process.env, out = console.log, err = console.error, config, fetchImpl, table, cwd, prState, stdin } = {}) {
   const [cmd] = argv;
   const usage = (why) => { err(`${cmd}: ${why}`); err(`usage: npm run wavecenter --\n${DOOR_USAGE}`); return 2; };
 
@@ -107,6 +115,46 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
     }
     if (cmd === 'queue') return runQueue({ claimable, status, tracker, door, out, err });
     return runWaiting({ id, tracker, door, out, err, ...(prState ? { prState } : {}) });
+  }
+
+  if (WRITE_COMMANDS.includes(cmd)) {
+    // The same options as today's `npm run clickup -- <command>`. Everything
+    // is checked, and the body read, before the tracker is asked anything.
+    const taskArg = option(argv, 'task');
+    if (taskArg === undefined || taskArg === true) return usage('name the ticket with --task WC-<n>.');
+    const read = readTicketId(taskArg, door.prefix);
+    if (read.problem) return usage(read.problem);
+    let body;
+    let add;
+    let remove;
+    if (cmd === 'tag') {
+      add = option(argv, 'add');
+      remove = option(argv, 'remove');
+      if (add === true || remove === true) return usage('--add and --remove each need a tag name.');
+      if ((add === undefined) === (remove === undefined)) return usage('give one of --add <name> or --remove <name>.');
+      if (!String(add ?? remove).trim()) return usage('the tag name is empty.');
+    } else {
+      const file = option(argv, 'body-file');
+      if (file === undefined || file === true) return usage('give the text with --body-file <file>, or --body-file - to read it from standard input.');
+      try {
+        body = file === '-'
+          ? (stdin !== undefined ? String(stdin) : readFileSync(0, 'utf8'))
+          : readFileSync(resolve(cwd ?? process.cwd(), file), 'utf8');
+      } catch (e) {
+        err(`${cmd}: could not read ${file === '-' ? 'standard input' : file} (${e.code || e.message}). Nothing was ${cmd === 'comment' ? 'posted' : 'written'}.`);
+        return 2;
+      }
+      const checked = checkBody(cmd, body, cmd === 'comment' ? 'Nothing was posted.' : 'Nothing was written.');
+      if (checked.problem) { err(checked.problem); return 2; }
+    }
+    let tracker;
+    try {
+      tracker = createTracker({ baseUrl: door.apiUrl, token: env[tokenSecretName(env)], timeoutMs: env.TRACKER_HTTP_TIMEOUT_MS, fetchImpl });
+    } catch (e) {
+      err(`${cmd}: could not sign in to the tracker: ${e.message}`);
+      return 1;
+    }
+    return runWriteCommand(cmd, { id: read.id, body, add, remove, tracker, out, err });
   }
 
   if (READ_COMMANDS.includes(cmd)) {
