@@ -64,6 +64,13 @@
  *       files a new ticket in WaveCenter's queue and reads it back (WC-282),
  *       with the same lines and exit codes as `npm run clickup -- task`.
  *       See scripts/door/file.mjs.
+ *   status --task WC-<n> --status S [--if-status S]
+ *   ask --task WC-<n> [--status S] --body-file <f|-> [--no-move]
+ *       moving a ticket and handing it to Dane (WC-283): `status` refuses
+ *       Dane's two statuses (those go through `ask`) and clears the
+ *       assignee; `ask` checks his card before writing anything, posts it,
+ *       moves the ticket into his status and assigns him. Both read back;
+ *       exit 3 means --if-status did not match. See scripts/door/move.mjs.
  *
  * Exit codes: 0 done, 1 failed (nothing was changed), 2 usage, 3 as above.
  */
@@ -103,7 +110,7 @@ const cmd = process.argv[2];
 const COMMANDS = ['chat-task', 'chat-record', 'handoff-next', 'handoff-record', 'handoff-sync', 'ticket-json', ...DOOR_COMMANDS];
 if (!cmd || cmd === '--help' || cmd === 'help') usage();
 if (!COMMANDS.includes(cmd)) {
-  console.error(`Unknown command "${cmd}". Other ticket commands (status, ask, ...) are Spirality's door: npm run clickup -- ${cmd}`);
+  console.error(`Unknown command "${cmd}". Other ticket commands (claim, pr-opened, verdict, ...) are Spirality's door: npm run clickup -- ${cmd}`);
   usage();
 }
 

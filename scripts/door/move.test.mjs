@@ -1,0 +1,378 @@
+/**
+ * `status` and `ask` on WaveCenter's own door (WC-283), against a fake
+ * tracker: a local HTTP server that keeps one ticket the way the real
+ * tracker does (a status, one assignee, comments, the `ifStatus` guard
+ * answering 409), records every request, and can be told to drop a write
+ * (answer success, keep nothing) so the read-back is what catches it.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { runDoorCommand } from './commands.mjs';
+import { checkCard, countWords, readMove, renderCard, cardLanded } from './card.mjs';
+import { MACHINE_LINE } from './write.mjs';
+
+const TOKEN = 'fake-token-never-printed-83c1';
+const DANE = 1;
+const MACHINE = 25;
+
+/**
+ * `drop`: 'status' | 'assignee' | 'comment' answers success and keeps nothing.
+ * `refuse`: HTTP 500 on every write. `raceStatus`: the first guarded write is
+ * refused as moved (409), as when another loop moves the ticket between the
+ * read and the write.
+ */
+async function fakeTracker({ ticket, drop = null, refuse = false, raceStatus = false } = {}) {
+  const t = { version: 1, comments: [], tags: [], assignee: null, ...structuredClone(ticket) };
+  const requests = [];
+  let nextComment = 500;
+  const server = createServer((req, res) => {
+    let raw = '';
+    req.on('data', (c) => { raw += c; });
+    req.on('end', () => {
+      const body = raw ? JSON.parse(raw) : undefined;
+      requests.push({ method: req.method, url: req.url, body });
+      const send = (status, json) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(json)); };
+      if (req.headers.authorization !== `Bearer ${TOKEN}`) return send(401, { error: 'unauthorized', message: 'no such token.' });
+      const actor = /^\/actors\/(\d+)$/.exec(req.url);
+      if (actor) return send(200, { id: Number(actor[1]), kind: Number(actor[1]) === DANE ? 'operator' : 'machine', name: Number(actor[1]) === DANE ? 'Dane' : 'loop-build' });
+      const m = /^\/tickets\/([A-Z]+-\d+)(\/comments)?$/.exec(req.url);
+      if (!m || m[1] !== t.id) return send(404, { error: 'not-found', message: `no ticket ${m?.[1]}.` });
+      if (req.method === 'GET' && !m[2]) return send(200, t);
+      if (refuse) return send(500, { error: 'boom', message: 'the store is down.' });
+      if (req.method === 'POST' && m[2]) {
+        const c = { id: nextComment++, ticket: t.id, parent: null, author: MACHINE, body: body.body, createdAt: new Date(Date.now() + nextComment).toISOString() };
+        if (drop !== 'comment') { t.comments.push(c); t.version += 1; }
+        return send(201, c);
+      }
+      if (req.method === 'PATCH' && !m[2]) {
+        if (body.ifStatus !== undefined && raceStatus) { raceStatus = false; return send(409, { error: 'moved', message: `ticket ${t.id} has moved.` }); }
+        if (body.ifStatus !== undefined && body.ifStatus !== t.status) return send(409, { error: 'moved', message: `ticket ${t.id} has moved.` });
+        if (body.status !== undefined && drop !== 'status') t.status = body.status;
+        if (body.assignee !== undefined && drop !== 'assignee') t.assignee = body.assignee;
+        t.version += 1;
+        return send(200, { ticket: t, changed: Object.keys(body) });
+      }
+      return send(405, { error: 'method' });
+    });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  return { baseUrl: `http://127.0.0.1:${server.address().port}`, requests, ticket: t, close: () => new Promise((r) => server.close(r)) };
+}
+
+const writes = (fake) => fake.requests.filter((q) => q.method !== 'GET');
+
+async function run(argv, fake, { stdin } = {}) {
+  const out = [];
+  const err = [];
+  const code = await runDoorCommand(argv, {
+    env: { TRACKER_TOKEN_NAME: 'TRACKER_TOKEN_LOOP_BUILD', TRACKER_TOKEN_LOOP_BUILD: TOKEN },
+    out: (l) => out.push(l), err: (l) => err.push(l), stdin,
+    config: {
+      apiUrl: fake?.baseUrl ?? 'http://127.0.0.1:9', pageUrl: 'http://mac-mini.local:4180', prefix: 'WC', project: 'wavecenter',
+      operatorId: DANE, operatorName: 'Dane', loopTags: [], mergeWords: ['merge'],
+    },
+  });
+  const all = [...out, ...err].join('\n');
+  assert.ok(!all.includes(TOKEN), 'the token is never printed');
+  return { code, out: out.join('\n'), err: err.join('\n') };
+}
+
+const WC7 = { id: 'WC-7', project: 'wavecenter', name: 'A ticket to move', status: 'building', assignee: MACHINE };
+
+/** Sixty plain words of context. */
+const CONTEXT = Array.from({ length: 60 }, (_, i) => `word${i}`).join(' ');
+
+function cardText({ asked = 'build the to-do list', context = CONTEXT, needed = 'Merge PR #12 when you are happy with it.\nYour move: Merge — review passed and the build is green', evidence = null, extra = '' } = {}) {
+  const parts = [];
+  if (asked !== null) parts.push('@@ASKED', asked);
+  parts.push('@@WHEN', '2026-11-29, in chat');
+  if (context !== null) parts.push('@@CONTEXT', context);
+  if (needed !== null) parts.push('@@NEEDED', needed);
+  if (evidence !== null) parts.push('@@EVIDENCE', evidence);
+  return `${parts.join('\n')}${extra}\n`;
+}
+
+// ── status ──────────────────────────────────────────────────────────────────
+
+test('status refuses both of Dane\'s statuses, names ask, and asks nothing of the tracker', async () => {
+  const fake = await fakeTracker({ ticket: WC7 });
+  try {
+    for (const s of ['Needs your input', 'Ready to launch', 'ready to launch']) {
+      const r = await run(['status', '--task', 'WC-7', '--status', s], fake);
+      assert.equal(r.code, 2, r.err);
+      assert.match(r.err, /is a handoff to Dane, not just a status\. Use `ask`/);
+      assert.match(r.err, /npm run wavecenter -- ask --task WC-7 --status "(Needs your input|Ready to launch)" --body-file -/);
+      assert.match(r.err, /Nothing was written\./);
+    }
+    // --no-card, the old door's escape hatch, does not open it here.
+    const r = await run(['status', '--task', 'WC-7', '--status', 'Needs your input', '--no-card'], fake);
+    assert.equal(r.code, 2);
+    assert.equal(fake.requests.length, 0);
+    assert.equal(fake.ticket.status, 'building');
+  } finally { await fake.close(); }
+});
+
+test('status moves to a machine status, clears the assignee, reads back, and prints today\'s line', async () => {
+  const fake = await fakeTracker({ ticket: WC7 });
+  try {
+    const r = await run(['status', '--task', 'wc-7', '--status', 'In review'], fake);
+    assert.equal(r.code, 0, r.err);
+    assert.equal(r.out, 'Task WC-7: "building" -> "in review", assigned: (nobody) (verified from the write response).');
+    assert.deepEqual(writes(fake).map((q) => q.body), [{ status: 'in review', assignee: null }]);
+    assert.equal(fake.ticket.status, 'in review');
+    assert.equal(fake.ticket.assignee, null);
+  } finally { await fake.close(); }
+});
+
+test('status --if-status guards the move: a ticket that moved exits 3 and writes nothing', async () => {
+  const fake = await fakeTracker({ ticket: WC7 });
+  try {
+    const r = await run(['status', '--task', 'WC-7', '--status', 'Rework', '--if-status', 'In review'], fake);
+    assert.equal(r.code, 3);
+    assert.match(r.err, /NOT moved: expected status "In review" but the task is "building" — another loop or Dane got there first\. Take the next task\./);
+    assert.equal(writes(fake).length, 0);
+    const ok = await run(['status', '--task', 'WC-7', '--status', 'Rework', '--if-status', 'Building'], fake);
+    assert.equal(ok.code, 0, ok.err);
+    assert.deepEqual(writes(fake)[0].body, { status: 'rework', assignee: null, ifStatus: 'building' });
+  } finally { await fake.close(); }
+});
+
+test('status: a move the tracker refuses as raced exits 3', async () => {
+  const fake = await fakeTracker({ ticket: WC7, raceStatus: true });
+  try {
+    const r = await run(['status', '--task', 'WC-7', '--status', 'Queued', '--if-status', 'Building'], fake);
+    assert.equal(r.code, 3);
+    assert.match(r.err, /NOT moved: expected status "Building" but the tracker refused the write — ticket WC-7 has moved\. Another loop or Dane got there first\. Take the next task\./);
+    assert.equal(fake.ticket.status, 'building');
+  } finally { await fake.close(); }
+});
+
+test('status: a status or assignee that does not stick exits 1 and says which', async () => {
+  let fake = await fakeTracker({ ticket: WC7, drop: 'status' });
+  try {
+    const r = await run(['status', '--task', 'WC-7', '--status', 'In review'], fake);
+    assert.equal(r.code, 1);
+    assert.equal(r.err, 'Status did NOT stick: asked for "In review", WC-7 reads back "building".');
+    assert.equal(r.out, '');
+  } finally { await fake.close(); }
+  fake = await fakeTracker({ ticket: WC7, drop: 'assignee' });
+  try {
+    const r = await run(['status', '--task', 'WC-7', '--status', 'In review'], fake);
+    assert.equal(r.code, 1);
+    assert.equal(r.err, 'Assignees did NOT clear: loop-build (25) still on WC-7.');
+  } finally { await fake.close(); }
+  fake = await fakeTracker({ ticket: WC7, refuse: true });
+  try {
+    const r = await run(['status', '--task', 'WC-7', '--status', 'In review'], fake);
+    assert.equal(r.code, 1);
+    assert.match(r.err, /NOT moved: WC-7 to "In review": the tracker answered HTTP 500: the store is down/);
+  } finally { await fake.close(); }
+});
+
+test('status usage mistakes exit 2 and ask nothing of the tracker', async () => {
+  const fake = await fakeTracker({ ticket: WC7 });
+  try {
+    for (const argv of [
+      ['status', '--status', 'Queued'],
+      ['status', '--task', 'WC-7'],
+      ['status', '--task', 'WC-7', '--status'],
+      ['status', '--task', 'WC-7', '--status', 'Done'],
+      ['status', '--task', 'SP-7', '--status', 'Queued'],
+      ['status', '--task', 'WC-7', '--status', 'Queued', '--if-status', 'Sideways'],
+    ]) {
+      const r = await run(argv, fake);
+      assert.equal(r.code, 2, `${argv.join(' ')}: ${r.err}`);
+    }
+    assert.equal(fake.requests.length, 0);
+  } finally { await fake.close(); }
+});
+
+// ── the card rules ──────────────────────────────────────────────────────────
+
+test('card: a good card has no problems, and its move line is read', () => {
+  const { problems, card } = checkCard(cardText());
+  assert.deepEqual(problems, []);
+  assert.deepEqual(readMove(card.needed), { move: 'Merge', reason: 'review passed and the build is green' });
+  assert.equal(countWords('a — b ` c'), 3);
+});
+
+test('card refusal: no @@ASKED', () => {
+  const { problems } = checkCard(cardText({ asked: null }));
+  assert.ok(problems.some((p) => p.startsWith('@@ASKED is empty')), problems.join('\n'));
+});
+
+test('card refusal: a 30-word @@CONTEXT, and a 120-word one', () => {
+  let { problems } = checkCard(cardText({ context: CONTEXT.split(' ').slice(0, 30).join(' ') }));
+  assert.ok(problems.includes('@@CONTEXT is 30 words; the floor is 50. Under that it does not carry enough to act on.'), problems.join('\n'));
+  ({ problems } = checkCard(cardText({ context: `${CONTEXT} ${CONTEXT}` })));
+  assert.ok(problems.some((p) => p.startsWith('@@CONTEXT is 120 words; the ceiling is 100')), problems.join('\n'));
+});
+
+test('card refusal: no "Your move:" line, a move line not last, a move with no reason, and "move it yourself"', () => {
+  for (const needed of ['Please merge PR #12.', 'Your move: Merge — fine\nThanks!', 'Merge it.\nYour move: Merge', 'Move the ticket to Live yourself.\nYour move: Close — done']) {
+    const { problems } = checkCard(cardText({ needed }));
+    assert.ok(problems.length === 1, `${needed}: ${problems.join('\n')}`);
+  }
+  assert.match(checkCard(cardText({ needed: 'Please merge PR #12.' })).problems[0], /must END with one line naming his move/);
+  assert.match(checkCard(cardText({ needed: 'Merge it.\nYour move: Merge' })).problems[0], /needs a short reason/);
+  assert.match(checkCard(cardText({ needed: 'Move the ticket to Live yourself.\nYour move: Close — done' })).problems[0], /move the ticket himself/);
+});
+
+test('card refusal: a costly ask with no @@EVIDENCE, and evidence without its fence or time', () => {
+  const needed = 'Drop the old table.\nYour move: Reply — say yes to drop it';
+  let { problems } = checkCard(cardText({ needed }));
+  assert.ok(problems.some((p) => p.startsWith('@@EVIDENCE is missing, and this ask is a costly one (drop)')), problems.join('\n'));
+  ({ problems } = checkCard(cardText({ needed, evidence: 'I checked it.' })));
+  assert.ok(problems.some((p) => p.startsWith('@@EVIDENCE has no fenced block')));
+  assert.ok(problems.some((p) => p.startsWith('@@EVIDENCE needs exactly one "@@MEASURED 8:04pm" line')));
+  ({ problems } = checkCard(cardText({ needed, evidence: '```\nselect count(*) from old;\n 0\n```\n@@MEASURED 12:40pm' })));
+  assert.deepEqual(problems, []);
+});
+
+test('card refusal: a marker with text on its line, an unknown or repeated marker, and text before the first', () => {
+  const cases = [
+    [`@@ASKED build it\n@@CONTEXT\n${CONTEXT}\n@@NEEDED\nYour move: Reply — say which`, /@@ASKED must be alone on its line/],
+    [`${cardText()}@@NOTES\nmore`, /"@@NOTES" is not a part of the card/],
+    [`${cardText()}@@ASKED\nagain`, /@@ASKED is given twice/],
+    [`Hello Dane\n${cardText()}`, /text before the first @@ part/],
+  ];
+  for (const [text, want] of cases) {
+    const { problems } = checkCard(text);
+    assert.ok(problems.some((p) => want.test(p)), `${want}: ${problems.join('\n')}`);
+  }
+});
+
+test('card refusal: a "> " quote line, and a GitHub link by branch', () => {
+  let { problems } = checkCard(cardText({ context: `> quoted\n${CONTEXT}` }));
+  assert.ok(problems.some((p) => p.startsWith('@@CONTEXT has a "> " quote line (line 1)')), problems.join('\n'));
+  ({ problems } = checkCard(cardText({ context: `${CONTEXT} https://github.com/o/r/blob/my-branch/a.md` })));
+  assert.ok(problems.some((p) => p.startsWith('The card links GitHub files by branch')), problems.join('\n'));
+  ({ problems } = checkCard(cardText({ asked: '> his own quote, kept as he wrote it' })));
+  assert.deepEqual(problems, [], 'his words are fenced on the card, so a quote line of his is fine');
+});
+
+test('card: rendered with his words fenced first and the move line last; the read-back check finds both', () => {
+  const { card } = checkCard(cardText({ asked: 'has ``` in it' }));
+  const text = renderCard(card);
+  assert.ok(text.indexOf('has ``` in it') < text.indexOf("WHAT'S GOING ON"));
+  assert.match(text, /^````$/m, 'a fence longer than any backtick run in his words');
+  assert.match(text, /^NEEDED FROM DANE: Merge PR #12/m);
+  assert.equal(text.trim().split('\n').at(-2), 'Your move: Merge — review passed and the build is green');
+  assert.equal(cardLanded(card, text), null);
+  assert.match(cardLanded(card, text.replace('has ``` in it', '')), /Dane's own words/);
+});
+
+// ── ask ─────────────────────────────────────────────────────────────────────
+
+test('ask: a card missing @@ASKED, with a 30-word @@CONTEXT, or without "Your move:" each exits 2 and writes nothing', async () => {
+  const fake = await fakeTracker({ ticket: WC7 });
+  try {
+    for (const text of [
+      cardText({ asked: null }),
+      cardText({ context: CONTEXT.split(' ').slice(0, 30).join(' ') }),
+      cardText({ needed: 'Please look at it.' }),
+    ]) {
+      const r = await run(['ask', '--task', 'WC-7', '--body-file', '-'], fake, { stdin: text });
+      assert.equal(r.code, 2, r.err);
+      assert.match(r.err, /^The card is not in the required shape:/);
+      assert.match(r.err, /Nothing was posted and no status was moved\.$/);
+    }
+    assert.equal(fake.requests.length, 0, 'the card is checked before the tracker is asked anything');
+  } finally { await fake.close(); }
+});
+
+test('ask posts the card, moves the ticket to Needs your input, assigns Dane, and reads both back', async () => {
+  const fake = await fakeTracker({ ticket: WC7 });
+  try {
+    const r = await run(['ask', '--task', 'WC-7', '--body-file', '-'], fake, { stdin: cardText({ needed: 'Which name?\nYour move: Reply — name it' }) });
+    assert.equal(r.code, 0, r.err);
+    assert.equal(r.out, 'Task WC-7: card 500 posted, "building" -> "needs your input", assigned: Dane (1).');
+    assert.equal(fake.ticket.status, 'needs your input');
+    assert.equal(fake.ticket.assignee, DANE);
+    const posted = fake.ticket.comments[0].body;
+    assert.match(posted, /build the to-do list/);
+    assert.ok(posted.endsWith(MACHINE_LINE), 'a card is a loop\'s note, never taken for Dane\'s word');
+    assert.deepEqual(writes(fake).at(-1).body, { status: 'needs your input', assignee: DANE, ifStatus: 'building' });
+  } finally { await fake.close(); }
+});
+
+test('ask --no-move posts the card and leaves the status and assignee alone', async () => {
+  const fake = await fakeTracker({ ticket: WC7 });
+  try {
+    const r = await run(['ask', '--task', 'WC-7', '--body-file', '-', '--no-move'], fake, { stdin: cardText() });
+    assert.equal(r.code, 0, r.err);
+    assert.equal(r.out, 'Task WC-7: card 500 posted (status untouched, --no-move).');
+    assert.equal(fake.ticket.status, 'building');
+    assert.equal(writes(fake).length, 1);
+  } finally { await fake.close(); }
+});
+
+test('ask --status must be one of Dane\'s; a machine status exits 2', async () => {
+  const fake = await fakeTracker({ ticket: WC7 });
+  try {
+    const r = await run(['ask', '--task', 'WC-7', '--status', 'In review', '--body-file', '-'], fake, { stdin: cardText() });
+    assert.equal(r.code, 2);
+    assert.match(r.err, /`ask` hands work to Dane, so --status must be one of: Needs your input, Ready to launch/);
+    assert.equal(fake.requests.length, 0);
+  } finally { await fake.close(); }
+});
+
+test('ask to Ready to launch needs a PASS verdict as the newest review verdict', async () => {
+  const sentBack = { id: 1, parent: null, author: MACHINE, body: 'REVIEW: sent back to Rework — tests fail', createdAt: '2026-11-29T10:00:00Z' };
+  const passed = { id: 2, parent: null, author: MACHINE, body: 'REVIEW: PASSED — all good', createdAt: '2026-11-29T11:00:00Z' };
+  let fake = await fakeTracker({ ticket: { ...WC7, status: 'in review', comments: [sentBack] } });
+  try {
+    const r = await run(['ask', '--task', 'WC-7', '--status', 'Ready to launch', '--body-file', '-'], fake, { stdin: cardText() });
+    assert.equal(r.code, 2);
+    assert.match(r.err, /"Ready to launch" is Dane's safe-to-merge signal, and the most recent review verdict on this ticket is not a PASS\./);
+    assert.equal(writes(fake).length, 0);
+  } finally { await fake.close(); }
+  fake = await fakeTracker({ ticket: { ...WC7, status: 'in review', comments: [sentBack, passed] } });
+  try {
+    const r = await run(['ask', '--task', 'WC-7', '--status', 'Ready to launch', '--body-file', '-'], fake, { stdin: cardText() });
+    assert.equal(r.code, 0, r.err);
+    assert.equal(fake.ticket.status, 'ready to launch');
+    assert.equal(fake.ticket.assignee, DANE);
+  } finally { await fake.close(); }
+});
+
+test('ask refuses when Dane\'s own comment is the newest, and when he was already asked and has not answered', async () => {
+  const his = { id: 3, parent: null, author: DANE, body: 'Use the second name.', createdAt: '2026-11-29T12:00:00Z' };
+  let fake = await fakeTracker({ ticket: { ...WC7, comments: [his] } });
+  try {
+    const r = await run(['ask', '--task', 'WC-7', '--body-file', '-'], fake, { stdin: cardText() });
+    assert.equal(r.code, 2);
+    assert.match(r.err, /REFUSED — Dane's own comment is the NEWEST one on WC-7/);
+    assert.equal(writes(fake).length, 0);
+    const again = await run(['ask', '--task', 'WC-7', '--body-file', '-', '--after-his-answer'], fake, { stdin: cardText() });
+    assert.equal(again.code, 0, again.err);
+    // Now it sits in his status with a card he has not answered: asking again is refused.
+    const twice = await run(['ask', '--task', 'WC-7', '--body-file', '-'], fake, { stdin: cardText() });
+    assert.equal(twice.code, 2);
+    assert.match(twice.err, /already in "needs your input" with a card Dane has not answered yet/);
+  } finally { await fake.close(); }
+});
+
+test('ask: a card that does not land never moves the ticket; a status that does not stick exits 1', async () => {
+  let fake = await fakeTracker({ ticket: WC7, drop: 'comment' });
+  try {
+    const r = await run(['ask', '--task', 'WC-7', '--body-file', '-'], fake, { stdin: cardText() });
+    assert.equal(r.code, 1);
+    assert.match(r.err, /The card did NOT land intact: card 500 is not on WC-7 when it is read back.*the status has NOT been moved/);
+    assert.equal(fake.ticket.status, 'building');
+    assert.equal(writes(fake).length, 1, 'no status write after a lost card');
+  } finally { await fake.close(); }
+  fake = await fakeTracker({ ticket: WC7, drop: 'assignee' });
+  try {
+    const r = await run(['ask', '--task', 'WC-7', '--body-file', '-'], fake, { stdin: cardText() });
+    assert.equal(r.code, 1);
+    assert.equal(r.err, 'Card posted and status moved to "needs your input", but Dane is NOT assigned — the handoff is incomplete.');
+  } finally { await fake.close(); }
+  fake = await fakeTracker({ ticket: WC7, drop: 'status' });
+  try {
+    const r = await run(['ask', '--task', 'WC-7', '--body-file', '-'], fake, { stdin: cardText() });
+    assert.equal(r.code, 1);
+    assert.match(r.err, /Card posted \(comment 500\), but the status did NOT stick: asked "Needs your input", got "building"\./);
+  } finally { await fake.close(); }
+});
