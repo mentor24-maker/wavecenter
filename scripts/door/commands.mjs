@@ -8,17 +8,22 @@
  *   set-type --ticket WC-<n> [--type <v>] [--started-by <v>] [--ended <v>]
  *       writes only the fields given (`none` clears one), reads the ticket
  *       back, and exits 0 only when what was read back is what was written.
+ *   type-backfill [--apply]
+ *       fills older tickets' three fields from docs/ticket-class/wavecenter.tsv
+ *       (WC-277). A dry run unless --apply; see typeBackfill.mjs.
  *
  * Exit codes: 0 done, 1 failed (a refused write, a read-back that does not
  * match, or a tracker that could not be reached), 2 usage (a value not on
  * the list, a missing ticket; nothing was asked of the tracker).
  */
 import { CLASS_FIELDS, classLines, createTracker, readClassValue, readDoorConfig, readTicketId, setClass, tokenSecretName } from './tracker.mjs';
+import { readClassTableFile, runBackfill } from './typeBackfill.mjs';
 
-export const DOOR_COMMANDS = Object.freeze(['ticket-type', 'set-type']);
+export const DOOR_COMMANDS = Object.freeze(['ticket-type', 'set-type', 'type-backfill']);
 
 export const DOOR_USAGE = `  ticket-type --ticket WC-<n>
-  set-type --ticket WC-<n> [--type <v>] [--started-by <v>] [--ended <v>]`;
+  set-type --ticket WC-<n> [--type <v>] [--started-by <v>] [--ended <v>]
+  type-backfill [--apply]`;
 
 /** The value after `--name`, or undefined; `true` when it is given with no value. */
 function option(argv, name) {
@@ -33,12 +38,31 @@ function option(argv, name) {
  * code; output goes to `out` and `err` (lines, no trailing newline).
  * `config`, `env` and `fetchImpl` are for the tests.
  */
-export async function runDoorCommand(argv, { env = process.env, out = console.log, err = console.error, config, fetchImpl } = {}) {
+export async function runDoorCommand(argv, { env = process.env, out = console.log, err = console.error, config, fetchImpl, table } = {}) {
   const [cmd] = argv;
   const usage = (why) => { err(`${cmd}: ${why}`); err(`usage: npm run wavecenter --\n${DOOR_USAGE}`); return 2; };
 
   let door;
   try { door = config ?? readDoorConfig(); } catch (e) { err(`${cmd}: ${e.message}`); return 1; }
+
+  if (cmd === 'type-backfill') {
+    // The table is read, and every line of it checked, before the tracker is asked anything.
+    const read = table ?? readClassTableFile(door.prefix);
+    if (read.problems.length) {
+      for (const p of read.problems) err(`type-backfill: ${p}`);
+      err('type-backfill: the table has problems, so nothing was read or written.');
+      return 2;
+    }
+    if (!door.project) { err('type-backfill: spirality.project.json names no projectSlug.'); return 1; }
+    let tracker;
+    try {
+      tracker = createTracker({ baseUrl: door.apiUrl, token: env[tokenSecretName(env)], timeoutMs: env.TRACKER_HTTP_TIMEOUT_MS, fetchImpl });
+    } catch (e) {
+      err(`${cmd}: could not sign in to the tracker: ${e.message}`);
+      return 1;
+    }
+    return runBackfill({ tracker, project: door.project, prefix: door.prefix, rows: read.rows, apply: argv.includes('--apply'), out, err });
+  }
 
   const ticketArg = option(argv, 'ticket');
   if (ticketArg === undefined || ticketArg === true) return usage('name the ticket with --ticket WC-<n>.');

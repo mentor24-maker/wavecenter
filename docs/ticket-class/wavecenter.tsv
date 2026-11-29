@@ -1,0 +1,298 @@
+# WaveCenter tickets: Type, Started By and How It Ended (WC-277). Read by `npm run wavecenter -- type-backfill`.
+# A blank cell leaves that field as it is. `replace` names the fields this row may overwrite when the ticket already has a different value.
+ticket	type	started-by	ended	replace	reason
+WC-1	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-2	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-3	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-4	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-5	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-6	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-7	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-8	feature	operator	wont-do		something new or changed that WaveCenter does; filed from Dane's own request; dropped (deferred tag)
+WC-9	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-10	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-11	documentation	operator	done		its only output is written rules, a plan or a guide; filed from Dane's own request
+WC-12	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-13	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-14	documentation	operator	done		its only output is written rules, a plan or a guide; filed from Dane's own request
+WC-15	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-16	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-17	fix	operator	done		something that should already work did not; filed from Dane's own request
+WC-18	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-19	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-20	operational	agent	test		throwaway test of the hand-off lane; a loop's own test ticket; throwaway test
+WC-21	operational	agent	test		throwaway test of the hand-off lane; a loop's own test ticket; throwaway test
+WC-22	fix	operator	done		something that should already work did not; filed from Dane's own request
+WC-23	fix	operator	done		something that should already work did not; filed from Dane's own request
+WC-24	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-25	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-26	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-27	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-28	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-29	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-30	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-31	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-32	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-33	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-34	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-35	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-36	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-37	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-38	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-39	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-40	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-41	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-42	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-43	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-44	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-45	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-46	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-47	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-48	fix	agent	done		something that should already work did not; a session found the security notice
+WC-49	fix	operator	done		something that should already work did not; filed from Dane's own request
+WC-50	documentation	operator	done		its only output is written rules, a plan or a guide; filed from Dane's own request
+WC-51	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-52	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-53	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-54	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-55	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-56	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-57	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-58	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-59	documentation	operator	done		its only output is written rules, a plan or a guide; filed from Dane's own request
+WC-60	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-61	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-62	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-63	fix	operator	done		something that should already work did not; filed from Dane's own request
+WC-64	fix	operator	done		something that should already work did not; filed from Dane's own request
+WC-65	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-66	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-67	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-68	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-69	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-70	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-71	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-72	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-73	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-74	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-75	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-76	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-77	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-78	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-79	fix	operator	done		something that should already work did not; filed from Dane's own request
+WC-80	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-81	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-82	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-83	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-84	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-85	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-86	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-87	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-88	fix	operator	done		something that should already work did not; filed from Dane's own request
+WC-89	documentation	operator	done		its only output is written rules, a plan or a guide; filed from Dane's own request
+WC-90	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-91	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-92	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-93	documentation	operator	done		its only output is written rules, a plan or a guide; filed from Dane's own request
+WC-94	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-95	documentation	operator	done		its only output is written rules, a plan or a guide; filed from Dane's own request
+WC-96	fix	agent	done		something that should already work did not; follow-up a lane or session found on its own
+WC-97	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-98	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-99	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-100	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-101	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-102	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-103	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-104	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-105	operational	operator	done		backfill: gave old Evolution cards a task; filed from Dane's own request
+WC-106	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-107	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-108	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-109	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-110	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-111	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-112	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-113	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-114	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-115	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-116	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-117	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-118	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-119	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-120	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-121	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-122	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-123	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-124	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-125	documentation	operator	done		its only output is written rules, a plan or a guide; filed from Dane's own request
+WC-126	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-127	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-128	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-129	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-130	fix	operator	done		something that should already work did not; filed from Dane's own request
+WC-131	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-132	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-133	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-134	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-135	documentation	operator	done		its only output is written rules, a plan or a guide; filed from Dane's own request
+WC-136	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-137	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-138	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-139	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-140	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-141	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-142	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-143	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-144	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-145	documentation	operator	done		its only output is written rules, a plan or a guide; filed from Dane's own request
+WC-146	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-147	feature	operator	wont-do		something new or changed that WaveCenter does; filed from Dane's own request; dropped (wont-do tag)
+WC-148	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-149	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-150	feature	operator	wont-do		something new or changed that WaveCenter does; filed from Dane's own request; dropped (wont-do tag)
+WC-151	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-152	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-153	feature	operator	wont-do		something new or changed that WaveCenter does; filed from Dane's own request; dropped (wont-do tag)
+WC-154	feature	operator	wont-do		something new or changed that WaveCenter does; filed from Dane's own request; dropped (wont-do tag)
+WC-155	feature	operator	wont-do		something new or changed that WaveCenter does; filed from Dane's own request; dropped (wont-do tag)
+WC-156	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-157	feature	operator	wont-do		something new or changed that WaveCenter does; filed from Dane's own request; dropped (wont-do tag)
+WC-158	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-159	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-160	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-161	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-162	feature	operator	done		something new or changed that WaveCenter does; carries Dane's own words
+WC-163	operational	agent	done		reinstalled a lane after the move to the tracker; follow-up a lane or session found on its own
+WC-164	fix	agent	done		merged migrations stopped reaching live after the move; follow-up a lane or session found on its own
+WC-165	fix	agent	done		Evolution pictures stopped after the move; follow-up a lane or session found on its own
+WC-166	feature	operator	done		something new or changed that WaveCenter does; Dane's own WaveCenter task, handed off
+WC-167	operational	agent	done		the Mac Mini could not take Evolution pictures; unsticking it; the Evolution lane reported it
+WC-168	operational	agent	done		the Mac Mini could not take Evolution pictures; unsticking it; the Evolution lane reported it
+WC-169	operational	agent	done		the Mac Mini could not take Evolution pictures; unsticking it; the Evolution lane reported it
+WC-170	operational	agent	done		the Mac Mini could not take Evolution pictures; unsticking it; the Evolution lane reported it
+WC-171	documentation	operator	done		its only output is written rules, a plan or a guide; carries Dane's own words
+WC-172	feature	operator	done		something new or changed that WaveCenter does; carries Dane's own words
+WC-173	feature	operator	done		something new or changed that WaveCenter does; carries Dane's own words
+WC-174	feature	operator	done		something new or changed that WaveCenter does; carries Dane's own words
+WC-175	feature	operator	done		something new or changed that WaveCenter does; carries Dane's own words
+WC-176	feature	operator	done		something new or changed that WaveCenter does; carries Dane's own words
+WC-177	feature	operator	done		something new or changed that WaveCenter does; carries Dane's own words
+WC-178	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-179	documentation	operator	done		its only output is written rules, a plan or a guide; filed from Dane's own request
+WC-180	feature	operator	done	started-by	something new or changed that WaveCenter does; Dane's own WaveCenter task, handed off; replaces the filing default agent
+WC-181	operational	operator	done	started-by	kept the lanes signed in past a sign-in expiry; carries Dane's own words; replaces the filing default agent
+WC-182	feature	operator	done	started-by	something new or changed that WaveCenter does; Dane's own WaveCenter task, handed off; replaces the filing default agent
+WC-183	feature	operator	done	started-by	something new or changed that WaveCenter does; Dane's own WaveCenter task, handed off; replaces the filing default agent
+WC-184	operational	operator	done	started-by	kept AI rating signed in past a sign-in expiry; Dane's request from the tracker page; replaces the filing default agent
+WC-185	feature	operator	done	started-by	something new or changed that WaveCenter does; Dane's own WaveCenter task, handed off; replaces the filing default agent
+WC-186	feature	operator	done	started-by	something new or changed that WaveCenter does; Dane's own WaveCenter task, handed off; replaces the filing default agent
+WC-187	feature	operator	done	started-by	something new or changed that WaveCenter does; Dane's own WaveCenter task, handed off; replaces the filing default agent
+WC-188	feature	operator	done	started-by	something new or changed that WaveCenter does; Dane's own WaveCenter task, handed off; replaces the filing default agent
+WC-189	feature	operator	done	started-by	something new or changed that WaveCenter does; carries Dane's own words; replaces the filing default agent
+WC-190	feature	operator	done	started-by	something new or changed that WaveCenter does; carries Dane's own words; replaces the filing default agent
+WC-191	feature	operator	done	started-by	something new or changed that WaveCenter does; carries Dane's own words; replaces the filing default agent
+WC-192	feature	operator	done	started-by	something new or changed that WaveCenter does; carries Dane's own words; replaces the filing default agent
+WC-193	feature	operator	done	started-by	something new or changed that WaveCenter does; carries Dane's own words; replaces the filing default agent
+WC-194	feature	operator	done	started-by	something new or changed that WaveCenter does; carries Dane's own words; replaces the filing default agent
+WC-195	feature	operator	done	started-by	something new or changed that WaveCenter does; carries Dane's own words; replaces the filing default agent
+WC-196	feature	operator	done	started-by	something new or changed that WaveCenter does; carries Dane's own words; replaces the filing default agent
+WC-197	feature	operator	done	started-by	something new or changed that WaveCenter does; carries Dane's own words; replaces the filing default agent
+WC-198	feature	operator	done	started-by	something new or changed that WaveCenter does; carries Dane's own words; replaces the filing default agent
+WC-199	feature	operator	done	started-by	something new or changed that WaveCenter does; carries Dane's own words; replaces the filing default agent
+WC-200	feature	operator	done	started-by	something new or changed that WaveCenter does; carries Dane's own words; replaces the filing default agent
+WC-201	feature	operator	done	started-by	something new or changed that WaveCenter does; carries Dane's own words; replaces the filing default agent
+WC-202	feature	operator	done	started-by	something new or changed that WaveCenter does; carries Dane's own words; replaces the filing default agent
+WC-203	feature	operator	done	started-by	something new or changed that WaveCenter does; carries Dane's own words; replaces the filing default agent
+WC-204	feature	operator	done	started-by	something new or changed that WaveCenter does; Dane's own WaveCenter task, handed off; replaces the filing default agent
+WC-205	feature	operator	done	started-by	something new or changed that WaveCenter does; Dane's own WaveCenter task, handed off; replaces the filing default agent
+WC-206	feature	operator	done	started-by	something new or changed that WaveCenter does; Dane's own WaveCenter task, handed off; replaces the filing default agent
+WC-207	feature	operator	done	started-by	something new or changed that WaveCenter does; carries Dane's own words; replaces the filing default agent
+WC-208	feature	operator	done	started-by	something new or changed that WaveCenter does; carries Dane's own words; replaces the filing default agent
+WC-209	feature	operator	done	started-by	something new or changed that WaveCenter does; carries Dane's own words; replaces the filing default agent
+WC-210	feature	operator	done	started-by	something new or changed that WaveCenter does; carries Dane's own words; replaces the filing default agent
+WC-211	feature	operator	done	started-by	something new or changed that WaveCenter does; carries Dane's own words; replaces the filing default agent
+WC-212	feature	operator	done	started-by	something new or changed that WaveCenter does; carries Dane's own words; replaces the filing default agent
+WC-213	feature	operator	done	started-by	something new or changed that WaveCenter does; carries Dane's own words; replaces the filing default agent
+WC-214	operational	agent	done		merge-conflict fix-up; the relay filed it for a conflicting PR
+WC-215	operational	agent	done		merge-conflict fix-up; the relay filed it for a conflicting PR
+WC-216	operational	agent	done		merge-conflict fix-up; the relay filed it for a conflicting PR
+WC-217	operational	agent	done		merge-conflict fix-up; the relay filed it for a conflicting PR
+WC-218	operational	agent	done		merge-conflict fix-up; the relay filed it for a conflicting PR
+WC-219	operational	agent	done		merge-conflict fix-up; the relay filed it for a conflicting PR
+WC-220	operational	agent	done		merge-conflict fix-up; the relay filed it for a conflicting PR
+WC-221	operational	agent	done		merge-conflict fix-up; the relay filed it for a conflicting PR
+WC-222	operational	agent	done		merge-conflict fix-up; the relay filed it for a conflicting PR
+WC-223	operational	agent	done		merge-conflict fix-up; the relay filed it for a conflicting PR
+WC-224	operational	agent	done		merge-conflict fix-up; the relay filed it for a conflicting PR
+WC-225	operational	agent	done		merge-conflict fix-up; the relay filed it for a conflicting PR
+WC-226	operational	agent	done		merge-conflict fix-up; the relay filed it for a conflicting PR
+WC-227	operational	agent	done		merge-conflict fix-up; the relay filed it for a conflicting PR
+WC-228	operational	agent	done		merge-conflict fix-up; the relay filed it for a conflicting PR
+WC-229	operational	agent	done		merge-conflict fix-up; the relay filed it for a conflicting PR
+WC-230	operational	agent	done		merge-conflict fix-up; the relay filed it for a conflicting PR
+WC-231	operational	agent	done		merge-conflict fix-up; the relay filed it for a conflicting PR
+WC-232	operational	agent	done		merge-conflict fix-up; the relay filed it for a conflicting PR
+WC-233	operational	agent	done		merge-conflict fix-up; the relay filed it for a conflicting PR
+WC-234	feature	operator	done	started-by	something new or changed that WaveCenter does; Dane's own WaveCenter task, handed off; replaces the filing default agent
+WC-235	feature	operator	done	started-by	something new or changed that WaveCenter does; Dane's own WaveCenter task, handed off; replaces the filing default agent
+WC-236	feature	operator	done	started-by	something new or changed that WaveCenter does; Dane's own WaveCenter task, handed off; replaces the filing default agent
+WC-237	feature	operator	done	started-by	something new or changed that WaveCenter does; Dane's own WaveCenter task, handed off; replaces the filing default agent
+WC-238	feature	operator	done	started-by	something new or changed that WaveCenter does; carries Dane's own words; replaces the filing default agent
+WC-239	operational	agent	done		the Mac Mini could not take Evolution pictures; unsticking it; the Evolution lane reported it
+WC-240	fix	agent	done		something that should already work did not; follow-up a lane or session found on its own
+WC-241	feature	operator	done	started-by	something new or changed that WaveCenter does; Dane's own WaveCenter task, handed off; replaces the filing default agent
+WC-242	feature	operator	done	started-by	something new or changed that WaveCenter does; Dane's own WaveCenter task, handed off; replaces the filing default agent
+WC-243	operational	agent			merge-conflict fix-up; the relay filed it for a conflicting PR
+WC-244	feature	operator	done	started-by	something new or changed that WaveCenter does; Dane's own WaveCenter task, handed off; replaces the filing default agent
+WC-245	feature	operator	done	started-by	something new or changed that WaveCenter does; Dane's own WaveCenter task, handed off; replaces the filing default agent
+WC-246	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-247	documentation	operator	done		its only output is written rules, a plan or a guide; filed from Dane's own request
+WC-248	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-249	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-250	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-251	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-252	feature	operator	done		something new or changed that WaveCenter does; filed from Dane's own request
+WC-253	feature	operator	done	started-by	something new or changed that WaveCenter does; Dane's own WaveCenter task, handed off; replaces the filing default agent
+WC-254	feature	operator	done	started-by	something new or changed that WaveCenter does; Dane's request from the tracker page; replaces the filing default agent
+WC-255	feature	operator	done	started-by	something new or changed that WaveCenter does; carries Dane's own words; replaces the filing default agent
+WC-256	feature	operator	done	started-by	something new or changed that WaveCenter does; Dane's request from the tracker page; replaces the filing default agent
+WC-257	feature	operator	done	started-by	something new or changed that WaveCenter does; Dane's own WaveCenter task, handed off; replaces the filing default agent
+WC-258	feature	operator	done	started-by	something new or changed that WaveCenter does; Dane's own WaveCenter task, handed off; replaces the filing default agent
+WC-259	feature	operator	wont-do		something new or changed that WaveCenter does; filed from Dane's own request; dropped (wont-do tag)
+WC-260	feature	operator	done	started-by	something new or changed that WaveCenter does; Dane's own WaveCenter task, handed off; replaces the filing default agent
+WC-261	documentation	operator	done	started-by	its only output is written rules, a plan or a guide; carries Dane's own words; replaces the filing default agent
+WC-262	fix	operator	done	started-by	something that should already work did not; carries Dane's own words; replaces the filing default agent
+WC-263	feature	operator	done	started-by	something new or changed that WaveCenter does; Dane's own WaveCenter task, handed off; replaces the filing default agent
+WC-264	feature	operator	done	started-by	something new or changed that WaveCenter does; Dane's own WaveCenter task, handed off; replaces the filing default agent
+WC-265	feature	operator	done	started-by	something new or changed that WaveCenter does; Dane's own WaveCenter task, handed off; replaces the filing default agent
+WC-266	operational	operator	done	started-by	applied the existing scoring algorithm to past tasks; Dane's own WaveCenter task, handed off; replaces the filing default agent
+WC-267	operational	agent			merge-conflict fix-up; the relay filed it for a conflicting PR
+WC-268	operational	agent			merge-conflict fix-up; the relay filed it for a conflicting PR
+WC-269	feature	operator	done	started-by	something new or changed that WaveCenter does; carries Dane's own words; replaces the filing default agent
+WC-270	operational	operator		started-by	a live setting step left after WC-257; carries Dane's own words; replaces the filing default agent
+WC-271	fix	operator	done	started-by	something that should already work did not; carries Dane's own words; replaces the filing default agent
+WC-272	feature	operator	done	started-by	something new or changed that WaveCenter does; carries Dane's own words; replaces the filing default agent
+WC-273	feature	operator	done	started-by	something new or changed that WaveCenter does; carries Dane's own words; replaces the filing default agent
+WC-274	feature	operator	done	started-by	something new or changed that WaveCenter does; carries Dane's own words; replaces the filing default agent
+WC-275	feature	operator	done		something new or changed that WaveCenter does; carries Dane's own words
+WC-276	feature	operator	done	started-by	something new or changed that WaveCenter does; carries Dane's own words; replaces the filing default agent
+WC-277	feature	operator		started-by	something new or changed that WaveCenter does; carries Dane's own words; replaces the filing default agent
+WC-278	documentation	operator		started-by	its only output is written rules, a plan or a guide; carries Dane's own words; replaces the filing default agent
+WC-279	operational	operator			kept things running; would not exist if everything had run perfectly; carries Dane's own words
+WC-280	operational	operator			kept things running; would not exist if everything had run perfectly; carries Dane's own words
+WC-281	operational	operator			kept things running; would not exist if everything had run perfectly; carries Dane's own words
+WC-282	operational	operator			kept things running; would not exist if everything had run perfectly; carries Dane's own words
+WC-283	operational	operator			kept things running; would not exist if everything had run perfectly; carries Dane's own words
+WC-284	operational	operator			kept things running; would not exist if everything had run perfectly; carries Dane's own words
+WC-285	operational	operator			kept things running; would not exist if everything had run perfectly; carries Dane's own words
+WC-286	operational	operator			kept things running; would not exist if everything had run perfectly; carries Dane's own words
+WC-287	operational	operator			kept things running; would not exist if everything had run perfectly; carries Dane's own words
+WC-288	operational	operator			kept things running; would not exist if everything had run perfectly; carries Dane's own words
+WC-289	operational	operator			kept things running; would not exist if everything had run perfectly; carries Dane's own words
+WC-290	operational	operator			kept things running; would not exist if everything had run perfectly; carries Dane's own words
+WC-291	operational	operator			kept things running; would not exist if everything had run perfectly; carries Dane's own words
+WC-292	operational	operator			kept things running; would not exist if everything had run perfectly; carries Dane's own words
+WC-293	operational	operator			kept things running; would not exist if everything had run perfectly; carries Dane's own words
+WC-294	operational	operator			kept things running; would not exist if everything had run perfectly; carries Dane's own words
+WC-295	operational	operator			kept things running; would not exist if everything had run perfectly; carries Dane's own words
