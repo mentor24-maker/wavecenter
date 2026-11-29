@@ -84,8 +84,11 @@ tasks handed off before the move.
   makes it with `npm run wavecenter -- chat-task` before filing the ticket,
   and records the filed ticket on it with `npm run wavecenter -- chat-record`.
   `npm run wavecenter` is WaveCenter's own door (`scripts/wavecenter_tasks.mjs`)
-  for the commands that join a WaveCenter task to its ticket; every other
-  ticket move is `npm run clickup`, Spirality's door.
+  for the commands that join a WaveCenter task to its ticket, and for
+  `ticket-type` / `set-type`, which read and set a ticket's Type, Started By
+  and How It Ended through WaveCenter's own tracker client (`scripts/door/`,
+  API only, no code from Spirality); every other ticket move is
+  `npm run clickup`, Spirality's door.
 - The process is the spec → build → review loop: `docs/LOOP_ENGINEERING.md`.
   The three skills are `loop-spec`, `loop-build` and `loop-review` in
   `.claude/skills/`.

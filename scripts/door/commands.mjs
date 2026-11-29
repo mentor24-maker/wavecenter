@@ -1,0 +1,87 @@
+/**
+ * The commands on WaveCenter's own door (scripts/door/tracker.mjs), run
+ * through `npm run wavecenter -- <command>`:
+ *
+ *   ticket-type --ticket WC-<n>
+ *       read-only: prints the ticket's `Type: …`, `Started By: …` and
+ *       `How It Ended: …`, `none` for one that is unset.
+ *   set-type --ticket WC-<n> [--type <v>] [--started-by <v>] [--ended <v>]
+ *       writes only the fields given (`none` clears one), reads the ticket
+ *       back, and exits 0 only when what was read back is what was written.
+ *
+ * Exit codes: 0 done, 1 failed (a refused write, a read-back that does not
+ * match, or a tracker that could not be reached), 2 usage (a value not on
+ * the list, a missing ticket; nothing was asked of the tracker).
+ */
+import { CLASS_FIELDS, classLines, createTracker, readClassValue, readDoorConfig, readTicketId, setClass, tokenSecretName } from './tracker.mjs';
+
+export const DOOR_COMMANDS = Object.freeze(['ticket-type', 'set-type']);
+
+export const DOOR_USAGE = `  ticket-type --ticket WC-<n>
+  set-type --ticket WC-<n> [--type <v>] [--started-by <v>] [--ended <v>]`;
+
+/** The value after `--name`, or undefined; `true` when it is given with no value. */
+function option(argv, name) {
+  const i = argv.indexOf(`--${name}`);
+  if (i === -1) return undefined;
+  const v = argv[i + 1];
+  return v === undefined || v.startsWith('--') ? true : v;
+}
+
+/**
+ * Run one door command. `argv` starts at the command name. Answers the exit
+ * code; output goes to `out` and `err` (lines, no trailing newline).
+ * `config`, `env` and `fetchImpl` are for the tests.
+ */
+export async function runDoorCommand(argv, { env = process.env, out = console.log, err = console.error, config, fetchImpl } = {}) {
+  const [cmd] = argv;
+  const usage = (why) => { err(`${cmd}: ${why}`); err(`usage: npm run wavecenter --\n${DOOR_USAGE}`); return 2; };
+
+  let door;
+  try { door = config ?? readDoorConfig(); } catch (e) { err(`${cmd}: ${e.message}`); return 1; }
+
+  const ticketArg = option(argv, 'ticket');
+  if (ticketArg === undefined || ticketArg === true) return usage('name the ticket with --ticket WC-<n>.');
+  const ticket = readTicketId(ticketArg, door.prefix);
+  if (ticket.problem) return usage(ticket.problem);
+
+  // Every value is checked before the tracker is asked anything.
+  const wanted = {};
+  if (cmd === 'set-type') {
+    for (const [field, spec] of Object.entries(CLASS_FIELDS)) {
+      const raw = option(argv, spec.flag);
+      if (raw === undefined) continue;
+      if (raw === true) return usage(`--${spec.flag} needs a value: ${spec.values.join(', ')} or none.`);
+      const read = readClassValue(field, raw);
+      if (read.problem) {
+        err(`${cmd}: ${read.problem} Nothing was written.`);
+        return 2;
+      }
+      wanted[field] = read.value;
+    }
+    if (!Object.keys(wanted).length) return usage('give at least one of --type, --started-by, --ended.');
+  } else if (cmd !== 'ticket-type') {
+    return usage(`"${cmd}" is not a door command (${DOOR_COMMANDS.join(', ')}).`);
+  }
+
+  let tracker;
+  try {
+    tracker = createTracker({ baseUrl: door.apiUrl, token: env[tokenSecretName(env)], timeoutMs: env.TRACKER_HTTP_TIMEOUT_MS, fetchImpl });
+  } catch (e) {
+    err(`${cmd}: could not sign in to the tracker: ${e.message}`);
+    return 1;
+  }
+
+  if (cmd === 'ticket-type') {
+    const read = await tracker.getTicket(ticket.id);
+    if (!read.ok) { err(`${cmd}: could not read ${ticket.id}: ${read.problem}`); return 1; }
+    for (const line of classLines(read.body)) out(line);
+    return 0;
+  }
+
+  const result = await setClass(tracker, ticket.id, wanted);
+  if (!result.ok) { err(`${cmd}: ${result.problem}`); return 1; }
+  out(`${ticket.id} saved and read back: ${door.pageUrl.replace(/\/+$/, '')}/t/${ticket.id}`);
+  for (const line of classLines(result.ticket)) out(line);
+  return 0;
+}
