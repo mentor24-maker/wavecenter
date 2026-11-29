@@ -1,0 +1,180 @@
+/**
+ * WaveCenter's own door to the tracker (WC-274, the first piece of WC-269).
+ *
+ * WHY THIS EXISTS (Dane on WC-269, 2026-11-28): "WaveCenter and Spirality
+ * stay clearly separate: Spirality is Alphire's product, WaveCenter is the
+ * DEO. WaveCenter gets its own door, written for WaveCenter and talking to
+ * the tracker only through its API, not a copy of Spirality's code."
+ *
+ * So nothing here imports from the old copy of Spirality's code (the loop
+ * folder) or copies it. It is plain `fetch` calls to the tracker's API, the address in
+ * `spirality.project.json`'s `trackerApiUrl`, and only the calls WaveCenter
+ * needs so far:
+ *
+ *   GET   /tickets/<id>   read one ticket
+ *   PATCH /tickets/<id>   change it (here only `type`, `startedBy`, `outcome`)
+ *
+ * The token is the caller's own tracker sign-in, from Doppler. It goes in
+ * the Authorization header and nowhere else: never printed, logged or
+ * written to a file, and no message this file builds ever contains it.
+ */
+import { readFileSync } from 'node:fs';
+
+/**
+ * A ticket's three class fields, with the tracker's meaning. The word shown
+ * to Dane is "Type", never "Kind". Each may be none (null). An agent session
+ * is never a person, so "agent" is a starter of its own.
+ */
+export const CLASS_FIELDS = Object.freeze({
+  type: Object.freeze({
+    label: 'Type', flag: 'type', plural: 'types',
+    values: Object.freeze(['feature', 'fix', 'operational', 'documentation']),
+  }),
+  startedBy: Object.freeze({
+    label: 'Started By', flag: 'started-by', plural: 'starters',
+    values: Object.freeze(['operator', 'client', 'agent']),
+  }),
+  outcome: Object.freeze({
+    label: 'How It Ended', flag: 'ended', plural: 'endings',
+    values: Object.freeze(['done', 'wont-do', 'duplicate', 'test']),
+    closedOnly: true,
+  }),
+});
+
+/** The words that mean "clear this field". */
+const NONE_WORDS = new Set(['none', 'null', '']);
+
+/**
+ * One value as the tracker keeps it: lower case, spaces and underscores as
+ * hyphens, apostrophes dropped ("Won't Do" -> "wont-do"); "none" clears it.
+ * Answers `{ value }` (null for none) or `{ problem }` in plain words.
+ */
+export function readClassValue(field, raw) {
+  const spec = CLASS_FIELDS[field];
+  if (!spec) return { problem: `"${field}" is not one of a ticket's class fields.` };
+  const word = String(raw ?? '').trim().toLowerCase().replace(/['’]/g, '').replace(/[\s_]+/g, '-');
+  if (NONE_WORDS.has(word)) return { value: null };
+  if (spec.values.includes(word)) return { value: word };
+  return { problem: `"${raw}" is not a ${spec.label === 'Type' ? 'type' : `"${spec.label}" value`}; the ${spec.plural} are ${spec.values.join(', ')} (or none).` };
+}
+
+/** The three lines `ticket-type` prints, `none` for an unset field. */
+export function classLines(ticket) {
+  return Object.entries(CLASS_FIELDS).map(([field, spec]) => `${spec.label}: ${ticket?.[field] ?? 'none'}`);
+}
+
+/**
+ * The Doppler secret holding this caller's tracker token. A lane's runner
+ * names its own seat in TRACKER_TOKEN_NAME; a session started by hand signs
+ * in as the hand-run seat. Only a machine seat's name is accepted: the
+ * operator's own sign-in (Dane's, for the page) is never borrowed.
+ */
+export const HAND_RUN_SECRET = 'TRACKER_TOKEN_HAND_RUN';
+const OPERATOR_SECRET = 'TRACKER_TOKEN_OPERATOR';
+export function tokenSecretName(env = process.env) {
+  const name = env.TRACKER_TOKEN_NAME;
+  if (name == null || name === '') return HAND_RUN_SECRET;
+  if (!/^TRACKER_TOKEN_[A-Z][A-Z0-9_]*$/.test(name) || name === OPERATOR_SECRET || name === 'TRACKER_TOKEN_NAME') {
+    throw new Error(`TRACKER_TOKEN_NAME must name a machine seat's tracker secret (like TRACKER_TOKEN_LOOP_BUILD), not "${name}".`);
+  }
+  return name;
+}
+
+/**
+ * The project settings this door reads, from `spirality.project.json` at
+ * the repository root: the tracker's API address, the page address Dane
+ * clicks, and the ticket prefix (WC).
+ */
+export function readDoorConfig(file = new URL('../../spirality.project.json', import.meta.url)) {
+  let json;
+  try {
+    json = JSON.parse(readFileSync(file, 'utf8'));
+  } catch (err) {
+    throw new Error(`could not read spirality.project.json (${err.code || err.message}).`);
+  }
+  const apiUrl = json.trackerApiUrl || json.trackerUrl;
+  if (!apiUrl) throw new Error('spirality.project.json names no trackerApiUrl.');
+  if (!json.trackerPrefix) throw new Error('spirality.project.json names no trackerPrefix.');
+  return { apiUrl, pageUrl: json.trackerUrl || apiUrl, prefix: String(json.trackerPrefix).toUpperCase() };
+}
+
+/**
+ * A ticket id from what a caller typed: `WC-12`, `wc-12`, or its page
+ * (`.../t/WC-12`). Only this project's own tickets: WaveCenter work never
+ * goes into another project's queue. Answers `{ id }` or `{ problem }`.
+ */
+export function readTicketId(raw, prefix) {
+  const m = /([A-Za-z]+)-(\d+)\/?$/.exec(String(raw ?? '').trim());
+  if (!m) return { problem: `"${raw ?? ''}" is not a ticket id; write it like ${prefix}-12.` };
+  const id = `${m[1].toUpperCase()}-${Number(m[2])}`;
+  if (m[1].toUpperCase() !== prefix) return { problem: `${id} is not a WaveCenter ticket (WaveCenter's tickets are ${prefix}-<n>).` };
+  return { id };
+}
+
+/**
+ * The tracker client. Every call answers `{ ok, status, body, problem }`:
+ * `ok` only on a 2xx answer with a JSON body; otherwise `problem` says what
+ * went wrong in plain words (the tracker's own message when it sent one).
+ * One connection per request (`Connection: close`), and a write is never
+ * retried, so it is never made twice.
+ */
+export function createTracker({ baseUrl, token, timeoutMs = 60_000, fetchImpl = fetch } = {}) {
+  if (!baseUrl) throw new Error('the tracker client needs the tracker API address.');
+  if (!token) throw new Error('the tracker client needs a tracker token, and none was found in this environment.');
+  const base = String(baseUrl).replace(/\/+$/, '');
+  const path = (id) => `/tickets/${encodeURIComponent(String(id).toUpperCase())}`;
+
+  async function call(method, where, body) {
+    let res;
+    try {
+      res = await fetchImpl(`${base}${where}`, {
+        method,
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Connection: 'close' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: AbortSignal.timeout(Number(timeoutMs) || 60_000),
+      });
+    } catch (err) {
+      const why = err?.name === 'TimeoutError' ? 'it did not answer in time' : (err?.cause?.code || err?.code || 'the connection failed');
+      return { ok: false, status: 0, body: null, problem: `could not reach the tracker at ${base} (${why}).` };
+    }
+    const text = await res.text();
+    let json = null;
+    try { json = text ? JSON.parse(text) : null; } catch { json = null; }
+    if (res.ok && json && typeof json === 'object') return { ok: true, status: res.status, body: json, problem: null };
+    const said = json?.message || json?.error || (res.ok ? 'its answer was not JSON' : '');
+    return { ok: false, status: res.status, body: json, problem: `the tracker answered HTTP ${res.status}${said ? `: ${String(said).slice(0, 300)}` : ''}` };
+  }
+
+  return {
+    /** One ticket, as the tracker gives it (its fields at the top level). */
+    getTicket: (id) => call('GET', path(id)),
+    /** Change only the fields given; the tracker refuses any it does not allow. */
+    changeTicket: (id, fields) => call('PATCH', path(id), fields),
+  };
+}
+
+/**
+ * Set some of a ticket's class fields, then read the ticket back (CLAUDE.md
+ * rule 6: a save that fails must say so). `wanted` holds only the fields to
+ * write, each already read by readClassValue. Answers `{ ok: true, ticket }`,
+ * or `{ ok: false, problem, field? }` naming the field whose read-back was
+ * not what was written.
+ */
+export async function setClass(tracker, id, wanted) {
+  const fields = Object.keys(wanted);
+  if (!fields.length) return { ok: false, problem: 'no field to set.' };
+  const wrote = await tracker.changeTicket(id, wanted);
+  if (!wrote.ok) return { ok: false, problem: `NOT saved: ${id}: ${wrote.problem}` };
+  const read = await tracker.getTicket(id);
+  if (!read.ok) return { ok: false, problem: `${id} was written but could not be read back, so it is not known to have saved: ${read.problem}` };
+  for (const field of fields) {
+    const got = read.body[field] ?? null;
+    if (got !== wanted[field]) {
+      return {
+        ok: false, field, ticket: read.body,
+        problem: `NOT saved: ${id}'s ${CLASS_FIELDS[field].label} reads back as ${got ?? 'none'}, not ${wanted[field] ?? 'none'}.`,
+      };
+    }
+  }
+  return { ok: true, ticket: read.body };
+}
