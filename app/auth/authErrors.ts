@@ -123,6 +123,14 @@ export function signedOutProfilePage(emailMarker: string | undefined): string {
 }
 
 /**
+ * The cookie that carries a Google log-in's page to come back to across the
+ * trip to Google (WC-297): set by the Google button's action, read once and
+ * cleared by /auth/callback. Only a meeting's answer page is ever kept in it
+ * (core/meetings.ts safeReturnPath, checked on both ends).
+ */
+export const RETURN_COOKIE = "wc_return_to";
+
+/**
  * The log-in page's email-change marker for a visitor who is in fact signed
  * in (the link opened in the same browser after all): back to the profile
  * page with the matching note. Anyone else signed in goes home, as before.

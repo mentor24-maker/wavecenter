@@ -5,12 +5,17 @@
  * works in the browser that clicked "Continue with Google" (Supabase's PKCE
  * flow: the click left a matching cookie).
  *
+ * A member who came from a meeting invitation's answer page goes back to it
+ * instead of home (WC-297; the Google button left that page in a short-lived
+ * cookie, read once here and cleared).
+ *
  * A sign-in cancelled at Google, refused by Supabase, or arriving with no
  * code lands on /sign-in with a plain message, never a blank page.
  */
 import { NextResponse, type NextRequest } from "next/server";
+import { safeReturnPath } from "../../../core/meetings.ts";
 import { supabaseForRequest } from "../../lib/supabase";
-import { googleReturnFailure } from "../authErrors";
+import { googleReturnFailure, RETURN_COOKIE } from "../authErrors";
 
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
@@ -37,5 +42,7 @@ export async function GET(request: NextRequest) {
     console.error(`Google sign-in failed: ${error.message}`);
     return to("/sign-in?error=google-failed");
   }
-  return to("/");
+  const home = to(safeReturnPath(request.cookies.get(RETURN_COOKIE)?.value) ?? "/");
+  home.cookies.delete(RETURN_COOKIE);
+  return home;
 }

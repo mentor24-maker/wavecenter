@@ -8,8 +8,17 @@
  * Who may do what (Dane, on WC-204, "B": any member of that team, inviting
  * anyone): every role that may view teams sees every meeting; a member of a
  * meeting's team makes, changes and deletes it and invites and uninvites
- * members; anyone with a WaveCenter account may be invited. An invitation is
- * only recorded; nothing is sent.
+ * members; anyone with a WaveCenter account may be invited.
+ *
+ * Invitations are sent and answered (Dane, 2026-11-29, WC-297): each member
+ * newly invited by a save, except the meeting's owner (the member who made
+ * it), gets the invitation in their WaveCenter inbox and by email
+ * (sendMeetingInvitations). The email has three buttons, Accept, Decline and
+ * Pending; each opens WaveCenter (logging in first when needed) on the
+ * meeting's answer page with that answer picked, and one more click confirms
+ * it (Dane: "two clicks after opening the email"). Only the invitee sets
+ * their own answer (respondToMeeting); every invitation starts Pending.
+ * Nothing about meetings is scored.
  *
  * A meeting's date and start time are Mountain time, kept as typed.
  *
@@ -17,6 +26,7 @@
  * supplies, and every change names its tool. The database's row-level
  * security repeats who may do what (supabase/migrations/20261123120000_meetings.sql).
  */
+import type { Mailer, MessageAddressBook, MessageStore } from './messages.ts';
 import type { TeamStore } from './teams.ts';
 import { CoreError, requireTool } from './tool.ts';
 
@@ -72,6 +82,30 @@ export interface MeetingStore {
   invite(meetingId: string, memberId: string, tool: string): Promise<boolean>;
   /** True only if an invitation was removed. */
   uninvite(meetingId: string, memberId: string): Promise<boolean>;
+  /** The member's answer to their invitation, or null when they are not invited. */
+  response(meetingId: string, memberId: string): Promise<InviteResponse | null>;
+  /** The signed-in member's own answer, set. Returns the answer now saved, or null if nothing was. */
+  respond(meetingId: string, memberId: string, response: InviteResponse, tool: string): Promise<InviteResponse | null>;
+}
+
+/**
+ * An invitee's answer (Dane, WC-297: "accept, decline, or pending"). Every
+ * invitation starts `pending`. The migration checks the same three
+ * (20261129143000_meeting_invite_responses.sql).
+ */
+export type InviteResponse = 'pending' | 'accepted' | 'declined';
+
+/** The three answers, in the order the email and the screen offer them. */
+export const INVITE_RESPONSES: readonly InviteResponse[] = ['accepted', 'declined', 'pending'];
+
+/** What a button offers: "Accept", "Decline", "Pending". */
+export const RESPONSE_CHOICE: Record<InviteResponse, string> = { accepted: 'Accept', declined: 'Decline', pending: 'Pending' };
+
+/** How an answer reads once given: "Accepted", "Declined", "Pending". */
+export const RESPONSE_LABEL: Record<InviteResponse, string> = { accepted: 'Accepted', declined: 'Declined', pending: 'Pending' };
+
+export function isInviteResponse(value: unknown): value is InviteResponse {
+  return value === 'pending' || value === 'accepted' || value === 'declined';
 }
 
 /** What a meeting change needs: the meetings, and the teams (to know who is on which). */
@@ -186,13 +220,14 @@ export async function deleteMeeting(deps: MeetingDeps, change: { actorId: string
  * `actorId` makes the meeting's invitations exactly `memberIds` (anyone with
  * an account; Dane, WC-204, "B"), on behalf of `tool`: it invites the new
  * ones, uninvites the dropped ones, then reads the list back. Returns who is
- * invited now.
+ * invited now, and who this change invited (the members to send the
+ * invitation to; anyone invited before is not sent it again).
  */
-export async function setMeetingInvites(
+export async function changeMeetingInvites(
   deps: MeetingDeps,
   change: { actorId: string; meetingId: string; memberIds: readonly string[] },
   tool: string,
-): Promise<string[]> {
+): Promise<{ invitees: string[]; added: string[] }> {
   const named = requireTool(tool);
   const meeting = await requireMeeting(deps, change.meetingId);
   await requirePlanner(deps, meeting.teamId, change.actorId, 'invite members to its meetings');
@@ -203,16 +238,215 @@ export async function setMeetingInvites(
       throw new CoreError('An invitation was not removed. Reload the page to see who is invited now, then try again.');
     }
   }
+  const added: string[] = [];
   for (const id of wanted) {
-    if (!before.has(id) && !(await deps.meetings.invite(change.meetingId, id, named))) {
+    if (before.has(id)) continue;
+    if (!(await deps.meetings.invite(change.meetingId, id, named))) {
       throw new CoreError('An invitation was not saved. Reload the page to see who is invited now, then try again.');
     }
+    added.push(id);
   }
   const after = await deps.meetings.invitees(change.meetingId);
   if (after.length !== wanted.size || after.some((id) => !wanted.has(id))) {
     throw new CoreError('The invitations did not all save. Reload the page to see who is invited now, then try again.');
   }
-  return after;
+  return { invitees: after, added };
+}
+
+/** `changeMeetingInvites`, answering only who is invited now. */
+export async function setMeetingInvites(
+  deps: MeetingDeps,
+  change: { actorId: string; meetingId: string; memberIds: readonly string[] },
+  tool: string,
+): Promise<string[]> {
+  return (await changeMeetingInvites(deps, change, tool)).invitees;
+}
+
+/**
+ * `actorId` answers their own invitation to a meeting, on behalf of `tool`.
+ * Only the invited member may (the database repeats it). Returns the answer
+ * now saved; throws a CoreError if they are not invited, the answer is not
+ * one of the three, or the store did not save it (engineering rule 6).
+ */
+export async function respondToMeeting(
+  store: MeetingStore,
+  change: { actorId: string; meetingId: string; response: string },
+  tool: string,
+): Promise<InviteResponse> {
+  const named = requireTool(tool);
+  if (!change.actorId) throw new CoreError('You are signed out, so your answer was not saved.');
+  if (!isInviteResponse(change.response)) throw new CoreError('An answer is Accept, Decline or Pending.');
+  if (!(await store.get(change.meetingId))) {
+    throw new CoreError('That meeting no longer exists. Reload the page to see the meetings as they are now.');
+  }
+  if ((await store.response(change.meetingId, change.actorId)) === null) {
+    throw new CoreError('Only an invited member can answer this invitation, and you are not invited to this meeting.');
+  }
+  const saved = await store.respond(change.meetingId, change.actorId, change.response, named);
+  if (saved !== change.response) throw new CoreError('Your answer did not save. It is as it was; try again.');
+  return saved;
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Where an invitee answers: the meeting's answer page, with `response` picked when given. */
+export function meetingAnswerPath(meetingId: string, response?: InviteResponse): string {
+  return `/meetings/${encodeURIComponent(meetingId)}${response ? `?answer=${response}` : ''}`;
+}
+
+/**
+ * The page to come back to after logging in, when it is a meeting's answer
+ * page (the only one an email sends a signed-out member to), or null. Only
+ * that exact shape passes, so the log-in form can never be used to send a
+ * visitor anywhere else.
+ */
+export function safeReturnPath(next: unknown): string | null {
+  if (typeof next !== 'string') return null;
+  const m = /^\/meetings\/([^/?#]+)(?:\?answer=([a-z]+))?$/.exec(next);
+  if (!m || !UUID_PATTERN.test(m[1])) return null;
+  if (m[2] !== undefined && !isInviteResponse(m[2])) return null;
+  return next;
+}
+
+/** "2026-12-01" → "Tuesday, December 1, 2026": a Mountain time date, read as it was typed. */
+export function longDate(date: string): string {
+  if (!isCalendarDate(date)) return date;
+  return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
+    .format(new Date(`${date}T12:00:00Z`));
+}
+
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+/**
+ * The invitation, as the inbox message and the email carry it (Dane: "the
+ * same message" in both): the meeting's title, team, Mountain time date and
+ * start, venue and notes, who invited them, and how to answer. `text` is the
+ * inbox message and the email's plain text; `html` is the email with its
+ * three buttons. `siteUrl` is this copy of WaveCenter's address, so the links
+ * come back to it.
+ */
+export function meetingInvitationText(invitation: {
+  meeting: Pick<Meeting, 'id' | 'title' | 'date' | 'startTime' | 'venue' | 'notes'>;
+  teamName: string;
+  inviterName: string;
+  siteUrl: string;
+}): { subject: string; text: string; html: string } {
+  const { meeting, teamName, inviterName } = invitation;
+  const site = invitation.siteUrl.replace(/\/+$/, '');
+  const when = `${longDate(meeting.date)} at ${clockTime(meeting.startTime)} Mountain time`;
+  const where = meeting.venue ?? 'Not said yet';
+  const link = (r: InviteResponse) => `${site}${meetingAnswerPath(meeting.id, r)}`;
+  const footer =
+    `Replies to this email are not read, and ${inviterName} does not see your email address. ` +
+    `You can also answer from the meeting on the Teams page in WaveCenter.`;
+  const text =
+    `${inviterName} invited you to a meeting of ${teamName} in WaveCenter.\n\n` +
+    `${meeting.title}\nWhen: ${when}\nWhere: ${where}\n` +
+    (meeting.notes ? `Notes: ${meeting.notes}\n` : '') +
+    `\nWill you come? Pick an answer, then confirm it in WaveCenter:\n` +
+    INVITE_RESPONSES.map((r) => `${RESPONSE_CHOICE[r]}: ${link(r)}`).join('\n') +
+    `\n\n--\n${footer}`;
+  const row = (label: string, value: string) =>
+    `<tr><td style="padding:2px 12px 2px 0;color:#555;vertical-align:top">${label}</td><td style="padding:2px 0">${escapeHtml(value).replace(/\n/g, '<br>')}</td></tr>`;
+  const button = (r: InviteResponse) =>
+    `<a href="${escapeHtml(link(r))}" style="display:inline-block;margin:0 8px 8px 0;padding:10px 18px;border-radius:6px;` +
+    `background:${r === 'accepted' ? '#1d6b3a' : r === 'declined' ? '#8a1f1f' : '#555'};color:#fff;text-decoration:none;font-weight:bold">${RESPONSE_CHOICE[r]}</a>`;
+  const html =
+    `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#222">` +
+    `<p>${escapeHtml(inviterName)} invited you to a meeting of ${escapeHtml(teamName)} in WaveCenter.</p>` +
+    `<h2 style="margin:16px 0 8px">${escapeHtml(meeting.title)}</h2>` +
+    `<table style="border-collapse:collapse">${row('When', when)}${row('Where', where)}${meeting.notes ? row('Notes', meeting.notes) : ''}</table>` +
+    `<p style="margin-top:20px">Will you come? Pick an answer, then confirm it in WaveCenter:</p>` +
+    `<p>${INVITE_RESPONSES.map(button).join('')}</p>` +
+    `<p style="color:#666;font-size:13px">${escapeHtml(footer)}</p></div>`;
+  return { subject: `Meeting invitation: ${meeting.title}`, text, html };
+}
+
+/**
+ * Where an invitation is put in an invitee's WaveCenter inbox, from the
+ * signed-in member: the database's `send_meeting_invitation`, which repeats
+ * the rules (a member of the meeting's team, an invited member who is not
+ * the owner, once per invitation) and scores nothing. Returns the message's
+ * id; throws if it is refused.
+ */
+export interface InvitationInbox {
+  deliver(meetingId: string, memberId: string, words: { subject: string; body: string }, tool: string): Promise<{ id: string }>;
+}
+
+/** How one invitation went. In the inbox or not, and emailed or not, with the reason when not. */
+export type InvitationOutcome =
+  | { memberId: string; delivered: true; emailed: true }
+  | { memberId: string; delivered: true; emailed: false; reason: string }
+  | { memberId: string; delivered: false; emailed: false; reason: string };
+
+/**
+ * Who a save's new invitations go to: everyone it invited except the
+ * meeting's owner (Dane, WC-297, "except the owner"; the member who made the
+ * meeting) and the member saving, who needs no invitation from themselves.
+ */
+export function invitationRecipients(meeting: Pick<Meeting, 'createdBy'>, actorId: string, added: readonly string[]): string[] {
+  return [...new Set(added)].filter((id) => id !== meeting.createdBy && id !== actorId);
+}
+
+/**
+ * `actorId` sends `memberIds` (the members a save newly invited) the
+ * invitation to `meeting`, on behalf of `tool`: first into their WaveCenter
+ * inbox, then by email through `mailer` (null when this copy has no email
+ * set up), to the address `deps.addresses` finds (null when it cannot look
+ * addresses up), recording each email's result on the message. The owner
+ * and the actor are skipped (invitationRecipients). One invitation failing
+ * never stops the others; each outcome says what happened, so the screen
+ * can name who was not emailed (engineering rule 6).
+ */
+export async function sendMeetingInvitations(
+  deps: { inbox: InvitationInbox; messages: Pick<MessageStore, 'recordEmail'>; addresses: MessageAddressBook | null },
+  mailer: Mailer | null,
+  invitation: { actorId: string; meeting: Meeting; teamName: string; inviterName: string; memberIds: readonly string[]; siteUrl: string },
+  tool: string,
+): Promise<InvitationOutcome[]> {
+  const named = requireTool(tool);
+  const words = meetingInvitationText(invitation);
+  const outcomes: InvitationOutcome[] = [];
+  for (const memberId of invitationRecipients(invitation.meeting, invitation.actorId, invitation.memberIds)) {
+    let messageId: string;
+    try {
+      messageId = (await deps.inbox.deliver(invitation.meeting.id, memberId, { subject: words.subject, body: words.text }, named)).id;
+      if (!messageId) throw new Error('no message id came back');
+    } catch (err) {
+      outcomes.push({
+        memberId, delivered: false, emailed: false,
+        reason: err instanceof CoreError ? err.message : 'WaveCenter could not put the invitation in their inbox',
+      });
+      continue;
+    }
+    let reason: string | null = null;
+    if (!mailer) reason = 'WaveCenter has no email service set up yet';
+    else if (!deps.addresses) reason = 'WaveCenter cannot look up members’ email addresses yet';
+    else {
+      try {
+        const to = await deps.addresses.recipientEmail(messageId, invitation.actorId);
+        if (!to) reason = 'WaveCenter found no email address for them';
+        else {
+          try {
+            await mailer.send({ to, subject: words.subject, text: words.text, html: words.html });
+          } catch (err) {
+            reason = err instanceof Error ? err.message : String(err);
+          }
+        }
+      } catch (err) {
+        reason = err instanceof CoreError ? err.message : 'WaveCenter could not look up their email address';
+      }
+    }
+    try {
+      await deps.messages.recordEmail(messageId, reason === null ? 'sent' : 'failed');
+    } catch {
+      // The email's result is only bookkeeping; what the member is told below is still true.
+    }
+    outcomes.push(reason === null ? { memberId, delivered: true, emailed: true } : { memberId, delivered: true, emailed: false, reason });
+  }
+  return outcomes;
 }
 
 /** Today's date in Mountain time, "YYYY-MM-DD". */
