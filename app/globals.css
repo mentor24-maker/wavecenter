@@ -828,6 +828,13 @@ dialog.factor-dialog h3 { font-size: 1rem; margin: 1rem 0 0.25rem; }
 .landing-form { color: var(--fg); text-shadow: none; max-width: 28rem; width: 100%; justify-self: end; padding: 1.25rem 1.5rem; }
 .landing-form .stack { max-width: none; margin-bottom: 0; border: 0; padding: 0; background: none; }
 @media (max-width: 55.99rem) { .landing-form { justify-self: stretch; max-width: none; } }
+/* The landing page's footer (WC-273): the Privacy Policy and Terms of Service
+   links, in the picture's white text with its shadow, at the same width as
+   the logo line so they line up with it on every screen. */
+.landing-foot { width: 100%; max-width: 90rem; margin: 0 auto; padding: calc(var(--space) * 2) var(--space) 1.25rem; font-size: 0.95rem; }
+.landing-foot nav { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
+.landing-foot a { color: #fff; text-underline-offset: 0.2em; }
+.landing-foot a:focus-visible { outline-color: #fff; }
 /* Set a new password (Dane, 2026-10-31) sits on the same full-screen picture:
    the header bar keeps its logo, name and menu but drops its own picture so
    the one behind the page shows through, and the page's one panel sits in

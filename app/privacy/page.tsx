@@ -2,13 +2,16 @@ import { headerPoints } from "../lib/engagementStore";
 import { headerName } from "../lib/memberProfileStore";
 import { headerIsAdmin } from "../lib/memberRoleStore";
 import { currentUser, supabaseForRequest } from "../lib/supabase";
+import { PRIVACY_POLICY_URL } from "../legalLinks";
 import SiteHeader from "../SiteHeader";
 
 /**
  * Privacy and Security First: Dane's article from
  * https://wavecenter.com/privacy-and-security-first/, carried word for word
  * (it is canon, so its own phrasing stays). Anyone may read it, signed in or
- * not. Your profile links here from its short privacy summary.
+ * not. Your profile links here from its short privacy summary. One line
+ * above the article points to the formal Privacy Policy on the public
+ * website (WC-273); the article's own words are untouched.
  */
 export default async function Privacy() {
   const supabase = await supabaseForRequest();
@@ -22,6 +25,10 @@ export default async function Privacy() {
       <SiteHeader name={name} isAdmin={isAdmin} points={points} />
       <main>
         <h1>Privacy and Security First</h1>
+        <p className="note">
+          This is WaveCenter&rsquo;s approach to privacy. For the formal policy, read WaveCenter&rsquo;s{" "}
+          <a href={PRIVACY_POLICY_URL}>Privacy Policy</a>.
+        </p>
         <h2>Data Sovereignty and Privacy</h2>
         <p>{"Data Sovereignty and Privacy must be the hallmark of any Web3 platform, and WaveCenter will help establish this precedent by intentionally framing the area of privacy and security in favor of the individual."}</p>
         <p>{"This means that every individual user on the WaveCenter platform maintains complete control over every aspect of their personal privacy and security from one simple and intuitive interface."}</p>

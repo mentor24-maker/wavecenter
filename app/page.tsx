@@ -4,6 +4,7 @@ import { mayDo, mayOpenAdmin, newestMembers, ROLES, type RoleKey } from "../core
 import { AVATARS } from "../core/profiles.ts";
 import { completedDay } from "../core/recentlyCompleted.ts";
 import HomeBoxWords from "./HomeBoxWords";
+import { PRIVACY_POLICY_URL, TERMS_OF_SERVICE_URL } from "./legalLinks";
 import { headerPoints } from "./lib/engagementStore";
 import { loadEvolution } from "./lib/evolutionReads";
 import { listHomeBoxes } from "./lib/homeBoxStore";
@@ -48,7 +49,9 @@ async function read<T>(load: () => Promise<T>): Promise<Read<T>> {
  * included (Dane, 2026-10-31), its boxes frosted glass with an icon each.
  * The words in What is WaveCenter and What is a DEO are saved in the database
  * and a role with "Edit Home boxes" changes them from a pencil in each box
- * (Dane, 2026-11-01; core/homeBoxes.ts).
+ * (Dane, 2026-11-01; core/homeBoxes.ts). The landing page ends with a small
+ * footer linking the Privacy Policy and Terms of Service on the public website
+ * (WC-273); Home does not.
  */
 export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const supabase = await supabaseForRequest();
@@ -81,6 +84,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           <SignInForm from="/" error={error} checkFailed={checkFailed} />
         </section>
       </main>
+      {/* The legal pages, on the public website (WC-273): members and Google's sign-in review expect them here. */}
+      <footer className="landing-foot">
+        <nav aria-label="Legal">
+          <a href={PRIVACY_POLICY_URL}>Privacy Policy</a>
+          <a href={TERMS_OF_SERVICE_URL}>Terms of Service</a>
+        </nav>
+      </footer>
     </div>
   );
 }
