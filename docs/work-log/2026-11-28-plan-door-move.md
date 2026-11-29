@@ -6,4 +6,6 @@ This pass listed every one of those commands, and every place WaveCenter's own c
 
 The last piece was the merge lane (the relay that carries out Dane's `merge`, runs every minute and also posts the MAIN MOVED notes and carries out his answers), and removing the old copy. Who should run that was Dane's call, so it was asked on WC-278. He answered A: WaveCenter writes its own, through the tracker's API like the rest, and the old copy is retired completely. So the merge lane is now six more tickets, WC-290 to WC-295, again smallest first: a dry run that only reads and says what it would do, then merging on his word (which also marks a merged ticket's ending "done", the question WC-276 left open), the MAIN MOVED notes, his answers and close words, switching the every-minute schedule over, and WaveCenter's own health check. WC-289 became the very last step: deleting the `loop/` folder once nothing uses it.
 
+Review then caught one command the list had missed: `settings`, which every lane reads on each pass to learn its wake time and model from the tracker's Settings page (and the relay, its wake time). Had it been left out, removing the old copy would have quietly put every lane back on its default timing and model. It is now part of WC-286, alongside the lane runners' other two helpers.
+
 No code changed in this pull request; it carries this entry only.
