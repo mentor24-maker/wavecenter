@@ -1,6 +1,6 @@
 ---
 name: loop-handoff
-description: Hand the next task a WaveCenter member ticked for AI agents to the WaveCenter "Loop Queue" as a Queued ticket with a proper spec, highest priority first then oldest first, and bring finished tickets back to their tasks (Live → done; Live with wont-do or deferred → back to todo with a note). One hand-off per pass. Runs on the Mac Mini beside Spirality's lanes (loop-build, loop-review, loop-intake), signed in to the tracker as its own seat. Never builds, never merges.
+description: Hand the next task a WaveCenter member ticked for AI agents to the WaveCenter "Loop Queue" as a Queued ticket with a proper spec, highest priority first then oldest first, and bring finished tickets back to their tasks (Live → done; Live with wont-do or deferred, as a tag or as How It Ended → back to todo with a note). One hand-off per pass. Runs on the Mac Mini beside Spirality's lanes (loop-build, loop-review, loop-intake), signed in to the tracker as its own seat. Never builds, never merges.
 ---
 
 # Loop: Hand-off
@@ -52,7 +52,9 @@ only lands if the task still has no ticket.
 
 1. **Sync back.** `npm run wavecenter -- handoff-sync`. It marks a task done when
    its ticket went Live, and puts it back to todo, unticked, with a note, when
-   the ticket went Live tagged `wont-do` or `deferred`. Paste its last line
+   the ticket went Live tagged `wont-do` or `deferred`, or with How It Ended
+   `wont-do` or `duplicate` (read through WaveCenter's own door, WC-276).
+   Paste its last line
    into your report. A failure on one task leaves that task as it was; say
    which, and carry on.
 
@@ -154,8 +156,12 @@ only lands if the task still has no ticket.
 
 7. **Closing a ticket that must not be built** (only the ones you filed this
    pass): `tag --add wont-do`, a `comment` saying in one plain sentence why,
-   then `status --status Live`. `handoff-sync` ignores tickets no task points
-   to, so this never touches the task.
+   then `status --status Live`, then record how it ended:
+   `npm run wavecenter -- set-type --ticket <ticket-id> --ended <v>`
+   (`duplicate` for a second ticket for one task, `test` for a test ticket,
+   `wont-do` otherwise). The tag stays: older readers count it. A non-zero
+   exit: say so in your report, naming the ticket. `handoff-sync` ignores
+   tickets no task points to, so this never touches the task.
 
 8. **Report** in plain words: the sync line, any `SKIPPED` lines, then the
    name of the ticket you filed and its link (or why none was filed). Then stop. **One hand-off per
