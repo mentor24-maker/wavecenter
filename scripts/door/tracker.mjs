@@ -14,6 +14,9 @@
  *   GET   /tickets/<id>                read one ticket
  *   PATCH /tickets/<id>                change it (here only `type`, `startedBy`, `outcome`)
  *   GET   /projects/<slug>/tickets     every ticket in one project, closed ones too (WC-277)
+ *   GET   /tickets/<id>/attachments    the list of a ticket's files, without their bytes (WC-279)
+ *   GET   /tickets/<id>/attachments/<n> one file's bytes (WC-279)
+ *   GET   /actors/<n>                  who a seat is, for the name beside an assignee or comment (WC-279)
  *
  * The token is the caller's own tracker sign-in, from Doppler. It goes in
  * the Authorization header and nowhere else: never printed, logged or
@@ -138,12 +141,44 @@ export function createTracker({ baseUrl, token, timeoutMs = 60_000, fetchImpl = 
       const why = err?.name === 'TimeoutError' ? 'it did not answer in time' : (err?.cause?.code || err?.code || 'the connection failed');
       return { ok: false, status: 0, body: null, problem: `could not reach the tracker at ${base} (${why}).` };
     }
-    const text = await res.text();
+    // The body can still break off after the headers arrive (the connection
+    // drops, or the timeout fires mid-answer): say so, never crash.
+    let text;
+    try {
+      text = await res.text();
+    } catch (err) {
+      return { ok: false, status: res.status, body: null, problem: `the tracker's answer did not arrive whole (${err?.name === 'TimeoutError' ? 'it did not finish in time' : (err?.cause?.code || err?.code || err?.message || 'the connection broke')}).` };
+    }
     let json = null;
     try { json = text ? JSON.parse(text) : null; } catch { json = null; }
     if (res.ok && json && typeof json === 'object') return { ok: true, status: res.status, body: json, problem: null };
     const said = json?.message || json?.error || (res.ok ? 'its answer was not JSON' : '');
     return { ok: false, status: res.status, body: json, problem: `the tracker answered HTTP ${res.status}${said ? `: ${String(said).slice(0, 300)}` : ''}` };
+  }
+
+  /** One file's bytes: `{ ok, status, bytes, problem }`, `bytes` a Buffer only when `ok`. */
+  async function bytesOf(where) {
+    let res;
+    try {
+      res = await fetchImpl(`${base}${where}`, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${token}`, Connection: 'close' },
+        signal: AbortSignal.timeout(Number(timeoutMs) || 60_000),
+      });
+    } catch (err) {
+      const why = err?.name === 'TimeoutError' ? 'it did not answer in time' : (err?.cause?.code || err?.code || 'the connection failed');
+      return { ok: false, status: 0, bytes: null, problem: `could not reach the tracker at ${base} (${why}).` };
+    }
+    let bytes;
+    try {
+      bytes = Buffer.from(await res.arrayBuffer());
+    } catch (err) {
+      return { ok: false, status: res.status, bytes: null, problem: `the file did not arrive whole (${err?.name === 'TimeoutError' ? 'it did not finish in time' : (err?.cause?.code || err?.code || err?.message || 'the connection broke')}).` };
+    }
+    if (res.ok) return { ok: true, status: res.status, bytes, problem: null };
+    let said = '';
+    try { const json = JSON.parse(bytes.toString('utf8')); said = json?.message || json?.error || ''; } catch { said = ''; }
+    return { ok: false, status: res.status, bytes: null, problem: `the tracker answered HTTP ${res.status}${said ? `: ${String(said).slice(0, 300)}` : ''}` };
   }
 
   return {
@@ -153,6 +188,12 @@ export function createTracker({ baseUrl, token, timeoutMs = 60_000, fetchImpl = 
     changeTicket: (id, fields) => call('PATCH', path(id), fields),
     /** Every ticket in one project, closed (Live) ones too: `body.tickets`. */
     listTickets: (project) => call('GET', `/projects/${encodeURIComponent(String(project))}/tickets`),
+    /** A ticket's files, oldest first, without their bytes: `body.attachments` = `[{ id, name, size, ... }]`. */
+    listAttachments: (id) => call('GET', `${path(id)}/attachments`),
+    /** One of a ticket's files: `{ ok, bytes }`. */
+    downloadAttachment: (id, attachment) => bytesOf(`${path(id)}/attachments/${encodeURIComponent(String(attachment))}`),
+    /** One seat (`{ id, kind, name }`), by its number. */
+    getActor: (actor) => call('GET', `/actors/${encodeURIComponent(String(actor))}`),
   };
 }
 
