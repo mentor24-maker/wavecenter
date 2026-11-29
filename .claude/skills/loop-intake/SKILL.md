@@ -184,6 +184,21 @@ stick. **A non-zero exit is a failure you report**, never one you talk past.
    Then `describe` the original with slice 1, whose `## Order` names the
    other slices' ids.
 
+   **A live step the build cannot do is a slice of its own.** When the spec
+   puts a step outside the build because it can only happen after the merge
+   (a dashboard paste, a setting in a live service, a key, a DNS record;
+   WC-257's Non-goals did exactly this), first ask whether the build could
+   do it instead: a manual step is a finding. If not, file that step as a
+   further slice the way above (`Requested`, same `## Asked` block), named
+   for the step, saying what to do, where, and how to tell it worked, with
+   `Waits on: <the build slice's id>` in its `## Order`, and name it in the
+   build slice's Non-goals (`after the merge: <its id>`). It goes to Dane
+   with the others; his "go" queues it, and its `Waits on:` line keeps it
+   off the build lane until that PR merges. WC-257 went `Live` with its live
+   step written only in its Non-goals, and nothing on the live site
+   changed. The rule: `docs/LOOP_ENGINEERING.md`, "Work left after the
+   merge gets its own ticket".
+
    File at **normal** priority or none. Never Urgent, never High.
 
 5. **Hand every ticket to him.** For the original and each slice, one `ask`:

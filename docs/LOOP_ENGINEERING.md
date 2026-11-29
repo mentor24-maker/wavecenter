@@ -136,6 +136,64 @@ is real but not worth a queue slot right now closes as `Live` plus the
 **`deferred`** tag, keeping its description and comments; reviving it is
 setting the status back to `Queued`.
 
+### Work left after the merge gets its own ticket
+
+Some pull requests leave a step that can only happen **after** they merge:
+pasting a template into a dashboard, changing a setting in a live service,
+adding a key, pointing a web address. A ticket goes `Live` when its PR
+merges, and `Live` takes it out of the open view, so a step written only in
+a doc, a merge card or a closed ticket is forgotten. The rule is Spirality's
+contract, "Work that is left after the merge gets its own ticket"
+([`docs/LOOP_CONTRACT.md`](https://github.com/mentor24-maker/spirality/blob/main/docs/LOOP_CONTRACT.md),
+under "Merge phrases"; Spirality learned it from SP-164 on 2026-11-10).
+
+**Why here (2026-11-28):** WC-257 went `Live` on 2026-11-27. Its live step
+(pasting the new email templates into the live service) was written only in
+one sentence of its merge card, in its Non-goals and in
+`docs/EMAIL_SETUP.md`. Nothing on the live site changed, and nobody noticed
+until Dane got an old-style email.
+
+What each step of the loop does:
+
+1. **First, try to automate it.** A manual step is a finding (Spirality's
+   doctrine). If this pull request can do the step itself, by a script,
+   a migration or the pre-merge step, it does, and there is no follow-up.
+2. **Otherwise, file it as its own ticket, before the hand-over.** One
+   ticket per step, named for the step, filed the WaveCenter way
+   (`npm run wavecenter -- chat-task`, `npm run clickup -- task`,
+   `npm run wavecenter -- chat-record`), whose description says what to do,
+   where, and how to tell it worked, and carries the line
+   `Waits on: WC-<the ticket whose PR it follows>`.
+   - `loop-spec` and `loop-intake` file it **at spec time** when the spec
+     puts a live step outside the build (in its Non-goals, as WC-257's
+     did).
+   - `loop-build` files it before opening the PR for any step still left
+     (reusing one the spec already filed, named in its Non-goals as
+     `after the merge: WC-<n>`), and writes `After the merge: WC-<n> — <name>` (or
+     `After the merge: none`) in the PR body and on its own ticket.
+   - `loop-review` sends a PR back to `Rework` when it mentions an
+     after-merge step (in its body, its spec's Non-goals or a doc it
+     changes) with no follow-up ticket, naming the step. A `Ready to launch`
+     card names the follow-up ticket instead of describing the step.
+
+**Where a follow-up waits: `Queued` with a `Waits on:` line.** No new
+status. The contract's table gives `Queued` as "waiting for a build loop to
+pick it up", and its "A ticket that waits on another" section says: "While
+any ticket it names is still open, wherever that ticket lives (this list or
+another), `queue --claimable` leaves it out ... and `claim` refuses it".
+So the ticket is open and on the board from the moment it is filed, and no
+build pass can take it until the PR it follows has merged (its ticket goes
+`Live`). Then the build lane claims it like any other: it does what an agent
+can do (a command, a CLI call) and hands Dane only what is genuinely his (a
+secret value, a billing screen, a browser login or a decision), with `ask`.
+If the ticket it waited on closed without its PR merging (`wont-do`), the
+build pass does not do the step: it asks Dane whether to close it.
+`Requested` was the other route, and it is wrong for this: it feeds
+`loop-intake`, which would hand Dane a step that is already specced. A
+follow-up `loop-intake` files is the exception: like every slice that lane
+files, it starts in `Requested` and his "go" moves it to `Queued`, where its
+`Waits on:` line holds it the same way.
+
 ### Titles
 
 A ticket's name says in plain words **what breaks and who feels it**, or what

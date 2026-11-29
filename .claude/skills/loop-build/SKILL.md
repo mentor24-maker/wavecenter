@@ -220,6 +220,12 @@ Exit **0** nothing of his / **3** something IS his / **1** could not tell.
    check, not a spec to obey. If the premise is wrong, post the correction on
    the ticket FIRST (a `comment`), then build what is true.
 
+   **A follow-up ticket** (a step left after another ticket's merge; its
+   `Waits on:` line names that ticket): do what an agent can do yourself, and
+   `ask` only for the part that is genuinely Dane's, naming which of the four
+   it is. If the ticket it waited on closed without its PR merging, do not do
+   the step: `ask` him whether to close it.
+
 4. **Run the gates — the definition of done.**
 
    **Catch up with `main` first.** Another ticket may have merged while you
@@ -264,6 +270,29 @@ Exit **0** nothing of his / **3** something IS his / **1** could not tell.
    - Inspect `git diff --cached` before committing: no stray edits, no
      generated files, no `.env`. **This repository is public.**
    - Commit message ends with the Co-Authored-By trailer.
+   - **Steps left after the merge get their own ticket, before the PR
+     opens.** List every step this work needs that can only happen after
+     it merges: a dashboard paste, a setting in a live service, a key, a
+     DNS record. For each, first ask whether this PR can do it instead (a
+     script, a migration, the pre-merge step): a manual step is a finding
+     (Spirality's doctrine), so automate it here when you can. Any step
+     still left needs **its own ticket**. One the spec already filed
+     (its Non-goals say `after the merge: WC-<n>`) is reused, never filed
+     twice. Otherwise file one per step, the
+     WaveCenter way (`npm run wavecenter -- chat-task`, then
+     `npm run clickup -- task --status Queued --tags "from-wavecenter,<epic>"`,
+     then `npm run wavecenter -- chat-record`; the recipe is `loop-spec`
+     step 4). Name it for the step, say what to do, where, and how to tell
+     it worked, and put `Waits on: WC-<this ticket>` on a line of its own
+     so no build pass claims it before this PR merges. Then write, on a
+     line of its own in the PR body and in a `comment` on this ticket,
+     `After the merge: WC-<n> — <its name>` (one line per follow-up), or
+     `After the merge: none`. A step written only in a doc or the PR body
+     is lost once this ticket goes `Live`: WC-257's live email step was,
+     and nothing on the live site changed. Rule and status route:
+     `docs/LOOP_ENGINEERING.md`, "Work left after the merge gets its own
+     ticket" (Spirality's contract: "Work that is left after the merge
+     gets its own ticket").
    - **The PR title is the ticket name, copied exactly**
      (`npm run clickup -- task-name --task <id>` prints it). Dane pairs the
      Live tickets against the deploy list by name.
