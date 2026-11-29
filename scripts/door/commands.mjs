@@ -15,6 +15,11 @@
  *   attachments --task WC-<n> --to <folder>
  *       read-only (WC-279), printing the lines today's `npm run clickup --`
  *       commands of the same names print; see read.mjs.
+ *   queue [--claimable | --status S]
+ *   waiting [--task WC-<n>]
+ *       read-only (WC-280), the same lines and exit codes as today's
+ *       commands of the same names (waiting: 0 nothing of Dane's, 3 something
+ *       is his, 1 could not tell); see queue.mjs.
  *
  * Exit codes: 0 done, 1 failed (a refused write, a read-back that does not
  * match, or a tracker that could not be reached), 2 usage (a value not on
@@ -23,13 +28,15 @@
 import { CLASS_FIELDS, classLines, createTracker, readClassValue, readDoorConfig, readTicketId, setClass, tokenSecretName } from './tracker.mjs';
 import { readClassTableFile, runBackfill } from './typeBackfill.mjs';
 import { READ_COMMANDS, READ_USAGE, runReadCommand } from './read.mjs';
+import { QUEUE_COMMANDS, QUEUE_USAGE, runQueue, runWaiting } from './queue.mjs';
 
-export const DOOR_COMMANDS = Object.freeze(['ticket-type', 'set-type', 'type-backfill', ...READ_COMMANDS]);
+export const DOOR_COMMANDS = Object.freeze(['ticket-type', 'set-type', 'type-backfill', ...READ_COMMANDS, ...QUEUE_COMMANDS]);
 
 export const DOOR_USAGE = `  ticket-type --ticket WC-<n>
   set-type --ticket WC-<n> [--type <v>] [--started-by <v>] [--ended <v>]
   type-backfill [--apply]
-${READ_USAGE}`;
+${READ_USAGE}
+${QUEUE_USAGE}`;
 
 /** The value after `--name`, or undefined; `true` when it is given with no value. */
 function option(argv, name) {
@@ -44,7 +51,7 @@ function option(argv, name) {
  * code; output goes to `out` and `err` (lines, no trailing newline).
  * `config`, `env`, `fetchImpl` and `cwd` are for the tests.
  */
-export async function runDoorCommand(argv, { env = process.env, out = console.log, err = console.error, config, fetchImpl, table, cwd } = {}) {
+export async function runDoorCommand(argv, { env = process.env, out = console.log, err = console.error, config, fetchImpl, table, cwd, prState } = {}) {
   const [cmd] = argv;
   const usage = (why) => { err(`${cmd}: ${why}`); err(`usage: npm run wavecenter --\n${DOOR_USAGE}`); return 2; };
 
@@ -68,6 +75,38 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
       return 1;
     }
     return runBackfill({ tracker, project: door.project, prefix: door.prefix, rows: read.rows, apply: argv.includes('--apply'), out, err });
+  }
+
+  if (QUEUE_COMMANDS.includes(cmd)) {
+    // The same options as today's `npm run clickup -- queue` and `waiting`.
+    let id;
+    let status;
+    const claimable = argv.includes('--claimable');
+    if (cmd === 'queue') {
+      status = option(argv, 'status');
+      if (status === true) return usage('--status needs a status, like --status Queued.');
+      if (claimable && status !== undefined) {
+        err('--claimable and --status are two different questions; pass one.');
+        return 2;
+      }
+    } else {
+      const taskArg = option(argv, 'task');
+      if (taskArg === true) return usage('name the ticket with --task WC-<n>, or leave --task off to check every ticket in his two statuses.');
+      if (taskArg !== undefined) {
+        const read = readTicketId(taskArg, door.prefix);
+        if (read.problem) return usage(read.problem);
+        id = read.id;
+      }
+    }
+    let tracker;
+    try {
+      tracker = createTracker({ baseUrl: door.apiUrl, token: env[tokenSecretName(env)], timeoutMs: env.TRACKER_HTTP_TIMEOUT_MS, fetchImpl });
+    } catch (e) {
+      err(`${cmd}: could not sign in to the tracker: ${e.message}`);
+      return 1;
+    }
+    if (cmd === 'queue') return runQueue({ claimable, status, tracker, door, out, err });
+    return runWaiting({ id, tracker, door, out, err, ...(prState ? { prState } : {}) });
   }
 
   if (READ_COMMANDS.includes(cmd)) {

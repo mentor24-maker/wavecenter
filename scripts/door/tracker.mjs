@@ -13,7 +13,8 @@
  *
  *   GET   /tickets/<id>                read one ticket
  *   PATCH /tickets/<id>                change it (here only `type`, `startedBy`, `outcome`)
- *   GET   /projects/<slug>/tickets     every ticket in one project, closed ones too (WC-277)
+ *   GET   /projects/<slug>/tickets     every ticket in one project, closed ones too (WC-277),
+ *                                      or only the open ones with `?open=true` (WC-280)
  *   GET   /tickets/<id>/attachments    the list of a ticket's files, without their bytes (WC-279)
  *   GET   /tickets/<id>/attachments/<n> one file's bytes (WC-279)
  *   GET   /actors/<n>                  who a seat is, for the name beside an assignee or comment (WC-279)
@@ -99,7 +100,18 @@ export function readDoorConfig(file = new URL('../../spirality.project.json', im
   const apiUrl = json.trackerApiUrl || json.trackerUrl;
   if (!apiUrl) throw new Error('spirality.project.json names no trackerApiUrl.');
   if (!json.trackerPrefix) throw new Error('spirality.project.json names no trackerPrefix.');
-  return { apiUrl, pageUrl: json.trackerUrl || apiUrl, prefix: String(json.trackerPrefix).toUpperCase(), project: json.projectSlug || null };
+  return {
+    apiUrl, pageUrl: json.trackerUrl || apiUrl, prefix: String(json.trackerPrefix).toUpperCase(), project: json.projectSlug || null,
+    // For `queue` and `waiting` (WC-280): the list name their summary lines
+    // print, who Dane is on the tracker, his merge words, any older loop
+    // tags, and the repository his pull requests live in.
+    queueList: json.loopQueueListId ?? json.projectSlug ?? null,
+    operatorId: json.operatorUserId == null ? null : Number(json.operatorUserId),
+    operatorName: json.operatorName || 'Dane',
+    mergeWords: Array.isArray(json.mergePhrases) ? json.mergePhrases : ['merge', 'merge it', 'ship it', 'approve'],
+    loopTags: Array.isArray(json.legacyMachinePrefixes) ? json.legacyMachinePrefixes : [],
+    githubRepo: json.githubRepo || null,
+  };
 }
 
 /**
@@ -186,8 +198,8 @@ export function createTracker({ baseUrl, token, timeoutMs = 60_000, fetchImpl = 
     getTicket: (id) => call('GET', path(id)),
     /** Change only the fields given; the tracker refuses any it does not allow. */
     changeTicket: (id, fields) => call('PATCH', path(id), fields),
-    /** Every ticket in one project, closed (Live) ones too: `body.tickets`. */
-    listTickets: (project) => call('GET', `/projects/${encodeURIComponent(String(project))}/tickets`),
+    /** Every ticket in one project, closed (Live) ones too, or only the open ones with `{ open: true }`: `body.tickets`. */
+    listTickets: (project, { open = false } = {}) => call('GET', `/projects/${encodeURIComponent(String(project))}/tickets${open ? '?open=true' : ''}`),
     /** A ticket's files, oldest first, without their bytes: `body.attachments` = `[{ id, name, size, ... }]`. */
     listAttachments: (id) => call('GET', `${path(id)}/attachments`),
     /** One of a ticket's files: `{ ok, bytes }`. */
