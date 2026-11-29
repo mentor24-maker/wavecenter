@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   nextHandOff, recordHandOff, recordChatTicket, createChatTask, DANE_MEMBER_ID, syncBack, serviceDb, taskLine, ticketIdFromUrl, ticketRef, ticketUrl, ticketPriority, ticketProblems,
-  ticketOutcome, returnNote, emptyTakes, withTake, pickFromLine, skipLine, SKIP_AFTER_TAKES,
+  ticketOutcome, returnNote, handOffStartedBy, emptyTakes, withTake, pickFromLine, skipLine, SKIP_AFTER_TAKES,
 } from './handoff.mjs';
 import { MemoryTaskStore } from '../../core/memoryTaskStore.ts';
 import { createTask, updateTask } from '../../core/tasks.ts';
@@ -165,6 +165,11 @@ test('Urgent carries over only when the member set it on their own screen', () =
   assert.equal(ticketPriority({ priority: 'urgent', tool: 'wavecenter' }), 'urgent');
   assert.equal(ticketPriority({ priority: 'urgent', tool: 'some-tool' }), 'high');
   assert.equal(ticketPriority({ priority: 'low', tool: 'some-tool' }), 'low');
+});
+
+test('a hand-off ticket is started by the operator when the task is Dane\'s, by a client otherwise', () => {
+  assert.equal(handOffStartedBy({ ownerId: DANE_MEMBER_ID }), 'operator');
+  assert.equal(handOffStartedBy({ ownerId: 'some-other-member' }), 'client');
 });
 
 test('recordHandOff records the ticket through core as loop-handoff', async () => {

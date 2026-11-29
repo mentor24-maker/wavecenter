@@ -175,6 +175,20 @@ NOT write any code here. You produce well-formed tasks.
       --task <id> --add wont-do`, a `comment` saying why, `status --status
       Live`). Exit 1: run it once more; if it fails again, say so in your
       report, naming the task and the ticket.
+   5. Give the ticket its Type and who started it, through WaveCenter's
+      own door:
+
+      ```bash
+      npm run wavecenter -- set-type --ticket <ticket-id> --type <type> --started-by <starter>
+      ```
+
+      **Type**: judged from the spec, one of `feature`, `fix`,
+      `operational`, `documentation` (what each means:
+      `docs/LOOP_ENGINEERING.md`, "Type, Started By and How It Ended").
+      **Started By**: `operator` when the work is Dane's own words (his
+      chat, his request), `agent` when a session found it on its own. It
+      reads both back; a non-zero exit is a failed filing: say so in your
+      report, naming the ticket.
 
    If filing the ticket fails after the task was made, the task stays on
    Dane's list as a plain to-do, unticked; name it in your report so it is

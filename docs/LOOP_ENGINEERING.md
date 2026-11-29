@@ -200,6 +200,49 @@ A ticket's name says in plain words **what breaks and who feels it**, or what
 you will be able to do once it ships. The diagnostic sentence goes in the
 description.
 
+### Type, Started By and How It Ended
+
+Every ticket carries three labels, so a report can tell a new feature from a
+fix-up without guessing from its name. They mean the same as the tracker's
+(Spirality's `docs/LOOP_CONTRACT.md`), and WaveCenter reads and sets them
+through its own door: `npm run wavecenter -- ticket-type --ticket WC-<n>` and
+`npm run wavecenter -- set-type --ticket WC-<n> [--type <v>] [--started-by
+<v>] [--ended <v>]` (WC-274). The door reads each write back and exits
+non-zero when it did not stick.
+
+**Type**, one of four:
+
+| Type | What it means |
+|---|---|
+| `feature` | Something new or changed that WaveCenter does: a screen, a rule, a lane, a door command. A ticket that changes how a screen explains itself is still a feature. |
+| `fix` | Something that should already work and does not. |
+| `operational` | Work that adds nothing new and exists only to keep things running. The test: if everything had run perfectly, would this ticket exist? A merge-conflict fix-up, a step left after a merge (a dashboard paste, a key, a live setting), re-running a failed step, unsticking a ticket. |
+| `documentation` | The ticket's only output is written rules or explanations. The work-log entry every pull request carries does not make a ticket one. |
+
+**Started By**: `operator` (Dane: his chat, his request on the tracker page,
+his own task handed off), `client` (any other WaveCenter member's task), or
+`agent` (a session found the work on its own; an agent session is never a
+person).
+
+**How It Ended**, closed tickets only: `done`, `wont-do`, `duplicate` or
+`test`.
+
+**Who sets them (WC-275).** Each skill sets Type and Started By right after
+it files a ticket, and treats a refused `set-type` as a failed filing:
+
+- `loop-spec`: Type judged from the spec; `operator` when it is Dane's own
+  words, `agent` when the session found it.
+- `loop-intake`: Type judged from the spec, named on his card so his "go"
+  keeps it or his reply changes it; always `operator`.
+- `loop-build`: a follow-up it files is `agent`; a step left after the merge
+  is `operational`. When Dane's reply on a ticket names a Type ("make it a
+  fix"), `loop-build` sets it before building.
+- `loop-handoff`: Type judged from the task; Started By is `handoff-next`'s
+  `startedBy`, `operator` for Dane's task and `client` for any other
+  member's.
+
+How It Ended is not set by any skill yet (the next ticket in WC-269).
+
 ## The two traces a ticket must carry
 
 - **`PR opened: <url>`** — written by `pr-opened`, which first checks that the
