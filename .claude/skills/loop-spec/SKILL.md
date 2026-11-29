@@ -173,8 +173,9 @@ NOT write any code here. You produce well-formed tasks.
       shows **With AI agents** and the ticket link. Exit 3: the task already
       had a ticket, so yours is a duplicate: close it (`npm run clickup -- tag
       --task <id> --add wont-do`, a `comment` saying why, `status --status
-      Live`). Exit 1: run it once more; if it fails again, say so in your
-      report, naming the task and the ticket.
+      Live`, then record how it ended: `npm run wavecenter -- set-type
+      --ticket <ticket-id> --ended duplicate`). Exit 1: run it once more; if it fails
+      again, say so in your report, naming the task and the ticket.
    5. Give the ticket its Type and who started it, through WaveCenter's
       own door:
 

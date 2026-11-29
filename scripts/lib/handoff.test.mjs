@@ -306,14 +306,82 @@ test('syncBack finishes, returns and leaves tasks by their tickets, and one fail
   assert.ok(lines.some((l) => l.startsWith('FAILED') && l.includes('HTTP 404')));
 });
 
+const TRACKER = 'https://mac-mini.tail7fc5c6.ts.net:8443';
+const LOCAL = 'http://mac-mini.local:4180';
+
+test('ticket outcomes: How It Ended wont-do or duplicate comes back, and a tag still wins', () => {
+  assert.deepEqual(ticketOutcome({ status: { status: 'live' }, tags: [], outcome: 'wont-do' }), { action: 'return', tag: 'wont-do' });
+  assert.deepEqual(ticketOutcome({ status: { status: 'live' }, tags: [], outcome: 'duplicate' }), { action: 'return', tag: 'duplicate' });
+  assert.deepEqual(ticketOutcome({ status: { status: 'live' }, tags: [], outcome: 'done' }), { action: 'done' });
+  assert.deepEqual(ticketOutcome({ status: { status: 'live' }, tags: [], outcome: null }), { action: 'done' });
+  assert.deepEqual(ticketOutcome({ status: { status: 'live' }, tags: [{ name: 'deferred' }], outcome: 'duplicate' }), { action: 'return', tag: 'deferred' });
+  assert.deepEqual(ticketOutcome({ status: { status: 'building' }, tags: [], outcome: 'wont-do' }), { action: 'wait' });
+});
+
+test('syncBack reads How It Ended: ended wont-do or duplicate with no tag sends the task back, a wont-do tag with no ending still does', async () => {
+  const store = new MemoryTaskStore();
+  const db = fakeDb(store);
+  const names = ['Ended wont-do', 'Ended duplicate', 'Tagged only', 'Ended done', 'Ending unreadable', 'Still building'];
+  const tasks = [];
+  for (const [i, name] of names.entries()) {
+    const t = await ticked(store, name);
+    await handOffTask(store, t.id, `${TRACKER}/t/WC-${i + 1}`, 'loop-handoff');
+    tasks.push(t);
+  }
+  const live = (id, tags = []) => ({ id, name: id, status: { status: id === 'WC-6' ? 'building' : 'live' }, tags });
+  const endings = { 'WC-1': 'wont-do', 'WC-2': 'duplicate', 'WC-3': null, 'WC-4': 'done' };
+  const askedEnding = [];
+  const lines = [];
+  const tally = await syncBack({
+    db,
+    trackerUrls: [TRACKER],
+    readTicket: async ({ id }) => live(id, id === 'WC-3' ? [{ name: 'wont-do' }] : []),
+    readEnding: async (id) => {
+      askedEnding.push(id);
+      if (!(id in endings)) throw new Error('HTTP 503');
+      return endings[id];
+    },
+    tool: 'loop-handoff',
+    log: (l) => lines.push(l),
+    now: new Date('2026-11-29T05:00:00Z'),
+  });
+  assert.deepEqual(tally, { done: 1, returned: 3, waiting: 1, failed: 1 });
+  const [wont, dup, tagged, done, unreadable, building] = await Promise.all(tasks.map((t) => store.get(t.id)));
+  for (const back of [wont, dup, tagged]) {
+    assert.equal(back?.status, 'todo');
+    assert.equal(back?.agentSelected, false);
+    assert.equal(back?.agentTicketUrl, null);
+  }
+  assert.match(wont?.notes ?? '', /\/t\/WC-1\) was closed as wont-do/);
+  assert.match(dup?.notes ?? '', /\/t\/WC-2\) was closed as duplicate/);
+  assert.match(tagged?.notes ?? '', /\/t\/WC-3\) was closed as wont-do/);
+  assert.equal(done?.status, 'done');
+  assert.equal(unreadable?.status, 'doing', 'an ending that could not be read leaves the task as it was, never done');
+  assert.ok(lines.some((l) => l.startsWith('FAILED') && l.includes('HTTP 503')));
+  assert.equal(building?.status, 'doing');
+  assert.deepEqual(askedEnding.sort(), ['WC-1', 'WC-2', 'WC-4', 'WC-5'], 'the ending is read only for a Live ticket no tag already sends back');
+});
+
+test('syncBack never asks a ClickUp ticket from before the move how it ended', async () => {
+  const store = new MemoryTaskStore();
+  const old = await ticked(store, 'From before the move');
+  await handOffTask(store, old.id, 'https://app.clickup.com/t/old2', 'loop-handoff');
+  const tally = await syncBack({
+    db: fakeDb(store),
+    trackerUrls: [TRACKER],
+    readTicket: async ({ id }) => ({ id, name: 'x', status: { status: 'live' }, tags: [] }),
+    readEnding: async () => { throw new Error('should not be asked'); },
+    tool: 'loop-handoff',
+    log: () => {},
+  });
+  assert.deepEqual(tally, { done: 1, returned: 0, waiting: 0, failed: 0 });
+});
+
 test('ticket links are read strictly, and the note names the ticket', () => {
   assert.equal(ticketIdFromUrl('https://app.clickup.com/t/86bch40q7'), '86bch40q7');
   assert.equal(ticketIdFromUrl('https://evil.example/t/86bch40q7'), null);
   assert.match(returnNote({ id: 'x1', name: 'Logo' }, 'deferred'), /"Logo" \(https:\/\/app\.clickup\.com\/t\/x1\) was closed as deferred/);
 });
-
-const TRACKER = 'https://mac-mini.tail7fc5c6.ts.net:8443';
-const LOCAL = 'http://mac-mini.local:4180';
 
 test('tracker ticket links: the tracker page is recorded, read back, and older ClickUp links still read', () => {
   assert.equal(ticketUrl('WC-12', TRACKER), `${TRACKER}/t/WC-12`);

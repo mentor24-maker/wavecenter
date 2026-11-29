@@ -301,6 +301,13 @@ Exit **0** nothing of his / **3** something IS his / **1** could not tell.
      (`docs/LOOP_ENGINEERING.md`, "Type, Started By and How It Ended"),
      still `--started-by agent`. A non-zero `set-type` exit is a failed
      filing: say so in your report and the comment, naming the ticket.
+     A follow-up this pass filed twice by mistake is closed, not built:
+     `npm run clickup -- tag --task WC-<n> --add wont-do`, a `comment`
+     naming the one kept, `status --status Live`, then
+     `npm run wavecenter -- set-type --ticket WC-<n> --ended duplicate`.
+     Any ticket an agent closes without building it gets its How It Ended
+     the same way once it is `Live` (`wont-do`, `duplicate` or `test`),
+     and keeps its tag.
      Name it for the step, say what to do, where, and how to tell
      it worked, and put `Waits on: WC-<this ticket>` on a line of its own
      so no build pass claims it before this PR merges. Then write, on a
