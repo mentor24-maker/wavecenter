@@ -3,6 +3,7 @@ import { HOME_BOXES, homeBoxWords, mayEditHomeBoxes, type HomeBox, type HomeBoxK
 import { mayDo, mayOpenAdmin, newestMembers, ROLES, type RoleKey } from "../core/members.ts";
 import { AVATARS } from "../core/profiles.ts";
 import { completedDay } from "../core/recentlyCompleted.ts";
+import { homeSitePage, sitePageHasContent, type SitePage } from "../core/website.ts";
 import HomeBoxWords from "./HomeBoxWords";
 import { PRIVACY_POLICY_URL, TERMS_OF_SERVICE_URL } from "./legalLinks";
 import { headerPoints } from "./lib/engagementStore";
@@ -10,11 +11,14 @@ import { loadEvolution } from "./lib/evolutionReads";
 import { listHomeBoxes } from "./lib/homeBoxStore";
 import { readRecentlyCompleted } from "./lib/taskReads";
 import { headerName } from "./lib/memberProfileStore";
-import { listMembers, myRole, readRolesAndPermissions, type RolesAndPermissions } from "./lib/memberRoleStore";
+import { headerIsAdmin, listMembers, myRole, readRolesAndPermissions, type RolesAndPermissions } from "./lib/memberRoleStore";
+import { readHomeSitePage } from "./lib/sitePageStore";
 import { currentUser, supabaseForRequest } from "./lib/supabase";
 import { shownName } from "./members/memberView";
 import Mission from "./Mission";
 import SignInForm from "./sign-in/SignInForm";
+import { readSiteModules, withSavedSections } from "./site/readSitePage";
+import SiteSections from "./site/SiteSections";
 import SiteHeader from "./SiteHeader";
 import Evolution from "./tasks/Evolution";
 import { emptyScrollerNote } from "./tasks/evolutionView";
@@ -52,11 +56,23 @@ async function read<T>(load: () => Promise<T>): Promise<Read<T>> {
  * (Dane, 2026-11-01; core/homeBoxes.ts). The landing page ends with a small
  * footer linking the Privacy Policy and Terms of Service on the public website
  * (WC-273); Home does not.
+ *
+ * Signed in, when a website manager has marked a page as the home page
+ * (WC-301; Dane chose "C": members only, visitors keep the landing page),
+ * the member sees that page instead of the dashboard, drawn exactly as its
+ * own `/site/<address>` draws it (app/site/readSitePage.ts). With no home
+ * page marked, a home page with nothing on it yet, or one that could not be
+ * read (logged on the server), the dashboard shows as before, so `/` is
+ * never blank.
  */
 export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const supabase = await supabaseForRequest();
   const { user, checkFailed } = supabase ? await currentUser(supabase) : { user: null, checkFailed: false };
-  if (supabase && user) return <Dashboard supabase={supabase} user={user} />;
+  if (supabase && user) {
+    const home = await readHomePage(supabase);
+    if (home) return <HomeSitePage supabase={supabase} user={user} page={home} />;
+    return <Dashboard supabase={supabase} user={user} />;
+  }
   const { error } = await searchParams;
 
   return (
@@ -96,6 +112,43 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
 }
 
 type Supabase = NonNullable<Awaited<ReturnType<typeof supabaseForRequest>>>;
+
+/**
+ * The page marked as the home page (WC-301), ready to draw, or null when the
+ * dashboard should show instead: none is marked, it has nothing on it yet,
+ * or it could not be read. A failed read is logged here, on the server; the
+ * member gets the dashboard rather than an error at the front door.
+ */
+async function readHomePage(supabase: Supabase): Promise<SitePage | null> {
+  try {
+    const page = homeSitePage(await readHomeSitePage(supabase));
+    if (!page) return null;
+    const drawn = await withSavedSections(supabase, page);
+    return sitePageHasContent(drawn.sections) ? drawn : null;
+  } catch (err) {
+    console.error("/: the home page from the website manager could not be read, so the dashboard shows instead:", err);
+    return null;
+  }
+}
+
+/** The website manager's home page (WC-301), drawn the way `/site/<address>` draws it. */
+async function HomeSitePage({ supabase, user, page }: { supabase: Supabase; user: { id: string; email?: string | null }; page: SitePage }) {
+  const [name, isAdmin, points, modules] = await Promise.all([
+    headerName(supabase, user),
+    headerIsAdmin(supabase, user.id),
+    headerPoints(supabase, user.id),
+    readSiteModules(supabase, page, { memberId: user.id, checkFailed: false }),
+  ]);
+  return (
+    <>
+      <SiteHeader name={name} isAdmin={isAdmin} points={points} />
+      <main>
+        <h1 className="sr-only">{page.name}</h1>
+        <SiteSections sections={page.sections} {...modules} />
+      </main>
+    </>
+  );
+}
 
 async function Dashboard({ supabase, user }: { supabase: Supabase; user: { id: string; email?: string | null } }) {
   const [name, working, completed, role, lists, evolution, boxes, points] = await Promise.all([

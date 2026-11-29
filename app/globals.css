@@ -589,6 +589,13 @@ dialog.points-dialog::backdrop { background: rgb(0 0 0 / 0.55); }
 .points-inner .task-score { margin: 0; }
 table.game.compact .block { font-size: 0.85rem; }
 table.game.compact th { position: sticky; top: 0; background: var(--surface); }
+/* The finished-tasks table (WC-299): the Task column is capped so long
+   titles wrap inside it, and the dates and points never wrap. The table is
+   only as wide as it needs, so the dates sit beside the titles. */
+table.game.finished { width: auto; max-width: 100%; }
+table.game.finished td.task-title > span { display: block; max-width: 36rem; overflow-wrap: anywhere; }
+table.game.finished .date, table.game.finished .num { white-space: nowrap; }
+.explore-body .filters { margin-top: 0; }
 table.game.members th { background: #015f80; color: #fff; font-weight: 700; border-bottom: 0; }
 table.game.members th:first-child, table.game.members td:first-child { padding-left: 0.5rem; }
 table.game.members th.actions { text-align: center; }

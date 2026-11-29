@@ -37,6 +37,8 @@ export interface SitePage {
   name: string;
   slug: string;
   isPublished: boolean;
+  /** True on the one page a signed-in member sees at `/` (WC-301). Only a published page can be. */
+  isHome: boolean;
   /** Null once the member who made it has left. */
   createdBy: string | null;
   /** The tool that made it. */
@@ -66,6 +68,11 @@ export interface SitePageStore {
   update(id: string, patch: SitePagePatch, tool: string): Promise<SitePage | null>;
   /** Delete a page. True only when a page was removed. */
   remove(id: string): Promise<boolean>;
+  /**
+   * Make page `id` the home page, clearing any other, in one step (WC-301);
+   * null clears the home page. True only when the change was saved.
+   */
+  setHome(id: string | null): Promise<boolean>;
 }
 
 /** What making a page needs: the pages, the actor's role, and the grants the database holds (the starting ones if not given). */
@@ -186,6 +193,10 @@ export async function changeSitePage(
   }
   if (change.isPublished !== undefined) {
     if (typeof change.isPublished !== 'boolean') throw new CoreError('A page is either published or a draft. Nothing was saved.');
+    // A draft is never the home page (WC-301); the database refuses it too.
+    if (page.isHome && change.isPublished === false) {
+      throw new CoreError(`"${page.name}" is the home page, so it cannot go back to a draft. Stop it being the home page first. Nothing was saved.`);
+    }
     patch.isPublished = change.isPublished;
   }
   if (Object.keys(patch).length === 0) return page;
@@ -220,6 +231,43 @@ export async function deleteSitePage(
     throw new CoreError(`The page "${page.name}" was not deleted. It is still there; try again.`);
   }
   return page;
+}
+
+/**
+ * `actorId` makes page `id` the home page (WC-301), or, given null, stops any
+ * page being the home page. A signed-in member sees the home page at `/`;
+ * with none, `/` shows the dashboard. There is at most one: marking a page
+ * clears the one before it. A draft cannot be the home page: publish it
+ * first. Returns the home page as now saved, read back (null when cleared);
+ * throws a CoreError in plain words when the role may not, the page is gone
+ * or a draft, or the change did not stick (rule 6).
+ */
+export async function setSiteHomePage(
+  deps: SitePageDeps,
+  change: { actorId: string; id: string | null },
+  tool: string,
+): Promise<SitePage | null> {
+  requireTool(tool);
+  await requireManager(deps, change.actorId, 'choose the home page');
+  if (change.id !== null) {
+    const page = (await deps.pages.list()).find((p) => p.id === change.id);
+    if (!page) throw new CoreError('This page was not found. It may have been deleted. Nothing was saved.');
+    if (!page.isPublished) throw new CoreError(`"${page.name}" is a draft, and a draft cannot be the home page. Publish it first. Nothing was saved.`);
+  }
+  const saved = await deps.pages.setHome(change.id);
+  const homes = (await deps.pages.list()).filter((p) => p.isHome);
+  const stuck = change.id === null ? homes.length === 0 : homes.length === 1 && homes[0].id === change.id;
+  if (!saved || !stuck) {
+    throw new CoreError(change.id === null
+      ? 'The home page was not cleared. It is as it was; try again.'
+      : 'The home page did not change. It is as it was; try again.');
+  }
+  return change.id === null ? null : homes[0];
+}
+
+/** The page `/` shows a signed-in member: the home page, only when it is published (WC-301); otherwise null. */
+export function homeSitePage(page: SitePage | null | undefined): SitePage | null {
+  return page && page.isHome && page.isPublished ? page : null;
 }
 
 // ── Sections and layouts (WC-208) ─────────────────────────────────────────

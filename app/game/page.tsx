@@ -16,8 +16,8 @@ import { supabaseScoringRuleVoteStore } from "../lib/scoringRuleVoteStore";
 import { currentUser, SIGN_IN_CHECK_FAILED, supabaseForRequest } from "../lib/supabase";
 import SiteHeader from "../SiteHeader";
 import ExploreDialog from "./ExploreDialog";
+import FinishedTasksTable from "./FinishedTasksTable";
 import GameMenu from "./GameMenu";
-import PointsDialog from "./PointsDialog";
 import RuleVoteCells from "./RuleVoteCells";
 
 /** How many of the member's engagements the page lists. */
@@ -34,7 +34,7 @@ const WHEN = new Intl.DateTimeFormat("en-US", {
   timeZoneName: "short",
 });
 
-/** A finish date, in Mountain time. */
+/** A day (a task's start or finish), in Mountain time. */
 const DAY = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/Denver",
   month: "short",
@@ -217,34 +217,26 @@ function FinishedTasks({ finished, breakdowns }: {
     null,
   );
   const table = (
-    <table className="game compact">
-      <thead>
-        <tr>
-          <th scope="col">Task</th>
-          <th scope="col">Finished</th>
-          <th scope="col" className="num">Points</th>
-        </tr>
-      </thead>
-      <tbody>
-        {finished.value.map((t) => (
-          <tr key={t.id}>
-            <td>
-              <a href={`/tasks/${t.id}`} target="_blank" rel="noreferrer">{t.title}</a>
-            </td>
-            <td className="note">{t.completedAt ? DAY.format(new Date(t.completedAt)) : "Not recorded"}</td>
-            <td className="num">
-              <PointsDialog title={t.title} points={t.points}>
-                <TaskScore
-                  score={breakdowns.breakdowns.get(t.id)?.score ?? null}
-                  rating={breakdowns.breakdowns.get(t.id)?.rating ?? null}
-                  error={breakdowns.error}
-                />
-              </PointsDialog>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <FinishedTasksTable
+      tasks={finished.value.map((t) => ({
+        id: t.id,
+        title: t.title,
+        createdAt: t.createdAt,
+        completedAt: t.completedAt,
+        points: t.points,
+        startedLabel: DAY.format(new Date(t.createdAt)),
+        finishedLabel: t.completedAt ? DAY.format(new Date(t.completedAt)) : "Not recorded",
+      }))}
+      scoring={Object.fromEntries(finished.value.map((t) => [
+        t.id,
+        <TaskScore
+          key={t.id}
+          score={breakdowns.breakdowns.get(t.id)?.score ?? null}
+          rating={breakdowns.breakdowns.get(t.id)?.rating ?? null}
+          error={breakdowns.error}
+        />,
+      ]))}
+    />
   );
   return (
     <Pod id="finished" title={title} explore={table}>

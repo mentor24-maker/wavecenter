@@ -2685,6 +2685,74 @@ try {
     }
   }
 
+  // The home page (20261129160000_site_pages_home.sql, WC-301): only a role
+  // with site.edit (A) marks a published page as the home page, through
+  // set_site_home_page, which clears the old one in the same step; the
+  // database never holds two home pages, nor a draft as the home page, and
+  // the home page cannot go back to a draft. B (a viewer) and a signed-out
+  // visitor can neither mark nor clear it, by the function or by a direct
+  // write. A member reads the home page like any published page. The test
+  // rows are removed at the end, and any home page there before is put back.
+  {
+    const ids = [];
+    const tag = randomUUID().slice(0, 8);
+    const before = (await admin('/rest/v1/site_pages?is_home=eq.true&select=id')).json?.[0]?.id ?? null;
+    const make = async (slug, published) => {
+      const r = await call('/rest/v1/site_pages', { method: 'POST', token: a.token, prefer: 'return=representation', body: { name: `RLS home ${slug}`, slug } });
+      const page = r.json?.[0];
+      if (page?.id) {
+        ids.push(page.id);
+        if (published) await admin(`/rest/v1/site_pages?id=eq.${page.id}`, { method: 'PATCH', body: { is_published: true } });
+      }
+      return page;
+    };
+    const setHome = (who, page) => call('/rest/v1/rpc/set_site_home_page', { method: 'POST', token: who?.token, body: { page } });
+    const patch = (who, id, body) => call(`/rest/v1/site_pages?id=eq.${id}`, { method: 'PATCH', token: who?.token, prefer: 'return=representation', body });
+    const homes = async () => ((await admin('/rest/v1/site_pages?is_home=eq.true&select=id')).json ?? []).map((r) => r.id);
+    const refused = (r) => r.status >= 400 || (Array.isArray(r.json) && r.json.length === 0);
+    try {
+      const one = await make(`rls-home-one-${tag}`, true);
+      const two = await make(`rls-home-two-${tag}`, true);
+      const draft = await make(`rls-home-draft-${tag}`, false);
+      check('WC-301 test pages were made', Boolean(one?.id && two?.id && draft?.id), JSON.stringify({ one, two, draft }));
+      check('a page is not the home page until it is marked', one?.is_home === false, JSON.stringify(one));
+      const first = await setHome(a, one?.id);
+      check('a website manager marks a published page as the home page', first.status === 200 && JSON.stringify(await homes()) === JSON.stringify([one?.id]),
+        `HTTP ${first.status} ${JSON.stringify(first.json)}, home pages ${JSON.stringify(await homes())}`);
+      const second = await setHome(a, two?.id);
+      check('marking a second page as home clears the first: one home page', second.status === 200 && JSON.stringify(await homes()) === JSON.stringify([two?.id]),
+        `HTTP ${second.status} ${JSON.stringify(second.json)}, home pages ${JSON.stringify(await homes())}`);
+      const twinDirect = await admin(`/rest/v1/site_pages?id=eq.${one?.id}`, { method: 'PATCH', body: { is_home: true } });
+      check('the database refuses two home pages, even to the service key', twinDirect.status === 409 && JSON.stringify(await homes()) === JSON.stringify([two?.id]),
+        `HTTP ${twinDirect.status} ${twinDirect.json?.message ?? ''}`);
+      const draftHome = await setHome(a, draft?.id);
+      const draftDirect = await admin(`/rest/v1/site_pages?id=eq.${draft?.id}`, { method: 'PATCH', body: { is_home: true } });
+      check('a draft cannot be the home page, by the function or a direct write',
+        draftHome.status >= 400 && draftDirect.status >= 400 && JSON.stringify(await homes()) === JSON.stringify([two?.id]),
+        `function HTTP ${draftHome.status} ${draftHome.json?.message ?? ''}, direct HTTP ${draftDirect.status} ${draftDirect.json?.message ?? ''}`);
+      const unpublish = await patch(a, two?.id, { is_published: false });
+      check('the home page cannot go back to a draft', unpublish.status === 400 && unpublish.json?.code === '23514',
+        `HTTP ${unpublish.status} ${JSON.stringify(unpublish.json)}`);
+      const bRead = await call(`/rest/v1/site_pages?is_home=eq.true&is_published=eq.true&select=id`, { token: b.token });
+      check('a member reads the home page', bRead.status === 200 && bRead.json?.[0]?.id === two?.id, `HTTP ${bRead.status} ${JSON.stringify(bRead.json)}`);
+      const bSet = await setHome(b, one?.id);
+      const bClear = await setHome(b, null);
+      const anonSet = await setHome(null, one?.id);
+      const bDirect = await patch(b, one?.id, { is_home: true });
+      const bDirectClear = await patch(b, two?.id, { is_home: false });
+      const anonDirect = await patch(null, two?.id, { is_home: false });
+      check('a member without Manage website, or a signed-out visitor, cannot mark or clear the home page',
+        bSet.status >= 400 && bClear.status >= 400 && anonSet.status >= 400 && refused(bDirect) && refused(bDirectClear) && refused(anonDirect)
+          && JSON.stringify(await homes()) === JSON.stringify([two?.id]),
+        `viewer set HTTP ${bSet.status}, viewer clear HTTP ${bClear.status}, signed out HTTP ${anonSet.status}, viewer direct HTTP ${bDirect.status}/${bDirectClear.status}, signed out direct HTTP ${anonDirect.status}, home pages ${JSON.stringify(await homes())}`);
+      const cleared = await setHome(a, null);
+      check('a website manager clears the home page', cleared.status === 200 && (await homes()).length === 0, `HTTP ${cleared.status} ${JSON.stringify(cleared.json)}`);
+    } finally {
+      if (ids.length) await admin(`/rest/v1/site_pages?id=in.(${ids.join(',')})`, { method: 'DELETE' });
+      if (before) await admin(`/rest/v1/site_pages?id=eq.${before}`, { method: 'PATCH', body: { is_home: true } });
+    }
+  }
+
   // A page's sections (20261124140000_site_pages_sections.sql, WC-208): only a
   // role with site.edit (A) saves them, the change time is stamped, and the
   // database holds them to a list of at most 50 sections and 200000 bytes,
