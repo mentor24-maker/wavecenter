@@ -11,6 +11,10 @@
  *   type-backfill [--apply]
  *       fills older tickets' three fields from docs/ticket-class/wavecenter.tsv
  *       (WC-277). A dry run unless --apply; see typeBackfill.mjs.
+ *   get | task-name | comments --task WC-<n>
+ *   attachments --task WC-<n> --to <folder>
+ *       read-only (WC-279), printing the lines today's `npm run clickup --`
+ *       commands of the same names print; see read.mjs.
  *
  * Exit codes: 0 done, 1 failed (a refused write, a read-back that does not
  * match, or a tracker that could not be reached), 2 usage (a value not on
@@ -18,12 +22,14 @@
  */
 import { CLASS_FIELDS, classLines, createTracker, readClassValue, readDoorConfig, readTicketId, setClass, tokenSecretName } from './tracker.mjs';
 import { readClassTableFile, runBackfill } from './typeBackfill.mjs';
+import { READ_COMMANDS, READ_USAGE, runReadCommand } from './read.mjs';
 
-export const DOOR_COMMANDS = Object.freeze(['ticket-type', 'set-type', 'type-backfill']);
+export const DOOR_COMMANDS = Object.freeze(['ticket-type', 'set-type', 'type-backfill', ...READ_COMMANDS]);
 
 export const DOOR_USAGE = `  ticket-type --ticket WC-<n>
   set-type --ticket WC-<n> [--type <v>] [--started-by <v>] [--ended <v>]
-  type-backfill [--apply]`;
+  type-backfill [--apply]
+${READ_USAGE}`;
 
 /** The value after `--name`, or undefined; `true` when it is given with no value. */
 function option(argv, name) {
@@ -36,9 +42,9 @@ function option(argv, name) {
 /**
  * Run one door command. `argv` starts at the command name. Answers the exit
  * code; output goes to `out` and `err` (lines, no trailing newline).
- * `config`, `env` and `fetchImpl` are for the tests.
+ * `config`, `env`, `fetchImpl` and `cwd` are for the tests.
  */
-export async function runDoorCommand(argv, { env = process.env, out = console.log, err = console.error, config, fetchImpl, table } = {}) {
+export async function runDoorCommand(argv, { env = process.env, out = console.log, err = console.error, config, fetchImpl, table, cwd } = {}) {
   const [cmd] = argv;
   const usage = (why) => { err(`${cmd}: ${why}`); err(`usage: npm run wavecenter --\n${DOOR_USAGE}`); return 2; };
 
@@ -62,6 +68,24 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
       return 1;
     }
     return runBackfill({ tracker, project: door.project, prefix: door.prefix, rows: read.rows, apply: argv.includes('--apply'), out, err });
+  }
+
+  if (READ_COMMANDS.includes(cmd)) {
+    // The same option as today's `npm run clickup -- <command>`: --task.
+    const taskArg = option(argv, 'task');
+    if (taskArg === undefined || taskArg === true) return usage('name the ticket with --task WC-<n>.');
+    const read = readTicketId(taskArg, door.prefix);
+    if (read.problem) return usage(read.problem);
+    const to = option(argv, 'to');
+    if (cmd === 'attachments' && (to === undefined || to === true)) return usage('name the folder to save into with --to <folder>.');
+    let tracker;
+    try {
+      tracker = createTracker({ baseUrl: door.apiUrl, token: env[tokenSecretName(env)], timeoutMs: env.TRACKER_HTTP_TIMEOUT_MS, fetchImpl });
+    } catch (e) {
+      err(`${cmd}: could not sign in to the tracker: ${e.message}`);
+      return 1;
+    }
+    return runReadCommand(cmd, { id: read.id, to, tracker, door, out, err, cwd });
   }
 
   const ticketArg = option(argv, 'ticket');
