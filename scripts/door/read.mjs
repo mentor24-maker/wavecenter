@@ -126,7 +126,7 @@ export function freeName(folder, name, used) {
 }
 
 /** Seat names, asked once each; a seat that cannot be read is `actor <n>`. */
-function seatNames(tracker) {
+export function seatNames(tracker) {
   const known = new Map();
   return async (id) => {
     if (id == null) return null;
