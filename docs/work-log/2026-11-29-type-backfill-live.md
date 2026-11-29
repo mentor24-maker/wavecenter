@@ -1,4 +1,4 @@
-## 2026-11-29 — Fill the older tickets' Type, Started By and How It Ended live (#PR)
+## 2026-11-29 — Fill the older tickets' Type, Started By and How It Ended live (#247)
 
 The last pull request (WC-277, #245) wrote down, in a table in this
 repository, what kind of work every older WaveCenter ticket was (its Type),
