@@ -13,6 +13,7 @@ import { supabaseScoringRuleVoteStore } from "../lib/scoringRuleVoteStore";
 import { currentUser, SIGN_IN_CHECK_FAILED, supabaseForRequest } from "../lib/supabase";
 import SiteHeader from "../SiteHeader";
 import ExploreDialog from "./ExploreDialog";
+import FinishedTasksTable from "./FinishedTasksTable";
 import GameMenu from "./GameMenu";
 import RuleVoteCells from "./RuleVoteCells";
 
@@ -30,7 +31,7 @@ const WHEN = new Intl.DateTimeFormat("en-US", {
   timeZoneName: "short",
 });
 
-/** A finish date, in Mountain time. */
+/** A day (a task's start or finish), in Mountain time. */
 const DAY = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/Denver",
   month: "short",
@@ -201,24 +202,17 @@ function FinishedTasks({ finished }: { finished: Read<Task[]> }) {
     null,
   );
   const table = (
-    <table className="game compact">
-      <thead>
-        <tr>
-          <th scope="col">Task</th>
-          <th scope="col">Finished</th>
-          <th scope="col" className="num">Points</th>
-        </tr>
-      </thead>
-      <tbody>
-        {finished.value.map((t) => (
-          <tr key={t.id}>
-            <td>{t.title}</td>
-            <td className="note">{t.completedAt ? DAY.format(new Date(t.completedAt)) : "Not recorded"}</td>
-            <td className="num">{t.points}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <FinishedTasksTable
+      tasks={finished.value.map((t) => ({
+        id: t.id,
+        title: t.title,
+        createdAt: t.createdAt,
+        completedAt: t.completedAt,
+        points: t.points,
+        startedLabel: DAY.format(new Date(t.createdAt)),
+        finishedLabel: t.completedAt ? DAY.format(new Date(t.completedAt)) : "Not recorded",
+      }))}
+    />
   );
   return (
     <Pod id="finished" title={title} explore={table}>
