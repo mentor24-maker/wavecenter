@@ -54,7 +54,7 @@ export function withoutMachineLine(text) {
   const lines = String(text ?? '').split('\n');
   let last = lines.length - 1;
   while (last >= 0 && !lines[last].trim()) last -= 1;
-  if (last >= 0 && lines[last].trim().startsWith(MACHINE_TAG)) return lines.slice(0, last).join('\n').trim();
+  if (last >= 0 && unescaped(lines[last]).trim().startsWith(MACHINE_TAG)) return lines.slice(0, last).join('\n').trim();
   return String(text ?? '').trim();
 }
 
@@ -140,7 +140,8 @@ function seatNames(tracker) {
 
 /**
  * Run one read command for ticket `id`. Answers the exit code: 0 done,
- * 1 failed (the tracker could not be read, or a file did not save), 2 usage.
+ * 1 failed (the tracker could not be read, or a file did not save). Usage
+ * mistakes (exit 2) are caught before this runs, in commands.mjs.
  */
 export async function runReadCommand(cmd, { id, to, tracker, door, out, err, cwd = process.cwd() }) {
   if (cmd === 'attachments') return saveAttachments({ id, to, tracker, out, err, cwd });
@@ -192,7 +193,8 @@ export async function runReadCommand(cmd, { id, to, tracker, door, out, err, cwd
   if (!files.ok || !Array.isArray(files.body?.attachments)) {
     const why = files.ok ? 'the tracker answered without an attachment list' : files.problem;
     out(`attachments: COULD NOT BE READ (${why}); this ticket's files are unknown`);
-    err(`get: reading the attachments FAILED (${why}). The ticket may have files this pass cannot see; say so before speccing or building from it.`);
+    // Worded as today's `npm run clickup -- get` words it, so a reader of either sees the same line.
+    err(`\nread the attachments FAILED — ${String(why).replace(/\.$/, '')}. The ticket may have files this pass cannot see; say so before speccing or building from it.`);
   } else if (!files.body.attachments.length) out('attachments: (none)');
   else for (const a of files.body.attachments) out(`attachments: ${attachmentLine(a)}`);
   out(`url:      ${String(door.apiUrl).replace(/\/+$/, '')}/tickets/${ticket.id}`);

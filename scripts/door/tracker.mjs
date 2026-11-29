@@ -141,7 +141,14 @@ export function createTracker({ baseUrl, token, timeoutMs = 60_000, fetchImpl = 
       const why = err?.name === 'TimeoutError' ? 'it did not answer in time' : (err?.cause?.code || err?.code || 'the connection failed');
       return { ok: false, status: 0, body: null, problem: `could not reach the tracker at ${base} (${why}).` };
     }
-    const text = await res.text();
+    // The body can still break off after the headers arrive (the connection
+    // drops, or the timeout fires mid-answer): say so, never crash.
+    let text;
+    try {
+      text = await res.text();
+    } catch (err) {
+      return { ok: false, status: res.status, body: null, problem: `the tracker's answer did not arrive whole (${err?.name === 'TimeoutError' ? 'it did not finish in time' : (err?.cause?.code || err?.code || err?.message || 'the connection broke')}).` };
+    }
     let json = null;
     try { json = text ? JSON.parse(text) : null; } catch { json = null; }
     if (res.ok && json && typeof json === 'object') return { ok: true, status: res.status, body: json, problem: null };
@@ -162,7 +169,12 @@ export function createTracker({ baseUrl, token, timeoutMs = 60_000, fetchImpl = 
       const why = err?.name === 'TimeoutError' ? 'it did not answer in time' : (err?.cause?.code || err?.code || 'the connection failed');
       return { ok: false, status: 0, bytes: null, problem: `could not reach the tracker at ${base} (${why}).` };
     }
-    const bytes = Buffer.from(await res.arrayBuffer());
+    let bytes;
+    try {
+      bytes = Buffer.from(await res.arrayBuffer());
+    } catch (err) {
+      return { ok: false, status: res.status, bytes: null, problem: `the file did not arrive whole (${err?.name === 'TimeoutError' ? 'it did not finish in time' : (err?.cause?.code || err?.code || err?.message || 'the connection broke')}).` };
+    }
     if (res.ok) return { ok: true, status: res.status, bytes, problem: null };
     let said = '';
     try { const json = JSON.parse(bytes.toString('utf8')); said = json?.message || json?.error || ''; } catch { said = ''; }

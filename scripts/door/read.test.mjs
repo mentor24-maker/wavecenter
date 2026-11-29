@@ -17,7 +17,7 @@ const TOKEN = 'fake-token-never-printed-91c2';
 const MACHINE = "[machine] posted by a loop under Dane's token — not his word";
 
 /** A fake tracker. `files[id]` lists `{ id, name, bytes, size? }` (size defaults to the bytes'). */
-async function fakeTracker({ tickets = {}, files = {}, actors = {}, brokenList = false, brokenFile = null } = {}) {
+async function fakeTracker({ tickets = {}, files = {}, actors = {}, brokenList = false, brokenFile = null, cutFile = null, cutTicket = false } = {}) {
   const requests = [];
   const server = createServer((req, res) => {
     requests.push({ method: req.method, url: req.url, auth: req.headers.authorization });
@@ -29,12 +29,15 @@ async function fakeTracker({ tickets = {}, files = {}, actors = {}, brokenList =
     m = /^\/tickets\/([A-Z]+-\d+)(\/attachments(?:\/(\d+))?)?$/.exec(req.url);
     const t = m && tickets[m[1]];
     if (!t) return send(404, { error: 'not-found', message: `no ticket ${m?.[1]}.` });
-    if (!m[2]) return send(200, t);
+    // A cut-off answer: the headers promise more bytes than ever arrive, then the connection drops.
+    const cut = (body) => { res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': String(body.length + 50) }); res.write(body); setTimeout(() => res.socket.destroy(), 20); };
+    if (!m[2]) return cutTicket ? cut(Buffer.from(JSON.stringify(t).slice(0, 40))) : send(200, t);
     if (brokenList) return send(500, { error: 'boom', message: 'the attachment store is down.' });
     const list = files[m[1]] ?? [];
     if (!m[3]) return send(200, { ticket: m[1], attachments: list.map(({ id, name, bytes, size }) => ({ id, name, size: size ?? bytes.length, type: 'text/plain' })) });
     const f = list.find((x) => String(x.id) === m[3]);
     if (!f || Number(m[3]) === brokenFile) return send(404, { error: 'not-found', message: 'no such file.' });
+    if (Number(m[3]) === cutFile) return cut(f.bytes);
     res.writeHead(200, { 'content-type': 'application/octet-stream' });
     return res.end(f.bytes);
   });
@@ -207,6 +210,35 @@ test('attachments exits 1 naming each file that did not save, and when the list 
   } finally { await none.close(); }
 });
 
+test('a file cut off mid-download is named, the next file still saves, and the exit is 1', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'wc279-'));
+  const fake = await fakeTracker({
+    tickets: { 'WC-9': WC9 },
+    files: { 'WC-9': [{ id: 1, name: 'cut.txt', bytes: Buffer.from('half a file') }, { id: 2, name: 'after.txt', bytes: Buffer.from('whole') }] },
+    cutFile: 1,
+  });
+  try {
+    const r = await run(['attachments', '--task', 'WC-9', '--to', dir], fake);
+    assert.equal(r.code, 1);
+    assert.match(r.err, /NOT saved cut\.txt \(attachment 1\): the file did not arrive whole \(/);
+    assert.match(r.out, /saved .*after\.txt \(5 bytes\)/);
+    assert.match(r.err, /1 of 2 attachment\(s\) on WC-9 did NOT save: cut\.txt/);
+    assert.deepEqual(readdirSync(dir), ['after.txt']);
+  } finally { await fake.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a ticket answer cut off mid-body exits 1 with a plain reason, not a crash', async () => {
+  const fake = await fakeTracker({ tickets: { 'WC-9': WC9 }, cutTicket: true });
+  try {
+    for (const cmd of ['get', 'comments', 'task-name']) {
+      const r = await run([cmd, '--task', 'WC-9'], fake);
+      assert.equal(r.code, 1, cmd);
+      assert.match(r.err, /could not read WC-9: the tracker's answer did not arrive whole \(/, cmd);
+      assert.ok(!r.err.includes(TOKEN), cmd);
+    }
+  } finally { await fake.close(); }
+});
+
 test('usage mistakes exit 2 before the tracker is asked anything', async () => {
   for (const argv of [['get'], ['comments', '--task'], ['task-name', '--task', 'SP-4'], ['attachments', '--task', 'WC-9']]) {
     const r = await run(argv, null);
@@ -228,6 +260,10 @@ test('the trail readers', () => {
   assert.ok(!isMachineNote('[machine] first, then Dane spoke\nmine'));
   assert.equal(withoutMachineLine(`  hi\n\n${MACHINE}\n`), 'hi');
   assert.equal(withoutMachineLine('  just Dane  '), 'just Dane');
+  // An escaped machine line is both spotted and taken off, the same way.
+  const escaped = 'hi\n\n\\[machine\\] posted by a loop';
+  assert.equal(isMachineNote(escaped), true);
+  assert.equal(withoutMachineLine(escaped), 'hi');
   assert.equal(mountainClock('2026-07-04T18:05:00.000Z'), '7/4, 12:05 PM');
   assert.equal(freeName(tmpdir(), '..', new Set()), 'attachment');
 });
