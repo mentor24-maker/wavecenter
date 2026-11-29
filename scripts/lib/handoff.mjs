@@ -21,6 +21,12 @@ import { fromRow, restTaskStore } from './restTaskStore.mjs';
 export const FROM_WAVECENTER_TAG = 'from-wavecenter';
 /** A Live ticket carrying one of these was closed without being built. */
 export const RETURN_TAGS = ['wont-do', 'deferred'];
+/**
+ * The tracker's How It Ended values (the ticket's `outcome`) that mean the
+ * same (WC-276). Read beside the tags, never instead: older tickets carry
+ * only a tag, and a ticket with both reads as its tag.
+ */
+export const RETURN_ENDINGS = ['wont-do', 'duplicate'];
 
 /** The line every handed-off ticket carries, naming its WaveCenter task. */
 export function taskLine(taskId) {
@@ -223,14 +229,18 @@ export function returnNote(ticket, tag, now = new Date(), url = ticketUrl(ticket
 }
 
 /**
- * What a ticket's state means for its task: 'done', 'return' (with the tag),
- * or 'wait' while it is still being worked.
+ * What a ticket's state means for its task: 'done', 'return' (with the tag,
+ * or the How It Ended value when no tag says it), or 'wait' while it is
+ * still being worked. `ticket.outcome` is the tracker's How It Ended, put
+ * there by syncBack's `readEnding`.
  */
 export function ticketOutcome(ticket) {
   if (String(ticket?.status?.status ?? '').trim().toLowerCase() !== 'live') return { action: 'wait' };
   const tags = (ticket.tags || []).map((t) => String(t.name).toLowerCase());
   const tag = RETURN_TAGS.find((t) => tags.includes(t));
-  return tag ? { action: 'return', tag } : { action: 'done' };
+  if (tag) return { action: 'return', tag };
+  const ending = String(ticket.outcome ?? '').trim().toLowerCase();
+  return RETURN_ENDINGS.includes(ending) ? { action: 'return', tag: ending } : { action: 'done' };
 }
 
 /**
@@ -239,10 +249,15 @@ export function ticketOutcome(ticket) {
  * rest carry on; a failed read or write leaves that task as it was.
  * `readTicket(ref)` takes a ticketRef (`{ where, id }`) and resolves to the
  * ticket in ClickUp's task shape (the tracker door answers in it too), or
- * throws. `trackerUrls` are the tracker addresses whose links it reads (see
+ * throws. `readEnding(id)`, given, reads a Live tracker ticket's How It Ended
+ * through WaveCenter's own door (scripts/door/) and resolves to the value or
+ * null, or throws: an ending that could not be read leaves the task as it
+ * was, since a dropped ticket must never be marked done. ClickUp tickets
+ * from before the move have no ending and are read by their tags alone.
+ * `trackerUrls` are the tracker addresses whose links it reads (see
  * ticketRef).
  */
-export async function syncBack({ db, readTicket, tool, trackerUrls = [], log = console.log, now = new Date() }) {
+export async function syncBack({ db, readTicket, readEnding = null, tool, trackerUrls = [], log = console.log, now = new Date() }) {
   const rows = await db.read('tasks?agent_ticket_url=not.is.null&status=neq.done&select=*');
   const tally = { done: 0, returned: 0, waiting: 0, failed: 0 };
   for (const task of rows.map(fromRow)) {
@@ -250,7 +265,10 @@ export async function syncBack({ db, readTicket, tool, trackerUrls = [], log = c
     try {
       const ref = ticketRef(url, trackerUrls);
       if (!ref) throw new Error(`its ticket link "${url}" is neither a tracker nor a ClickUp ticket link`);
-      const ticket = await readTicket(ref);
+      let ticket = await readTicket(ref);
+      if (readEnding && ref.where === 'tracker' && ticketOutcome(ticket).action === 'done') {
+        ticket = { ...ticket, outcome: await readEnding(ref.id) };
+      }
       const outcome = ticketOutcome(ticket);
       if (outcome.action === 'done') {
         await completeHandOff(db.store, task.id, url, tool);

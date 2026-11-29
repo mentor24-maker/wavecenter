@@ -26,8 +26,9 @@
  *       record a filed ticket on its task, through core (exit 3: it already
  *       had one; close the duplicate ticket).
  *   handoff-sync
- *       finished tickets back to their tasks: Live -> done; Live with wont-do
- *       or deferred -> todo, unticked, with a note. Tasks handed off before
+ *       finished tickets back to their tasks: Live -> done; Live with a
+ *       wont-do or deferred tag, or How It Ended wont-do or duplicate (read
+ *       through WaveCenter's own door) -> todo, unticked, with a note. Tasks handed off before
  *       the move still carry a ClickUp link; those are read from ClickUp.
  *   ticket-json --ticket <link|id>
  *       read-only, for the Evolution pictures (scripts/evolution_capture.mjs):
@@ -52,6 +53,7 @@ import {
 } from './lib/handoff.mjs';
 import { ticketRef } from './lib/ticketLinks.mjs';
 import { DOOR_COMMANDS, DOOR_USAGE, runDoorCommand } from './door/commands.mjs';
+import { createTracker as createOwnDoor, readClassValue, tokenSecretName } from './door/tracker.mjs';
 import { CoreError, LOOP_HANDOFF_TOOL, LOOP_SPEC_TOOL } from '../core/tool.ts';
 import { loadProjectConfig, ProjectConfigError } from '../loop/lib/projectConfig.mjs';
 import { createApiTracker, trackerTokenEnv } from '../loop/scripts/tracker/apiTracker.mjs';
@@ -157,9 +159,25 @@ async function readTicket({ where, id }) {
 }
 const here = ON_TRACKER ? 'tracker' : 'clickup';
 
+let ownDoor = null;
+/**
+ * A tracker ticket's How It Ended (`done`, `wont-do`, `duplicate`, `test`, or
+ * null), read through WaveCenter's own door (scripts/door/, WC-276): the
+ * old loop/ copy's ticket shape does not carry it. Throws when it cannot be
+ * read, so handoff-sync leaves that task as it was.
+ */
+async function readEnding(id) {
+  ownDoor ??= createOwnDoor({ baseUrl: project.trackerApiUrl, token: process.env[tokenSecretName(process.env)], timeoutMs: process.env.TRACKER_HTTP_TIMEOUT_MS });
+  const read = await ownDoor.getTicket(id);
+  if (!read.ok) throw new Error(`reading how ticket ${id} ended failed: ${read.problem}`);
+  const ending = readClassValue('outcome', read.body.outcome ?? 'none');
+  if (ending.problem) throw new Error(`ticket ${id}'s How It Ended is not one WaveCenter knows: ${ending.problem}`);
+  return ending.value;
+}
+
 function duplicate(err, ticket) {
   console.error(`NOT recorded: ${err.message}`);
-  console.error(`Ticket ${ticketUrl(ticket, TRACKER_URL)} is a duplicate. Close it: npm run clickup -- tag --task ${ticket} --add wont-do, a comment saying why, then status Live.`);
+  console.error(`Ticket ${ticketUrl(ticket, TRACKER_URL)} is a duplicate. Close it: npm run clickup -- tag --task ${ticket} --add wont-do, a comment saying why, status Live, then npm run wavecenter -- set-type --ticket ${ticket} --ended duplicate.`);
   process.exit(3);
 }
 
@@ -288,7 +306,7 @@ if (cmd === 'chat-task') {
 } else {
   let tally;
   try {
-    tally = await syncBack({ db: db(), readTicket, tool: LOOP_HANDOFF_TOOL, trackerUrls: TRACKER_URLS });
+    tally = await syncBack({ db: db(), readTicket, readEnding: ON_TRACKER ? readEnding : null, tool: LOOP_HANDOFF_TOOL, trackerUrls: TRACKER_URLS });
   } catch (err) { console.error(`Could not read the handed-off tasks: ${err.message}`); process.exit(1); }
   console.log(`sync: ${tally.done} done, ${tally.returned} handed back, ${tally.waiting} still with the agents, ${tally.failed} failed`);
   if (tally.failed) process.exitCode = 1;
