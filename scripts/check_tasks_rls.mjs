@@ -93,7 +93,7 @@ import { addTokenSize, changeTokenSize, removeTokenSize } from '../core/tokens.t
 import { createProposal, deleteProposal, updateProposal } from '../core/proposals.ts';
 import { memberPermissions, setMemberRole } from '../core/members.ts';
 import { addTeamMember, createTeam, deleteTeam, removeTeamMember, updateTeam } from '../core/teams.ts';
-import { createMeeting, deleteMeeting, setMeetingInvites, updateMeeting } from '../core/meetings.ts';
+import { createMeeting, deleteMeeting, respondToMeeting, setMeetingInvites, updateMeeting } from '../core/meetings.ts';
 import { loadProfile, saveProfile } from '../core/profiles.ts';
 import { attachFile, commentFilePath, deleteTaskWithFiles, filePath, removeCommentWithFiles, removeFile } from '../core/files.ts';
 import { approveTask, createTask, deleteTask, updateTask } from '../core/tasks.ts';
@@ -1432,6 +1432,100 @@ try {
     await admin(`/rest/v1/teams?id=in.(${meetTeam.id},${otherTeam.id})`, { method: 'DELETE' });
     const cascaded = await admin(`/rest/v1/meetings?id=eq.${second.id}&select=id`);
     check('deleting a team takes its meetings with it', cascaded.json?.length === 0, JSON.stringify(cascaded.json));
+  }
+
+  // Meeting invitations are sent and answered
+  // (20261129143000_meeting_invite_responses.sql, WC-297): each invitation
+  // starts Pending and only its invitee changes the answer, through core or
+  // straight at the table; send_meeting_invitation puts it in the invitee's
+  // inbox once, never for the owner, only for a member of the meeting's
+  // team, and scores nothing. A (an admin) is on the team and made the
+  // meeting, so A is its owner; B (a viewer) is not on it.
+  {
+    const answerStore = (member) => ({
+      async get(id) {
+        const got = await call(`/rest/v1/meetings?id=eq.${id}&select=id`, { token: member.token });
+        return got.json?.[0] ? { id: got.json[0].id } : null;
+      },
+      async response(meetingId, memberId) {
+        const got = await call(`/rest/v1/meeting_invites?meeting_id=eq.${meetingId}&member_id=eq.${memberId}&select=response`, { token: member.token });
+        if (got.status >= 300) throw new Error(`invitation read failed: HTTP ${got.status}`);
+        return got.json?.[0]?.response ?? null;
+      },
+      async respond(meetingId, memberId, response, tool) {
+        const got = await call(`/rest/v1/meeting_invites?meeting_id=eq.${meetingId}&member_id=eq.${memberId}`,
+          { method: 'PATCH', token: member.token, prefer: 'return=representation', body: { response, tool } });
+        if (got.status >= 300) throw new Error(`answer failed: HTTP ${got.status} ${JSON.stringify(got.json)}`);
+        return got.json?.[0]?.response ?? null;
+      },
+    });
+    const slug = `rls-answer-${randomUUID().slice(0, 8)}`;
+    const madeTeam = await admin('/rest/v1/teams', { method: 'POST', prefer: 'return=representation', body: { name: 'RLS answer team', slug, tool: TOOL } });
+    if (madeTeam.status >= 300 || !madeTeam.json?.[0]?.id) throw new Error(`could not make the answer check's team: HTTP ${madeTeam.status} ${JSON.stringify(madeTeam.json)}`);
+    const answerTeam = madeTeam.json[0];
+    teamIds.push(answerTeam.id);
+    const onTeam = await admin('/rest/v1/team_members', { method: 'POST', body: { team_id: answerTeam.id, member_id: a.id, tool: TOOL } });
+    if (onTeam.status >= 300) throw new Error(`could not put A on the answer check's team: HTTP ${onTeam.status} ${JSON.stringify(onTeam.json)}`);
+    const madeMeeting = await call('/rest/v1/meetings', { method: 'POST', token: a.token, prefer: 'return=representation',
+      body: { team_id: answerTeam.id, title: 'RLS answers', meets_on: '2026-12-01', start_time: '10:00', tool: TOOL } });
+    const meetingId = madeMeeting.json?.[0]?.id;
+    if (!meetingId) throw new Error(`could not make the answer check's meeting: HTTP ${madeMeeting.status} ${JSON.stringify(madeMeeting.json)}`);
+    const inviteB = await call('/rest/v1/meeting_invites', { method: 'POST', token: a.token, body: { meeting_id: meetingId, member_id: b.id, tool: TOOL } });
+    const inviteA = await call('/rest/v1/meeting_invites', { method: 'POST', token: a.token, body: { meeting_id: meetingId, member_id: a.id, tool: TOOL } });
+    if (inviteB.status >= 300 || inviteA.status >= 300) throw new Error(`could not invite for the answer check: HTTP ${inviteB.status} / ${inviteA.status}`);
+    const rowOf = async (memberId) => (await admin(`/rest/v1/meeting_invites?meeting_id=eq.${meetingId}&member_id=eq.${memberId}&select=response,responded_at,notified_at,tool`)).json?.[0];
+
+    const fresh = await rowOf(b.id);
+    check('a new invitation starts Pending, unanswered and not yet sent', fresh?.response === 'pending' && fresh.responded_at === null && fresh.notified_at === null, JSON.stringify(fresh));
+
+    const answered = await respondToMeeting(answerStore(b), { actorId: b.id, meetingId, response: 'accepted' }, TOOL).then((r) => r, (e) => e.message);
+    const afterB = await rowOf(b.id);
+    check('the invitee accepts through core; the database stamps when', answered === 'accepted' && afterB?.response === 'accepted' && afterB.responded_at !== null,
+      `${answered} ${JSON.stringify(afterB)}`);
+    const forgedA = await call(`/rest/v1/meeting_invites?meeting_id=eq.${meetingId}&member_id=eq.${b.id}`,
+      { method: 'PATCH', token: a.token, prefer: 'return=representation', body: { response: 'declined' } });
+    const viaCoreA = await respondToMeeting(answerStore(a), { actorId: a.id, meetingId, response: 'declined' }, TOOL).then(() => '', (e) => e.message);
+    check('another member, even an admin on the team, cannot answer for the invitee, straight at the table',
+      (forgedA.status >= 400 || forgedA.json?.length === 0) && (await rowOf(b.id))?.response === 'accepted',
+      `HTTP ${forgedA.status} ${JSON.stringify(forgedA.json)}`);
+    check('core lets a member answer only their own invitation', viaCoreA === '' && (await rowOf(a.id))?.response === 'declined' && (await rowOf(b.id))?.response === 'accepted',
+      viaCoreA || 'A answered their own invitation, and B\'s stayed accepted');
+    const outsider = await respondToMeeting(answerStore(b), { actorId: b.id, meetingId: randomUUID(), response: 'accepted' }, TOOL).then(() => '', (e) => e.message);
+    check('core refuses an answer to a meeting that does not exist', /no longer exists/.test(outsider), outsider || 'it was saved');
+    const sneakyColumns = await call(`/rest/v1/meeting_invites?meeting_id=eq.${meetingId}&member_id=eq.${b.id}`,
+      { method: 'PATCH', token: b.token, prefer: 'return=representation', body: { notified_at: null, responded_at: null } });
+    const badAnswer = await call(`/rest/v1/meeting_invites?meeting_id=eq.${meetingId}&member_id=eq.${b.id}`,
+      { method: 'PATCH', token: b.token, prefer: 'return=representation', body: { response: 'maybe' } });
+    check('the invitee changes only the answer, and only to one of the three', sneakyColumns.status >= 400 && badAnswer.status >= 400,
+      `columns HTTP ${sneakyColumns.status}, answer HTTP ${badAnswer.status}`);
+
+    const MESSAGE_KIND = 'send_a_message_to_another_member';
+    const scoredA = async () => (await admin(`/rest/v1/engagements?member_id=eq.${a.id}&kind=eq.${MESSAGE_KIND}&select=id`)).json?.length;
+    const scoredBefore = await scoredA();
+    const send = (member, to) => call('/rest/v1/rpc/send_meeting_invitation', { method: 'POST', token: member.token,
+      body: { meeting: meetingId, member: to, subject: 'Meeting invitation: RLS answers', body: 'You are invited.', tool: TOOL } });
+    const sent = await send(a, b.id);
+    const sentId = Array.isArray(sent.json) ? sent.json[0]?.id : null;
+    const message = sentId ? (await admin(`/rest/v1/messages?id=eq.${sentId}&select=sender_id,recipient_id,meeting_id,subject,tool`)).json?.[0] : null;
+    check('a member of the team puts the invitation in the invitee\'s inbox, from them, marked with its meeting',
+      sent.status === 200 && message?.sender_id === a.id && message.recipient_id === b.id && message.meeting_id === meetingId && message.tool === TOOL && (await rowOf(b.id))?.notified_at !== null,
+      `HTTP ${sent.status} ${JSON.stringify(sent.json)} ${JSON.stringify(message)}`);
+    check('an invitation scores nothing for its sender', (await scoredA()) === scoredBefore, `before ${scoredBefore}, after ${await scoredA()}`);
+    const twice = await send(a, b.id);
+    check('an invitation is sent at most once', twice.status >= 400, `HTTP ${twice.status} ${JSON.stringify(twice.json)}`);
+    const toOwner = await send(a, a.id);
+    check('the meeting\'s owner is never sent an invitation', toOwner.status >= 400 && (await rowOf(a.id))?.notified_at === null, `HTTP ${toOwner.status} ${JSON.stringify(toOwner.json)}`);
+    const offTeam = await send(b, b.id);
+    const signedOut = await call('/rest/v1/rpc/send_meeting_invitation', { method: 'POST',
+      body: { meeting: meetingId, member: b.id, subject: 'x', body: 'x', tool: TOOL } });
+    check('someone not on the team, or signed out, cannot send a meeting\'s invitations', offTeam.status >= 400 && signedOut.status >= 400,
+      `off team HTTP ${offTeam.status}, signed out HTTP ${signedOut.status}`);
+    const notInvited = await call('/rest/v1/rpc/send_meeting_invitation', { method: 'POST', token: a.token,
+      body: { meeting: meetingId, member: randomUUID(), subject: 'x', body: 'x', tool: TOOL } });
+    check('an invitation goes only to a member who is invited', notInvited.status >= 400, `HTTP ${notInvited.status} ${JSON.stringify(notInvited.json)}`);
+
+    await admin(`/rest/v1/messages?meeting_id=eq.${meetingId}`, { method: 'DELETE' });
+    await admin(`/rest/v1/teams?id=eq.${answerTeam.id}`, { method: 'DELETE' });
   }
 
   // Home's boxes (20261102130000_home_boxes.sql): every member reads their

@@ -1304,3 +1304,5 @@ table.game.leaderboard td:last-child, table.game.leaderboard th:last-child { pad
 /* The register page's "Resend confirmation email": a link that opens a one-box form. */
 .resend summary { cursor: pointer; color: var(--accent); text-decoration: underline; }
 .resend form { margin-top: 0.75rem; }
+
+.meeting-answer button { margin: 0 0.4rem 0.4rem 0; }

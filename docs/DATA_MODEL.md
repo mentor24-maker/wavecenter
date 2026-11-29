@@ -454,13 +454,14 @@ A meeting is one team's planned get-together on one date at one time (Dane,
 2026-11-22, WC-204). Every role that may view teams (`team.read`) sees every
 meeting and who is invited. Only a **member of the meeting's team** plans,
 changes or deletes it and invites people, and they may invite anyone with a
-WaveCenter account (Dane chose "B" on WC-204). An invitation is only
-recorded: nothing is sent, and nothing about meetings is scored yet.
+WaveCenter account (Dane chose "B" on WC-204). Since WC-297 (Dane,
+2026-11-29) an invitation is **sent and answered**: see "Sending and
+answering an invitation" below. Nothing about meetings is scored.
 
 | Table | What it holds |
 |---|---|
 | `meetings` | One row per meeting: its `team_id`, `title` (up to 120 characters), `meets_on` (the date) and `start_time`, both **Mountain time as typed**, with no time zone, so 10:00 shows as 10:00 on the date chosen; `venue` (optional, up to 300: "Zoom", "Google Meet", a link or a room), `notes` (optional, up to 2,000), the `tool` that last changed it, who made it (`created_by`, stamped by the database) and when. A meeting never moves to another team. Deleting a team deletes its meetings. |
-| `meeting_invites` | Which member is invited to which meeting, with the tool and the member who invited them (`invited_by`, stamped by the database) and when. A member is invited once at most. Deleting a meeting or a member account removes its rows here. |
+| `meeting_invites` | Which member is invited to which meeting, with the tool and the member who invited them (`invited_by`, stamped by the database) and when. Their answer, `response`: `pending` (every invitation starts there), `accepted` or `declined`, and `responded_at`, when it last changed (stamped by the database). `notified_at`: when the invitation went to their WaveCenter inbox, null until then, so nobody is sent the same invitation twice. A member is invited once at most. Deleting a meeting or a member account removes its rows here. |
 
 Row-level security was on from the moment both tables were made. Reading
 asks `private.may('team.read')`; every change asks `private.on_team` (is
@@ -473,8 +474,36 @@ and names the tool.
 
 The **Meeting Manager** sits beside the Team Manager table on `/teams`: a
 team dropdown, a month calendar marking the dates that have a meeting, and a
-pop-up for each date. `npm run check:tasks-rls` proves the rules, on the test
-database for an unmerged change (`npm run db:test`).
+pop-up for each date. Each invitee shows with their answer, and an invitee
+answers their own invitation there. `npm run check:tasks-rls` proves the
+rules, on the test database for an unmerged change (`npm run db:test`).
+
+#### Sending and answering an invitation (WC-297)
+
+When a meeting is saved, each member that save **newly** invited, except
+the meeting's **owner** (the member who made it, `created_by`) and the
+member saving, is sent the invitation: one message in their WaveCenter inbox
+(Comm) and one email to their address on file, the same words in both
+(`core/meetings.ts` `sendMeetingInvitations`). Members invited before that
+save are not sent it again. The inbox message is a row in `messages` with
+its `meeting_id` set, made only through the database's
+`send_meeting_invitation` (a member of the meeting's team, an invited member
+who is not the owner, once per invitation); `messages_score` passes over
+those rows, so an invitation scores nothing. The email goes the way every
+message's email goes (`message_recipient_email` with the server-only
+service key, its 20-an-hour limit included, then `record_message_email`).
+The pop-up names anyone who was not emailed, and why; the meeting and its
+invitations stay saved.
+
+The email has three buttons, **Accept**, **Decline** and **Pending**. Each
+opens `/meetings/<id>?answer=<answer>` in WaveCenter. A member who is not
+logged in is sent to log in first, and comes straight back to that page
+with the same answer picked (`next` on `/sign-in`, or a ten-minute cookie
+across a Google log-in; only a meeting's answer page is ever accepted,
+`safeReturnPath`). One click on Confirm saves the answer (Dane: "two
+clicks after opening the email"). Only the invitee changes their own
+`response` (a column grant on `response` and `tool`, and a policy on their
+own row), through `respondToMeeting`.
 
 ### Home's box words: `home_boxes`
 

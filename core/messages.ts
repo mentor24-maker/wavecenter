@@ -193,9 +193,13 @@ export interface MessageAddressBook {
   recipientEmail(messageId: string, senderId: string): Promise<string | null>;
 }
 
-/** What core needs to send an email. Throws, in words a person can read, if the email did not go. */
+/**
+ * What core needs to send an email. Throws, in words a person can read, if
+ * the email did not go. `html`, when given, is the same email with formatting
+ * (a meeting invitation's buttons); `text` is always sent too.
+ */
 export interface Mailer {
-  send(email: { to: string; subject: string; text: string }): Promise<void>;
+  send(email: { to: string; subject: string; text: string; html?: string }): Promise<void>;
 }
 
 /**

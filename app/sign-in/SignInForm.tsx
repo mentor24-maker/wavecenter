@@ -24,16 +24,20 @@ const ERRORS: Record<string, string> = {
  * The one log-in form, with its messages and its links to reset a password
  * or register, shown on `/sign-in` and on the signed-out home page. `from`
  * names the page the form sits on, so its error messages come back to that
- * same page (the action only accepts the pages it knows).
+ * same page (the action only accepts the pages it knows). `next`, a meeting
+ * invitation's answer page (core/meetings.ts safeReturnPath), is where a
+ * log-in goes once it works, by either button (WC-297).
  */
 export default function SignInForm({
   from,
   error,
   checkFailed,
+  next,
 }: {
   from: "/" | "/sign-in";
   error?: string;
   checkFailed: boolean;
+  next?: string;
 }) {
   const settings = supabaseSettings();
   const missing = "missing" in settings ? settings.missing : [];
@@ -59,9 +63,10 @@ export default function SignInForm({
         </p>
       ) : (
         <>
-          <GoogleButton from={from} />
+          <GoogleButton from={from} next={next} />
           <form action={signIn} className="stack panel">
             <input type="hidden" name="from" value={from} />
+            {next && <input type="hidden" name="next" value={next} />}
             <label htmlFor="email">Email</label>
             <input id="email" name="email" type="email" autoComplete="email" required />
             <label htmlFor="password">Password</label>

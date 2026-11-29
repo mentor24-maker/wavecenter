@@ -20,10 +20,11 @@ export const GOOGLE_ERRORS: Record<string, string> = {
  * home page) and on `/register`. `from` names the page it sits on, so a
  * message about it comes back to that same page.
  */
-export default function GoogleButton({ from }: { from: "/" | "/sign-in" | "/register" }) {
+export default function GoogleButton({ from, next }: { from: "/" | "/sign-in" | "/register"; next?: string }) {
   return (
     <form action={signInWithGoogle} className="stack panel">
       <input type="hidden" name="from" value={from} />
+      {next && <input type="hidden" name="next" value={next} />}
       <button type="submit">Continue with Google</button>
     </form>
   );

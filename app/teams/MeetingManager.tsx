@@ -10,20 +10,29 @@
  * invites anyone; the page decides who that is, and the database still
  * refuses a change the viewer may not make.
  *
+ * Saving sends each newly invited member, except the meeting's owner, the
+ * invitation by email and in their WaveCenter inbox (WC-297), and the pop-up
+ * says by name who it did not reach. Each invitee's answer (Accepted,
+ * Declined or Pending) shows beside their name, and an invitee answers their
+ * own invitation here too.
+ *
  * Every save waits for the server's answer. A refused save keeps what was
  * typed and says why; nothing is called saved unless the database took it
  * (engineering rule 6). Dates and times are Mountain time.
  */
 import { useEffect, useId, useRef, useState, useTransition, type FormEvent, type SyntheticEvent } from "react";
 import {
-  MEETING_NOTES_MAX, MEETING_TITLE_MAX, MEETING_VENUE_MAX, clockTime, monthGrid, shiftMonth, type Meeting,
+  INVITE_RESPONSES, MEETING_NOTES_MAX, MEETING_TITLE_MAX, MEETING_VENUE_MAX, RESPONSE_CHOICE, RESPONSE_LABEL, clockTime, monthGrid, shiftMonth,
+  type InviteResponse, type Meeting,
 } from "../../core/meetings.ts";
-import { deleteMeetingAction, saveMeetingAction, type MeetingDeleteResult, type MeetingSaveResult } from "./meetingActions";
-import { saveFailureText } from "./meetingView";
+import {
+  answerMeetingAction, deleteMeetingAction, saveMeetingAction, type MeetingAnswerResult, type MeetingDeleteResult, type MeetingSaveResult,
+} from "./meetingActions";
+import { answersText, saveFailureText, savedText } from "./meetingView";
 
 /** A team as the Meeting Manager needs it: `mine` when the viewer is on it, so may plan its meetings. */
 export type MeetingTeam = { id: string; name: string; mine: boolean };
-export type MeetingView = Meeting & { invitees: string[] };
+export type MeetingView = Meeting & { invitees: string[]; answers: Record<string, InviteResponse> };
 /** A member who may be invited, by the name their profile lets others see. */
 export type Invitable = { memberId: string; name: string; label: string };
 
@@ -49,12 +58,15 @@ export default function MeetingManager({
   people,
   peopleError,
   today,
+  you,
 }: {
   teams: MeetingTeam[];
   meetings: MeetingView[];
   people: Invitable[] | null;
   peopleError: string | null;
   today: string;
+  /** The signed-in member's id, so their own invitations offer an answer. */
+  you: string;
 }) {
   const [teamId, setTeamId] = useState(() => (teams.find((t) => t.mine) ?? teams[0])?.id ?? "");
   const [shown, setShown] = useState(() => ({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) }));
@@ -133,6 +145,7 @@ export default function MeetingManager({
           meetings={ofTeam.filter((m) => m.date === openDate)}
           people={people}
           peopleError={peopleError}
+          you={you}
           onClose={() => setOpenDate(null)}
         />
       )}
@@ -147,6 +160,7 @@ function MeetingDay({
   meetings,
   people,
   peopleError,
+  you,
   onClose,
 }: {
   date: string;
@@ -154,6 +168,7 @@ function MeetingDay({
   meetings: MeetingView[];
   people: Invitable[] | null;
   peopleError: string | null;
+  you: string;
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -189,6 +204,7 @@ function MeetingDay({
           meeting={current}
           people={people}
           peopleError={peopleError}
+          nameOf={nameOf}
           onBusy={setBusy}
           onSaved={(text) => { setEditing(null); setNotice(text); }}
           onCancel={() => { setEditing(null); setNotice(null); }}
@@ -206,6 +222,7 @@ function MeetingDay({
               meeting={m}
               team={team}
               nameOf={nameOf}
+              you={you}
               onEdit={() => { setEditing(m.id); setNotice(null); }}
               onDeleted={() => setNotice(`${m.title} deleted.`)}
               onBusy={setBusy}
@@ -231,6 +248,7 @@ function MeetingItem({
   meeting,
   team,
   nameOf,
+  you,
   onEdit,
   onDeleted,
   onBusy,
@@ -238,6 +256,7 @@ function MeetingItem({
   meeting: MeetingView;
   team: MeetingTeam;
   nameOf: Map<string, string>;
+  you: string;
   onEdit: () => void;
   onDeleted: () => void;
   onBusy: (busy: boolean) => void;
@@ -245,7 +264,10 @@ function MeetingItem({
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  const invited = meeting.invitees.map((id) => nameOf.get(id) ?? "A member");
+  // The viewer's own answer once they change it here, before the page reloads.
+  const [mine, setMine] = useState<InviteResponse | null>(null);
+  const answers = mine ? { ...meeting.answers, [you]: mine } : meeting.answers;
+  const named = (id: string) => (id === you ? "You" : nameOf.get(id) ?? "A member");
 
   function remove() {
     setError(null);
@@ -276,8 +298,13 @@ function MeetingItem({
           </>
         )}
         <dt>Invited</dt>
-        <dd>{invited.length ? invited.join(", ") : <span className="note">Nobody invited yet</span>}</dd>
+        <dd>
+          {meeting.invitees.length ? answersText(meeting.invitees, answers, named) : <span className="note">Nobody invited yet</span>}
+        </dd>
       </dl>
+      {meeting.invitees.includes(you) && (
+        <MyAnswer meetingId={meeting.id} answer={answers[you] ?? "pending"} onAnswered={setMine} onBusy={onBusy} />
+      )}
       {team.mine &&
         (confirming ? (
           <p>
@@ -296,6 +323,50 @@ function MeetingItem({
   );
 }
 
+/** The viewer's own answer to a meeting they are invited to: Accept, Decline or Pending, saved on click. */
+function MyAnswer({
+  meetingId,
+  answer,
+  onAnswered,
+  onBusy,
+}: {
+  meetingId: string;
+  answer: InviteResponse;
+  onAnswered: (answer: InviteResponse) => void;
+  onBusy: (busy: boolean) => void;
+}) {
+  const [notice, setNotice] = useState<{ error: boolean; text: string } | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  function choose(response: InviteResponse) {
+    setNotice(null);
+    onBusy(true);
+    startTransition(async () => {
+      const result: MeetingAnswerResult = await attempt(() => answerMeetingAction(meetingId, response));
+      onBusy(false);
+      if (result.ok) {
+        onAnswered(result.response);
+        setNotice({ error: false, text: `Your answer is saved: ${RESPONSE_LABEL[result.response]}.` });
+      } else setNotice({ error: true, text: `Your answer was not saved. ${result.error}` });
+    });
+  }
+
+  return (
+    <div className="meeting-answer">
+      <p className="note">You are invited. Your answer: <b>{RESPONSE_LABEL[answer]}</b></p>
+      <p>
+        {INVITE_RESPONSES.map((r) => (
+          <button key={r} type="button" className={r === answer ? undefined : "quiet"} aria-pressed={r === answer} disabled={pending}
+            onClick={() => choose(r)}>
+            {RESPONSE_CHOICE[r]}
+          </button>
+        ))}
+      </p>
+      {notice && <p className={notice.error ? "error" : "note"} role={notice.error ? "alert" : "status"}>{notice.text}</p>}
+    </div>
+  );
+}
+
 /** The fields of a meeting and who is invited. A refused save keeps what was typed and says why. */
 function MeetingForm({
   date,
@@ -303,6 +374,7 @@ function MeetingForm({
   meeting,
   people,
   peopleError,
+  nameOf,
   onBusy,
   onSaved,
   onCancel,
@@ -312,6 +384,7 @@ function MeetingForm({
   meeting: MeetingView | null;
   people: Invitable[] | null;
   peopleError: string | null;
+  nameOf: Map<string, string>;
   onBusy: (busy: boolean) => void;
   onSaved: (notice: string) => void;
   onCancel: () => void;
@@ -338,7 +411,7 @@ function MeetingForm({
         saveMeetingAction(savedId, team.id, { ...fields, date }, [...invited]),
       );
       onBusy(false);
-      if (result.ok) onSaved(`${fields.title.trim()}: saved.`);
+      if (result.ok) onSaved(savedText(fields.title.trim(), result.sent, result.missed, (id) => nameOf.get(id) ?? "A member"));
       else {
         // A new meeting that saved without its invitations now exists: the next Save changes it.
         if ("meetingId" in result && result.meetingId) setSavedId(result.meetingId);
@@ -377,7 +450,10 @@ function MeetingForm({
           <p className="note">There are no members to invite yet.</p>
         ) : (
           <>
-            <p className="note">Inviting only records who is asked; no message is sent. {invited.size} invited.</p>
+            <p className="note">
+              Saving sends each member you newly invite, except the meeting’s owner, the invitation by email and in their
+              WaveCenter inbox, to answer Accept, Decline or Pending. {invited.size} invited.
+            </p>
             <ul>
               {people.map((p) => (
                 <li key={p.memberId}>
