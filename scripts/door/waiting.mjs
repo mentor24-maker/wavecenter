@@ -82,6 +82,18 @@ export function isMergeWord(text, mergeWords) {
 
 const REVIEW_VERDICT = /^\s*REVIEW\s*:?\s*(?:PASSED|SENT BACK)\b/im;
 const REVIEW_PASSED = /^\s*REVIEW\s*:?\s*PASSED\b/im;
+/**
+ * May this ticket go to `Ready to launch`? Only when its newest review
+ * verdict is a PASS (WC-283: `ask` reads this before it hands Dane a merge).
+ * Answers `{ ok: true, verdict }` or `{ ok: false, why }`.
+ */
+export function reviewGate(comments) {
+  const verdict = newestFirst(comments).find((c) => REVIEW_VERDICT.test(String(c.body ?? '')));
+  if (!verdict) return { ok: false, why: 'no review verdict has been recorded on this ticket — loop-review has not passed it' };
+  if (!REVIEW_PASSED.test(String(verdict.body ?? ''))) return { ok: false, why: 'the most recent review verdict on this ticket is not a PASS' };
+  return { ok: true, verdict };
+}
+
 const PR_OPENED = /^\s*PR opened:\s*(https:\/\/github\.com\/([^/\s]+)\/([^/\s]+)\/pull\/(\d+))\b/im;
 
 const timeOf = (c) => { const t = Date.parse(c?.createdAt ?? ''); return Number.isFinite(t) ? t : 0; };
