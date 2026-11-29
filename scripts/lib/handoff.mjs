@@ -154,14 +154,15 @@ export async function nextHandOff(db, takes = emptyTakes()) {
 
 /**
  * Why a filed ticket may not be recorded on `taskId`, or an empty list.
- * @param {any} ticket ClickUp's task JSON
+ * `ticket` is the tracker's own ticket, as WaveCenter's door reads it
+ * (scripts/door/tracker.mjs getTicket: `project`, `description`, `tags` as
+ * plain names); `project` is WaveCenter's queue on the tracker.
  */
-export function ticketProblems(ticket, taskId, listId) {
+export function ticketProblems(ticket, taskId, project) {
   const problems = [];
-  if (String(ticket?.list?.id) !== String(listId)) problems.push(`it is not in the Loop Queue (list ${listId})`);
-  const body = `${ticket?.markdown_description ?? ''}\n${ticket?.description ?? ''}`;
-  if (!body.includes(taskLine(taskId))) problems.push(`its description does not carry the line "${taskLine(taskId)}"`);
-  const tags = (ticket?.tags || []).map((t) => String(t.name).toLowerCase());
+  if (String(ticket?.project ?? '') !== String(project)) problems.push(`it is not in WaveCenter's queue (project ${project})`);
+  if (!String(ticket?.description ?? '').includes(taskLine(taskId))) problems.push(`its description does not carry the line "${taskLine(taskId)}"`);
+  const tags = (Array.isArray(ticket?.tags) ? ticket.tags : []).map((t) => String(t).toLowerCase());
   if (!tags.includes(FROM_WAVECENTER_TAG)) problems.push(`it is not tagged ${FROM_WAVECENTER_TAG}`);
   return problems;
 }
@@ -171,8 +172,8 @@ export function ticketProblems(ticket, taskId, listId) {
  * nothing) if the ticket is not the one filed for this task. `trackerUrl`
  * makes the recorded link the tracker's page (see ticketUrl).
  */
-export async function recordHandOff({ db, ticket, taskId, listId, tool, trackerUrl = null }) {
-  const problems = ticketProblems(ticket, taskId, listId);
+export async function recordHandOff({ db, ticket, taskId, project, tool, trackerUrl = null }) {
+  const problems = ticketProblems(ticket, taskId, project);
   if (problems.length) throw new Error(`Ticket ${ticket?.id ?? '?'} was not recorded: ${problems.join('; ')}.`);
   return handOffTask(db.store, taskId, ticketUrl(ticket.id, trackerUrl), tool);
 }
@@ -209,11 +210,11 @@ export async function createChatTask({ db, title, notes = null, points = 0, prio
 
 /**
  * Record a ticket filed by loop-spec on the chat task made for it. The same
- * checks as `recordHandOff` (in the Loop Queue, tagged from-wavecenter,
+ * checks as `recordHandOff` (in WaveCenter's queue, tagged from-wavecenter,
  * carrying the task line); refuses, changing nothing, if any fails.
  */
-export async function recordChatTicket({ db, ticket, taskId, listId, tool, trackerUrl = null }) {
-  const problems = ticketProblems(ticket, taskId, listId);
+export async function recordChatTicket({ db, ticket, taskId, project, tool, trackerUrl = null }) {
+  const problems = ticketProblems(ticket, taskId, project);
   if (problems.length) throw new Error(`Ticket ${ticket?.id ?? '?'} was not recorded: ${problems.join('; ')}.`);
   return handOffChatTask(db.store, taskId, ticketUrl(ticket.id, trackerUrl), tool);
 }
@@ -231,12 +232,12 @@ export function returnNote(ticket, tag, now = new Date(), url = ticketUrl(ticket
 /**
  * What a ticket's state means for its task: 'done', 'return' (with the tag,
  * or the How It Ended value when no tag says it), or 'wait' while it is
- * still being worked. `ticket.outcome` is the tracker's How It Ended, put
- * there by syncBack's `readEnding`.
+ * still being worked. `ticket` is the tracker's own ticket: `status`,
+ * `tags` (plain names) and `outcome` (How It Ended, WC-276).
  */
 export function ticketOutcome(ticket) {
-  if (String(ticket?.status?.status ?? '').trim().toLowerCase() !== 'live') return { action: 'wait' };
-  const tags = (ticket.tags || []).map((t) => String(t.name).toLowerCase());
+  if (String(ticket?.status ?? '').trim().toLowerCase() !== 'live') return { action: 'wait' };
+  const tags = (Array.isArray(ticket.tags) ? ticket.tags : []).map((t) => String(t).toLowerCase());
   const tag = RETURN_TAGS.find((t) => tags.includes(t));
   if (tag) return { action: 'return', tag };
   const ending = String(ticket.outcome ?? '').trim().toLowerCase();
@@ -247,17 +248,14 @@ export function ticketOutcome(ticket) {
  * Bring finished tickets back to their tasks: every handed-off task not yet
  * done is checked against its ticket. One task's failure is logged and the
  * rest carry on; a failed read or write leaves that task as it was.
- * `readTicket(ref)` takes a ticketRef (`{ where, id }`) and resolves to the
- * ticket in ClickUp's task shape (the tracker door answers in it too), or
- * throws. `readEnding(id)`, given, reads a Live tracker ticket's How It Ended
- * through WaveCenter's own door (scripts/door/) and resolves to the value or
- * null, or throws: an ending that could not be read leaves the task as it
- * was, since a dropped ticket must never be marked done. ClickUp tickets
- * from before the move have no ending and are read by their tags alone.
+ * `readTicket(id)` resolves to the tracker's own ticket (WaveCenter's door,
+ * scripts/door/tracker.mjs), How It Ended included, or throws.
  * `trackerUrls` are the tracker addresses whose links it reads (see
- * ticketRef).
+ * ticketRef). A task still linked to a ClickUp ticket from before the move
+ * is reported as failed and left as it was: on 2026-11-29 every such task
+ * was done, so none is read here (WC-282).
  */
-export async function syncBack({ db, readTicket, readEnding = null, tool, trackerUrls = [], log = console.log, now = new Date() }) {
+export async function syncBack({ db, readTicket, tool, trackerUrls = [], log = console.log, now = new Date() }) {
   const rows = await db.read('tasks?agent_ticket_url=not.is.null&status=neq.done&select=*');
   const tally = { done: 0, returned: 0, waiting: 0, failed: 0 };
   for (const task of rows.map(fromRow)) {
@@ -265,10 +263,8 @@ export async function syncBack({ db, readTicket, readEnding = null, tool, tracke
     try {
       const ref = ticketRef(url, trackerUrls);
       if (!ref) throw new Error(`its ticket link "${url}" is neither a tracker nor a ClickUp ticket link`);
-      let ticket = await readTicket(ref);
-      if (readEnding && ref.where === 'tracker' && ticketOutcome(ticket).action === 'done') {
-        ticket = { ...ticket, outcome: await readEnding(ref.id) };
-      }
+      if (ref.where !== 'tracker') throw new Error(`its ticket ${url} is a ClickUp ticket from before the move, which the sync no longer reads; set the task by hand`);
+      const ticket = await readTicket(ref.id);
       const outcome = ticketOutcome(ticket);
       if (outcome.action === 'done') {
         await completeHandOff(db.store, task.id, url, tool);

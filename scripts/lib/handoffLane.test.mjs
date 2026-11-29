@@ -10,9 +10,7 @@ import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadProjectConfig } from "../../loop/lib/projectConfig.mjs";
-import { projectSeats } from "../../loop/scripts/lib/expectedSecrets.mjs";
-import { trackerTokenEnv } from "../../loop/scripts/tracker/apiTracker.mjs";
+import { readDoorConfig, tokenSecretName } from "../door/tracker.mjs";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const INSTALLER = readFileSync(join(REPO, "scripts", "install_loop_runner.sh"), "utf8");
@@ -53,23 +51,22 @@ test("Spirality's lanes keep the runner's own default limit (no LOOP_PASS_LIMIT_
   }
 });
 
-test("the project config names loop-handoff, so its runner's secret name is a seat the door accepts", () => {
-  const project = loadProjectConfig({ cwd: REPO, env: {} });
-  assert.deepEqual(project.projectLanes, ["loop-handoff"]);
-  const seats = projectSeats(project);
-  // loop_runner.sh exports TRACKER_TOKEN_NAME from the skill's name the same way.
-  assert.equal(trackerTokenEnv({ TRACKER_TOKEN_NAME: "TRACKER_TOKEN_LOOP_HANDOFF" }, seats), "TRACKER_TOKEN_LOOP_HANDOFF");
-  // Without the project's seats (what scripts/wavecenter_tasks.mjs passed before WC-163), it is refused.
-  assert.throws(() => trackerTokenEnv({ TRACKER_TOKEN_NAME: "TRACKER_TOKEN_LOOP_HANDOFF" }), /projectLanes/);
-  // The operator's own seat is still never one a lane can name.
-  assert.throws(() => trackerTokenEnv({ TRACKER_TOKEN_NAME: "TRACKER_TOKEN_OPERATOR" }, seats), /must name a loop's own tracker secret/);
+test("the project config names loop-handoff, and its runner's secret name is a seat WaveCenter's door signs in with", () => {
+  const config = JSON.parse(readFileSync(join(REPO, "spirality.project.json"), "utf8"));
+  assert.deepEqual(config.projectLanes, ["loop-handoff"]);
+  assert.equal(readDoorConfig().project, "wavecenter");
+  // loop_runner.sh exports TRACKER_TOKEN_NAME from the skill's name.
+  assert.equal(tokenSecretName({ TRACKER_TOKEN_NAME: "TRACKER_TOKEN_LOOP_HANDOFF" }), "TRACKER_TOKEN_LOOP_HANDOFF");
+  // The operator's own seat is never one a lane can name.
+  assert.throws(() => tokenSecretName({ TRACKER_TOKEN_NAME: "TRACKER_TOKEN_OPERATOR" }), /machine seat/);
 });
 
-test("WaveCenter's own door signs in with the project's seats and never exits on a refused sign-in", () => {
+test("WaveCenter's commands sign in through its own door, never the old copy's, and never exit on a refused sign-in", () => {
   const door = readFileSync(join(REPO, "scripts", "wavecenter_tasks.mjs"), "utf8");
+  assert.doesNotMatch(door, /from ['"]\.\.\/loop\//, "scripts/wavecenter_tasks.mjs imports nothing from loop/");
   const body = door.match(/^function theTracker\(\) \{\n[\s\S]*?^\}$/m);
   assert.ok(body, "scripts/wavecenter_tasks.mjs defines no theTracker()");
-  assert.match(body[0], /trackerTokenEnv\(process\.env, projectSeats\(project\)\)/);
+  assert.match(body[0], /createTracker\(\{ baseUrl: door\.apiUrl, token: process\.env\[tokenSecretName\(process\.env\)\]/);
   // A process.exit here would end handoff-sync at the first task it reads.
   assert.doesNotMatch(body[0], /process\.exit/);
 });

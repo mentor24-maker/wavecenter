@@ -5,11 +5,12 @@
  * which wraps this in `doppler run`, so the Supabase service key and the
  * tracker token reach only this process and are never printed.
  *
- * `npm run clickup` is Spirality's ticket door (loop/scripts/clickup.mjs), a
- * copy every Spirality project shares, so WaveCenter's own commands cannot
- * live there. They lived in WaveCenter's old door (scripts/clickup.mjs) until
- * the move to Spirality's loop (SP-23); they live here now, and read tickets
- * from the tracker the project config names.
+ * `npm run clickup` is the old copy of Spirality's ticket door
+ * (loop/scripts/clickup.mjs), so WaveCenter's own commands cannot live
+ * there. They live here, and since WC-282 every one of them reaches the
+ * tracker through WaveCenter's own door (scripts/door/, written for
+ * WaveCenter, talking to the tracker only through its API): nothing in this
+ * file imports from loop/.
  *
  *   chat-task --title "..." [--notes-file <f|->] [--points n] [--priority p]
  *       loop-spec: make the WaveCenter task, owned by Dane, for work he asked
@@ -28,13 +29,15 @@
  *   handoff-sync
  *       finished tickets back to their tasks: Live -> done; Live with a
  *       wont-do or deferred tag, or How It Ended wont-do or duplicate (read
- *       through WaveCenter's own door) -> todo, unticked, with a note. Tasks handed off before
- *       the move still carry a ClickUp link; those are read from ClickUp.
+ *       with the ticket) -> todo, unticked, with a note. A task still linked
+ *       to a ClickUp ticket from before the move is reported as failed and
+ *       left alone (on 2026-11-29 there were none: WC-282).
  *   ticket-json --ticket <link|id>
  *       read-only, for the Evolution pictures (scripts/evolution_capture.mjs):
  *       the ticket's link, tags, body and comments (oldest first) as one JSON
  *       line. A tracker ticket (WC-12, or its page) is read from the tracker;
- *       a ClickUp ticket from before the move, from ClickUp.
+ *       a ClickUp ticket from before the move, by WaveCenter's own small
+ *       ClickUp reader (scripts/door/clickupReader.mjs).
  *   ticket-type --ticket WC-<n>
  *   set-type --ticket WC-<n> [--type <v>] [--started-by <v>] [--ended <v>]
  *       read or set a ticket's Type, Started By and How It Ended, through
@@ -57,6 +60,10 @@
  *       read back, with the same lines and exit codes as today's
  *       `npm run clickup --` commands of the same names (`describe` REPLACES
  *       the description). See scripts/door/write.mjs.
+ *   task --name "..." --body-file <f|-> [--status S] [--priority p] [--tags a,b] [--id-out <file>]
+ *       files a new ticket in WaveCenter's queue and reads it back (WC-282),
+ *       with the same lines and exit codes as `npm run clickup -- task`.
+ *       See scripts/door/file.mjs.
  *
  * Exit codes: 0 done, 1 failed (nothing was changed), 2 usage, 3 as above.
  */
@@ -69,12 +76,10 @@ import {
 } from './lib/handoff.mjs';
 import { ticketRef } from './lib/ticketLinks.mjs';
 import { DOOR_COMMANDS, DOOR_USAGE, runDoorCommand } from './door/commands.mjs';
-import { createTracker as createOwnDoor, readClassValue, tokenSecretName } from './door/tracker.mjs';
+import { createTracker, readDoorConfig, tokenSecretName } from './door/tracker.mjs';
+import { createClickupReader } from './door/clickupReader.mjs';
+import { trailOf } from './door/read.mjs';
 import { CoreError, LOOP_HANDOFF_TOOL, LOOP_SPEC_TOOL } from '../core/tool.ts';
-import { loadProjectConfig, ProjectConfigError } from '../loop/lib/projectConfig.mjs';
-import { createApiTracker, trackerTokenEnv } from '../loop/scripts/tracker/apiTracker.mjs';
-import { projectSeats } from '../loop/scripts/lib/expectedSecrets.mjs';
-import { createClickupTracker } from '../loop/scripts/tracker/clickupTracker.mjs';
 
 const USAGE = `usage: npm run wavecenter -- <command>
   chat-task --title "..." [--notes-file <f|->] [--points n] [--priority p]
@@ -98,7 +103,7 @@ const cmd = process.argv[2];
 const COMMANDS = ['chat-task', 'chat-record', 'handoff-next', 'handoff-record', 'handoff-sync', 'ticket-json', ...DOOR_COMMANDS];
 if (!cmd || cmd === '--help' || cmd === 'help') usage();
 if (!COMMANDS.includes(cmd)) {
-  console.error(`Unknown command "${cmd}". Ticket commands (task, status, ask, ...) are Spirality's door: npm run clickup -- ${cmd}`);
+  console.error(`Unknown command "${cmd}". Other ticket commands (status, ask, ...) are Spirality's door: npm run clickup -- ${cmd}`);
   usage();
 }
 
@@ -110,85 +115,48 @@ if (DOOR_COMMANDS.includes(cmd)) {
   process.exit(code);
 }
 
-let project;
+// WaveCenter's own settings (spirality.project.json), read by its own door.
+let door;
 try {
-  project = loadProjectConfig();
+  door = readDoorConfig();
 } catch (err) {
-  if (!(err instanceof ProjectConfigError)) throw err;
   console.error(`wavecenter: the project config is not usable — ${err.message}`);
   process.exit(1);
 }
 
-// The ticket a task is joined to is read from the project's tracker. On the
-// tracker, its one "list" is the project (apiTracker.mjs answers list.id with
-// the project slug); on ClickUp, it is the Loop Queue list.
-const ON_TRACKER = project.tracker === 'api';
-const QUEUE = ON_TRACKER ? project.projectSlug : project.loopQueueListId;
-// The link a task records is the tracker's public https address (core
-// records only https links, and Dane's screen shows it); the sync reads that
-// and the local address both.
-const TRACKER_URL = ON_TRACKER ? project.trackerPublicUrl : null;
-const TRACKER_URLS = ON_TRACKER ? [project.trackerPublicUrl, project.trackerUrl] : [];
-if (ON_TRACKER && !TRACKER_URL && ['chat-record', 'handoff-record'].includes(cmd)) {
+// A task's ticket lives in WaveCenter's queue on the tracker, the project
+// `projectSlug` names. The link a task records is the tracker's public https
+// address (core records only https links, and Dane's screen shows it); the
+// sync and ticket-json read that and the page address both.
+const QUEUE = door.project;
+const TRACKER_URL = door.publicUrl;
+const TRACKER_URLS = [door.publicUrl, door.pageUrl];
+if (!TRACKER_URL && ['chat-record', 'handoff-record'].includes(cmd)) {
   console.error('wavecenter: NOT recorded, nothing was changed: spirality.project.json names no trackerPublicUrl, and a task records only an https ticket link.');
   process.exit(1);
 }
 
 let tracker = null;
 /**
- * The tracker door, signed in as this caller's own seat: the project's own
- * lanes (`projectLanes`, loop-handoff) count as seats too (projectSeats), or
- * the hand-off lane's every pass is refused. A refused sign-in THROWS, never
+ * WaveCenter's own door to the tracker (scripts/door/tracker.mjs), signed in
+ * as this caller's own seat (a lane's runner names it in TRACKER_TOKEN_NAME;
+ * a hand-run session is the hand-run seat). A refused sign-in THROWS, never
  * exits, so handoff-sync logs that one task as failed and carries on with
  * the rest (review of WC-162, round 3); each command's own catch says it.
  */
 function theTracker() {
   if (tracker) return tracker;
-  if (ON_TRACKER) {
-    let env;
-    try { env = trackerTokenEnv(process.env, projectSeats(project)); } catch (err) { throw new Error(`could not sign in to the tracker: ${err.message}`); }
-    tracker = createApiTracker({
-      token: process.env[env], baseUrl: project.trackerApiUrl, project: project.projectSlug,
-      listId: project.loopQueueListId, timeoutMs: process.env.TRACKER_HTTP_TIMEOUT_MS,
-    });
-  } else {
-    tracker = clickup();
-  }
+  try {
+    tracker = createTracker({ baseUrl: door.apiUrl, token: process.env[tokenSecretName(process.env)], timeoutMs: process.env.TRACKER_HTTP_TIMEOUT_MS });
+  } catch (err) { throw new Error(`could not sign in to the tracker: ${err.message}`); }
   return tracker;
 }
-let clickupDoor = null;
-function clickup() {
-  clickupDoor ??= createClickupTracker({
-    token: process.env.CLICKUP_API_TOKEN, apiBase: process.env.CLICKUP_API_BASE, timeoutMs: process.env.CLICKUP_HTTP_TIMEOUT_MS,
-  });
-  return clickupDoor;
-}
 
-/** The ticket, in ClickUp's task shape, or throws saying why it could not be read. */
-async function readTicket({ where, id }) {
-  const door = where === 'clickup' ? clickup() : theTracker();
-  const out = await door.getTask(id, { markdown: true });
-  if (!out.res.ok || !out.json?.id) {
-    throw new Error(`reading ticket ${id} failed: HTTP ${out.res.status} ${String(out.json?.err || out.json?.error || out.text || '').slice(0, 200)}`);
-  }
-  return out.json;
-}
-const here = ON_TRACKER ? 'tracker' : 'clickup';
-
-let ownDoor = null;
-/**
- * A tracker ticket's How It Ended (`done`, `wont-do`, `duplicate`, `test`, or
- * null), read through WaveCenter's own door (scripts/door/, WC-276): the
- * old loop/ copy's ticket shape does not carry it. Throws when it cannot be
- * read, so handoff-sync leaves that task as it was.
- */
-async function readEnding(id) {
-  ownDoor ??= createOwnDoor({ baseUrl: project.trackerApiUrl, token: process.env[tokenSecretName(process.env)], timeoutMs: process.env.TRACKER_HTTP_TIMEOUT_MS });
-  const read = await ownDoor.getTicket(id);
-  if (!read.ok) throw new Error(`reading how ticket ${id} ended failed: ${read.problem}`);
-  const ending = readClassValue('outcome', read.body.outcome ?? 'none');
-  if (ending.problem) throw new Error(`ticket ${id}'s How It Ended is not one WaveCenter knows: ${ending.problem}`);
-  return ending.value;
+/** The tracker's own ticket (How It Ended and comments included), or throws saying why it could not be read. */
+async function readTicket(id) {
+  const read = await theTracker().getTicket(id);
+  if (!read.ok || !read.body?.id) throw new Error(`reading ticket ${id} failed: ${read.problem ?? 'the tracker answered without the ticket'}`);
+  return read.body;
 }
 
 function duplicate(err, ticket) {
@@ -209,14 +177,14 @@ async function record(kind) {
   const isChat = kind === 'chat';
   const database = db(isChat ? DANE_MEMBER_ID : undefined);
   let json;
-  try { json = await readTicket({ where: here, id: ticket }); } catch (err) {
+  try { json = await readTicket(ticket); } catch (err) {
     console.error(`NOT recorded, and task ${task} was left as it was: ${err.message}`);
     process.exit(1);
   }
   const recordIt = isChat ? recordChatTicket : recordHandOff;
   try {
     const saved = await recordIt({
-      db: database, ticket: json, taskId: task, listId: QUEUE, tool: isChat ? LOOP_SPEC_TOOL : LOOP_HANDOFF_TOOL, trackerUrl: TRACKER_URL,
+      db: database, ticket: json, taskId: task, project: QUEUE, tool: isChat ? LOOP_SPEC_TOOL : LOOP_HANDOFF_TOOL, trackerUrl: TRACKER_URL,
     });
     console.log(`Task ${task} "${saved.title}": now with AI agents, status ${saved.status}, ticket ${saved.agentTicketUrl}.`);
   } catch (err) {
@@ -294,35 +262,38 @@ if (cmd === 'chat-task') {
   const given = arg('ticket');
   if (!given) usage();
   const ref = ticketRef(given, TRACKER_URLS)
-    ?? (/^[A-Za-z]+-[0-9]+$/.test(given) ? { where: here, id: given.toUpperCase() }
+    ?? (/^[A-Za-z]+-[0-9]+$/.test(given) ? { where: 'tracker', id: given.toUpperCase() }
       : /^[A-Za-z0-9]+$/.test(given) ? { where: 'clickup', id: given } : null);
   if (!ref) { console.error(`"${given}" is not a ticket link or id this project knows.`); process.exit(2); }
-  let door;
-  try { door = ref.where === 'clickup' ? clickup() : theTracker(); } catch (err) { console.error(`wavecenter: ${err.message}`); process.exit(1); }
-  const link = ref.where === 'clickup' ? ticketUrl(ref.id) : ticketUrl(ref.id, TRACKER_URL);
-  /** Every top-level comment, oldest first, or exits saying it could not read them. */
-  const commentsOf = async () => {
-    const out = await door.listComments(ref.id);
-    if (out.bad || !out.paged?.complete) {
-      console.error(`could not read the comments on ticket ${ref.id}: HTTP ${out.bad?.res?.status ?? '?'}`);
-      process.exit(1);
-    }
-    return [...out.paged.comments].reverse();
-  };
-  let t;
-  try { t = await readTicket(ref); } catch (err) { console.error(err.message); process.exit(1); }
-  const comments = await commentsOf();
-  console.log(JSON.stringify({
-    id: t.id,
-    url: link,
-    tags: (t.tags || []).map((x) => x.name),
-    description: t.markdown_description || t.description || '',
-    comments: comments.map((c) => ({ text: c.comment_text || '', date: c.date })),
-  }));
+  let shown;
+  if (ref.where === 'clickup') {
+    // A change made before the move to the tracker: its ticket is on ClickUp,
+    // read by WaveCenter's own small reader (scripts/door/clickupReader.mjs).
+    let reader;
+    try {
+      reader = createClickupReader({ token: process.env.CLICKUP_API_TOKEN, apiBase: process.env.CLICKUP_API_BASE, timeoutMs: process.env.CLICKUP_HTTP_TIMEOUT_MS });
+    } catch (err) { console.error(`wavecenter: ${err.message}`); process.exit(1); }
+    const read = await reader.readTicket(ref.id);
+    if (!read.ok) { console.error(read.problem); process.exit(1); }
+    shown = { ...read.ticket, url: ticketUrl(ref.id) };
+  } else {
+    let t;
+    try { t = await readTicket(ref.id); } catch (err) { console.error(err.message); process.exit(1); }
+    if (!Array.isArray(t.comments)) { console.error(`could not read the comments on ticket ${ref.id}: the tracker answered without them`); process.exit(1); }
+    shown = {
+      id: t.id,
+      url: ticketUrl(t.id, TRACKER_URL),
+      tags: Array.isArray(t.tags) ? t.tags : [],
+      description: t.description || '',
+      // Top-level comments, oldest first; `date` in milliseconds, as a string.
+      comments: trailOf(t).map((c) => ({ text: c.body || '', date: String(Date.parse(c.createdAt)) })),
+    };
+  }
+  console.log(JSON.stringify({ id: shown.id, url: shown.url, tags: shown.tags, description: shown.description, comments: shown.comments }));
 } else {
   let tally;
   try {
-    tally = await syncBack({ db: db(), readTicket, readEnding: ON_TRACKER ? readEnding : null, tool: LOOP_HANDOFF_TOOL, trackerUrls: TRACKER_URLS });
+    tally = await syncBack({ db: db(), readTicket, tool: LOOP_HANDOFF_TOOL, trackerUrls: TRACKER_URLS });
   } catch (err) { console.error(`Could not read the handed-off tasks: ${err.message}`); process.exit(1); }
   console.log(`sync: ${tally.done} done, ${tally.returned} handed back, ${tally.waiting} still with the agents, ${tally.failed} failed`);
   if (tally.failed) process.exitCode = 1;

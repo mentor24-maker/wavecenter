@@ -15,6 +15,7 @@
  *   PATCH /tickets/<id>                change it (`type`, `startedBy`, `outcome`; and, for
  *                                      WC-281, `description`, and `tags` guarded on `ifVersion`)
  *   POST  /tickets/<id>/comments       post a note on it (WC-281)
+ *   POST  /projects/<slug>/tickets     file a new ticket in one project (WC-282)
  *   GET   /projects/<slug>/tickets     every ticket in one project, closed ones too (WC-277),
  *                                      or only the open ones with `?open=true` (WC-280)
  *   GET   /tickets/<id>/attachments    the list of a ticket's files, without their bytes (WC-279)
@@ -104,6 +105,9 @@ export function readDoorConfig(file = new URL('../../spirality.project.json', im
   if (!json.trackerPrefix) throw new Error('spirality.project.json names no trackerPrefix.');
   return {
     apiUrl, pageUrl: json.trackerUrl || apiUrl, prefix: String(json.trackerPrefix).toUpperCase(), project: json.projectSlug || null,
+    // The tracker's public https address (WC-282): a WaveCenter task records
+    // only an https ticket link, and Dane's screen shows it.
+    publicUrl: json.trackerPublicUrl || null,
     // For `queue` and `waiting` (WC-280): the list name their summary lines
     // print, who Dane is on the tracker, his merge words, any older loop
     // tags, and the repository his pull requests live in.
@@ -200,6 +204,12 @@ export function createTracker({ baseUrl, token, timeoutMs = 60_000, fetchImpl = 
     getTicket: (id) => call('GET', path(id)),
     /** Change only the fields given; the tracker refuses any it does not allow. */
     changeTicket: (id, fields) => call('PATCH', path(id), fields),
+    /**
+     * File a new ticket in `project` (WC-282): `fields` is `{ name,
+     * description, status, priority?, tags? }`; the answer is the ticket as
+     * stored (`{ id, ... }`). Never retried, so a ticket is never filed twice.
+     */
+    createTicket: (project, fields) => call('POST', `/projects/${encodeURIComponent(String(project))}/tickets`, fields),
     /** Post one top-level comment; the answer is the comment as stored (`{ id, body, ... }`). */
     postComment: (id, text) => call('POST', `${path(id)}/comments`, { body: text }),
     /** Every ticket in one project, closed (Live) ones too, or only the open ones with `{ open: true }`: `body.tickets`. */

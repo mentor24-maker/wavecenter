@@ -24,6 +24,10 @@
  *   tag --task WC-<n> --add <name> | --remove <name>
  *       the plain writes (WC-281), each read back, with the lines and exit
  *       codes of today's commands of the same names; see write.mjs.
+ *   task --name "..." --body-file <f|-> [--status S] [--priority p] [--tags a,b] [--id-out <file>]
+ *       files a new ticket in WaveCenter's queue and reads it back (WC-282),
+ *       with the lines and exit codes of today's `npm run clickup -- task`;
+ *       see file.mjs.
  *
  * Exit codes: 0 done, 1 failed (a refused write, a read-back that does not
  * match, or a tracker that could not be reached), 2 usage (a value not on
@@ -34,17 +38,19 @@ import { readClassTableFile, runBackfill } from './typeBackfill.mjs';
 import { READ_COMMANDS, READ_USAGE, runReadCommand } from './read.mjs';
 import { QUEUE_COMMANDS, QUEUE_USAGE, runQueue, runWaiting } from './queue.mjs';
 import { WRITE_COMMANDS, WRITE_USAGE, checkBody, runWriteCommand } from './write.mjs';
+import { FILE_COMMANDS, FILE_USAGE, checkFiling, readTags, runFileTicket } from './file.mjs';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-export const DOOR_COMMANDS = Object.freeze(['ticket-type', 'set-type', 'type-backfill', ...READ_COMMANDS, ...QUEUE_COMMANDS, ...WRITE_COMMANDS]);
+export const DOOR_COMMANDS = Object.freeze(['ticket-type', 'set-type', 'type-backfill', ...READ_COMMANDS, ...QUEUE_COMMANDS, ...WRITE_COMMANDS, ...FILE_COMMANDS]);
 
 export const DOOR_USAGE = `  ticket-type --ticket WC-<n>
   set-type --ticket WC-<n> [--type <v>] [--started-by <v>] [--ended <v>]
   type-backfill [--apply]
 ${READ_USAGE}
 ${QUEUE_USAGE}
-${WRITE_USAGE}`;
+${WRITE_USAGE}
+${FILE_USAGE}`;
 
 /** The value after `--name`, or undefined; `true` when it is given with no value. */
 function option(argv, name) {
@@ -59,7 +65,7 @@ function option(argv, name) {
  * code; output goes to `out` and `err` (lines, no trailing newline).
  * `config`, `env`, `fetchImpl` and `cwd` are for the tests.
  */
-export async function runDoorCommand(argv, { env = process.env, out = console.log, err = console.error, config, fetchImpl, table, cwd, prState, stdin } = {}) {
+export async function runDoorCommand(argv, { env = process.env, out = console.log, err = console.error, config, fetchImpl, table, cwd, prState, stdin, writeFile } = {}) {
   const [cmd] = argv;
   const usage = (why) => { err(`${cmd}: ${why}`); err(`usage: npm run wavecenter --\n${DOOR_USAGE}`); return 2; };
 
@@ -115,6 +121,42 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
     }
     if (cmd === 'queue') return runQueue({ claimable, status, tracker, door, out, err });
     return runWaiting({ id, tracker, door, out, err, ...(prState ? { prState } : {}) });
+  }
+
+  if (FILE_COMMANDS.includes(cmd)) {
+    // The same options as today's `npm run clickup -- task`, less --list:
+    // WaveCenter files only in its own queue. Everything is checked, and the
+    // body read, before the tracker is asked anything.
+    const values = {};
+    for (const name of ['name', 'body-file', 'status', 'priority', 'tags', 'id-out']) {
+      values[name] = option(argv, name);
+      if (values[name] === true) return usage(`--${name} needs a value.`);
+    }
+    if (argv.includes('--list')) return usage('WaveCenter files only in its own queue, so there is no --list.');
+    if (values.name === undefined || values['body-file'] === undefined) return usage('give the ticket --name "..." and --body-file <f|->.');
+    const file = values['body-file'];
+    let body;
+    try {
+      body = file === '-'
+        ? (stdin !== undefined ? String(stdin) : readFileSync(0, 'utf8'))
+        : readFileSync(resolve(cwd ?? process.cwd(), file), 'utf8');
+    } catch (e) {
+      err(`${cmd}: could not read ${file === '-' ? 'standard input' : file} (${e.code || e.message}). Nothing was created.`);
+      return 2;
+    }
+    const checked = checkFiling({
+      name: values.name, body, status: values.status, priority: values.priority, tags: readTags(values.tags), operatorAsked: argv.includes('--operator-asked'),
+    });
+    if (checked.problem) { err(checked.problem); return 2; }
+    let tracker;
+    try {
+      tracker = createTracker({ baseUrl: door.apiUrl, token: env[tokenSecretName(env)], timeoutMs: env.TRACKER_HTTP_TIMEOUT_MS, fetchImpl });
+    } catch (e) {
+      err(`${cmd}: could not sign in to the tracker: ${e.message}`);
+      return 1;
+    }
+    const idOut = values['id-out'] === undefined ? undefined : resolve(cwd ?? process.cwd(), values['id-out']);
+    return runFileTicket({ fields: checked.fields, idOut, tracker, door, out, err, ...(writeFile ? { writeFile } : {}) });
   }
 
   if (WRITE_COMMANDS.includes(cmd)) {

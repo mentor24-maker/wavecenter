@@ -8,7 +8,10 @@ import { MemoryTaskStore } from '../../core/memoryTaskStore.ts';
 import { createTask, updateTask } from '../../core/tasks.ts';
 import { handOffTask } from '../../core/agents.ts';
 
-const LIST = '901422159126';
+/** WaveCenter's queue on the tracker, and the tracker's public and local addresses. */
+const LIST = 'wavecenter';
+const TRACKER = 'https://mac-mini.tail7fc5c6.ts.net:8443';
+const LOCAL = 'http://mac-mini.local:4180';
 
 /** A fake service-role database over core's memory store, answering the reads the lane makes. */
 function fakeDb(store, agentsOn = ['member-1']) {
@@ -41,9 +44,10 @@ async function ticked(store, title, priority = 'normal') {
   return updateTask(store, t.id, { agentSelected: true }, 'wavecenter');
 }
 
+/** A filed ticket as WaveCenter's door reads it from the tracker. */
 const ticketFor = (taskId, extra = {}) => ({
-  id: 'abc123', name: 'Ticket', list: { id: LIST }, tags: [{ name: 'from-wavecenter' }],
-  markdown_description: `## Goal\nx\n\n${taskLine(taskId)}\n`, status: { status: 'queued' }, ...extra,
+  id: 'WC-1', name: 'Ticket', project: LIST, tags: ['from-wavecenter'],
+  description: `## Goal\nx\n\n${taskLine(taskId)}\n`, status: 'queued', outcome: null, ...extra,
 });
 
 test('the next hand-off is the first ticked task in agentOrder: priority, then oldest', async () => {
@@ -175,8 +179,8 @@ test('a hand-off ticket is started by the operator when the task is Dane\'s, by 
 test('recordHandOff records the ticket through core as loop-handoff', async () => {
   const store = new MemoryTaskStore();
   const t = await ticked(store, 'Logo');
-  const saved = await recordHandOff({ db: fakeDb(store), ticket: ticketFor(t.id), taskId: t.id, listId: LIST, tool: 'loop-handoff' });
-  assert.equal(saved.agentTicketUrl, 'https://app.clickup.com/t/abc123');
+  const saved = await recordHandOff({ db: fakeDb(store), ticket: ticketFor(t.id), taskId: t.id, project: LIST, tool: 'loop-handoff', trackerUrl: TRACKER });
+  assert.equal(saved.agentTicketUrl, `${TRACKER}/t/WC-1`);
   assert.equal(saved.status, 'doing');
   assert.equal(saved.tool, 'loop-handoff');
 });
@@ -187,10 +191,10 @@ test('a ticket that is not the one filed for this task is never recorded', async
   const db = fakeDb(store);
   for (const ticket of [
     ticketFor('some-other-task'),
-    ticketFor(t.id, { list: { id: '901418546619' } }),
+    ticketFor(t.id, { project: 'spirality' }),
     ticketFor(t.id, { tags: [] }),
   ]) {
-    await assert.rejects(recordHandOff({ db, ticket, taskId: t.id, listId: LIST, tool: 'loop-handoff' }), /was not recorded/);
+    await assert.rejects(recordHandOff({ db, ticket, taskId: t.id, project: LIST, tool: 'loop-handoff' }), /was not recorded/);
   }
   assert.equal((await store.get(t.id))?.agentTicketUrl, null);
   assert.equal(ticketProblems(ticketFor(t.id), t.id, LIST).length, 0);
@@ -200,12 +204,12 @@ test('a second ticket for the same task is refused, keeping the first', async ()
   const store = new MemoryTaskStore();
   const t = await ticked(store, 'Logo');
   const db = fakeDb(store);
-  await recordHandOff({ db, ticket: ticketFor(t.id), taskId: t.id, listId: LIST, tool: 'loop-handoff' });
+  await recordHandOff({ db, ticket: ticketFor(t.id), taskId: t.id, project: LIST, tool: 'loop-handoff', trackerUrl: TRACKER });
   await assert.rejects(
-    recordHandOff({ db, ticket: ticketFor(t.id, { id: 'dup999' }), taskId: t.id, listId: LIST, tool: 'loop-handoff' }),
+    recordHandOff({ db, ticket: ticketFor(t.id, { id: 'WC-99' }), taskId: t.id, project: LIST, tool: 'loop-handoff' }),
     /already handed/,
   );
-  assert.equal((await store.get(t.id))?.agentTicketUrl, 'https://app.clickup.com/t/abc123');
+  assert.equal((await store.get(t.id))?.agentTicketUrl, `${TRACKER}/t/WC-1`);
 });
 
 test('a chat task is Dane\'s, unticked, 0 points unless he gave a number, and his role sets its status', async () => {
@@ -229,19 +233,19 @@ test('recordChatTicket ticks the chat task and records its ticket, and the hand-
   const store = new MemoryTaskStore(DANE_MEMBER_ID);
   const db = fakeDb(store, [DANE_MEMBER_ID]);
   const t = await createChatTask({ db, title: 'Make the logo bigger', tool: 'loop-spec' });
-  for (const ticket of [ticketFor('some-other-task'), ticketFor(t.id, { tags: [] }), ticketFor(t.id, { list: { id: '901418546619' } })]) {
-    await assert.rejects(recordChatTicket({ db, ticket, taskId: t.id, listId: LIST, tool: 'loop-spec' }), /was not recorded/);
+  for (const ticket of [ticketFor('some-other-task'), ticketFor(t.id, { tags: [] }), ticketFor(t.id, { project: 'spirality' })]) {
+    await assert.rejects(recordChatTicket({ db, ticket, taskId: t.id, project: LIST, tool: 'loop-spec' }), /was not recorded/);
   }
   assert.equal((await store.get(t.id))?.agentSelected, false);
-  const saved = await recordChatTicket({ db, ticket: ticketFor(t.id), taskId: t.id, listId: LIST, tool: 'loop-spec' });
-  assert.equal(saved.agentTicketUrl, 'https://app.clickup.com/t/abc123');
+  const saved = await recordChatTicket({ db, ticket: ticketFor(t.id), taskId: t.id, project: LIST, tool: 'loop-spec', trackerUrl: TRACKER });
+  assert.equal(saved.agentTicketUrl, `${TRACKER}/t/WC-1`);
   assert.equal(saved.agentSelected, true);
   assert.equal(saved.status, 'doing');
   assert.equal((await nextHandOff(db)).task, null);
-  await assert.rejects(recordHandOff({ db, ticket: ticketFor(t.id, { id: 'dup999' }), taskId: t.id, listId: LIST, tool: 'loop-handoff' }), /already handed/);
-  await assert.rejects(recordChatTicket({ db, ticket: ticketFor(t.id, { id: 'dup999' }), taskId: t.id, listId: LIST, tool: 'loop-spec' }), /already handed/);
+  await assert.rejects(recordHandOff({ db, ticket: ticketFor(t.id, { id: 'WC-99' }), taskId: t.id, project: LIST, tool: 'loop-handoff' }), /already handed/);
+  await assert.rejects(recordChatTicket({ db, ticket: ticketFor(t.id, { id: 'WC-99' }), taskId: t.id, project: LIST, tool: 'loop-spec' }), /already handed/);
   // When the ticket goes Live, the sync marks it done like any handed-off task.
-  const tally = await syncBack({ db, readTicket: async () => ({ id: 'abc123', name: 'x', status: { status: 'live' }, tags: [] }), tool: 'loop-handoff', log: () => {} });
+  const tally = await syncBack({ db, trackerUrls: [TRACKER], readTicket: async (id) => ({ id, name: 'x', status: 'live', tags: [], outcome: 'done' }), tool: 'loop-handoff', log: () => {} });
   assert.equal(tally.done, 1);
   assert.equal((await store.get(t.id))?.status, 'done');
 });
@@ -264,10 +268,10 @@ test('the service store makes a new task for its owner, never through a column c
 });
 
 test('ticket outcomes: Live is done, Live with wont-do or deferred comes back, anything else waits', () => {
-  assert.deepEqual(ticketOutcome({ status: { status: 'Live' }, tags: [] }), { action: 'done' });
-  assert.deepEqual(ticketOutcome({ status: { status: 'live' }, tags: [{ name: 'wont-do' }] }), { action: 'return', tag: 'wont-do' });
-  assert.deepEqual(ticketOutcome({ status: { status: 'live' }, tags: [{ name: 'Deferred' }] }), { action: 'return', tag: 'deferred' });
-  assert.deepEqual(ticketOutcome({ status: { status: 'in review' }, tags: [{ name: 'wont-do' }] }), { action: 'wait' });
+  assert.deepEqual(ticketOutcome({ status: 'Live', tags: [] }), { action: 'done' });
+  assert.deepEqual(ticketOutcome({ status: 'live', tags: ['wont-do'] }), { action: 'return', tag: 'wont-do' });
+  assert.deepEqual(ticketOutcome({ status: 'live', tags: ['Deferred'] }), { action: 'return', tag: 'deferred' });
+  assert.deepEqual(ticketOutcome({ status: 'in review', tags: ['wont-do'] }), { action: 'wait' });
 });
 
 test('syncBack finishes, returns and leaves tasks by their tickets, and one failure does not stop the rest', async () => {
@@ -276,19 +280,20 @@ test('syncBack finishes, returns and leaves tasks by their tickets, and one fail
   const dropped = await ticked(store, 'Dropped');
   const building = await ticked(store, 'Building');
   const broken = await ticked(store, 'Broken');
-  await handOffTask(store, shipped.id, 'https://app.clickup.com/t/live1', 'loop-handoff');
-  await handOffTask(store, dropped.id, 'https://app.clickup.com/t/wont1', 'loop-handoff');
-  await handOffTask(store, building.id, 'https://app.clickup.com/t/build1', 'loop-handoff');
-  await handOffTask(store, broken.id, 'https://app.clickup.com/t/gone1', 'loop-handoff');
+  await handOffTask(store, shipped.id, `${TRACKER}/t/WC-11`, 'loop-handoff');
+  await handOffTask(store, dropped.id, `${TRACKER}/t/WC-12`, 'loop-handoff');
+  await handOffTask(store, building.id, `${TRACKER}/t/WC-13`, 'loop-handoff');
+  await handOffTask(store, broken.id, `${TRACKER}/t/WC-14`, 'loop-handoff');
   const tickets = {
-    live1: { id: 'live1', name: 'Shipped', status: { status: 'live' }, tags: [] },
-    wont1: { id: 'wont1', name: 'Dropped', status: { status: 'live' }, tags: [{ name: 'wont-do' }] },
-    build1: { id: 'build1', name: 'Building', status: { status: 'building' }, tags: [] },
+    'WC-11': { id: 'WC-11', name: 'Shipped', status: 'live', tags: [], outcome: 'done' },
+    'WC-12': { id: 'WC-12', name: 'Dropped', status: 'live', tags: ['wont-do'], outcome: null },
+    'WC-13': { id: 'WC-13', name: 'Building', status: 'building', tags: [], outcome: null },
   };
   const lines = [];
   const tally = await syncBack({
     db: fakeDb(store),
-    readTicket: async ({ id }) => { if (!tickets[id]) throw new Error('HTTP 404'); return tickets[id]; },
+    trackerUrls: [TRACKER],
+    readTicket: async (id) => { if (!tickets[id]) throw new Error('HTTP 404'); return tickets[id]; },
     tool: 'loop-handoff',
     log: (l) => lines.push(l),
     now: new Date('2026-10-13T03:00:00Z'),
@@ -306,16 +311,13 @@ test('syncBack finishes, returns and leaves tasks by their tickets, and one fail
   assert.ok(lines.some((l) => l.startsWith('FAILED') && l.includes('HTTP 404')));
 });
 
-const TRACKER = 'https://mac-mini.tail7fc5c6.ts.net:8443';
-const LOCAL = 'http://mac-mini.local:4180';
-
 test('ticket outcomes: How It Ended wont-do or duplicate comes back, and a tag still wins', () => {
-  assert.deepEqual(ticketOutcome({ status: { status: 'live' }, tags: [], outcome: 'wont-do' }), { action: 'return', tag: 'wont-do' });
-  assert.deepEqual(ticketOutcome({ status: { status: 'live' }, tags: [], outcome: 'duplicate' }), { action: 'return', tag: 'duplicate' });
-  assert.deepEqual(ticketOutcome({ status: { status: 'live' }, tags: [], outcome: 'done' }), { action: 'done' });
-  assert.deepEqual(ticketOutcome({ status: { status: 'live' }, tags: [], outcome: null }), { action: 'done' });
-  assert.deepEqual(ticketOutcome({ status: { status: 'live' }, tags: [{ name: 'deferred' }], outcome: 'duplicate' }), { action: 'return', tag: 'deferred' });
-  assert.deepEqual(ticketOutcome({ status: { status: 'building' }, tags: [], outcome: 'wont-do' }), { action: 'wait' });
+  assert.deepEqual(ticketOutcome({ status: 'live', tags: [], outcome: 'wont-do' }), { action: 'return', tag: 'wont-do' });
+  assert.deepEqual(ticketOutcome({ status: 'live', tags: [], outcome: 'duplicate' }), { action: 'return', tag: 'duplicate' });
+  assert.deepEqual(ticketOutcome({ status: 'live', tags: [], outcome: 'done' }), { action: 'done' });
+  assert.deepEqual(ticketOutcome({ status: 'live', tags: [], outcome: null }), { action: 'done' });
+  assert.deepEqual(ticketOutcome({ status: 'live', tags: ['deferred'], outcome: 'duplicate' }), { action: 'return', tag: 'deferred' });
+  assert.deepEqual(ticketOutcome({ status: 'building', tags: [], outcome: 'wont-do' }), { action: 'wait' });
 });
 
 test('syncBack reads How It Ended: ended wont-do or duplicate with no tag sends the task back, a wont-do tag with no ending still does', async () => {
@@ -328,18 +330,15 @@ test('syncBack reads How It Ended: ended wont-do or duplicate with no tag sends 
     await handOffTask(store, t.id, `${TRACKER}/t/WC-${i + 1}`, 'loop-handoff');
     tasks.push(t);
   }
-  const live = (id, tags = []) => ({ id, name: id, status: { status: id === 'WC-6' ? 'building' : 'live' }, tags });
-  const endings = { 'WC-1': 'wont-do', 'WC-2': 'duplicate', 'WC-3': null, 'WC-4': 'done' };
-  const askedEnding = [];
+  const endings = { 'WC-1': 'wont-do', 'WC-2': 'duplicate', 'WC-3': null, 'WC-4': 'done', 'WC-6': null };
   const lines = [];
   const tally = await syncBack({
     db,
     trackerUrls: [TRACKER],
-    readTicket: async ({ id }) => live(id, id === 'WC-3' ? [{ name: 'wont-do' }] : []),
-    readEnding: async (id) => {
-      askedEnding.push(id);
+    // The ticket comes with its How It Ended; WC-5 cannot be read at all.
+    readTicket: async (id) => {
       if (!(id in endings)) throw new Error('HTTP 503');
-      return endings[id];
+      return { id, name: id, status: id === 'WC-6' ? 'building' : 'live', tags: id === 'WC-3' ? ['wont-do'] : [], outcome: endings[id] };
     },
     tool: 'loop-handoff',
     log: (l) => lines.push(l),
@@ -356,25 +355,26 @@ test('syncBack reads How It Ended: ended wont-do or duplicate with no tag sends 
   assert.match(dup?.notes ?? '', /\/t\/WC-2\) was closed as duplicate/);
   assert.match(tagged?.notes ?? '', /\/t\/WC-3\) was closed as wont-do/);
   assert.equal(done?.status, 'done');
-  assert.equal(unreadable?.status, 'doing', 'an ending that could not be read leaves the task as it was, never done');
+  assert.equal(unreadable?.status, 'doing', 'a ticket that could not be read leaves the task as it was, never done');
   assert.ok(lines.some((l) => l.startsWith('FAILED') && l.includes('HTTP 503')));
   assert.equal(building?.status, 'doing');
-  assert.deepEqual(askedEnding.sort(), ['WC-1', 'WC-2', 'WC-4', 'WC-5'], 'the ending is read only for a Live ticket no tag already sends back');
 });
 
-test('syncBack never asks a ClickUp ticket from before the move how it ended', async () => {
+test('a task still linked to a ClickUp ticket from before the move is never read: it is reported and left as it was', async () => {
   const store = new MemoryTaskStore();
   const old = await ticked(store, 'From before the move');
   await handOffTask(store, old.id, 'https://app.clickup.com/t/old2', 'loop-handoff');
+  const lines = [];
   const tally = await syncBack({
     db: fakeDb(store),
     trackerUrls: [TRACKER],
-    readTicket: async ({ id }) => ({ id, name: 'x', status: { status: 'live' }, tags: [] }),
-    readEnding: async () => { throw new Error('should not be asked'); },
+    readTicket: async () => { throw new Error('should not be asked'); },
     tool: 'loop-handoff',
-    log: () => {},
+    log: (l) => lines.push(l),
   });
-  assert.deepEqual(tally, { done: 1, returned: 0, waiting: 0, failed: 0 });
+  assert.deepEqual(tally, { done: 0, returned: 0, waiting: 0, failed: 1 });
+  assert.equal((await store.get(old.id))?.status, 'doing');
+  assert.ok(lines.some((l) => l.startsWith('FAILED') && /ClickUp ticket from before the move/.test(l)));
 });
 
 test('ticket links are read strictly, and the note names the ticket', () => {
@@ -397,28 +397,25 @@ test('tracker ticket links: the tracker page is recorded, read back, and older C
   assert.equal(ticketRef(`${TRACKER}/tickets/WC-12`, TRACKER), null);
 });
 
-test('on the tracker, a filed ticket is recorded as its page, and the sync reads tracker and ClickUp links both', async () => {
+test('on the tracker, a filed ticket is recorded as its page, read back through the local address too', async () => {
   const store = new MemoryTaskStore();
   const db = fakeDb(store);
   const fresh = await ticked(store, 'Fresh');
-  const old = await ticked(store, 'From before the move');
-  const onTracker = ticketFor(fresh.id, { id: 'WC-40', list: { id: 'wavecenter', name: 'wavecenter' } });
-  assert.ok(ticketProblems(onTracker, fresh.id, LIST).length, 'the old Loop Queue list id is not the tracker project');
-  const saved = await recordHandOff({ db, ticket: onTracker, taskId: fresh.id, listId: 'wavecenter', tool: 'loop-handoff', trackerUrl: TRACKER });
+  const onTracker = ticketFor(fresh.id, { id: 'WC-40' });
+  assert.ok(ticketProblems(onTracker, fresh.id, '901422159126').length, 'the old Loop Queue list id is not the tracker project');
+  const saved = await recordHandOff({ db, ticket: onTracker, taskId: fresh.id, project: 'wavecenter', tool: 'loop-handoff', trackerUrl: TRACKER });
   assert.equal(saved.agentTicketUrl, `${TRACKER}/t/WC-40`);
-  await handOffTask(store, old.id, 'https://app.clickup.com/t/old1', 'loop-handoff');
   const asked = [];
   const tally = await syncBack({
     db,
     trackerUrls: [TRACKER, LOCAL],
-    readTicket: async (ref) => { asked.push(ref); return { id: ref.id, name: 'x', status: { status: 'live' }, tags: ref.where === 'clickup' ? [{ name: 'deferred' }] : [] }; },
+    readTicket: async (id) => { asked.push(id); return { id, name: 'x', status: 'live', tags: [], outcome: 'done' }; },
     tool: 'loop-handoff',
     log: () => {},
   });
-  assert.deepEqual(tally, { done: 1, returned: 1, waiting: 0, failed: 0 });
-  assert.deepEqual(asked.map((r) => `${r.where}:${r.id}`).sort(), ['clickup:old1', 'tracker:WC-40']);
+  assert.deepEqual(tally, { done: 1, returned: 0, waiting: 0, failed: 0 });
+  assert.deepEqual(asked, ['WC-40']);
   assert.equal((await store.get(fresh.id))?.status, 'done');
-  assert.match((await store.get(old.id))?.notes ?? '', /\(https:\/\/app\.clickup\.com\/t\/old1\) was closed as deferred/);
 });
 
 test('the service database refuses to start without its settings, and a failed read throws', async () => {
