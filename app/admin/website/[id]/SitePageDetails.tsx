@@ -5,14 +5,17 @@
  * the address, a Publish / Back to draft switch, Delete with an "are you
  * sure" step, and a link to its section editor (WC-208). Every save shows the
  * page as the database read it back; a published page has View page, its
- * public address (WC-210); a save that failed says so and keeps what was typed (engineering rule 6). After a
+ * public address (WC-210), and Make this the home page, the page a
+ * signed-in member sees at `/` (WC-301); the home page has Stop being the
+ * home page instead, and cannot go back to a draft until it stops. A save
+ * that failed says so and keeps what was typed (engineering rule 6). After a
  * delete it goes back to the page list.
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition, type FormEvent } from "react";
 import { SITE_PAGE_NAME_MAX, SITE_PAGE_SLUG_MAX, sitePagePath, type SitePage } from "../../../../core/website.ts";
-import { changePage, deletePage } from "../actions";
+import { changePage, deletePage, setHomePage } from "../actions";
 
 const UNREACHABLE = "Could not reach WaveCenter, so nothing was saved. Check your connection and try again.";
 const WHEN = new Intl.DateTimeFormat("en-US", {
@@ -72,6 +75,20 @@ export default function SitePageDetails({ page: initial }: { page: SitePage }) {
     });
   }
 
+  function makeHome(home: boolean) {
+    begin();
+    startTransition(async () => {
+      const result = await reach(() => setHomePage(home ? page.id : null));
+      if (result.ok) {
+        setPage({ ...page, isHome: result.homeId === page.id });
+        setNotice(result.homeId === page.id
+          ? "This is now the home page. Members who are signed in see it at the home address."
+          : "This is no longer the home page. Signed-in members see the Home dashboard at the home address again.");
+        router.refresh();
+      } else setError(`Not saved. ${result.error}`);
+    });
+  }
+
   function remove() {
     begin();
     startTransition(async () => {
@@ -98,6 +115,8 @@ export default function SitePageDetails({ page: initial }: { page: SitePage }) {
         <dd><code>{page.slug}</code></dd>
         <dt>Status</dt>
         <dd>{page.isPublished ? "Published" : "Draft"}</dd>
+        <dt>Home page</dt>
+        <dd>{page.isHome ? <b>Yes: signed-in members see this page at the home address</b> : page.isPublished ? "No" : <span className="note">No. A draft cannot be the home page; publish it first.</span>}</dd>
         <dt>Sections</dt>
         <dd>{page.sections.length === 0 ? <span className="note">None yet.</span> : page.sections.length}</dd>
         <dt>Made</dt>
@@ -132,9 +151,17 @@ export default function SitePageDetails({ page: initial }: { page: SitePage }) {
           <button type="button" disabled={pending} onClick={() => { begin(); setEditing(true); setConfirming(false); }}>Edit</button>{" "}
           <Link className="button" href={`/admin/website/${page.id}/edit`}>Edit sections</Link>{" "}
           {page.isPublished && <><Link className="button" href={sitePagePath(page.slug)}>View page</Link>{" "}</>}
-          <button type="button" disabled={pending} onClick={() => publish(!page.isPublished)}>
-            {page.isPublished ? "Back to draft" : "Publish"}
-          </button>{" "}
+          {page.isPublished && (
+            <><button type="button" disabled={pending} onClick={() => makeHome(!page.isHome)}>
+              {page.isHome ? "Stop being the home page" : "Make this the home page"}
+            </button>{" "}</>
+          )}
+          {/* The home page cannot go back to a draft (WC-301): it stops being the home page first. */}
+          {!page.isHome && (
+            <><button type="button" disabled={pending} onClick={() => publish(!page.isPublished)}>
+              {page.isPublished ? "Back to draft" : "Publish"}
+            </button>{" "}</>
+          )}
           {!confirming && (
             <button type="button" disabled={pending} onClick={() => { begin(); setConfirming(true); }}>Delete</button>
           )}
