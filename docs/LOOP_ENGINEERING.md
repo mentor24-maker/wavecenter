@@ -243,6 +243,14 @@ it files a ticket, and treats a refused `set-type` as a failed filing:
 
 How It Ended is not set by any skill yet (the next ticket in WC-269).
 
+**Older tickets (WC-277).** Tickets filed before these rules got their three
+labels in one fill, from the table `docs/ticket-class/wavecenter.tsv` (one row
+per ticket, with a short reason). `npm run wavecenter -- type-backfill` prints
+what the table would change and writes nothing; with `--apply` it writes each
+ticket that differs and reads it back. A value already on a ticket is kept
+unless the row's `replace` cell names that field. To correct a ticket later,
+change its row and rerun, or use `set-type`.
+
 ## The two traces a ticket must carry
 
 - **`PR opened: <url>`** — written by `pr-opened`, which first checks that the

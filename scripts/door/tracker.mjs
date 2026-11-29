@@ -11,8 +11,9 @@
  * `spirality.project.json`'s `trackerApiUrl`, and only the calls WaveCenter
  * needs so far:
  *
- *   GET   /tickets/<id>   read one ticket
- *   PATCH /tickets/<id>   change it (here only `type`, `startedBy`, `outcome`)
+ *   GET   /tickets/<id>                read one ticket
+ *   PATCH /tickets/<id>                change it (here only `type`, `startedBy`, `outcome`)
+ *   GET   /projects/<slug>/tickets     every ticket in one project, closed ones too (WC-277)
  *
  * The token is the caller's own tracker sign-in, from Doppler. It goes in
  * the Authorization header and nowhere else: never printed, logged or
@@ -83,7 +84,7 @@ export function tokenSecretName(env = process.env) {
 /**
  * The project settings this door reads, from `spirality.project.json` at
  * the repository root: the tracker's API address, the page address Dane
- * clicks, and the ticket prefix (WC).
+ * clicks, the ticket prefix (WC) and the project's slug on the tracker.
  */
 export function readDoorConfig(file = new URL('../../spirality.project.json', import.meta.url)) {
   let json;
@@ -95,7 +96,7 @@ export function readDoorConfig(file = new URL('../../spirality.project.json', im
   const apiUrl = json.trackerApiUrl || json.trackerUrl;
   if (!apiUrl) throw new Error('spirality.project.json names no trackerApiUrl.');
   if (!json.trackerPrefix) throw new Error('spirality.project.json names no trackerPrefix.');
-  return { apiUrl, pageUrl: json.trackerUrl || apiUrl, prefix: String(json.trackerPrefix).toUpperCase() };
+  return { apiUrl, pageUrl: json.trackerUrl || apiUrl, prefix: String(json.trackerPrefix).toUpperCase(), project: json.projectSlug || null };
 }
 
 /**
@@ -150,6 +151,8 @@ export function createTracker({ baseUrl, token, timeoutMs = 60_000, fetchImpl = 
     getTicket: (id) => call('GET', path(id)),
     /** Change only the fields given; the tracker refuses any it does not allow. */
     changeTicket: (id, fields) => call('PATCH', path(id), fields),
+    /** Every ticket in one project, closed (Live) ones too: `body.tickets`. */
+    listTickets: (project) => call('GET', `/projects/${encodeURIComponent(String(project))}/tickets`),
   };
 }
 
