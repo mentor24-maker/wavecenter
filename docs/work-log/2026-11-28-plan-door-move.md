@@ -8,4 +8,6 @@ The last piece was the merge lane (the relay that carries out Dane's `merge`, ru
 
 Review then caught one command the list had missed: `settings`, which every lane reads on each pass to learn its wake time and model from the tracker's Settings page (and the relay, its wake time). Had it been left out, removing the old copy would have quietly put every lane back on its default timing and model. It is now part of WC-286, alongside the lane runners' other two helpers.
 
+A second review round caught one more: `wip-check`, which the work check (the small script that runs before every lane pass and skips the AI session when there is nothing to do) asks whether the build lane has room to claim another ticket. The first sweep missed it because that script keeps its command names in a list rather than writing them out after `npm run clickup --`. Had it been left out, the work check would have quietly stopped working and every lane would have started a full, costly AI pass on every tick. It is now part of WC-286 too, along with switching the work check itself onto WaveCenter's door. This time the sweep also checked every file that mentions the old door against the eighteen tickets, one by one; the only other files that mention it just recognise old ClickUp web links, which is not a door command.
+
 No code changed in this pull request; it carries this entry only.
