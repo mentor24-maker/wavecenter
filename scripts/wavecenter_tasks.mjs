@@ -41,6 +41,11 @@
  *       WaveCenter's own door (scripts/door/, WC-274): written for
  *       WaveCenter, talking to the tracker only through its API, with no
  *       code from loop/. See scripts/door/commands.mjs.
+ *   get | task-name | comments --task WC-<n>
+ *   attachments --task WC-<n> --to <folder>
+ *       read-only, through WaveCenter's own door (WC-279): the same lines
+ *       and exit codes as `npm run clickup --` commands of the same names,
+ *       which the skills keep using until they switch. See scripts/door/read.mjs.
  *
  * Exit codes: 0 done, 1 failed (nothing was changed), 2 usage, 3 as above.
  */
