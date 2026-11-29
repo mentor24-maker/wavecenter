@@ -34,6 +34,12 @@
  *       the ticket's link, tags, body and comments (oldest first) as one JSON
  *       line. A tracker ticket (WC-12, or its page) is read from the tracker;
  *       a ClickUp ticket from before the move, from ClickUp.
+ *   ticket-type --ticket WC-<n>
+ *   set-type --ticket WC-<n> [--type <v>] [--started-by <v>] [--ended <v>]
+ *       read or set a ticket's Type, Started By and How It Ended, through
+ *       WaveCenter's own door (scripts/door/, WC-274): written for
+ *       WaveCenter, talking to the tracker only through its API, with no
+ *       code from loop/. See scripts/door/commands.mjs.
  *
  * Exit codes: 0 done, 1 failed (nothing was changed), 2 usage, 3 as above.
  */
@@ -45,6 +51,7 @@ import {
   ticketPriority as ticketPriorityOf, ticketUrl, FROM_WAVECENTER_TAG, emptyTakes, withTake, skipLine,
 } from './lib/handoff.mjs';
 import { ticketRef } from './lib/ticketLinks.mjs';
+import { DOOR_COMMANDS, DOOR_USAGE, runDoorCommand } from './door/commands.mjs';
 import { CoreError, LOOP_HANDOFF_TOOL, LOOP_SPEC_TOOL } from '../core/tool.ts';
 import { loadProjectConfig, ProjectConfigError } from '../loop/lib/projectConfig.mjs';
 import { createApiTracker, trackerTokenEnv } from '../loop/scripts/tracker/apiTracker.mjs';
@@ -58,6 +65,7 @@ const USAGE = `usage: npm run wavecenter -- <command>
   handoff-record --task <wavecenter-id> --ticket <ticket-id>
   handoff-sync
   ticket-json --ticket <link|id>
+${DOOR_USAGE}
 (see the top of scripts/wavecenter_tasks.mjs for what each one does)`;
 
 function arg(name, fallback = null) {
@@ -69,11 +77,19 @@ function usage() { console.error(USAGE); process.exit(2); }
 function readBody(file) { return readFileSync(file === '-' ? 0 : file, 'utf8'); }
 
 const cmd = process.argv[2];
-const COMMANDS = ['chat-task', 'chat-record', 'handoff-next', 'handoff-record', 'handoff-sync', 'ticket-json'];
+const COMMANDS = ['chat-task', 'chat-record', 'handoff-next', 'handoff-record', 'handoff-sync', 'ticket-json', ...DOOR_COMMANDS];
 if (!cmd || cmd === '--help' || cmd === 'help') usage();
 if (!COMMANDS.includes(cmd)) {
   console.error(`Unknown command "${cmd}". Ticket commands (task, comment, status, ask, ...) are Spirality's door: npm run clickup -- ${cmd}`);
   usage();
+}
+
+// WaveCenter's own door: its commands read their own settings and never
+// touch the old loop/ copy's tracker code.
+if (DOOR_COMMANDS.includes(cmd)) {
+  const code = await runDoorCommand(process.argv.slice(2));
+  await new Promise((done) => process.stdout.write('', done)); // every line out before the exit
+  process.exit(code);
 }
 
 let project;
