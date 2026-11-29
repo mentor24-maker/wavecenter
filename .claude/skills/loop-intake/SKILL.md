@@ -29,6 +29,7 @@ npm run clickup -- task --name "..." --status Requested --tags <tag> --body-file
 npm run clickup -- describe --task <id> --body-file -           # REPLACE the description with the spec
 npm run clickup -- ask --task <id> --status "Needs your input" --body-file -          # hand it to him
 npm run clickup -- comment --task <id> --body-file -            # a plain note (failures)
+npm run wavecenter -- set-type --ticket <id> --type <type> --started-by operator   # Type and who started it (WaveCenter's own door)
 ```
 
 Every one of those reads its own write back and exits non-zero when it did not
@@ -201,6 +202,22 @@ stick. **A non-zero exit is a failure you report**, never one you talk past.
 
    File at **normal** priority or none. Never Urgent, never High.
 
+   **Give every ticket its Type and who started it**: the original after
+   its `describe`, each slice right after it is filed.
+
+   ```bash
+   npm run wavecenter -- set-type --ticket <id> --type <type> --started-by operator
+   ```
+
+   **Type** judged from the spec, one of `feature`, `fix`, `operational`,
+   `documentation` (`docs/LOOP_ENGINEERING.md`, "Type, Started By and How
+   It Ended"); a live step left after a merge is `operational`.
+   **Started By** is `operator`: every request here is Dane's own words
+   from the tracker page. It reads both back; a non-zero exit is a failed
+   filing for step 6. Name the Type in the card's `@@CONTEXT` (one short
+   sentence) so his "go" keeps it or his reply changes it; `loop-build`
+   applies a Type his reply names.
+
 5. **Hand every ticket to him.** For the original and each slice, one `ask`:
 
    ````
@@ -238,7 +255,7 @@ stick. **A non-zero exit is a failure you report**, never one you talk past.
    failure (step 6) and let step 8 finish it on a later pass.
 
 6. **Account for every write.** Collect the outcome of each `task`,
-   `describe` and `ask`. If any one failed (non-zero exit, a read-back that
+   `describe`, `set-type` and `ask`. If any one failed (non-zero exit, a read-back that
    did not match):
 
    - Post a `comment` starting `loop-intake FAILED:` on **each ticket a step

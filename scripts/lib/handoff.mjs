@@ -178,6 +178,16 @@ export async function recordHandOff({ db, ticket, taskId, listId, tool, trackerU
 export const DANE_MEMBER_ID = '3cb23781-b16b-4fae-93e0-85e51915641c';
 
 /**
+ * Who started a handed-off task's ticket, in the tracker's words (WC-275):
+ * `operator` when the task is Dane's own, `client` for any other member's.
+ * The hand-off lane sets it with `npm run wavecenter -- set-type`.
+ * @param {Pick<Task, 'ownerId'>} task
+ */
+export function handOffStartedBy(task) {
+  return task.ownerId === DANE_MEMBER_ID ? 'operator' : 'client';
+}
+
+/**
  * Make the WaveCenter task for work Dane asked for in a chat, owned by him,
  * through core: his words as title and notes, points 0 unless he gave a
  * number. It starts unticked, so the hand-off lane never files it;

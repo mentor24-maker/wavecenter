@@ -39,6 +39,7 @@ npm run wavecenter -- handoff-next --take                          # the next ta
 npm run clickup -- task --name "..." --status Queued --priority <p> --tags from-wavecenter --body-file - --id-out <file>
 npm run clickup -- ask --task <ticket> --status "Needs your input" --body-file -
 npm run wavecenter -- handoff-record --task <wavecenter-id> --ticket <ticket-id>
+npm run wavecenter -- set-type --ticket <ticket-id> --type <type> --started-by <startedBy>
 ```
 
 `handoff-record` changes the task through core as the tool `loop-handoff`:
@@ -67,7 +68,9 @@ only lands if the task still has no ticket.
      reason says so: paste the `SKIPPED` lines too.
    - Exit **1**: it could not read the database. Report the error and stop.
    - Exit **0**: stdout is the task as JSON: `id`, `title`, `notes`,
-     `priority`, `ticketPriority`, `createdAt`, `taskLine`, `tag`.
+     `priority`, `ticketPriority`, `createdAt`, `startedBy`, `taskLine`,
+     `tag`. `startedBy` is `operator` when the task is Dane's own and
+     `client` for any other member's; step 5 sets it on the ticket.
 
 3. **Write the spec.** Read `.claude/skills/loop-spec/SKILL.md` for the shape
    (Goal, Scope, Non-goals, Affected files / artifacts, Acceptance criteria,
@@ -114,6 +117,19 @@ only lands if the task still has no ticket.
    - Exit **1**: not recorded, and the task was left as it was. Run it once
      more. If it fails again, close the ticket (step 7) so nothing is built
      that the task does not know about, and report why.
+   - Then give the ticket its Type and who started it (on exit 0 only):
+
+     ```bash
+     npm run wavecenter -- set-type --ticket <ticket-id> --type <type> --started-by <startedBy>
+     ```
+
+     **Type** judged from the task, one of `feature`, `fix`, `operational`,
+     `documentation` (`docs/LOOP_ENGINEERING.md`, "Type, Started By and
+     How It Ended"). **Started By** is the JSON's `startedBy`, never your
+     own judgement: `operator` for Dane's task, `client` for any other
+     member's. It reads both back; a non-zero exit is a failed filing: say
+     so in your report, naming the ticket. The ticket stays filed and
+     recorded.
 
 6. **Ask, if the task was too thin.** Only after it is recorded, so the
    task always knows its ticket. One `ask` on the new ticket, a decision
