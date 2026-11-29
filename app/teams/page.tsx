@@ -147,6 +147,7 @@ export default async function Teams() {
                 people={invitable}
                 peopleError={everyone.error}
                 today={mountainToday()}
+                you={user.id}
               />
             )}
           </div>

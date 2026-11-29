@@ -2,14 +2,18 @@
  * Meetings kept in memory, for core's tests. Like the database, deleting a
  * meeting takes its invitations with it, and a member is invited at most once;
  * the rules about who may plan a meeting are core's, so this store does not
- * repeat them. Nothing about meetings is scored.
+ * repeat them. Like the database, every invitation starts Pending, and only
+ * the signed-in member's own answer can be changed. Nothing about meetings is
+ * scored.
  */
-import type { Meeting, MeetingFields, MeetingStore } from './meetings.ts';
+import type { InviteResponse, Meeting, MeetingFields, MeetingStore } from './meetings.ts';
 
 export class MemoryMeetingStore implements MeetingStore {
   readonly meetings = new Map<string, Meeting>();
   /** meeting id → invited member ids, with the tool that invited each. */
   readonly invites = new Map<string, Map<string, string>>();
+  /** "meeting id|member id" → that invitee's answer; missing means Pending. */
+  readonly answers = new Map<string, InviteResponse>();
   /** Set to make the next write fail the way a refused write does. */
   failNextSave = false;
   /** Who is signed in, as `auth.uid()` is for the table. */
@@ -56,11 +60,27 @@ export class MemoryMeetingStore implements MeetingStore {
     let on = this.invites.get(meetingId);
     if (!on) this.invites.set(meetingId, (on = new Map()));
     on.set(memberId, tool);
+    this.answers.delete(`${meetingId}|${memberId}`);
     return true;
   }
 
   async uninvite(meetingId: string, memberId: string) {
     if (this.failed()) return false;
+    this.answers.delete(`${meetingId}|${memberId}`);
     return this.invites.get(meetingId)?.delete(memberId) ?? false;
+  }
+
+  async response(meetingId: string, memberId: string) {
+    if (!this.invites.get(meetingId)?.has(memberId)) return null;
+    return this.answers.get(`${meetingId}|${memberId}`) ?? 'pending';
+  }
+
+  async respond(meetingId: string, memberId: string, response: InviteResponse, tool: string) {
+    const on = this.invites.get(meetingId);
+    // Like the table's policy: only the invitee's own row, and only while signed in as them.
+    if (!on?.has(memberId) || this.signedIn !== memberId || this.failed()) return null;
+    on.set(memberId, tool);
+    this.answers.set(`${meetingId}|${memberId}`, response);
+    return response;
   }
 }

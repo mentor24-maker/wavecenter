@@ -5,13 +5,15 @@
  * sign out, run on the server. The browser only submits a form; it never
  * holds a Supabase key.
  */
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { newAccountData } from "../../core/accounts.ts";
+import { safeReturnPath } from "../../core/meetings.ts";
 import { WAVECENTER_TOOL } from "../../core/tool.ts";
 import { requestOrigin } from "../lib/requestOrigin";
 import { supabaseForRequest, supabaseSettings } from "../lib/supabase";
 import {
-  googleButtonPage, googleSwitchedOn, looksLikeEmail, newPasswordFailure, passwordProblem, registerFailure, resendFailure, resetFailure, signInFailure,
+  RETURN_COOKIE, googleButtonPage, googleSwitchedOn, looksLikeEmail, newPasswordFailure, passwordProblem, registerFailure, resendFailure, resetFailure, signInFailure,
   type AuthFailure,
 } from "./authErrors";
 
@@ -63,25 +65,32 @@ export async function register(formData: FormData) {
  */
 const FORM_PAGES = ["/", "/sign-in"];
 
-/** A member logs in with their email and password. */
+/**
+ * A member logs in with their email and password. When the form carries a
+ * meeting's answer page (`next`), a working log-in goes straight there, and a
+ * refused one keeps it for the next try.
+ */
 export async function signIn(formData: FormData) {
   const from = field(formData, "from");
-  const back = FORM_PAGES.includes(from) ? from : "/sign-in";
+  const next = safeReturnPath(field(formData, "next"));
+  const page = FORM_PAGES.includes(from) ? from : "/sign-in";
+  // Only "?error=" is ever added after this, so the answer page rides along.
+  const back = next && page === "/sign-in" ? `${page}?next=${encodeURIComponent(next)}&` : `${page}?`;
 
   const email = field(formData, "email").trim();
   const password = field(formData, "password");
-  if (!looksLikeEmail(email)) redirect(`${back}?error=email`);
-  if (!password) redirect(`${back}?error=mismatch`);
+  if (!looksLikeEmail(email)) redirect(`${back}error=email`);
+  if (!password) redirect(`${back}error=mismatch`);
 
   const supabase = await supabaseForRequest();
-  if (!supabase) redirect(`${back}?error=setup`);
+  if (!supabase) redirect(`${back}error=setup`);
 
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) {
     logFailure("log in", error);
-    redirect(`${back}?error=${signInFailure(error)}`);
+    redirect(`${back}error=${signInFailure(error)}`);
   }
-  redirect("/");
+  redirect(next ?? "/");
 }
 
 /**
@@ -120,6 +129,11 @@ async function googleIsOn(): Promise<"on" | "off" | "unknown"> {
  */
 export async function signInWithGoogle(formData: FormData) {
   const back = googleButtonPage(field(formData, "from"));
+  // Kept for the way back from Google; /auth/callback reads it once and clears it.
+  const next = safeReturnPath(field(formData, "next"));
+  const jar = await cookies();
+  if (next) jar.set(RETURN_COOKIE, next, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 600 });
+  else jar.delete(RETURN_COOKIE);
 
   const supabase = await supabaseForRequest();
   if (!supabase) redirect(`${back}?error=setup`);

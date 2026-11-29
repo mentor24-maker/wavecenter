@@ -25,13 +25,13 @@ export function resendMailer(): Mailer | null {
   if (!key) return null;
   const from = process.env.MESSAGE_FROM || DEFAULT_FROM;
   return {
-    async send({ to, subject, text }) {
+    async send({ to, subject, text, html }) {
       let res: Response;
       try {
         res = await fetch("https://api.resend.com/emails", {
           method: "POST",
           headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-          body: JSON.stringify({ from, to: [to], subject, text }),
+          body: JSON.stringify({ from, to: [to], subject, text, ...(html ? { html } : {}) }),
           signal: AbortSignal.timeout(15000),
         });
       } catch {
