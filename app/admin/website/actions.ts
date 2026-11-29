@@ -2,7 +2,7 @@
 
 /**
  * Making a page of the website (WC-206), and changing, publishing or
- * deleting one (WC-207), saving its sections (WC-208), and saving,
+ * deleting one (WC-207), choosing the home page (WC-301), saving its sections (WC-208), and saving,
  * changing, renaming or deleting a section reused on many pages (WC-212,
  * WC-246), runs on the server through core
  * (core/website.ts) as the tool `wavecenter`, acting as the signed-in member.
@@ -15,7 +15,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { CoreError, WAVECENTER_TOOL } from "../../../core/tool.ts";
 import {
-  SITE_IMAGES_BUCKET, addSitePage, changeSavedSection, planSiteImageUpload, changeSitePage, deleteSavedSection, deleteSitePage, renameSavedSection, saveReusableSection, saveSitePageSections,
+  SITE_IMAGES_BUCKET, addSitePage, changeSavedSection, planSiteImageUpload, changeSitePage, deleteSavedSection, deleteSitePage, renameSavedSection, saveReusableSection, saveSitePageSections, setSiteHomePage,
   type SitePage, type SitePageDeps, type SiteSavedSection, type SiteSavedSectionStore,
 } from "../../../core/website.ts";
 import { readRolesAndPermissions, supabaseMemberRoleStore } from "../../lib/memberRoleStore";
@@ -81,6 +81,27 @@ export async function changePage(
     if (err instanceof CoreError) return { ok: false, error: err.message };
     console.error("website: could not change the page:", err);
     return { ok: false, error: "Could not save the change. The page is as it was; try again." };
+  }
+}
+
+/**
+ * Make page `id` the home page a signed-in member sees at `/`, or, given
+ * null, stop any page being the home page (WC-301). Returns the home page's
+ * id as the database now holds it.
+ */
+export async function setHomePage(id: string | null): Promise<{ ok: true; homeId: string | null } | { ok: false; error: string }> {
+  try {
+    const who = await acting("the home page was not changed");
+    if (!who.ok) return who;
+    const home = await setSiteHomePage(who.deps, { actorId: who.actorId, id }, WAVECENTER_TOOL);
+    revalidatePath("/");
+    revalidatePath("/admin/website");
+    if (id) revalidatePath(`/admin/website/${id}`);
+    return { ok: true, homeId: home?.id ?? null };
+  } catch (err) {
+    if (err instanceof CoreError) return { ok: false, error: err.message };
+    console.error("website: could not change the home page:", err);
+    return { ok: false, error: "Could not change the home page. It is as it was; try again." };
   }
 }
 

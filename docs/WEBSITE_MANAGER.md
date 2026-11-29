@@ -297,3 +297,30 @@ order.
   so a click on a thread link never leaves unsaved work. The preview shows
   the scroller itself.
 - Stored in `layout_sections` like every module: no new table, no migration.
+
+## Built in WC-301: a page can be the home page
+
+Dane, 2026-11-29: "Set up the website manager to allow an given page to be
+marked as the home page. Then, rather than display the current hard-coded
+home page, display the page assempled in the website manager." He chose "C"
+on the ticket: only members who are signed in see it.
+
+- A published page's details screen has **Make this the home page**. The
+  page list marks it "Home page", and its details say so. **Stop being the
+  home page** takes the mark off.
+- There is only ever one home page. Marking a new one takes the mark off the
+  old one in the same step (`set_site_home_page` in the database).
+- A draft cannot be the home page: publish it first. The home page cannot
+  go back to a draft either, so its Back to draft button is hidden until it
+  stops being the home page. Deleting the home page leaves none.
+- Signed in, `/` shows the home page exactly as its own `/site/<address>`
+  shows it, modules included. Both addresses read a page through one shared
+  file, `app/site/readSitePage.ts`.
+- `/` shows the Home dashboard as before when no page is marked, when the
+  home page has nothing on it yet, or when it could not be read (logged on
+  the server). So the front door is never blank.
+- Signed out, `/` is still the landing page with its log-in form.
+- Only a role with Manage website (`site.edit`) may choose the home page.
+  Core refuses anyone else (`setSiteHomePage` in `core/website.ts`), and so
+  does the database.
+- Migration: `20261129160000_site_pages_home.sql` adds `site_pages.is_home`.

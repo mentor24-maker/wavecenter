@@ -3,7 +3,8 @@
 /**
  * The website manager's page list (WC-206): a fold-out "New page" box (name
  * and address) over a table of the site's pages, A to Z, each with its
- * address and whether it is published or a draft. A page's name opens its
+ * address and whether it is published or a draft, and which one is the
+ * home page (WC-301). A page's name opens its
  * details screen, where it is changed, published or deleted (WC-207).
  *
  * A save shows its error and keeps what was typed (engineering rule 6); an
@@ -93,7 +94,7 @@ export default function WebsitePages({ pages }: { pages: SitePage[] | string }) 
                 <tr key={page.id}>
                   <td title={page.name}><Link href={`/admin/website/${page.id}`}>{page.name}</Link></td>
                   <td><code>{page.slug}</code></td>
-                  <td>{page.isPublished ? "Published" : "Draft"}</td>
+                  <td>{page.isPublished ? "Published" : "Draft"}{page.isHome && <> · <b>Home page</b></>}</td>
                   <td className="num note">
                     <time dateTime={page.createdAt}>{DATE.format(new Date(page.createdAt))}</time>
                   </td>

@@ -38,7 +38,7 @@ export class MemorySitePageStore implements SitePageStore {
     }
     if (this.rows.some((p) => p.slug === row.slug)) throw new Error('duplicate key value violates unique constraint "site_pages_slug_key"');
     const now = new Date().toISOString();
-    const saved: SitePage = { id: `page-${this.rows.length + 1}`, ...row, isPublished: false, createdBy: this.signedIn, createdAt: now, updatedAt: now, sections: [] };
+    const saved: SitePage = { id: `page-${this.rows.length + 1}`, ...row, isPublished: false, isHome: false, createdBy: this.signedIn, createdAt: now, updatedAt: now, sections: [] };
     // Score first: if that fails, the page is not saved either, as in one transaction.
     if (this.engagements && this.signedIn) {
       await recordEngagement(this.engagements, { memberId: this.signedIn, kind: 'made_a_page', tool: row.tool });
@@ -57,6 +57,8 @@ export class MemorySitePageStore implements SitePageStore {
     if (patch.slug !== undefined && this.rows.some((p) => p.slug === patch.slug && p.id !== id)) {
       throw new Error('duplicate key value violates unique constraint "site_pages_slug_key"');
     }
+    // As the database's check does: a draft is never the home page (WC-301).
+    if (patch.isPublished === false && this.rows[i].isHome) throw new Error('new row violates check constraint "site_pages_home_is_published"');
     if (this.engagements && this.signedIn && patch.isPublished === true && !this.rows[i].isPublished) {
       await recordEngagement(this.engagements, { memberId: this.signedIn, kind: 'published_a_page', tool });
     }
@@ -75,6 +77,21 @@ export class MemorySitePageStore implements SitePageStore {
     const i = this.rows.findIndex((p) => p.id === id);
     if (i < 0) return false;
     this.rows.splice(i, 1);
+    return true;
+  }
+
+  /** As set_site_home_page does (WC-301): clear any other home page and mark this one, all or nothing. */
+  async setHome(id: string | null) {
+    if (this.failNextSave) {
+      this.failNextSave = false;
+      return false;
+    }
+    if (id !== null && !this.rows.some((p) => p.id === id && p.isPublished)) return false;
+    const now = new Date().toISOString();
+    for (const [i, p] of this.rows.entries()) {
+      const isHome = p.id === id;
+      if (p.isHome !== isHome) this.rows[i] = { ...p, isHome, updatedAt: now };
+    }
     return true;
   }
 }

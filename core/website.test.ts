@@ -12,7 +12,7 @@ import {
   saveSitePageSections, sitePageSlug, siteSectionCells, siteSectionChanges, siteSectionGrid, siteSectionsBytes, sortSitePages,
   SITE_SAVED_SECTION_BYTES_MAX, SITE_SAVED_SECTION_NAME_MAX, changeSavedSection, insertSavedSection, isLinkedSiteSection,
   normalizeSavedSectionContent, pagesFollowing, resolveSiteSections, saveReusableSection, sortSavedSections, unlinkSiteSection,
-  copyFollowersOf, deleteSavedSection, renameSavedSection,
+  copyFollowersOf, deleteSavedSection, renameSavedSection, homeSitePage, setSiteHomePage,
   SITE_ADDRESS_MAX, SITE_HEADING_MAX, SITE_IMAGE_WIDTH_MIN, SITE_TEXT_MAX, newSiteModule, normalizeSiteModules, siteButtonHref, siteImageUrl, siteImageWidth, siteModuleProblem, siteModulesInLayout, siteModulesProblem,
   publicSitePage, sitePageHasContent, sitePagePath, siteModuleDrawsLive, siteSectionStyle,
   SITE_DESKTOP_MIN_WIDTH, SITE_DEVICES, SITE_PHONE_MAX_WIDTH, sitePageHasContentOn, siteSectionClasses, siteSectionShowsOn,
@@ -111,7 +111,7 @@ test('a save that did not stick says so (rule 6)', async () => {
 
 test('pages sort A to Z by name, ignoring capitals', () => {
   const at = '2026-11-23T00:00:00Z';
-  const page = (name: string, slug: string) => ({ id: slug, name, slug, isPublished: false, createdBy: null, tool: TOOL, createdAt: at, updatedAt: at, sections: [] });
+  const page = (name: string, slug: string) => ({ id: slug, name, slug, isPublished: false, isHome: false, createdBy: null, tool: TOOL, createdAt: at, updatedAt: at, sections: [] });
   assert.deepEqual(sortSitePages([page('beta', 'b'), page('Alpha', 'a2'), page('alpha', 'a1')]).map((p) => p.slug), ['a1', 'a2', 'b']);
 });
 
@@ -542,7 +542,7 @@ test('malformed stored modules are tidied into well-formed ones, never a crash',
 
 test('the public screen shows only a published page at exactly its own address (WC-210)', () => {
   const at = '2026-11-24T00:00:00Z';
-  const live: SitePage = { id: 'p1', name: 'About', slug: 'about', isPublished: true, createdBy: null, tool: TOOL, createdAt: at, updatedAt: at, sections: [] };
+  const live: SitePage = { id: 'p1', name: 'About', slug: 'about', isPublished: true, isHome: false, createdBy: null, tool: TOOL, createdAt: at, updatedAt: at, sections: [] };
   assert.equal(publicSitePage(live, 'about'), live);
   // A website manager's session can read drafts; the public screen still never shows one.
   assert.equal(publicSitePage({ ...live, isPublished: false }, 'about'), null);
@@ -1189,4 +1189,108 @@ test("a Timeline slider's timeframe counts back whole days from now; All time ke
   assert.equal(siteTimelineKeeps('not a date', since), false);
   assert.equal(siteTimelineKeeps('2020-01-01T00:00:00Z', null), true);
   assert.equal(siteTimelineKeeps(null, null), true);
+});
+
+// WC-301: one published page can be the home page a signed-in member sees at `/`.
+
+async function withPublishedPages() {
+  const { deps, test1, about } = await withPages();
+  await changeSitePage(deps, { actorId: 'dane', id: test1.id, isPublished: true }, TOOL);
+  await changeSitePage(deps, { actorId: 'dane', id: about.id, isPublished: true }, TOOL);
+  return { deps, test1, about };
+}
+
+const homes = (deps: ReturnType<typeof setup>) => deps.pages.rows.filter((p) => p.isHome).map((p) => p.id);
+
+test('a new page is not the home page', async () => {
+  const { test1 } = await withPages();
+  assert.equal(test1.isHome, false);
+});
+
+test('a website manager marks a published page as the home page, read back', async () => {
+  const { deps, test1 } = await withPublishedPages();
+  const home = await setSiteHomePage(deps, { actorId: 'dane', id: test1.id }, TOOL);
+  assert.equal(home?.id, test1.id);
+  assert.equal(home?.isHome, true);
+  assert.deepEqual(homes(deps), [test1.id]);
+});
+
+test('marking a second page as home leaves exactly one home page', async () => {
+  const { deps, test1, about } = await withPublishedPages();
+  await setSiteHomePage(deps, { actorId: 'dane', id: test1.id }, TOOL);
+  await setSiteHomePage(deps, { actorId: 'dane', id: about.id }, TOOL);
+  assert.deepEqual(homes(deps), [about.id]);
+  // Marking the home page again changes nothing.
+  await setSiteHomePage(deps, { actorId: 'dane', id: about.id }, TOOL);
+  assert.deepEqual(homes(deps), [about.id]);
+});
+
+test('clearing the home page leaves none', async () => {
+  const { deps, test1 } = await withPublishedPages();
+  await setSiteHomePage(deps, { actorId: 'dane', id: test1.id }, TOOL);
+  assert.equal(await setSiteHomePage(deps, { actorId: 'dane', id: null }, TOOL), null);
+  assert.deepEqual(homes(deps), []);
+});
+
+test('a draft cannot be the home page, and the home page cannot go back to a draft', async () => {
+  const { deps, test1, about } = await withPages();
+  assert.equal(await refused(setSiteHomePage(deps, { actorId: 'dane', id: test1.id }, TOOL)),
+    '"Test" is a draft, and a draft cannot be the home page. Publish it first. Nothing was saved.');
+  assert.deepEqual(homes(deps), []);
+  await changeSitePage(deps, { actorId: 'dane', id: about.id, isPublished: true }, TOOL);
+  await setSiteHomePage(deps, { actorId: 'dane', id: about.id }, TOOL);
+  assert.equal(await refused(changeSitePage(deps, { actorId: 'dane', id: about.id, isPublished: false }, TOOL)),
+    '"About us" is the home page, so it cannot go back to a draft. Stop it being the home page first. Nothing was saved.');
+  assert.equal(deps.pages.rows.find((p) => p.id === about.id)?.isPublished, true);
+  // The store refuses it too, as the database's check does.
+  await assert.rejects(deps.pages.update(about.id, { isPublished: false }, TOOL), /site_pages_home_is_published/);
+});
+
+test('a role without Manage website cannot choose the home page', async () => {
+  const { deps, test1 } = await withPublishedPages();
+  for (const who of ['eddie', 'vee', 'stranger']) {
+    assert.match(await refused(setSiteHomePage(deps, { actorId: who, id: test1.id }, TOOL)), /may not manage the website.*choose the home page/);
+    assert.match(await refused(setSiteHomePage(deps, { actorId: who, id: null }, TOOL)), /may not manage the website/);
+  }
+  assert.deepEqual(homes(deps), []);
+});
+
+test('a missing page, a missing tool, or a change that did not stick are refused in plain words', async () => {
+  const { deps, test1 } = await withPublishedPages();
+  assert.match(await refused(setSiteHomePage(deps, { actorId: 'dane', id: 'nope' }, TOOL)), /was not found/);
+  assert.match(await refused(setSiteHomePage(deps, { actorId: 'dane', id: test1.id }, '')), /must name the tool/);
+  deps.pages.failNextSave = true;
+  assert.equal(await refused(setSiteHomePage(deps, { actorId: 'dane', id: test1.id }, TOOL)), 'The home page did not change. It is as it was; try again.');
+  assert.deepEqual(homes(deps), []);
+  await setSiteHomePage(deps, { actorId: 'dane', id: test1.id }, TOOL);
+  deps.pages.failNextSave = true;
+  assert.equal(await refused(setSiteHomePage(deps, { actorId: 'dane', id: null }, TOOL)), 'The home page was not cleared. It is as it was; try again.');
+  assert.deepEqual(homes(deps), [test1.id]);
+});
+
+test('deleting the home page leaves no home page, so `/` shows the dashboard', async () => {
+  const { deps, test1 } = await withPublishedPages();
+  await setSiteHomePage(deps, { actorId: 'dane', id: test1.id }, TOOL);
+  await deleteSitePage(deps, { actorId: 'dane', id: test1.id }, TOOL);
+  assert.deepEqual(homes(deps), []);
+});
+
+test('`/` shows only a published home page', () => {
+  const at = '2026-11-29T00:00:00Z';
+  const page: SitePage = { id: 'p1', name: 'Welcome', slug: 'welcome', isPublished: true, isHome: true, createdBy: null, tool: TOOL, createdAt: at, updatedAt: at, sections: [] };
+  assert.equal(homeSitePage(page), page);
+  assert.equal(homeSitePage({ ...page, isPublished: false }), null);
+  assert.equal(homeSitePage({ ...page, isHome: false }), null);
+  assert.equal(homeSitePage(null), null);
+});
+
+test('the home-page migration keeps one home page, never a draft, chosen by a website manager only', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/20261129160000_site_pages_home.sql', import.meta.url), 'utf8');
+  assert.match(sql, /add column if not exists is_home boolean not null default false/);
+  assert.match(sql, /check \(not is_home or is_published\)/);
+  assert.match(sql, /create unique index if not exists site_pages_one_home on public\.site_pages \(\(true\)\) where is_home/);
+  assert.match(sql, /grant update \(is_home\) on public\.site_pages to authenticated/);
+  assert.match(sql, /security invoker/);
+  assert.match(sql, /private\.may\('site\.edit'\)/);
+  assert.match(sql, /revoke execute on function public\.set_site_home_page\(uuid\) from public, anon/);
 });
