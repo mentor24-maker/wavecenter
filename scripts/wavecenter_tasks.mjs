@@ -51,6 +51,12 @@
  *       read-only, through WaveCenter's own door (WC-280): the same lines
  *       and exit codes as today's `npm run clickup --` commands of the same
  *       names. See scripts/door/queue.mjs.
+ *   comment | describe --task WC-<n> --body-file <f|->
+ *   tag --task WC-<n> --add <name> | --remove <name>
+ *       the plain writes, through WaveCenter's own door (WC-281): each is
+ *       read back, with the same lines and exit codes as today's
+ *       `npm run clickup --` commands of the same names (`describe` REPLACES
+ *       the description). See scripts/door/write.mjs.
  *
  * Exit codes: 0 done, 1 failed (nothing was changed), 2 usage, 3 as above.
  */
@@ -92,7 +98,7 @@ const cmd = process.argv[2];
 const COMMANDS = ['chat-task', 'chat-record', 'handoff-next', 'handoff-record', 'handoff-sync', 'ticket-json', ...DOOR_COMMANDS];
 if (!cmd || cmd === '--help' || cmd === 'help') usage();
 if (!COMMANDS.includes(cmd)) {
-  console.error(`Unknown command "${cmd}". Ticket commands (task, comment, status, ask, ...) are Spirality's door: npm run clickup -- ${cmd}`);
+  console.error(`Unknown command "${cmd}". Ticket commands (task, status, ask, ...) are Spirality's door: npm run clickup -- ${cmd}`);
   usage();
 }
 
