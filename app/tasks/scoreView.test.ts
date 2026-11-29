@@ -62,3 +62,37 @@ test('before the AI rates it, the owner score stands alone; with nothing at all 
   assert.equal(finalScoreWorking(taskScore(task(10), null, [])), "the owner's score on its own");
   assert.equal(finalScoreWorking(taskScore(task(null), null, [])), 'no score has been given yet, so 0');
 });
+
+test('breakdowns for many tasks take each task’s newest rating pass and its own votes, through core', async () => {
+  const { scoreBreakdowns } = await import('./scoreView.ts');
+  const tasks = [
+    { id: 'a', ownerId: 'me', ownerPoints: 10, status: 'done' as const, points: 11 },
+    { id: 'b', ownerId: 'me', ownerPoints: 20, status: 'done' as const, points: 5 },
+  ];
+  const ratings = [
+    { ...row, task_id: 'a', seq: 1, ai_score: 8, created_at: '2026-11-04T20:00:00Z' },
+    { ...row, task_id: 'a', seq: 2, ai_score: 12, created_at: '2026-11-05T20:00:00Z' },
+    { ...row, task_id: 'a', seq: 3, ai_score: 14, created_at: '2026-11-03T20:00:00Z' },
+  ];
+  const votes = [
+    { task_id: 'b', member_id: 'other', points: 30 },
+    { task_id: 'b', member_id: 'me', points: 99 },
+    { task_id: 'a', member_id: 'other', points: null },
+  ];
+  const out = scoreBreakdowns(tasks, ratings, votes);
+  const a = out.get('a')!;
+  assert.equal(a.rating?.aiScore, 12);
+  assert.deepEqual(a.score, taskScore(tasks[0], 12, [{ memberId: 'other', points: null }]));
+  const b = out.get('b')!;
+  assert.equal(b.rating, null);
+  assert.equal(b.score.others, 30);
+  assert.equal(b.score.final, 25);
+  assert.equal(b.score.points, 5);
+});
+
+test('two rating passes at the same moment: the higher pass number counts', async () => {
+  const { scoreBreakdowns } = await import('./scoreView.ts');
+  const t = [{ id: 'a', ownerId: 'me', ownerPoints: null, status: 'done' as const, points: 0 }];
+  const r = [{ ...row, task_id: 'a', seq: 4, ai_score: 9 }, { ...row, task_id: 'a', seq: 3, ai_score: 7 }];
+  assert.equal(scoreBreakdowns(t, r, []).get('a')!.rating?.aiScore, 9);
+});

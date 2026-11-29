@@ -7,7 +7,8 @@
  * check how a number was reached.
  */
 import { modelsDisagreeOn, TASK_FACTOR_KEYS, type AiModelRating, type TaskFactorKey, type TaskFactors } from '../../core/taskFactors.ts';
-import type { TaskScore } from '../../core/taskScore.ts';
+import { taskScore, type TaskScore } from '../../core/taskScore.ts';
+import type { Task } from '../../core/tasks.ts';
 
 /** The newest AI rating pass of a task, as the page reads it. */
 export interface AiRatingView {
@@ -104,4 +105,51 @@ export function finalScoreWorking(s: TaskScore): string {
   const raw = Number((parts.reduce((sum, p) => sum + p, 0) / parts.length).toFixed(2));
   const sum = `(${parts.join(' + ')}) ÷ ${parts.length} = ${plainNumber(raw)}${raw === s.final ? '' : `, so ${s.final}`}`;
   return `${sum}, the average of ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+/** A row of `ai_task_ratings` read for many tasks at once: the rating, with the task and its pass order. */
+export interface TaskAiRatingRow extends AiRatingRow {
+  task_id: string;
+  seq: number;
+}
+
+/** What one task's "How this task is scored" needs: its score from core and its newest AI rating. */
+export interface ScoreBreakdown {
+  score: TaskScore;
+  rating: AiRatingView | null;
+}
+
+/**
+ * Each task's breakdown, from every rating pass and vote read for the tasks
+ * (My Points' finished tasks, WC-300). The newest pass per task counts, the
+ * same one the task page reads: latest `created_at`, then highest `seq`.
+ * Every number comes from core's `taskScore`, exactly as the task page gets it.
+ */
+export function scoreBreakdowns(
+  tasks: readonly (Pick<Task, 'id' | 'ownerId' | 'ownerPoints' | 'status' | 'points'>)[],
+  ratings: readonly TaskAiRatingRow[],
+  votes: readonly { task_id: string; member_id: string; points: number | null }[],
+): Map<string, ScoreBreakdown> {
+  const newest = new Map<string, TaskAiRatingRow>();
+  for (const r of ratings) {
+    const seen = newest.get(r.task_id);
+    const later = !seen || Date.parse(r.created_at) > Date.parse(seen.created_at)
+      || (Date.parse(r.created_at) === Date.parse(seen.created_at) && r.seq > seen.seq);
+    if (later) newest.set(r.task_id, r);
+  }
+  const byTask = new Map<string, { memberId: string; points: number | null }[]>();
+  for (const v of votes) {
+    const list = byTask.get(v.task_id) ?? [];
+    list.push({ memberId: v.member_id, points: v.points });
+    byTask.set(v.task_id, list);
+  }
+  const out = new Map<string, ScoreBreakdown>();
+  for (const t of tasks) {
+    const row = newest.get(t.id);
+    out.set(t.id, {
+      score: taskScore(t, row?.ai_score ?? null, byTask.get(t.id) ?? []),
+      rating: row ? ratingFromRow(row) : null,
+    });
+  }
+  return out;
 }
