@@ -9,8 +9,9 @@
  * The rules are copied from StarCaster's scripts/builder/mergeOnComment.js
  * (MERGE_PHRASES, whole-message matching, stripping the editor's formatting),
  * without its 1,700 lines of relay machinery. Everything here is pure, so
- * every rule is a test in mergeWords.test.mjs. The `merge-on-comment` command
- * in scripts/clickup.mjs does the reading and writing.
+ * every rule is a test in mergeWords.test.mjs. WaveCenter's first ClickUp
+ * door (scripts/clickup.mjs, retired by WC-287) did the reading and writing;
+ * since the move to the tracker, the relay carries out Dane's merge word.
  */
 
 import { isMachineComment } from './machineComment.mjs';

@@ -2,37 +2,34 @@
 /**
  * project_config.mjs — one project-config value, for shell scripts.
  *
- *   node scripts/project_config.mjs launchdPrefix     → com.spirality
+ *   node scripts/project_config.mjs launchdPrefix     → com.wavecenter
  *   node scripts/project_config.mjs logDir            → the log folder, ~ expanded
  *   node scripts/project_config.mjs mergePhrases      → one phrase per line
  *
- * The installer and the relay runner are bash, and CLAUDE.md engineering
- * rule 2 says nothing project-specific is hard-coded in substrate code — so
- * they ask this script instead of carrying `com.spirality` and `~/loop-logs`
- * of their own. The reader is lib/projectConfig.mjs, the same one every
- * module uses; a broken config fails here, loudly, before a plist is written.
+ * The installer and the lane runners are bash, so they ask this script
+ * instead of carrying `com.wavecenter` and `~/loop-logs` of their own. The
+ * reader is WaveCenter's own (scripts/door/config.mjs, WC-287), the same one
+ * its door uses; a broken config fails here, loudly, before a plist is
+ * written.
  *
  * A leading `~/` in a path-like value is expanded to the home folder, because
  * launchd gives a plist no shell to expand it with.
  */
 
 import { homedir } from 'node:os';
-import { loadProjectConfig, ProjectConfigError, SCHEMA, OLD_NAMES } from '../loop/lib/projectConfig.mjs';
+import { readSettings, SettingsError, SETTINGS_KEYS } from './door/config.mjs';
 
-// An old field name (`productSlug`) still answers, as its new one, so a
-// project's own copy of an older runner keeps working (SP-130).
-const asked = process.argv[2];
-const key = Object.hasOwn(OLD_NAMES, asked ?? '') ? OLD_NAMES[asked] : asked;
-if (!key || key === '--help' || !Object.hasOwn(SCHEMA, key)) {
-  console.error(`usage: node scripts/project_config.mjs <key>\n  keys: ${Object.keys(SCHEMA).join(', ')}`);
+const key = process.argv[2];
+if (!key || key === '--help' || !Object.hasOwn(SETTINGS_KEYS, key)) {
+  console.error(`usage: node scripts/project_config.mjs <key>\n  keys: ${Object.keys(SETTINGS_KEYS).join(', ')}`);
   process.exit(2);
 }
 
 let config;
 try {
-  config = loadProjectConfig();
+  config = readSettings();
 } catch (err) {
-  if (!(err instanceof ProjectConfigError)) throw err;
+  if (!(err instanceof SettingsError)) throw err;
   console.error(`project_config: the project config is not usable — ${err.message}`);
   process.exit(1);
 }

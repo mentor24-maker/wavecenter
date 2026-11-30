@@ -78,6 +78,12 @@
  *       estimate outside 0-200 whole or half hours (exit 2); `verdict`
  *       records the verdict only (the review pass then moves the ticket with
  *       `ask` or `status`). Both read back. See scripts/door/record.mjs.
+ *   claim --task WC-<n>
+ *   pass-reconcile
+ *       the build lane's safe claim and its hand-back of a ticket a dead
+ *       pass left in Building (WC-285): the same claim marker, lines and
+ *       exit codes as `npm run clickup --` commands of the same names; the
+ *       hand-offs (`status`, `ask`) clear the marker. See scripts/door/claim.mjs.
  *
  * Exit codes: 0 done, 1 failed (nothing was changed), 2 usage, 3 as above.
  */
@@ -117,7 +123,7 @@ const cmd = process.argv[2];
 const COMMANDS = ['chat-task', 'chat-record', 'handoff-next', 'handoff-record', 'handoff-sync', 'ticket-json', ...DOOR_COMMANDS];
 if (!cmd || cmd === '--help' || cmd === 'help') usage();
 if (!COMMANDS.includes(cmd)) {
-  console.error(`Unknown command "${cmd}". Other ticket commands (claim, pass-reconcile, relay, ...) are Spirality's door: npm run clickup -- ${cmd}`);
+  console.error(`Unknown command "${cmd}". Other ticket commands (relay, ...) are Spirality's door: npm run clickup -- ${cmd}`);
   usage();
 }
 
