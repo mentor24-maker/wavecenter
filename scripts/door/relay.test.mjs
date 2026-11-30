@@ -3,7 +3,7 @@
  * against a fake tracker (a local HTTP server answering the way the real
  * tracker does, recording every request) and a fake `gh`. Every gate prints
  * its line, a ticket that passes them all prints "would merge", nothing is
- * ever written, and without --dry-run nothing is even read.
+ * ever written. The real pass is relayMerge.test.mjs (WC-291).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -275,19 +275,6 @@ test('a Ready to launch ticket whose own PR is already merged prints would-finis
   } finally { await fake.close(); }
 
   assert.equal(mergedInEarlierRound([record(1, 7, 2), pass(2, 1)], 7), false, 'a record with no newer verdict is this round\'s own merge');
-});
-
-test('without --dry-run it exits 2 and asks the tracker nothing', async () => {
-  const fake = await fakeTracker({ tickets: [ticket(1, 'ready to launch', happy(1))] });
-  const { gh, calls } = fakeGh({ 1: green(1) });
-  try {
-    const r = await run(['relay'], fake, gh);
-    assert.equal(r.code, 2);
-    assert.match(r.err.join('\n'), /^relay: not built yet: WC-291 /);
-    assert.deepEqual(r.out, []);
-    assert.deepEqual(fake.requests, []);
-    assert.deepEqual(calls, []);
-  } finally { await fake.close(); }
 });
 
 test('what cannot be read says so and exits 1; the other tickets are still decided', async () => {
