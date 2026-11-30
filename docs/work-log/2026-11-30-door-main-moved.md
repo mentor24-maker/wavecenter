@@ -1,0 +1,5 @@
+## 2026-11-30 — WaveCenter's own merge lane posts MAIN MOVED notes after merges (#266)
+
+When two tickets are built at the same time, both start from the same copy of `main`. Once the first one merges, the second is out of date, and before this it often found out only when review or Dane's merge word bounced it back, costing a whole extra round. The old merge lane (Spirality's copy) fixes that by leaving a short `MAIN MOVED:` note on every ticket still in progress, saying whether the merge touched its files, conflicts with it, or doesn't matter. The build lane reads that note and catches up before review.
+
+WaveCenter's own door now does this itself, written for WaveCenter: `npm run wavecenter -- main-moved --merged <PR>`, and WaveCenter's own merge lane runs it after every merge. Each note is checked after it is posted, Dane's two statuses never get one, and nothing is ever written twice. It is tested against a real practice git repository with branches that overlap, conflict and stay clear. The every-minute schedule still runs the old merge lane until the switch ticket (WC-294).

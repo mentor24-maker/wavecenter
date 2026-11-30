@@ -54,6 +54,12 @@
  *       paused; it fails safe), is there room under the work-in-progress cap
  *       (0 room, 3 full, 1 could not tell; it fails open), and a note on the
  *       ticket a pass held when the time limit stopped it. See lanes.mjs.
+ *   main-moved --merged <PR number> [--dry-run]
+ *       after a merge, one `MAIN MOVED:` note on every Building, In review
+ *       and Rework ticket whose PR is still open: no-overlap, same-files,
+ *       conflict or cannot-tell, each read back (WC-292). The relay runs it
+ *       after each merge it makes. Exit 1 when a ticket was not told. See
+ *       mainMoved.mjs.
  *   relay [--dry-run]
  *       WaveCenter's own merge lane (WC-290, WC-291): one line per Ready to
  *       launch and Needs your input ticket saying what it did (or, with
@@ -76,12 +82,13 @@ import { MOVE_COMMANDS, MOVE_USAGE, danesStatusRefusal, readStatus, runAsk, runS
 import { RECORD_COMMANDS, RECORD_USAGE, readHumanHours, readPr, runPrOpened, runVerdict } from './record.mjs';
 import { CLAIM_COMMANDS, CLAIM_USAGE, gitCommonDir, lockDirFor, markerFileIn, readLock, runClaim, runPassReconcile } from './claim.mjs';
 import { LANE_COMMANDS, LANE_NAME, LANE_USAGE, pauseVerdict, runPassTimeout, runPauseCheck, runSettings, runWipCheck, unknownWip } from './lanes.mjs';
-import { RELAY_COMMANDS, RELAY_USAGE, runRelay } from './relay.mjs';
+import { RELAY_COMMANDS, RELAY_USAGE, runGh, runRelay } from './relay.mjs';
+import { MAIN_MOVED_COMMANDS, MAIN_MOVED_USAGE, runGit, runMainMoved } from './mainMoved.mjs';
 import { NEEDS_YOUR_INPUT, isDanes } from './statuses.mjs';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-export const DOOR_COMMANDS = Object.freeze(['ticket-type', 'set-type', 'type-backfill', ...READ_COMMANDS, ...QUEUE_COMMANDS, ...WRITE_COMMANDS, ...FILE_COMMANDS, ...MOVE_COMMANDS, ...RECORD_COMMANDS, ...CLAIM_COMMANDS, ...LANE_COMMANDS]);
+export const DOOR_COMMANDS = Object.freeze(['ticket-type', 'set-type', 'type-backfill', ...READ_COMMANDS, ...QUEUE_COMMANDS, ...WRITE_COMMANDS, ...FILE_COMMANDS, ...MOVE_COMMANDS, ...RECORD_COMMANDS, ...CLAIM_COMMANDS, ...LANE_COMMANDS, ...MAIN_MOVED_COMMANDS]);
 
 export const DOOR_USAGE = `  ticket-type --ticket WC-<n>
   set-type --ticket WC-<n> [--type <v>] [--started-by <v>] [--ended <v>]
@@ -94,6 +101,7 @@ ${MOVE_USAGE}
 ${RECORD_USAGE}
 ${CLAIM_USAGE}
 ${LANE_USAGE}
+${MAIN_MOVED_USAGE}
 ${RELAY_USAGE}`;
 
 /**
@@ -120,7 +128,7 @@ function option(argv, name) {
  * `markerFile` (the claim marker), `lock` (the build lane's lock, as
  * claim.mjs's readLock answers) and `worktrees`.
  */
-export async function runDoorCommand(argv, { env = process.env, out = console.log, err = console.error, config, fetchImpl, table, cwd, prState, prView, stdin, writeFile, markerFile, lock, worktrees, openPrs, readFile, nowMs, gh, runStep, nowIso } = {}) {
+export async function runDoorCommand(argv, { env = process.env, out = console.log, err = console.error, config, fetchImpl, table, cwd, prState, prView, stdin, writeFile, markerFile, lock, worktrees, openPrs, readFile, nowMs, gh, runStep, nowIso, git } = {}) {
   const [cmd] = argv;
   const usage = (why) => { err(`${cmd}: ${why}`); err(`usage: npm run wavecenter --\n${DOOR_USAGE}`); return 2; };
 
@@ -236,7 +244,26 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
       err(`${cmd}: could not sign in to the tracker: ${e.message}`);
       return 1;
     }
-    return runRelay({ dryRun, tracker, door, out, err, ...(gh ? { gh } : {}), ...(runStep ? { runStep } : {}), ...(nowIso ? { now: nowIso } : {}) });
+    return runRelay({ dryRun, tracker, door, out, err, ...(gh ? { gh } : {}), ...(git ? { git } : {}), ...(runStep ? { runStep } : {}), ...(nowIso ? { now: nowIso } : {}) });
+  }
+
+  if (MAIN_MOVED_COMMANDS.includes(cmd)) {
+    // The relay runs this step after every merge it makes; a session that
+    // merged by hand runs it with the PR it merged (WC-292). `--pr` is the
+    // old door's name for the same number.
+    const extra = argv.slice(1).filter((a, i, all) => a !== '--dry-run' && !['--merged', '--pr'].includes(a) && !['--merged', '--pr'].includes(all[i - 1]));
+    if (extra.length) return usage(`${JSON.stringify(extra[0])} is not an option of main-moved (nothing was read or written).`);
+    const given = option(argv, 'merged') ?? option(argv, 'pr');
+    const mergedNumber = Number(String(given === true || given === undefined ? '' : given).replace(/^#/, ''));
+    if (!Number.isInteger(mergedNumber) || mergedNumber <= 0) return usage('--merged needs the number of the pull request that merged, like --merged 265.');
+    let tracker;
+    try {
+      tracker = createTracker({ baseUrl: door.apiUrl, token: env[tokenSecretName(env)], timeoutMs: env.TRACKER_HTTP_TIMEOUT_MS, fetchImpl });
+    } catch (e) {
+      err(`${cmd}: could not sign in to the tracker: ${e.message}`);
+      return 1;
+    }
+    return runMainMoved({ mergedNumber, dryRun: argv.includes('--dry-run'), tracker, door, out, err, gh: gh ?? runGh, git: git ?? runGit });
   }
 
   if (QUEUE_COMMANDS.includes(cmd)) {
