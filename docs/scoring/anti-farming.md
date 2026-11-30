@@ -56,7 +56,7 @@ and stored for this work, but does not change its points (see
 
 The ticket "Members could farm points before anyone is invited: finishing
 the same task again and saving something unchanged still pay" (pull request
-#133, in review on 2026-11-03, not merged) does two things:
+#133, merged) did two things:
 
 - **Finishing the same task again is not a second finish.** Only the first
   time a task becomes done scores "Finished a task"; finishing it again

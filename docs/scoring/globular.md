@@ -54,8 +54,8 @@ what a member has earned in the ledger are not added together anywhere
 
 **The design:** [GLOBULAR_SCORING_ALGORITHM.md](../GLOBULAR_SCORING_ALGORITHM.md),
 approved by Dane's merge of #146. Built so far: the ratings' home (#147), the
-owner's score kept (#148), and the final score above. Not built yet: the AI
-rating on the server, and the per-factor display on the task page.
+owner's score kept (#148), the final score above (#150), the AI rating on
+the server (#149) and the per-factor display on the task page (#151).
 
 ### Dane's rule
 
@@ -112,7 +112,7 @@ something is worth; the gap between the guess and the final score is their
 **deviance score**, and the normalised average of those is their
 **deviance quotient (DQ)** (`docs/SCORING_GAME_PLAN.md`, "The guess game").
 
-None of this is built. The design has eight questions for Dane
+Neither of these is built. The design has eight questions for Dane
 (`docs/GLOBULAR_SCORING_ALGORITHM.md`, "Questions for Dane"), and the guess
 game plan has its own (`docs/SCORING_GAME_PLAN.md`, "Questions for Dane").
 See [Open questions](open-questions.md).
