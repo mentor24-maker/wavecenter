@@ -19,6 +19,9 @@ export const NEEDS_YOUR_INPUT = 'needs your input';
 export const READY_TO_LAUNCH = 'ready to launch';
 export const LIVE = 'live';
 
+/** All eight, in the order work moves through them (WC-283: `status` and `ask` take only these). */
+export const STATUSES = Object.freeze(['requested', REWORK, QUEUED, 'building', 'in review', NEEDS_YOUR_INPUT, READY_TO_LAUNCH, LIVE]);
+
 /** What the build lane may take, in the order it takes them. */
 export const CLAIMABLE = Object.freeze([REWORK, QUEUED]);
 

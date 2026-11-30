@@ -28,6 +28,18 @@
  *       files a new ticket in WaveCenter's queue and reads it back (WC-282),
  *       with the lines and exit codes of today's `npm run clickup -- task`;
  *       see file.mjs.
+ *   status --task WC-<n> --status S [--if-status S]
+ *   ask --task WC-<n> [--status S] --body-file <f|-> [--no-move]
+ *       moving a ticket and handing it to Dane (WC-283): `status` refuses
+ *       Dane's two statuses and clears the assignee; `ask` checks his card,
+ *       posts it, moves the ticket into his status and assigns him; both
+ *       read back. Exit 3: --if-status did not match. See move.mjs.
+ *   pr-opened --task WC-<n> --pr <url|number> [--repo owner/name] [--if-missing] [--human-hours <N>] [--body-file <f|->]
+ *   verdict --task WC-<n> --pass|--fail --if-status "In review" [--body-file <f|->] [--no-guard] [--fourth-round-anyway]
+ *       recording a pull request and a review verdict (WC-284), each read
+ *       back, with the lines and exit codes of today's commands of the same
+ *       names (pr-opened: 4 the PR body has no link to the ticket; verdict:
+ *       3 the ticket moved, or a fourth send-back). See record.mjs.
  *
  * Exit codes: 0 done, 1 failed (a refused write, a read-back that does not
  * match, or a tracker that could not be reached), 2 usage (a value not on
@@ -39,10 +51,13 @@ import { READ_COMMANDS, READ_USAGE, runReadCommand } from './read.mjs';
 import { QUEUE_COMMANDS, QUEUE_USAGE, runQueue, runWaiting } from './queue.mjs';
 import { WRITE_COMMANDS, WRITE_USAGE, checkBody, runWriteCommand } from './write.mjs';
 import { FILE_COMMANDS, FILE_USAGE, checkFiling, readTags, runFileTicket } from './file.mjs';
+import { MOVE_COMMANDS, MOVE_USAGE, danesStatusRefusal, readStatus, runAsk, runStatus } from './move.mjs';
+import { RECORD_COMMANDS, RECORD_USAGE, readHumanHours, readPr, runPrOpened, runVerdict } from './record.mjs';
+import { NEEDS_YOUR_INPUT, isDanes } from './statuses.mjs';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-export const DOOR_COMMANDS = Object.freeze(['ticket-type', 'set-type', 'type-backfill', ...READ_COMMANDS, ...QUEUE_COMMANDS, ...WRITE_COMMANDS, ...FILE_COMMANDS]);
+export const DOOR_COMMANDS = Object.freeze(['ticket-type', 'set-type', 'type-backfill', ...READ_COMMANDS, ...QUEUE_COMMANDS, ...WRITE_COMMANDS, ...FILE_COMMANDS, ...MOVE_COMMANDS, ...RECORD_COMMANDS]);
 
 export const DOOR_USAGE = `  ticket-type --ticket WC-<n>
   set-type --ticket WC-<n> [--type <v>] [--started-by <v>] [--ended <v>]
@@ -50,7 +65,9 @@ export const DOOR_USAGE = `  ticket-type --ticket WC-<n>
 ${READ_USAGE}
 ${QUEUE_USAGE}
 ${WRITE_USAGE}
-${FILE_USAGE}`;
+${FILE_USAGE}
+${MOVE_USAGE}
+${RECORD_USAGE}`;
 
 /** The value after `--name`, or undefined; `true` when it is given with no value. */
 function option(argv, name) {
@@ -65,7 +82,7 @@ function option(argv, name) {
  * code; output goes to `out` and `err` (lines, no trailing newline).
  * `config`, `env`, `fetchImpl` and `cwd` are for the tests.
  */
-export async function runDoorCommand(argv, { env = process.env, out = console.log, err = console.error, config, fetchImpl, table, cwd, prState, stdin, writeFile } = {}) {
+export async function runDoorCommand(argv, { env = process.env, out = console.log, err = console.error, config, fetchImpl, table, cwd, prState, prView, stdin, writeFile } = {}) {
   const [cmd] = argv;
   const usage = (why) => { err(`${cmd}: ${why}`); err(`usage: npm run wavecenter --\n${DOOR_USAGE}`); return 2; };
 
@@ -157,6 +174,130 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
     }
     const idOut = values['id-out'] === undefined ? undefined : resolve(cwd ?? process.cwd(), values['id-out']);
     return runFileTicket({ fields: checked.fields, idOut, tracker, door, out, err, ...(writeFile ? { writeFile } : {}) });
+  }
+
+  if (RECORD_COMMANDS.includes(cmd)) {
+    // The same options as today's `npm run clickup -- pr-opened` and
+    // `verdict`. Everything is checked, and the body read, before the
+    // tracker or GitHub is asked anything.
+    const taskArg = option(argv, 'task');
+    if (taskArg === undefined || taskArg === true) return usage('name the ticket with --task WC-<n>.');
+    const read = readTicketId(taskArg, door.prefix);
+    if (read.problem) return usage(read.problem);
+    let pr;
+    let humanHours = null;
+    let passed;
+    let ifStatus = null;
+    if (cmd === 'pr-opened') {
+      const prArg = option(argv, 'pr');
+      if (prArg === undefined || prArg === true) return usage('name the pull request with --pr <url|number>.');
+      if (argv.includes('--human-hours')) {
+        const raw = option(argv, 'human-hours');
+        const h = readHumanHours(raw === true ? '' : raw);
+        if (h.problem) { err(`--human-hours: ${h.problem}. Nothing was written.`); return 2; }
+        humanHours = h.hours;
+      }
+      const repo = option(argv, 'repo');
+      if (repo === true) return usage('--repo needs owner/name.');
+      pr = readPr(prArg, repo ?? door.githubRepo);
+      if (pr.problem) { err(pr.problem); return 2; }
+    } else {
+      const pass = argv.includes('--pass');
+      const fail = argv.includes('--fail');
+      if (pass === fail) { err('verdict needs --task <id> and exactly one of --pass or --fail.'); return 2; }
+      passed = pass;
+      const raw = option(argv, 'if-status');
+      if (raw === true) return usage('--if-status needs the status you claimed, normally "In review".');
+      if (raw === undefined && !argv.includes('--no-guard')) {
+        err('');
+        err('verdict needs --if-status "<the status you claimed>" — normally --if-status "In review".');
+        err('It refuses to write if the ticket moved while you were reviewing. Pass --no-guard only as a written claim.');
+        err('');
+        return 2;
+      }
+      if (raw !== undefined) {
+        const s = readStatus(raw);
+        if (s.problem) { err(`${cmd}: --if-status ${s.problem} Nothing was written.`); return 2; }
+        ifStatus = s.status;
+      }
+    }
+    let body = '';
+    const file = option(argv, 'body-file');
+    if (file === true) return usage('--body-file needs a file, or - to read standard input.');
+    if (file !== undefined) {
+      try {
+        body = file === '-'
+          ? (stdin !== undefined ? String(stdin) : readFileSync(0, 'utf8'))
+          : readFileSync(resolve(cwd ?? process.cwd(), file), 'utf8');
+      } catch (e) {
+        err(`${cmd}: could not read ${file === '-' ? 'standard input' : file} (${e.code || e.message}). Nothing was written.`);
+        return 2;
+      }
+    }
+    let tracker;
+    try {
+      tracker = createTracker({ baseUrl: door.apiUrl, token: env[tokenSecretName(env)], timeoutMs: env.TRACKER_HTTP_TIMEOUT_MS, fetchImpl });
+    } catch (e) {
+      err(`${cmd}: could not sign in to the tracker: ${e.message}`);
+      return 1;
+    }
+    if (cmd === 'pr-opened') {
+      return runPrOpened({ id: read.id, pr, humanHours, ifMissing: argv.includes('--if-missing'), extra: body, tracker, door, out, err, ...(prView ? { prView } : {}) });
+    }
+    return runVerdict({ id: read.id, passed, ifStatus, note: body, fourthRoundAnyway: argv.includes('--fourth-round-anyway'), tracker, out, err });
+  }
+
+  if (MOVE_COMMANDS.includes(cmd)) {
+    // The same options as today's `npm run clickup -- status` and `ask`.
+    // Everything is checked, the card read and checked too, before the
+    // tracker is asked anything.
+    const taskArg = option(argv, 'task');
+    if (taskArg === undefined || taskArg === true) return usage('name the ticket with --task WC-<n>.');
+    const read = readTicketId(taskArg, door.prefix);
+    if (read.problem) return usage(read.problem);
+    const statusArg = option(argv, 'status');
+    if (statusArg === true) return usage('--status needs a status, like --status "In review".');
+    if (cmd === 'status' && statusArg === undefined) return usage('give the status to move to with --status S.');
+    let status = NEEDS_YOUR_INPUT;
+    if (statusArg !== undefined) {
+      const s = readStatus(statusArg);
+      if (s.problem) { err(`${cmd}: ${s.problem} Nothing was written.`); return 2; }
+      status = s.status;
+    }
+    let ifStatus;
+    if (cmd === 'status') {
+      if (isDanes(status)) { for (const line of danesStatusRefusal(read.id, status)) err(line); return 2; }
+      const raw = option(argv, 'if-status');
+      if (raw === true) return usage('--if-status needs the status the ticket must still be in.');
+      if (raw !== undefined) {
+        const s = readStatus(raw);
+        if (s.problem) { err(`${cmd}: --if-status ${s.problem} Nothing was written.`); return 2; }
+        ifStatus = s.status;
+      }
+    }
+    let body;
+    if (cmd === 'ask') {
+      const file = option(argv, 'body-file');
+      if (file === undefined || file === true) return usage('give the card with --body-file <file>, or --body-file - to read it from standard input.');
+      try {
+        body = file === '-'
+          ? (stdin !== undefined ? String(stdin) : readFileSync(0, 'utf8'))
+          : readFileSync(resolve(cwd ?? process.cwd(), file), 'utf8');
+      } catch (e) {
+        err(`${cmd}: could not read ${file === '-' ? 'standard input' : file} (${e.code || e.message}). Nothing was posted and no status was moved.`);
+        return 2;
+      }
+    }
+    let tracker;
+    try {
+      tracker = createTracker({ baseUrl: door.apiUrl, token: env[tokenSecretName(env)], timeoutMs: env.TRACKER_HTTP_TIMEOUT_MS, fetchImpl });
+    } catch (e) {
+      err(`${cmd}: could not sign in to the tracker: ${e.message}`);
+      return 1;
+    }
+    if (cmd === 'status') return runStatus({ id: read.id, status, ifStatus, tracker, out, err });
+    const flags = { operatorAsked: argv.includes('--operator-asked'), afterHisAnswer: argv.includes('--after-his-answer'), askAgain: argv.includes('--ask-again') };
+    return runAsk({ id: read.id, status, noMove: argv.includes('--no-move'), body, flags, tracker, door, out, err });
   }
 
   if (WRITE_COMMANDS.includes(cmd)) {

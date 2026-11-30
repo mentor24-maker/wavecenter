@@ -863,6 +863,16 @@ only, with a link to `/game/leaderboard`. A visitor who is not signed in is
 never read for: the module shows only "Sign in to see the leaderboard", no
 names and no scores (Dane's answer, 2026-11-25).
 
+**The home page (WC-301).** `site_pages.is_home` (true or false, false to
+start) marks the one page a signed-in member sees at `/` instead of the Home
+dashboard (`20261129160000_site_pages_home.sql`). A partial unique index
+keeps at most one row true, and a check keeps it true only on a published
+page, so the home page cannot go back to a draft. A role with Manage website
+(`site.edit`) changes it through `set_site_home_page(page)`, which clears the
+old home page and marks the new one in one step (null clears it). The
+function runs as the caller, so row-level security still applies. Anyone
+who may read a published page may read which one is home.
+
 ### A member's profile page: `member_profile(member)`
 
 `/members/<id>` (WC-238, "Member profile page, linked from leaderboard

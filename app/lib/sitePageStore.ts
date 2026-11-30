@@ -21,11 +21,11 @@ import { TOOL_HEADER } from "./taskStore";
 
 type Client = NonNullable<Awaited<ReturnType<typeof supabaseForRequest>>>;
 
-const COLUMNS = "id, name, slug, is_published, layout_sections, created_by, tool, created_at, updated_at";
+const COLUMNS = "id, name, slug, is_published, is_home, layout_sections, created_by, tool, created_at, updated_at";
 
 function fromRow(r: any): SitePage {
   return {
-    id: r.id, name: r.name, slug: r.slug, isPublished: r.is_published === true, createdBy: r.created_by,
+    id: r.id, name: r.name, slug: r.slug, isPublished: r.is_published === true, isHome: r.is_home === true, createdBy: r.created_by,
     tool: r.tool, createdAt: r.created_at, updatedAt: r.updated_at,
     // Whatever is stored is tidied into a well-formed list, so a malformed value never breaks a screen (WC-208).
     sections: normalizeSiteSections(r.layout_sections),
@@ -51,6 +51,17 @@ export async function readPublishedSitePage(supabase: Client, slug: string): Pro
   return data ? fromRow(data) : null;
 }
 
+/**
+ * The page a signed-in member sees at `/` (WC-301): the published home page,
+ * or null when no page is marked. Read with the member's own session, never
+ * the service key. A failed read throws, so `/` never mistakes it for "none".
+ */
+export async function readHomeSitePage(supabase: Client): Promise<SitePage | null> {
+  const { data, error } = await supabase.from("site_pages").select(COLUMNS).eq("is_home", true).eq("is_published", true).maybeSingle();
+  if (error) throw new Error(`The database refused to read the home page: ${error.message}`);
+  return data ? fromRow(data) : null;
+}
+
 export function supabaseSitePageStore(supabase: Client): SitePageStore {
   return {
     list: () => listSitePages(supabase),
@@ -71,6 +82,7 @@ export function supabaseSitePageStore(supabase: Client): SitePageStore {
       const { data, error } = await supabase.from("site_pages").update(row).eq("id", id).select(COLUMNS).setHeader(TOOL_HEADER, tool).maybeSingle();
       if (error?.code === "23505") throw new CoreError(`The address "${patch.slug}" is already used by another page. Pick another address.`);
       // 23514: a check failed, here the limit on how many sections, or how large, a page may hold.
+      if (error?.code === "23514" && patch.isPublished === false) throw new CoreError("This page is the home page, so it cannot go back to a draft. Stop it being the home page first. Nothing was saved.");
       if (error?.code === "23514" && patch.sections !== undefined) throw new CoreError("The database refused these sections: a page holds too many, or they are too large. Nothing was saved.");
       if (error) throw new Error(`The database refused to save the change: ${error.message}`);
       return data ? fromRow(data) : null;
@@ -79,6 +91,14 @@ export function supabaseSitePageStore(supabase: Client): SitePageStore {
       const { data, error } = await supabase.from("site_pages").delete().eq("id", id).select("id");
       if (error) throw new Error(`The database refused to delete the page: ${error.message}`);
       return (data ?? []).length === 1;
+    },
+    // One step in the database (set_site_home_page): the old home page is cleared and the new one marked together (WC-301).
+    async setHome(id) {
+      const { error } = await supabase.rpc("set_site_home_page", { page: id });
+      if (error?.code === "42501") throw new CoreError("Your role may not manage the website. Only a role with the Manage website permission can choose the home page.");
+      if (error?.code === "P0002") throw new CoreError("That page was not found, or it is a draft. A draft cannot be the home page. Nothing was saved.");
+      if (error) throw new Error(`The database refused to change the home page: ${error.message}`);
+      return true;
     },
   };
 }
