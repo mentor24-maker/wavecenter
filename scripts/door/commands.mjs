@@ -61,12 +61,14 @@
  *       after each merge it makes. Exit 1 when a ticket was not told. See
  *       mainMoved.mjs.
  *   relay [--dry-run]
- *       WaveCenter's own merge lane (WC-290, WC-291): one line per Ready to
- *       launch and Needs your input ticket saying what it did (or, with
- *       --dry-run, would do) and why. For real it runs the pre-merge step,
- *       squash-merges on Dane's word, moves the ticket on and marks How It
- *       Ended done, every write read back. Exit 1 when something could not
- *       be read or a write did not stick. See relay.mjs.
+ *       WaveCenter's own merge lane (WC-290, WC-291, WC-293): one line per
+ *       Ready to launch and Needs your input ticket saying what it did (or,
+ *       with --dry-run, would do) and why. For real it runs the pre-merge
+ *       step, squash-merges on Dane's word, moves the ticket on and marks How
+ *       It Ended done; closes a ticket on his close word once its work is
+ *       merged; and moves a Needs your input ticket on his answer to its
+ *       question card. Every write is read back. Exit 1 when something could
+ *       not be read or a write did not stick. See relay.mjs, handBack.mjs.
  *
  * Exit codes: 0 done, 1 failed (a refused write, a read-back that does not
  * match, or a tracker that could not be reached), 2 usage (a value not on

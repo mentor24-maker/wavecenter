@@ -180,8 +180,9 @@ test('each gate prints its own line, and nothing is ever written', async () => {
     }
     const nyi = lineFor(r.out, 'WC-18');
     assert.equal(nyi.status, 'needs your input');
-    assert.equal(nyi.outcome, 'nothing');
-    assert.match(nyi.detail, /WC-293/);
+    // A loop's note without the card's banner is not a question card (WC-293).
+    assert.equal(nyi.outcome, 'no-card');
+    assert.match(nyi.detail, /no machine-written question card/);
     assert.ok(!r.out.some((l) => l.startsWith('WC-19\t')), 'a ticket in a machine status is not looked at');
     assert.equal(r.out.length, 17);
     assert.equal(r.err[0], 'relay — DRY RUN, nothing will be written: 16 "Ready to launch", 1 "Needs your input" in list 0');

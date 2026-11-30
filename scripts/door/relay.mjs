@@ -50,8 +50,23 @@
  *                        ticket has sat a day (or was never filed): listed
  *                        again at the end of the pass
  *   (and nothing, refused-quiet, waiting, skip, stale-merged, unchecked,
- *   as below). Not here yet: his close word and the Needs your input
- *   hand-back (WC-293): the old relay still does those.
+ *   as below).
+ *
+ * His other words (WC-293, the rules in handBack.mjs):
+ *   handed-back          Needs your input: his answer to the newest question
+ *                        card moved the ticket to Queued, Rework or Live by
+ *                        the contract's table, read back, and his answer
+ *                        marked spent (`[bus-relay-handback-done]`)
+ *   closed               Ready to launch: his close word, its work merged:
+ *                        Live, How It Ended done, his word marked spent
+ *   close-refused        his close word, but its work is not merged: said
+ *                        once under his word, which stays good
+ *   close-refused-quiet  the same reason an earlier pass already said
+ *   waiting / held / no-card / handled   Needs your input, nothing moves:
+ *                        no answer newer than the card / a HELD BY HAND note
+ *                        / no question card at all / his answer already
+ *                        acted on (the ticket was parked again by hand)
+ *   would-hand-back, would-close, would-refuse-close   the same, dry run
  *
  * A conflicting PR (WC-306, scripts/door/conflicts.mjs): under his word, a
  * PR GitHub reads as CONFLICTING or DIRTY gets one Queued catch-up ticket in
@@ -67,8 +82,7 @@
  *   ahead-unchecked      the check could not run (listed at the end, exit 1)
  *
  * The outcomes a dry run prints:
- *   nothing              no merge word of Dane's to act on (or a Needs your
- *                        input ticket: the hand-back is WC-293's)
+ *   nothing              no merge word of Dane's to act on
  *   would-merge          every gate holds
  *   would-refuse         his word stands but a gate fails (the gate named)
  *   would-file-catch-up  his word met a conflict and no catch-up ticket a
@@ -115,6 +129,10 @@ import {
   handOffNote, handOffReason, isWorked, mergeTreeArgs, readMergeTree, stallCheck, stalledHeadline, stalledLine, ticketAddress,
 } from './conflicts.mjs';
 import { runGit, tellMainMoved } from './mainMoved.mjs';
+import {
+  answerToCard, closePlan, closeRefusedText, displayOf, doneText, endingFor, failureText, handBackPlan, isCloseWord,
+  latestCloseRefusal, repliesUnder, showsDone, showsFailure, unstuckPullRequest,
+} from './handBack.mjs';
 
 export const RELAY_COMMANDS = Object.freeze(['relay']);
 
@@ -984,6 +1002,189 @@ export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh, gi
     }
   };
 
+  // ── His answers and his close word (WC-293, handBack.mjs) ─────────────────
+
+  const answerRules = { operatorId: door.operatorId, loopTags: door.loopTags, who };
+
+  /**
+   * A recorded PR's state on GitHub: null for none; `{ number, state }`,
+   * with state '' and a `why` when it could not be read (never a guess).
+   */
+  const prStateOf = (found) => {
+    if (!found) return null;
+    if (`${found.owner}/${found.repo}`.toLowerCase() !== repo.toLowerCase()) {
+      return { number: found.number, state: '', why: `the recorded PR is in ${found.owner}/${found.repo}, not ${repo || '(none named)'}` };
+    }
+    const view = gh(['pr', 'view', String(found.number), '--repo', repo, '--json', 'state,number']);
+    if (!view.ok) return { number: found.number, state: '', why: String(view.stderr).trim().slice(0, 200) || 'gh failed' };
+    try { return { number: found.number, state: String(JSON.parse(view.stdout)?.state || '') }; } catch { return { number: found.number, state: '', why: 'gh returned non-JSON' }; }
+  };
+
+  /** Write a reply under his answer and read it back: true only when `landed(replies)` says it stuck. */
+  const replyUnder = async (ticket, answerId, body, landed) => {
+    const wrote = await tracker.postReply(ticket.id, answerId, stamped(body));
+    if (!wrote.ok) return { ok: false, why: wrote.problem };
+    const all = await commentsNow(ticket.id);
+    if (!all) return { ok: false, why: 'the ticket could not be read back' };
+    return landed(repliesUnder(all, answerId)) ? { ok: true } : { ok: false, why: 'it did not read back' };
+  };
+
+  /**
+   * Move the ticket out of `from` to `target`, guarded on `from`, the
+   * assignee cleared, and read back. `{ result: 'moved' | 'moved-away' | 'failed', why, now, stillHis }`.
+   */
+  const moveFrom = async (ticket, from, target) => {
+    const wrote = await tracker.changeTicket(ticket.id, { status: target, assignee: null, ifStatus: from });
+    if (wrote.status === 409) return { result: 'moved-away' };
+    const back = wrote.ok ? await tracker.getTicket(ticket.id) : null;
+    const now = back?.ok ? statusOf(back.body) : '';
+    if (!wrote.ok || now !== target) {
+      const why = !wrote.ok ? wrote.problem : back?.ok ? `the ticket reads back as "${back.body?.status || '?'}"` : 'the ticket could not be read back';
+      return { result: 'failed', why, now: back?.body?.status ?? '', stillHis: !back?.ok || now === from };
+    }
+    if (back.body?.assignee != null) unchecked.push(`${ticket.id}: moved to "${displayOf(target)}" but the assignee did not clear (${back.body.assignee})`);
+    return { result: 'moved' };
+  };
+
+  /** How It Ended on a ticket that went Live, when its work is merged; read back. */
+  const setEnding = async (ticket, ending) => {
+    if (!ending) return true;
+    const set = await setClass(tracker, ticket.id, { outcome: ending });
+    if (!set.ok) unchecked.push(`${ticket.id}: Live, but How It Ended was not saved as ${ending}: ${set.problem}`);
+    return set.ok;
+  };
+
+  /**
+   * His close word on a Ready to launch ticket (closePlan). Live once its
+   * work is merged; otherwise the reason, said once under his word. True
+   * when it decided the ticket, so the merge step does not also act on it.
+   */
+  const closeReady = async (ticket) => {
+    const verdict = answerToCard(ticket.comments, answerRules);
+    if (verdict.state !== 'answered' || !isCloseWord(verdict.answer?.body)) return false;
+    const answerId = verdict.answer.id;
+    const replies = repliesUnder(ticket.comments, answerId);
+    if (showsDone(replies)) return false;
+    const ownPr = prStateOf(recordedPullRequest(ticket.comments.filter((c) => c && c.parent == null)));
+    const unstuckPr = ownPr ? null : prStateOf(unstuckPullRequest(ticket.description));
+    const plan = closePlan({ verdict, replies, ownPr, unstuckPr });
+    if (plan.act === 'not-close') return false;
+    if (plan.act === 'cannot-tell') {
+      unchecked.push(`${ticket.id}: ${who} said to close it, but ${plan.why}`);
+      say(ticket, 'unchecked', plan.why);
+      return true;
+    }
+    if (plan.act === 'refused-quiet') { say(ticket, 'close-refused-quiet', plan.why); return true; }
+    if (plan.act === 'refuse') {
+      if (dryRun) { say(ticket, 'would-refuse-close', plan.why); return true; }
+      const note = await replyUnder(ticket, answerId, closeRefusedText({ why: plan.why, pending: plan.pending, at: now() }), (r) => latestCloseRefusal(r) === plan.why);
+      if (!note.ok) {
+        unchecked.push(`${ticket.id}: did not close it (${plan.why}), and the reply saying so under comment ${answerId} FAILED (${note.why})`);
+        say(ticket, 'unchecked', `close refused (${plan.why}); the reply did not stick`);
+        return true;
+      }
+      say(ticket, 'close-refused', `${plan.why} — said under ${who}'s comment ${answerId}`);
+      return true;
+    }
+
+    const target = plan.target;
+    if (dryRun) { say(ticket, 'would-close', `-> "${displayOf(target)}" on ${who}'s comment ${answerId}: ${plan.why}`); return true; }
+    // Read again right before the write: if he moved it meanwhile, his move stands.
+    const fresh = await tracker.getTicket(ticket.id);
+    if (!fresh.ok) {
+      unchecked.push(`${ticket.id}: ${who} said to close it, but the ticket could not be re-read before the move — not closed this pass`);
+      say(ticket, 'unchecked', 'could not re-read the ticket before the move');
+      return true;
+    }
+    if (statusOf(fresh.body) !== READY_TO_LAUNCH) { say(ticket, 'skip', `it moved to "${fresh.body?.status || '?'}" during this pass — left where it is`); return true; }
+    const moved = await moveFrom(ticket, READY_TO_LAUNCH, target);
+    if (moved.result === 'moved-away') { say(ticket, 'skip', 'it moved out of Ready to launch during this pass — left where it is'); return true; }
+    if (moved.result !== 'moved') {
+      // No done reply was written, so the next pass reads this again and retries.
+      unchecked.push(`${ticket.id}: ${who} said to close it and its work is merged, but the move to "${displayOf(target)}" FAILED (${moved.why}) — the next pass tries again`);
+      say(ticket, 'unchecked', `move to "${displayOf(target)}" failed (${moved.why})`);
+      return true;
+    }
+    await setEnding(ticket, endingFor({ target, pr: ownPr, unstuckPr }));
+    const done = await replyUnder(ticket, answerId, doneText({ target, at: now() }), showsDone);
+    if (!done.ok) unchecked.push(`${ticket.id}: closed to "${displayOf(target)}", but the reply saying so under comment ${answerId} FAILED (${done.why})`);
+    say(ticket, 'closed', `-> "${displayOf(target)}" on ${who}'s comment ${answerId}, reply ${done.ok ? 'verified' : 'UNVERIFIED'}: ${plan.why}`);
+    return true;
+  };
+
+  /**
+   * One `Needs your input` ticket: his answer to the newest question card
+   * moves it by the contract's table (handBackPlan), read back, then his
+   * answer is marked spent so a ticket he parks there again stays put.
+   */
+  const decideAsked = async (listed) => {
+    const read = await tracker.getTicket(listed.id);
+    if (!read.ok) {
+      unchecked.push(`${listed.id}: could not read the ticket and its comments (${read.problem}) — not moved this pass`);
+      say(listed, 'unchecked', 'could not read the ticket');
+      return;
+    }
+    const ticket = read.body;
+    if (!Array.isArray(ticket.comments)) {
+      unchecked.push(`${ticket.id}: the tracker gave the ticket without its comments, so whether ${who} answered is unknown — not moved this pass`);
+      say(ticket, 'unchecked', 'the ticket came back without its comments');
+      return;
+    }
+    if (rules.operatorId == null || String(rules.operatorId).trim() === '') {
+      unchecked.push(`${ticket.id}: spirality.project.json names no operator, so whose word is an answer is unknown — not moved this pass`);
+      say(ticket, 'unchecked', 'no operator is named, so his word cannot be told from anyone else\'s');
+      return;
+    }
+    const verdict = answerToCard(ticket.comments, answerRules);
+    const replies = verdict.state === 'answered' ? repliesUnder(ticket.comments, verdict.answer.id) : [];
+    // GitHub is asked only when the answer still stands.
+    const pr = verdict.state === 'answered' && !showsDone(replies)
+      ? prStateOf(recordedPullRequest(ticket.comments.filter((c) => c && c.parent == null)))
+      : null;
+    const plan = handBackPlan({ verdict, replies, pr, merged: () => afterMerge(ticket.description) });
+    if (plan.act === 'waiting') { say(ticket, 'waiting', `waiting on ${who}: ${plan.why}`); return; }
+    if (plan.act === 'cannot-tell') {
+      unchecked.push(`${ticket.id}: ${who} answered, but ${plan.why}`);
+      say(ticket, 'unchecked', plan.why);
+      return;
+    }
+    if (plan.act !== 'move') { say(ticket, plan.act, plan.why); return; }
+
+    const target = plan.target;
+    const answerId = verdict.answer.id;
+    if (dryRun) { say(ticket, 'would-hand-back', `-> "${displayOf(target)}" on ${who}'s comment ${answerId}: ${plan.why}`); return; }
+    // The list was read at the start of the pass and the merges may have
+    // taken minutes since: read again right before the write.
+    const fresh = await tracker.getTicket(ticket.id);
+    if (!fresh.ok) {
+      unchecked.push(`${ticket.id}: ${who} answered, but the ticket could not be re-read before the move — not moved this pass`);
+      say(ticket, 'unchecked', 'could not re-read the ticket before the move');
+      return;
+    }
+    const before = statusOf(fresh.body);
+    if (before !== NEEDS_YOUR_INPUT) { say(ticket, 'skip', `it moved to "${fresh.body?.status || '?'}" during this pass — left where it is`); return; }
+    const moved = await moveFrom(ticket, NEEDS_YOUR_INPUT, target);
+    if (moved.result === 'moved-away') { say(ticket, 'skip', 'it moved out of Needs your input during this pass — left where it is'); return; }
+    if (moved.result !== 'moved') {
+      unchecked.push(moved.stillHis
+        ? `${ticket.id}: ${who} answered, but the move to "${displayOf(target)}" FAILED (${moved.why}) — still in "Needs your input"; the next pass reads it again and tries again`
+        : `${ticket.id}: ${who} answered; the move to "${displayOf(target)}" was accepted but the ticket reads back as "${moved.now}" — a session must look, no later pass will retry`);
+      // Said under his answer ONCE, not every ten minutes while the write keeps failing.
+      if (!plan.failureNoted) {
+        const note = await replyUnder(ticket, answerId, failureText({ target, before: 'Needs your input', now: moved.now, why: moved.why, stillHis: moved.stillHis, at: now() }), showsFailure);
+        if (!note.ok) unchecked.push(`${ticket.id}: could not record the failed move under comment ${answerId} either (${note.why})`);
+      }
+      say(ticket, 'unchecked', `move to "${displayOf(target)}" failed (${moved.why})`);
+      return;
+    }
+    await setEnding(ticket, endingFor({ target, pr }));
+    // Spent only AFTER the move read back: a marker on a move that did not
+    // happen would stop the retry.
+    const done = await replyUnder(ticket, answerId, doneText({ target, at: now() }), showsDone);
+    if (!done.ok) unchecked.push(`${ticket.id}: moved to "${displayOf(target)}", but the hand-back marker under comment ${answerId} FAILED (${done.why}) — parking this ticket here again by hand could release it again`);
+    say(ticket, 'handed-back', `-> "${displayOf(target)}" on ${who}'s comment ${answerId}, marker ${done.ok ? 'verified' : 'UNVERIFIED'}: ${plan.why}`);
+  };
+
   // ── One Ready to launch ticket ────────────────────────────────────────────
 
   const decideReady = async (listed) => {
@@ -994,6 +1195,9 @@ export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh, gi
       return;
     }
     const ticket = read.body;
+    // His close word first (WC-293): a ticket it decides is not also merged.
+    if (statusOf(ticket) === READY_TO_LAUNCH && Array.isArray(ticket.comments) && rules.operatorId != null
+      && String(rules.operatorId).trim() !== '' && await closeReady(ticket)) return;
     const decision = mergeWordDecision({ ticket, comments: ticket.comments }, rules);
     if (decision.act === 'unreadable') {
       unchecked.push(`${ticket.id}: ${decision.why} — not decided this pass`);
@@ -1215,7 +1419,10 @@ export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh, gi
     }
   }
   for (const t of asked) {
-    say(t, 'nothing', 'the hand-back on his answer is not on WaveCenter\'s own door yet (WC-293) — the old relay still carries it out');
+    try { await decideAsked(t); } catch (e) {
+      unchecked.push(`${t.id}: the relay stopped on this ticket (${e.message}) — it may already have moved or marked part of its work before it stopped; a session should read the ticket`);
+      say(t, 'unchecked', `the relay stopped on this ticket: ${e.message}`);
+    }
   }
 
   if (stalled.length) {
