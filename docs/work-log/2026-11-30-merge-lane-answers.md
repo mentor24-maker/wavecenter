@@ -28,3 +28,11 @@ already acted on is never acted on twice, and switching to the new lane
 stays a one-word change. On 1,600 test cases, the new rules and the old
 relay's rules gave the same decision every time. The new lane isn't on the
 schedule yet; switching it on is a separate ticket.
+
+After review, two fixes. The notes the lane leaves under Dane's replies now
+show the time in Mountain time, not a raw UTC clock. And if the tracker
+accepts a move but the lane cannot read the ticket back (twice), the lane
+now says plainly that it can't tell whether the ticket moved and a session
+must look. Before, it claimed the ticket was still waiting on Dane and
+that a later pass would retry. If the move had in fact gone through, no
+later pass would ever look at that ticket.
