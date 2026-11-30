@@ -47,3 +47,17 @@ can never mark work Live that never reached the live site. Smaller:
 the merge is always pinned to the exact commit whose checks were read,
 a second `merge` written mid-step is described honestly, and a crash
 message no longer claims nothing was written.
+
+**Third send-back (same day):** four more fixes. When GitHub's merge
+tool reports an error, the lane now asks GitHub whether the pull request
+merged anyway (it can, when only deleting the branch failed) instead of
+telling Dane "refused" about work that is already on `main`. When Dane
+writes `merge` twice, the merge now marks both as used, so the older one
+cannot linger into the ticket's next round and block it. If the ticket's
+pull request changes while the safety step runs, nothing merges, because
+the step checked the old one. And a merged pull request whose target
+branch GitHub did not name is no longer assumed to have gone into
+`main`. Smaller: the merge note says only what was actually checked,
+times in notes are in Mountain time, where a ticket goes is read from
+its description as it is at the move, and when Dane has moved a ticket
+mid-pass the lane no longer promises a later pass will finish it.
