@@ -88,7 +88,7 @@ const pass = (id, minute = 2) => c(id, `REVIEW: PASSED — PASS: looks good\n\n$
 const sentBack = (id, minute = 2) => c(id, `REVIEW: SENT BACK — fix it\n\n${MACHINE}`, minute);
 const word = (id, minute = 3, text = 'merge') => c(id, text, minute, DANE);
 const green = (n, extra = {}) => ({
-  number: n, state: 'OPEN', isDraft: false, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', headRefOid: 'abcdef1234567890',
+  number: n, state: 'OPEN', isDraft: false, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', headRefOid: 'abcdef1234567890', baseRefName: 'main',
   url: `https://github.com/${REPO}/pull/${n}`, statusCheckRollup: [{ __typename: 'CheckRun', name: 'verify', status: 'COMPLETED', conclusion: 'SUCCESS', startedAt: at(1) }],
   ...extra,
 });

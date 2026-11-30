@@ -31,3 +31,19 @@ over (GitHub's own words go in the note). And when the safety step
 passed but the merge itself then failed, the note now says plainly
 that the live site may be ahead of the code on `main`. A broken
 safety-step setting is now refused rather than quietly skipped.
+
+**Second send-back (same day):** four more fixes. The small pieces
+that run the safety step and read its result were too close to
+Spirality's own code, against Dane's rule that WaveCenter writes its
+own; they are rewritten from scratch, keeping only the names and words
+other parts depend on. When a merge succeeded but moving the ticket
+failed, a later pass used to call it "merged elsewhere, with no word
+from Dane", which was false; it now sees its own record and only
+finishes the move. A hiccup from GitHub (a 502, a rate limit) while
+catching a branch up with `main` is no longer told to Dane as a
+conflict; it is tried again next pass. And a pull request aimed at any
+branch other than `main` is refused before anything runs, so the lane
+can never mark work Live that never reached the live site. Smaller:
+the merge is always pinned to the exact commit whose checks were read,
+a second `merge` written mid-step is described honestly, and a crash
+message no longer claims nothing was written.
