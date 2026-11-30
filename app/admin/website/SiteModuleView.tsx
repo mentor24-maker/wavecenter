@@ -1,7 +1,7 @@
 /**
  * Draws one module of a page (WC-209): a heading, a block of text, a picture,
- * a button, a leaderboard (WC-237), the recently completed tasks (WC-265) or
- * the latest members (WC-263). Nothing
+ * a button, a leaderboard (WC-237), the recently completed tasks (WC-265),
+ * the currently working tasks (WC-307) or the latest members (WC-263). Nothing
  * is ever drawn as HTML: a
  * heading's words go into a text node, which React escapes; text is
  * WaveCenter's rich text, drawn by
@@ -23,6 +23,11 @@
  * the same five as Home's box, each linking to its task with "done <date>".
  * A visitor who is not signed in sees only a note to sign in, no titles.
  *
+ * A Currently working tasks module (WC-307) draws the tasks the page read on
+ * the server (`working`, app/lib/taskReads.ts readCurrentlyWorkingModule):
+ * the same ones, in the same order, as Home's box, each linking to its task.
+ * A visitor who is not signed in sees only a note to sign in, no titles.
+ *
  * Latest members draws the members the page read on the server
  * (`latestMembers`, app/lib/memberRoleStore.ts readLatestMembers): the same
  * box as Home's, newest first, each as their profile lets other members see
@@ -38,6 +43,7 @@
  */
 import type { LeaderboardTop } from "../../../core/leaderboard.ts";
 import { AVATARS } from "../../../core/profiles.ts";
+import type { CurrentlyWorking } from "../../../core/currentlyWorking.ts";
 import { completedDay, type RecentlyCompleted } from "../../../core/recentlyCompleted.ts";
 import { siteButtonHref, siteImageUrl, siteModuleDrawsLive, siteTimelineTimeframeLabel, type SiteLatestMembers, type SiteModule, type SiteTimelineSettings } from "../../../core/website.ts";
 import { shownName } from "../../members/memberView";
@@ -54,13 +60,15 @@ const ALL_MEMBERS = "/members";
 /** Join dates are shown in Mountain time, Dane's own, as on Home. */
 const DAY = new Intl.DateTimeFormat("en-US", { timeZone: "America/Denver", month: "short", day: "numeric", year: "numeric" });
 
-export default function SiteModuleView({ module: m, live = false, leaderboard, completed, latestMembers, timeline }: {
+export default function SiteModuleView({ module: m, live = false, leaderboard, completed, working, latestMembers, timeline }: {
   module: SiteModule;
   live?: boolean;
   /** The leaderboard read on the server, for a Leaderboard module; missing reads as not loaded. */
   leaderboard?: LeaderboardTop;
   /** The recently completed tasks read on the server, for that module; missing reads as not loaded. */
   completed?: RecentlyCompleted;
+  /** The tasks being worked on read on the server, for that module; missing reads as not loaded. */
+  working?: CurrentlyWorking;
   /** The newest members read on the server, for a Latest members module; missing reads as not loaded. */
   latestMembers?: SiteLatestMembers;
   /** The changes read on the server, for a Timeline slider; missing reads as not loaded. */
@@ -106,6 +114,8 @@ export default function SiteModuleView({ module: m, live = false, leaderboard, c
       return <LeaderboardModule heading={m.settings.heading} top={leaderboard} live={live} />;
     case "completed_tasks":
       return <CompletedTasksModule heading={m.settings.heading} completed={completed} live={live} />;
+    case "working_tasks":
+      return <WorkingTasksModule heading={m.settings.heading} working={working} live={live} />;
     case "latestMembers":
       return <LatestMembersModule heading={m.settings.heading} latest={latestMembers} live={live} />;
     case "timeline":
@@ -187,6 +197,39 @@ function CompletedTasksModule({ heading, completed, live }: { heading: string; c
   }
   return (
     <div className="site-completed-tasks">
+      {heading && <h3 className="site-heading">{heading}</h3>}
+      {body}
+    </div>
+  );
+}
+
+/**
+ * The tasks being worked on right now (WC-307), drawn as Home's box draws
+ * them: each title a link to its task. In the editor (`live` false) the links
+ * are plain words, so a click never leaves unsaved work.
+ */
+function WorkingTasksModule({ heading, working, live }: { heading: string; working: CurrentlyWorking | undefined; live: boolean }) {
+  const link = (href: string, words: string) => (live ? <a href={href}>{words}</a> : <span className="site-leaderboard-link">{words}</span>);
+  let body;
+  if (!working) {
+    body = <p className="error" role="alert">The tasks being worked on could not be loaded just now. Try reloading in a minute.</p>;
+  } else if (working.kind === "signed-out") {
+    body = <p className="note">{link("/sign-in", "Sign in")} to see the tasks being worked on.</p>;
+  } else if (working.kind === "failed") {
+    body = <p className="error" role="alert">{working.problem}</p>;
+  } else if (working.rows.length === 0) {
+    body = <p className="note" role="status">No task is being worked on right now.</p>;
+  } else {
+    body = (
+      <ul className="plain site-completed-tasks-rows">
+        {working.rows.map((t) => (
+          <li key={t.id}>{link(`/tasks/${t.id}`, t.title || "(untitled task)")}</li>
+        ))}
+      </ul>
+    );
+  }
+  return (
+    <div className="site-completed-tasks site-working-tasks">
       {heading && <h3 className="site-heading">{heading}</h3>}
       {body}
     </div>

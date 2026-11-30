@@ -9,7 +9,7 @@ import { PRIVACY_POLICY_URL, TERMS_OF_SERVICE_URL } from "./legalLinks";
 import { headerPoints } from "./lib/engagementStore";
 import { loadEvolution } from "./lib/evolutionReads";
 import { listHomeBoxes } from "./lib/homeBoxStore";
-import { readRecentlyCompleted } from "./lib/taskReads";
+import { readCurrentlyWorking, readRecentlyCompleted } from "./lib/taskReads";
 import { headerName } from "./lib/memberProfileStore";
 import { headerIsAdmin, listMembers, myRole, readRolesAndPermissions, type RolesAndPermissions } from "./lib/memberRoleStore";
 import { readHomeSitePage } from "./lib/sitePageStore";
@@ -153,7 +153,8 @@ async function HomeSitePage({ supabase, user, page }: { supabase: Supabase; user
 async function Dashboard({ supabase, user }: { supabase: Supabase; user: { id: string; email?: string | null } }) {
   const [name, working, completed, role, lists, evolution, boxes, points] = await Promise.all([
     headerName(supabase, user),
-    supabase.from("tasks").select("id, title").eq("status", "doing").order("position").order("created_at"),
+    // The same read as the website manager's Currently working tasks module (WC-307).
+    read(() => readCurrentlyWorking(supabase)),
     // The same read as the website manager's Recently completed tasks module (WC-265).
     read(() => readRecentlyCompleted(supabase)),
     read(() => myRole(supabase, user.id)),
@@ -221,17 +222,17 @@ async function Dashboard({ supabase, user }: { supabase: Supabase; user: { id: s
         <div className="dashboard two">
           <section className="box level-1">
             <h2><BoxIcon name="working" />Currently working tasks</h2>
-            {working.error ? (
+            {working.error !== null ? (
               <p className="error" role="alert">
-                The tasks being worked on could not be loaded: {working.error.message}. Try reloading the page.
+                The tasks being worked on could not be loaded: {working.error}. Try reloading the page.
               </p>
-            ) : !working.data?.length ? (
+            ) : !working.value.length ? (
               <p className="note" role="status">
                 No task is being worked on right now. Set a task to &ldquo;doing&rdquo; on <Link href="/tasks">the task list</Link> and it shows here.
               </p>
             ) : (
               <ul className="plain">
-                {working.data.map((t) => (
+                {working.value.map((t) => (
                   <li key={t.id}><Link href={`/tasks/${t.id}`}>{t.title}</Link></li>
                 ))}
               </ul>

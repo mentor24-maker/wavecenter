@@ -264,6 +264,29 @@ order.
   says the tasks could not be loaded and to try again in a minute.
 - Stored in `layout_sections` like every module: no new table, no migration.
 
+## Built in WC-307: a Currently working tasks module
+
+- A new module, **Currently working tasks**, in the Add module picker, set
+  up the same way as Recently completed tasks (WC-265). It shows the same
+  list as the box of that name on signed-in Home: every task with status
+  "doing", in the task list's own order, each a link to its task.
+- Its one setting is the heading above the list, starting as "Currently
+  working tasks"; an empty heading draws none. No count or filter settings:
+  Home shows every task in "doing", so the module does too.
+- One read, so the two can never disagree: `readCurrentlyWorking` in
+  `app/lib/taskReads.ts` (status `doing`, ordered by `position` then
+  `created_at`). Home's box now uses it too and looks exactly as before.
+- Who sees it follows the same rule as the Leaderboard and Recently completed
+  tasks modules: a visitor who is not signed in sees no task titles, only
+  "Sign in to see the tasks being worked on"; a sign-in check that failed
+  says WaveCenter could not check, never "Sign in". The rule is core's
+  `currentlyWorkingAccess` (`core/currentlyWorking.ts`), with tests. The
+  public page reads the tasks on the server, only when the page has one of
+  these modules, with the visitor's own session.
+- No task in "doing" says "No task is being worked on right now."; a failed
+  read says the tasks could not be loaded and to try again in a minute.
+- Stored in `layout_sections` like every module: no new table, no migration.
+
 ## Built in WC-264: a Timeline slider module
 
 - A new module, **Timeline slider**, in the Add module picker. It draws the
