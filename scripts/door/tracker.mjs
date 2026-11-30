@@ -159,8 +159,12 @@ export function createTracker({ baseUrl, token, timeoutMs = 60_000, fetchImpl = 
   if (!token) throw new Error('the tracker client needs a tracker token, and none was found in this environment.');
   const base = String(baseUrl).replace(/\/+$/, '');
   const path = (id) => `/tickets/${encodeURIComponent(String(id).toUpperCase())}`;
+  // How many requests this client has made, for the relay log's
+  // `tracker: N request(s) this run` line (WC-294), the line the old relay wrote.
+  let requests = 0;
 
   async function call(method, where, body) {
+    requests += 1;
     let res;
     try {
       res = await fetchImpl(`${base}${where}`, {
@@ -190,6 +194,7 @@ export function createTracker({ baseUrl, token, timeoutMs = 60_000, fetchImpl = 
 
   /** One file's bytes: `{ ok, status, bytes, problem }`, `bytes` a Buffer only when `ok`. */
   async function bytesOf(where) {
+    requests += 1;
     let res;
     try {
       res = await fetchImpl(`${base}${where}`, {
@@ -214,6 +219,8 @@ export function createTracker({ baseUrl, token, timeoutMs = 60_000, fetchImpl = 
   }
 
   return {
+    /** How many requests this client has made so far (WC-294). */
+    requestCount: () => requests,
     /** One ticket, as the tracker gives it (its fields at the top level). */
     getTicket: (id) => call('GET', path(id)),
     /** Change only the fields given; the tracker refuses any it does not allow. */
