@@ -39,10 +39,15 @@
  *   skip                 the ticket moved, or his word stopped standing,
  *                        while the pre-merge step ran: nothing merged, and a
  *                        note says the step already ran
+ *   main-moved           after each of merged, already-merged and
+ *                        merged-elsewhere (WC-292): how many in-flight
+ *                        tickets were told that main moved, each one's own
+ *                        line before it, indented (`  main-moved<TAB>...`),
+ *                        as the old relay's log has them (mainMoved.mjs)
  *   (and nothing, refused-quiet, waiting, skip, stale-merged, unchecked,
- *   as below). Not here yet: the MAIN MOVED notes after a merge, the
- *   conflict catch-up ticket (WC-306), his close word and the Needs your
- *   input hand-back (WC-293): the old relay still does those.
+ *   as below). Not here yet: the conflict catch-up ticket (WC-306), his
+ *   close word and the Needs your input hand-back (WC-293): the old relay
+ *   still does those.
  *
  * The outcomes a dry run prints:
  *   nothing              no merge word of Dane's to act on (or a Needs your
@@ -86,6 +91,7 @@ import { isLoopComment, isMergeWord, newestFirst, recordedPullRequest, unescaped
 import { mountainTime } from './lanes.mjs';
 import { setClass } from './tracker.mjs';
 import { stamped } from './write.mjs';
+import { runGit, tellMainMoved } from './mainMoved.mjs';
 
 export const RELAY_COMMANDS = Object.freeze(['relay']);
 
@@ -251,7 +257,7 @@ export function mergedInEarlierRound(comments, n) {
 /** The "would finish" line for a merged PR, worded as the old relay's log has it. */
 function finishLine(n, mergedAt, dest, withWord) {
   const said = withWord ? (mergedAt ? ` (at ${mergedAt})` : '') : ' with no merge word here';
-  return `PR #${n} is already merged${said}; would move the ticket to "${dest.status}" because ${dest.why}, then record it (the MAIN MOVED notes are not on this door yet)`;
+  return `PR #${n} is already merged${said}; would move the ticket to "${dest.status}" because ${dest.why}, then record it and tell the tickets in flight that main moved`;
 }
 
 // ── GitHub's side of the gates ─────────────────────────────────────────────
@@ -532,7 +538,7 @@ export function squashMergeArgs({ number, repo, headSha }) {
  * ticket decided (and every write read back), 1 something could not be read
  * or a write did not stick, each listed at the end.
  */
-export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh, runStep = runPreMergeStep, now = () => new Date().toISOString() }) {
+export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh, git = runGit, runStep = runPreMergeStep, now = () => new Date().toISOString() }) {
   if (!door.project) { err('relay: spirality.project.json names no projectSlug.'); return 1; }
   const list = await tracker.listTickets(door.project, { open: true });
   if (!list.ok || !Array.isArray(list.body?.tickets)) {
@@ -607,6 +613,23 @@ export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh, ru
   const notMoved = (result) => (result === 'moved-away' ? MOVED_AWAY : 'the next pass tries again');
 
   /**
+   * main just moved (WC-292): tell every ticket still in flight whether the
+   * merge matters to its branch, so its next pass catches up before review.
+   * Runs after a merge already recorded; a failure is listed, never thrown.
+   */
+  const afterMainMoved = async (ticket, prNumber) => {
+    let news;
+    try {
+      news = await tellMainMoved({ mergedNumber: prNumber, tracker, door, gh, git });
+    } catch (e) {
+      news = { lines: [], problems: [`the step stopped (${e?.message ?? e})`], told: 0 };
+    }
+    for (const l of news.lines) out(`  main-moved\t${l}`);
+    unchecked.push(...news.problems.map((p) => `main-moved after PR #${prNumber}: ${p}`));
+    say(ticket, 'main-moved', `${news.told} in-flight ticket(s) told that PR #${prNumber} moved main`);
+  };
+
+  /**
    * After a merge is recorded on one word, every OTHER standing merge word
    * of his on the ticket is spent too, read back: a second "merge" (or one
    * written while the step ran) must not stand into the ticket's next round,
@@ -678,6 +701,7 @@ export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh, ru
     const noteId = await postNote(ticket, body, `PR #${pr.number} merged elsewhere and the ticket moved to ${dest.status}`);
     await markDone(ticket, dest);
     say(ticket, 'merged-elsewhere', `PR #${pr.number}${mergedAt ? ` merged at ${mergedAt}` : ''} with no merge word here; ticket -> ${dest.status} (verified)${noteId ? '' : ' (note FAILED, see below)'} (${dest.why})`);
+    await afterMainMoved(ticket, pr.number);
   };
 
   /**
@@ -722,6 +746,7 @@ export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh, ru
     await markDone(ticket, dest);
     const failed = [!noteId && 'note FAILED', !stuck && 'marker UNVERIFIED', !othersSpent && 'other merge words UNSPENT'].filter(Boolean);
     say(ticket, 'already-merged', `PR #${pr.number}${mergedAt ? ` merged at ${mergedAt}` : ''}; ticket -> ${dest.status} (verified); recorded on ${who}'s comment ${decision.word.id}${failed.length ? ` (${failed.join(', ')}, see below)` : ''} (${dest.why})`);
+    await afterMainMoved(ticket, pr.number);
   };
 
   // No merge word of his, but the ticket's own PR may already be merged.
@@ -1000,6 +1025,7 @@ export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh, ru
     if (moved) await markDone(ticket, dest);
     const failed = [!moved && 'MOVE FAILED', !noteId && 'note FAILED', !stuck && 'marker UNVERIFIED', !othersSpent && 'other merge words UNSPENT'].filter(Boolean);
     say(ticket, 'merged', `PR #${pr.number} at ${mergedAt}; ticket -> ${dest.status}${failed.length ? ` (${failed.join(', ')}, see below)` : ''} (${dest.why})`);
+    await afterMainMoved(ticket, pr.number);
   };
 
   for (const t of ready) {
