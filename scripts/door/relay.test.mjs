@@ -164,11 +164,11 @@ test('each gate prints its own line, and nothing is ever written', async () => {
       'WC-7': ['would-refuse', 'no "PR opened:" comment on this ticket — nothing to merge'],
       'WC-8': ['would-refuse', 'checks are red: verify (FAILURE)'],
       'WC-9': ['would-update-branch', 'PR #9: the branch is behind main — this machine catches it up and the checks re-run'],
-      'WC-10': ['would-refuse', "PR #10: GitHub reports this branch as CONFLICTING, and this pass did not cross-check it against git — treated as a conflict because an unconfirmed conflict is still not something to merge — the catch-up ticket filing is not on WaveCenter's own door yet (WC-306); the old relay still files it"],
+      'WC-10': ['would-file-catch-up', 'PR #10: GitHub reports this branch as CONFLICTING, and this pass did not cross-check it against git — treated as a conflict because an unconfirmed conflict is still not something to merge — would file "Find out why PR #10 will not merge" as Queued in list 0'],
       'WC-11': ['would-refuse', 'the PR is CLOSED, not open'],
       'WC-12': ['waiting', 'PR #12: checks still running: verify'],
       'WC-13': ['skip', 'it moved to "rework" during this pass — left where it is'],
-      'WC-14': ['would-finish-merged', 'PR #14 is already merged; would move the ticket to "Live" because no "Next slice:" line in the description, then record it (the MAIN MOVED notes are not on this door yet)'],
+      'WC-14': ['would-finish-merged', 'PR #14 is already merged; would move the ticket to "Live" because no "Next slice:" line in the description, then record it and tell the tickets in flight that main moved'],
       'WC-15': ['would-refuse', 'the PR is still a draft'],
       'WC-16': ['would-refuse', 'the PR reports no checks at all — nothing verified this branch'],
       'WC-17': ['nothing', 'no unhandled merge command from the operator'],
@@ -180,8 +180,9 @@ test('each gate prints its own line, and nothing is ever written', async () => {
     }
     const nyi = lineFor(r.out, 'WC-18');
     assert.equal(nyi.status, 'needs your input');
-    assert.equal(nyi.outcome, 'nothing');
-    assert.match(nyi.detail, /WC-293/);
+    // A loop's note without the card's banner is not a question card (WC-293).
+    assert.equal(nyi.outcome, 'no-card');
+    assert.match(nyi.detail, /no machine-written question card/);
     assert.ok(!r.out.some((l) => l.startsWith('WC-19\t')), 'a ticket in a machine status is not looked at');
     assert.equal(r.out.length, 17);
     assert.equal(r.err[0], 'relay — DRY RUN, nothing will be written: 16 "Ready to launch", 1 "Needs your input" in list 0');
@@ -205,7 +206,7 @@ test('a refusal an earlier pass already wrote is quiet; a spent word never acts 
     const r = await run(['relay', '--dry-run'], fake, gh);
     assert.equal(r.code, 0, r.err.join('\n'));
     assert.deepEqual([lineFor(r.out, 'WC-20').outcome, lineFor(r.out, 'WC-20').detail], ['refused-quiet', 'checks are red: verify (FAILURE) (already said; nothing posted) "Ticket 20"']);
-    assert.equal(lineFor(r.out, 'WC-21').outcome, 'would-refuse', 'a different reason is news');
+    assert.equal(lineFor(r.out, 'WC-21').outcome, 'would-file-catch-up', 'a different reason is news (a conflict: its catch-up ticket would be filed)');
     assert.deepEqual([lineFor(r.out, 'WC-22').outcome, lineFor(r.out, 'WC-22').detail], ['nothing', 'no unhandled merge command from the operator "Ticket 22"']);
     assert.equal(lineFor(r.out, 'WC-23').outcome, 'would-merge');
   } finally { await fake.close(); }
@@ -257,9 +258,9 @@ test('a Ready to launch ticket whose own PR is already merged prints would-finis
     const r = await run(['relay', '--dry-run'], fake, gh);
     assert.equal(r.code, 1, 'WC-56 could not be read');
     const want = {
-      'WC-50': ['would-finish-merged', `PR #50 is already merged with no merge word here; would move the ticket to "Live" because no "Next slice:" line in the description, then record it (the MAIN MOVED notes are not on this door yet)`],
-      'WC-51': ['would-finish-merged', `PR #51 is already merged with no merge word here; would move the ticket to "Queued" because the description says more remains — "Next slice: WC-999 the rest", then record it (the MAIN MOVED notes are not on this door yet)`],
-      'WC-52': ['would-finish-merged', `PR #52 is already merged (at ${at(9)}); would move the ticket to "Live" because no "Next slice:" line in the description, then record it (the MAIN MOVED notes are not on this door yet)`],
+      'WC-50': ['would-finish-merged', `PR #50 is already merged with no merge word here; would move the ticket to "Live" because no "Next slice:" line in the description, then record it and tell the tickets in flight that main moved`],
+      'WC-51': ['would-finish-merged', `PR #51 is already merged with no merge word here; would move the ticket to "Queued" because the description says more remains — "Next slice: WC-999 the rest", then record it and tell the tickets in flight that main moved`],
+      'WC-52': ['would-finish-merged', `PR #52 is already merged (at ${at(9)}); would move the ticket to "Live" because no "Next slice:" line in the description, then record it and tell the tickets in flight that main moved`],
       'WC-53': ['stale-merged', `PR #53 merged at ${at(1)}, before the newest PASS verdict, so it belongs to an earlier round — refused as before`],
       'WC-54': ['nothing', "PR #54's merge is already recorded here and the ticket has been reviewed again since, so its new pull request was never recorded"],
       'WC-55': ['nothing', 'no unhandled merge command from the operator'],

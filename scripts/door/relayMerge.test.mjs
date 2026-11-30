@@ -96,6 +96,8 @@ function fakeGh(prs, { mergeFails = [], mergeDoesNotStick = [], mergeLandsButFai
     }
     if (args[1] === 'update-branch' && updateBroken.includes(n)) return { ok: false, stdout: '', stderr: `HTTP 502: Bad Gateway (request ${++failures}B7)` };
     if (args[1] === 'update-branch') return updateFails.includes(n) ? { ok: false, stdout: '', stderr: `merge conflict between base and head (at ${++failures})` } : { ok: true, stdout: '', stderr: '' };
+    // main-moved (WC-292) lists the open PRs against main after each merge.
+    if (args[1] === 'list') return { ok: true, stdout: JSON.stringify(Object.values(prs).filter((p) => p.state === 'OPEN').map((p) => ({ number: p.number, headRefName: p.headRefName }))), stderr: '' };
     if (!pr) return { ok: false, stdout: '', stderr: `no pull requests found for ${n}` };
     if (pr.fail) return { ok: false, stdout: '', stderr: pr.fail };
     return { ok: true, stdout: JSON.stringify(pr), stderr: '' };
@@ -109,12 +111,31 @@ function fakeStep(status = 0, stdout = 'Database: 1 migration applied and read b
   return { runs, runStep: (command, env, timeoutMs) => { runs.push({ command, env, timeoutMs }); return { status, signal: null, error: null, stdout, stderr: '' }; } };
 }
 
-async function run(argv, fake, gh, step, configOver = {}) {
+/**
+ * A fake git for main-moved (WC-292): the checkout is o/r, the fetch works,
+ * no branch holds the merge yet, the merge changed `a.txt`, and every branch
+ * changes `a.txt` and `b.txt` and still merges cleanly (same-files).
+ */
+function fakeGit() {
+  const calls = [];
+  const git = (args) => {
+    calls.push(args);
+    if (args[0] === 'remote') return { status: 0, stdout: `https://github.com/${REPO}.git\n`, stderr: '' };
+    if (args[0] === 'fetch') return { status: 0, stdout: '', stderr: '' };
+    if (args[0] === 'merge-base') return { status: 1, stdout: '', stderr: '' };
+    if (args[0] === 'diff') return { status: 0, stdout: args[2].includes('...') ? 'a.txt\nb.txt\n' : 'a.txt\n', stderr: '' };
+    if (args[0] === 'merge-tree') return { status: 0, stdout: `${'e'.repeat(40)}\n`, stderr: '' };
+    return { status: 2, stdout: '', stderr: `unexpected git ${args.join(' ')}` };
+  };
+  return { git, calls };
+}
+
+async function run(argv, fake, gh, step, configOver = {}, git = fakeGit().git) {
   const out = [];
   const err = [];
   const code = await runDoorCommand(argv, {
     env: { TRACKER_TOKEN_NAME: 'TRACKER_TOKEN_RELAY', TRACKER_TOKEN_RELAY: TOKEN },
-    out: (l) => out.push(l), err: (l) => err.push(l), gh, runStep: step.runStep, nowIso: () => '2026-11-29T11:31:00.000Z',
+    out: (l) => out.push(l), err: (l) => err.push(l), gh, git, runStep: step.runStep, nowIso: () => '2026-11-29T11:31:00.000Z',
     config: {
       apiUrl: fake.baseUrl, pageUrl: 'http://mac-mini.local:4180', prefix: 'WC', project: 'wavecenter',
       queueList: '0', operatorId: DANE, operatorName: 'Dane', mergeWords: ['merge', 'ship it'], loopTags: [], githubRepo: REPO,
@@ -144,8 +165,9 @@ const green = (n, extra = {}) => ({
 });
 const red = { statusCheckRollup: [{ __typename: 'CheckRun', name: 'verify', status: 'COMPLETED', conclusion: 'FAILURE', startedAt: at(1) }] };
 
+/** The ticket's decision line: its last line that is not the main-moved summary after a merge (WC-292). */
 function lineFor(out, id) {
-  const lines = out.filter((l) => l.startsWith(`${id}\t`));
+  const lines = out.filter((l) => l.startsWith(`${id}\t`) && l.split('\t')[2] !== 'main-moved');
   assert.ok(lines.length, `no line for ${id} in:\n${out.join('\n')}`);
   const [, status, outcome, detail] = lines.at(-1).split('\t');
   return { status, outcome, detail, line: lines.at(-1), all: lines };
@@ -192,6 +214,34 @@ test('his word with every gate green: the pre-merge step runs, the PR merges onc
     assert.equal(merges().length, 1, 'merged once');
     assert.equal(step.runs.length, 1);
     assert.equal(fake.writes().length, writes, 'the second pass wrote nothing');
+  } finally { await fake.close(); }
+});
+
+test('a merge tells the other open tickets that main moved (WC-292): one MAIN MOVED note each, read back, never on a ticket of his', async () => {
+  const fake = await fakeTracker([
+    ticket(1, 'ready to launch', happy(1)),
+    ticket(91, 'in review', [prOpened(911, 91)]),
+    ticket(92, 'ready to launch', [prOpened(921, 92)]),
+  ]);
+  const { gh } = fakeGh({
+    1: green(1, { mergeCommit: { oid: 'f'.repeat(40) } }),
+    91: green(91),
+    92: green(92),
+  });
+  const { git, calls } = fakeGit();
+  const step = fakeStep();
+  try {
+    const r = await run(['relay'], fake, gh, step, {}, git);
+    assert.equal(r.code, 0, r.err.join('\n'));
+    assert.equal(lineFor(r.out, 'WC-1').outcome, 'merged');
+    const at1 = r.out.findIndex((l) => l.startsWith('WC-1\t') && l.includes('\tmerged\t'));
+    // Each told ticket's line, indented, then the merged ticket's main-moved summary: the old relay's log shape.
+    assert.equal(r.out[at1 + 1], '  main-moved\tWC-91\tin review\tPR #91\ttold: same-files (a.txt)\tTicket 91');
+    assert.match(r.out[at1 + 2], /^WC-1\tready to launch\tmain-moved\t1 in-flight ticket\(s\) told that PR #1 moved main "Ticket 1"$/);
+    const [note] = notesOn(fake.ticket('WC-91'));
+    assert.match(note.body, /^MAIN MOVED: PR #1 -> PR #91 — same-files\n/);
+    assert.equal(notesOn(fake.ticket('WC-92')).length, 0, 'Ready to launch is his, and gets no note');
+    assert.ok(calls.some((a) => a[0] === 'merge-tree'), 'the in-memory merge ran');
   } finally { await fake.close(); }
 });
 
@@ -267,15 +317,15 @@ test("each gate's refusal is written once across two passes, and nothing merges"
     ticket(13, 'ready to launch', happy(13)), // red checks
     ticket(14, 'ready to launch', happy(14)), // draft
     ticket(15, 'ready to launch', happy(15)), // closed
-    ticket(16, 'ready to launch', happy(16)), // conflict
     ticket(17, 'ready to launch', happy(17)), // the merge command fails
-    ticket(18, 'ready to launch', happy(18)), // behind, and the catch-up fails: a conflict
   ];
+  // A conflict (GitHub's, or a catch-up that failed on one) files a catch-up
+  // ticket as well: relayConflict.test.mjs.
   const fake = await fakeTracker(tickets);
   const { gh, merges } = fakeGh({
     10: green(10), 11: green(11), 13: green(13, red), 14: green(14, { isDraft: true }), 15: green(15, { state: 'CLOSED' }),
-    16: green(16, { mergeable: 'CONFLICTING', mergeStateStatus: 'DIRTY' }), 17: green(17), 18: green(18, { mergeStateStatus: 'BEHIND' }),
-  }, { mergeFails: [17], updateFails: [18] });
+    17: green(17),
+  }, { mergeFails: [17] });
   const step = fakeStep();
   try {
     const first = await run(['relay'], fake, gh, step);
@@ -287,9 +337,7 @@ test("each gate's refusal is written once across two passes, and nothing merges"
       'WC-13': 'checks are red: verify (FAILURE)',
       'WC-14': 'the PR is still a draft',
       'WC-15': 'the PR is CLOSED, not open',
-      'WC-16': 'GitHub reports this branch as CONFLICTING',
       'WC-17': 'the merge command itself failed — explained',
-      'WC-18': 'the branch could not be caught up with main — explained',
     };
     for (const [id, why] of Object.entries(want)) {
       const l = lineFor(first.out, id);
@@ -299,11 +347,9 @@ test("each gate's refusal is written once across two passes, and nothing merges"
       assert.equal(notesOn(fake.ticket(id)).length, 1, id);
       assert.equal(fake.ticket(id).status, 'ready to launch', id);
     }
-    assert.match(notesOn(fake.ticket('WC-16'))[0].body, /a script never resolves a conflict.*WC-306/s);
     // What GitHub said goes in the note, never in the once-only reason.
     assert.match(notesOn(fake.ticket('WC-17'))[0].body, /It said:\n```\nGraphQL: Pull request is not mergeable \(request \d+A2F\)\n```/);
     assert.match(notesOn(fake.ticket('WC-17'))[0].body, /pre-merge step \(`node \.\.\/scripts\/pre_merge\.mjs`\) had ALREADY run and passed before the merge failed, so the live site's database and emails may now be ahead of main/);
-    assert.match(notesOn(fake.ticket('WC-18'))[0].body, /GitHub said:\n```\nmerge conflict between base and head \(at \d+\)\n```/);
 
     const second = await run(['relay'], fake, gh, step);
     assert.equal(second.code, 0, second.err.join('\n'));
