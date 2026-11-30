@@ -8,6 +8,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { runDoorCommand } from './commands.mjs';
 import { checkCard, countWords, readMove, renderCard, cardLanded } from './card.mjs';
 import { MACHINE_LINE } from './write.mjs';
@@ -62,12 +65,15 @@ async function fakeTracker({ ticket, drop = null, refuse = false, raceStatus = f
 
 const writes = (fake) => fake.requests.filter((q) => q.method !== 'GET');
 
-async function run(argv, fake, { stdin } = {}) {
+/** A claim marker in a folder of its own, never the checkout's real one. */
+const tempMarker = () => join(mkdtempSync(join(tmpdir(), 'wc-move-marker-')), 'loop-pass-claim.json');
+
+async function run(argv, fake, { stdin, markerFile = tempMarker() } = {}) {
   const out = [];
   const err = [];
   const code = await runDoorCommand(argv, {
     env: { TRACKER_TOKEN_NAME: 'TRACKER_TOKEN_LOOP_BUILD', TRACKER_TOKEN_LOOP_BUILD: TOKEN },
-    out: (l) => out.push(l), err: (l) => err.push(l), stdin,
+    out: (l) => out.push(l), err: (l) => err.push(l), stdin, markerFile,
     config: {
       apiUrl: fake?.baseUrl ?? 'http://127.0.0.1:9', pageUrl: 'http://mac-mini.local:4180', prefix: 'WC', project: 'wavecenter',
       operatorId: DANE, operatorName: 'Dane', loopTags: [], mergeWords: ['merge'],
@@ -374,5 +380,56 @@ test('ask: a card that does not land never moves the ticket; a status that does 
     const r = await run(['ask', '--task', 'WC-7', '--body-file', '-'], fake, { stdin: cardText() });
     assert.equal(r.code, 1);
     assert.match(r.err, /Card posted \(comment 500\), but the status did NOT stick: asked "Needs your input", got "building"\./);
+  } finally { await fake.close(); }
+});
+
+// ── the build pass's claim marker (WC-285) ──────────────────────────────────
+
+const markerNaming = (task) => {
+  const file = tempMarker();
+  writeFileSync(file, `${JSON.stringify({ task, skill: 'loop-build', at: '2026-11-29T20:00:00.000Z', pid: 1 }, null, 2)}\n`);
+  return file;
+};
+
+test('status and ask clear the claim marker naming the ticket they hand on, and only that one', async () => {
+  let fake = await fakeTracker({ ticket: WC7 });
+  try {
+    const markerFile = markerNaming('WC-7');
+    const r = await run(['status', '--task', 'WC-7', '--status', 'In review'], fake, { markerFile });
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.err, /\(pass marker cleared: WC-7 was handed on\)/);
+    assert.equal(existsSync(markerFile), false);
+  } finally { await fake.close(); }
+
+  fake = await fakeTracker({ ticket: WC7 });
+  try {
+    const markerFile = markerNaming('WC-8');
+    const r = await run(['status', '--task', 'WC-7', '--status', 'In review'], fake, { markerFile });
+    assert.equal(r.code, 0, r.err);
+    assert.equal(JSON.parse(readFileSync(markerFile, 'utf8')).task, 'WC-8', 'another ticket\'s marker is left alone');
+  } finally { await fake.close(); }
+
+  fake = await fakeTracker({ ticket: { ...WC7, status: 'queued' } });
+  try {
+    const markerFile = markerNaming('WC-7');
+    const r = await run(['status', '--task', 'WC-7', '--status', 'Building'], fake, { markerFile });
+    assert.equal(r.code, 0, r.err);
+    assert.equal(existsSync(markerFile), true, 'a move INTO Building keeps the marker');
+  } finally { await fake.close(); }
+
+  fake = await fakeTracker({ ticket: WC7 });
+  try {
+    const markerFile = markerNaming('wc-7');
+    const r = await run(['ask', '--task', 'WC-7', '--body-file', '-'], fake, { stdin: cardText(), markerFile });
+    assert.equal(r.code, 0, r.err);
+    assert.equal(existsSync(markerFile), false, 'ask clears it too (any letter case)');
+  } finally { await fake.close(); }
+
+  fake = await fakeTracker({ ticket: WC7, drop: 'status' });
+  try {
+    const markerFile = markerNaming('WC-7');
+    const r = await run(['status', '--task', 'WC-7', '--status', 'In review'], fake, { markerFile });
+    assert.equal(r.code, 1);
+    assert.equal(existsSync(markerFile), true, 'a move that did not stick keeps the marker');
   } finally { await fake.close(); }
 });

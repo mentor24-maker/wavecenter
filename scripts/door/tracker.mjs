@@ -119,6 +119,9 @@ export function readDoorConfig(file = new URL('../../spirality.project.json', im
     mergeWords: Array.isArray(json.mergePhrases) ? json.mergePhrases : ['merge', 'merge it', 'ship it', 'approve'],
     loopTags: Array.isArray(json.legacyMachinePrefixes) ? json.legacyMachinePrefixes : [],
     githubRepo: json.githubRepo || null,
+    // For `claim` and `pass-reconcile` (WC-285): where the lane runners keep
+    // their logs and locks (scripts/loop_runner.sh).
+    logDir: json.logDir || '~/loop-logs',
   };
 }
 
