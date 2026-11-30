@@ -67,7 +67,7 @@ export async function runQueue({ claimable, status, tracker, door, out, err }) {
   for (const t of wanted) out(queueLine(t));
   const scope = claimable ? ' claimable by loop-build (rework then queued)' : (status ? ` with status "${status}"` : '');
   err(`${wanted.length} task(s)${scope} in list ${door.queueList} (first line is the one to take)`);
-  if (claimable && wanted.length) err(`  claim it: npm run clickup -- claim --task ${wanted[0].id}`);
+  if (claimable && wanted.length) err(`  claim it: npm run wavecenter -- claim --task ${wanted[0].id}`);
   return 0;
 }
 

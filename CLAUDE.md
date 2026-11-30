@@ -83,19 +83,20 @@ tasks handed off before the move.
   requests included (Dane, 2026-11-01: "Yes, always a task"); `loop-spec`
   makes it with `npm run wavecenter -- chat-task` before filing the ticket,
   and records the filed ticket on it with `npm run wavecenter -- chat-record`.
-  `npm run wavecenter` is WaveCenter's own door (`scripts/wavecenter_tasks.mjs`)
-  for the commands that join a WaveCenter task to its ticket, and for
-  `ticket-type` / `set-type`, which read and set a ticket's Type, Started By
-  and How It Ended through WaveCenter's own tracker client (`scripts/door/`,
-  API only, no code from Spirality); every other ticket move is
-  `npm run clickup`, Spirality's door.
+  `npm run wavecenter` is WaveCenter's own door (`scripts/wavecenter_tasks.mjs`
+  and `scripts/door/`, API only, no code from Spirality): the commands that
+  join a WaveCenter task to its ticket, `ticket-type` / `set-type` for a
+  ticket's Type, Started By and How It Ended, and every ticket move.
 - The process is the spec → build → review loop: `docs/LOOP_ENGINEERING.md`.
   The three skills are `loop-spec`, `loop-build` and `loop-review` in
   `.claude/skills/`.
-- Every ticket touch goes through `npm run clickup -- <command>`, the
-  tracker's door (it keeps the old name; Doppler supplies each lane's
-  sign-in). Never the claude.ai ClickUp connector, and never a ClickUp write
-  for new work.
+- Every ticket touch goes through `npm run wavecenter -- <command>`,
+  WaveCenter's one door to the tracker (Doppler supplies each lane's
+  sign-in). Only the relay (the merge lane, `npm run clickup -- relay`),
+  `whoami` and a few commands no skill uses still run through the old door,
+  Spirality's copy in `loop/`, until the merge-lane ticket moves them.
+  Never the claude.ai ClickUp connector, and never a ClickUp write for new
+  work.
 - When a plan produces more than one shippable unit, file each as a ticket in
   the shape `loop-spec` prescribes **before** building, even when Dane only
   asked for a plan. Work that lives only in a session is invisible to him.

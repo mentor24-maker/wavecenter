@@ -113,7 +113,7 @@ export function findAuthorization({ status, comments, operatorId }) {
     return {
       ok: false, comment: his, code: 'wrong-pr',
       why: `your "merge" names PR #${command.pr}, but this ticket's pull request is ${recorded ? `#${recorded.number}` : 'not recorded'}.`,
-      todo: recorded ? `If you meant this ticket's PR, write "merge" (or "merge PR #${recorded.number}").` : 'A session must record the PR with `npm run wavecenter -- pr-opened` (or `npm run clickup -- pr-opened`).',
+      todo: recorded ? `If you meant this ticket's PR, write "merge" (or "merge PR #${recorded.number}").` : 'A session must record the PR with `npm run wavecenter -- pr-opened`.',
     };
   }
   const gate = readyToLaunchGate(all);
