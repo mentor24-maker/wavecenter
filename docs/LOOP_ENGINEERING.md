@@ -29,34 +29,40 @@ The skills live in `.claude/skills/`; Claude Code discovers them nowhere else.
 
 WaveCenter's tickets are the **WaveCenter** project on **the tracker**, the ticket
 system that runs on the Mac Mini (http://mac-mini.local:4180, ids like
-`WC-12`). Every ticket touch goes through **`npm run clickup -- <command>`**
-(the name stayed from ClickUp days; it talks to whichever tracker
-`spirality.project.json` names). The command is Spirality's ticket door,
-copied into `loop/` and wrapped in Doppler (project `wavecenter`), so the token is
-supplied without any agent or human handling it. `loop/` is never edited
-here: a change is made in Spirality and copied in (`loop/README.md`).
+`WC-12`). Every ticket touch goes through **`npm run wavecenter -- <command>`**,
+WaveCenter's own door (`scripts/wavecenter_tasks.mjs` and `scripts/door/`):
+written for WaveCenter, talking to the tracker only through its API, with no
+code from Spirality (Dane on WC-269, 11/28). It reads the tracker's address
+from `spirality.project.json` and runs inside Doppler (project `wavecenter`),
+so the token is supplied without any agent or human handling it; on the Mini
+each lane's runner names that lane's own sign-in (`TRACKER_TOKEN_NAME`).
+
+A few commands still run through the old door, `npm run clickup` (Spirality's
+ticket door, copied into `loop/`, which is never edited here): `relay` (the
+merge lane), `whoami`, and a handful no skill uses. They move to WaveCenter's own door with the
+merge-lane ticket; until then `loop/` stays as the fallback.
 
 On the Mini the door reaches the tracker at `127.0.0.1`. Anywhere else, put
 `TRACKER_API_URL=http://mac-mini.local:4180` in front of each command.
 
-The everyday commands (`npm run clickup` bare prints the full list):
+The everyday commands (`npm run wavecenter` bare prints the full list):
 
 ```bash
 npm run clickup -- whoami                                       # proves the token works; says who it acts as
-npm run clickup -- queue --claimable                            # first line = the task loop-build should claim
-npm run clickup -- queue --status "In review"                   # first line = the task loop-review should take
-npm run clickup -- get --task <id>                              # header + body, recorded PR, send-back count
-npm run clickup -- comments --task <id>                         # the comments, oldest first, Mountain time
-npm run clickup -- waiting [--task <id>]                        # is this ACTUALLY waiting on Dane? exit 0 no / 3 yes
-npm run clickup -- task --name "..." --status Queued --priority high --tags epic --body-file -   # file a ticket
-npm run clickup -- claim --task <id>                            # loop-build's atomic claim
-npm run clickup -- status --task <id> --status "In review"      # a machine-status move; assignees auto-cleared
-npm run clickup -- ask --task <id> --status "Needs your input" --body-file -   # hand it to Dane: card + status + assignment
-npm run clickup -- pr-opened --task <id> --pr <pr-url>          # record the PR (required; verifies both directions)
-npm run clickup -- verdict --task <id> --pass|--fail --if-status "In review" --body-file -   # the review verdict
-npm run clickup -- describe --task <id> --body-file -           # REPLACE the description (left column)
-npm run clickup -- comment --task <id> --body-file -            # a plain note
-npm run clickup -- tag --task <id> --add wont-do                # kill or park (see below)
+npm run wavecenter -- queue --claimable                            # first line = the task loop-build should claim
+npm run wavecenter -- queue --status "In review"                   # first line = the task loop-review should take
+npm run wavecenter -- get --task <id>                              # header + body, recorded PR, send-back count
+npm run wavecenter -- comments --task <id>                         # the comments, oldest first, Mountain time
+npm run wavecenter -- waiting [--task <id>]                        # is this ACTUALLY waiting on Dane? exit 0 no / 3 yes
+npm run wavecenter -- task --name "..." --status Queued --priority high --tags epic --body-file -   # file a ticket
+npm run wavecenter -- claim --task <id>                            # loop-build's atomic claim
+npm run wavecenter -- status --task <id> --status "In review"      # a machine-status move; assignees auto-cleared
+npm run wavecenter -- ask --task <id> --status "Needs your input" --body-file -   # hand it to Dane: card + status + assignment
+npm run wavecenter -- pr-opened --task <id> --pr <pr-url>          # record the PR (required; verifies both directions)
+npm run wavecenter -- verdict --task <id> --pass|--fail --if-status "In review" --body-file -   # the review verdict
+npm run wavecenter -- describe --task <id> --body-file -           # REPLACE the description (left column)
+npm run wavecenter -- comment --task <id> --body-file -            # a plain note
+npm run wavecenter -- tag --task <id> --add wont-do                # kill or park (see below)
 npm run clickup -- relay [--dry-run]                            # act on Dane's merge phrase and his answers
 npm run doctor                                                  # every expected key in Doppler; tracker and repo agree
 ```
@@ -160,7 +166,7 @@ What each step of the loop does:
    a migration or the pre-merge step, it does, and there is no follow-up.
 2. **Otherwise, file it as its own ticket, before the hand-over.** One
    ticket per step, named for the step, filed the WaveCenter way
-   (`npm run wavecenter -- chat-task`, `npm run clickup -- task`,
+   (`npm run wavecenter -- chat-task`, `npm run wavecenter -- task`,
    `npm run wavecenter -- chat-record`), whose description says what to do,
    where, and how to tell it worked, and carries the line
    `Waits on: WC-<the ticket whose PR it follows>`.

@@ -20,7 +20,7 @@ NOT write any code here. You produce well-formed tasks.
   priority and tags and verifies the body saved:
 
   ```bash
-  npm run clickup -- task --name "..." --status Queued --priority high --tags "epic-name" --body-file -
+  npm run wavecenter -- task --name "..." --status Queued --priority high --tags "epic-name" --body-file -
   ```
 
   (body on stdin). **Never file another project's work here**, nor WaveCenter's anywhere
@@ -32,13 +32,13 @@ NOT write any code here. You produce well-formed tasks.
   `--operator-asked` is also passed, which is your written claim that he asked.
 
 - **Files attached to a ticket.** When the idea arrives as a ticket and
-  `npm run clickup -- get --task <id>` prints `attachments:` lines (anything
+  `npm run wavecenter -- get --task <id>` prints `attachments:` lines (anything
   but `attachments: (none)`), they are part of his idea. Save them outside
   the repository and read every one (pictures and text both; the Read tool
   opens a picture) before writing the tasks:
 
   ```bash
-  npm run clickup -- attachments --task <id> --to /tmp/<id>-attachments
+  npm run wavecenter -- attachments --task <id> --to /tmp/<id>-attachments
   ```
 
   It prints `saved <path> (<size> bytes)` per file and exits non-zero naming
@@ -131,16 +131,16 @@ NOT write any code here. You produce well-formed tasks.
    merge gets its own ticket".
 
    To rewrite an existing task's description:
-   `npm run clickup -- describe --task <id> --body-file -` (it REPLACES the
+   `npm run wavecenter -- describe --task <id> --body-file -` (it REPLACES the
    whole left column and reads the result back).
 
 4. **Every ticket starts as a WaveCenter task** (WaveCenter's own step, kept
    from its loop before the move to Spirality's). Dane, 2026-11-01, asked
    "From now on, should every change start as a WaveCenter task?": "Yes,
    always a task". So the Evolution card a change gets credits him, no ticket
-   is filed with only a tracker record behind it. These two commands are
-   WaveCenter's own door, `npm run wavecenter` (scripts/wavecenter_tasks.mjs),
-   not Spirality's `npm run clickup`. For **each** ticket (one task per
+   is filed with only a tracker record behind it. These two commands, like
+   every ticket move, are WaveCenter's own door, `npm run wavecenter`
+   (scripts/wavecenter_tasks.mjs). For **each** ticket (one task per
    ticket, so each card has its own):
 
    1. Make his task. The title is the ticket's name; the notes are his own
@@ -171,7 +171,7 @@ NOT write any code here. You produce well-formed tasks.
       It reads the ticket back and refuses unless it is in WaveCenter's
       queue, tagged `from-wavecenter` and carries the task line; then the task
       shows **With AI agents** and the ticket link. Exit 3: the task already
-      had a ticket, so yours is a duplicate: close it (`npm run clickup -- tag
+      had a ticket, so yours is a duplicate: close it (`npm run wavecenter -- tag
       --task <id> --add wont-do`, a `comment` saying why, `status --status
       Live`, then record how it ended: `npm run wavecenter -- set-type
       --ticket <ticket-id> --ended duplicate`). Exit 1: run it once more; if it fails
@@ -212,8 +212,8 @@ NOT write any code here. You produce well-formed tasks.
 ## Never say something is waiting on Dane without checking
 
 ```bash
-npm run clickup -- waiting                    # what actually needs him
-npm run clickup -- waiting --task <id>        # one ticket: status, assignee, last word, verdict
+npm run wavecenter -- waiting                    # what actually needs him
+npm run wavecenter -- waiting --task <id>        # one ticket: status, assignee, last word, verdict
 ```
 
 Read-only, exit **0** nothing of his / **3** something IS his / **1** could not
@@ -225,7 +225,7 @@ Anything a loop puts in front of Dane goes through **one** command, which
 posts the card and moves the status together:
 
 ```bash
-npm run clickup -- ask --task <id> --status "Needs your input" --body-file -
+npm run wavecenter -- ask --task <id> --status "Needs your input" --body-file -
 ```
 
 ```

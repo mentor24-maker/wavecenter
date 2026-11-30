@@ -44,16 +44,16 @@ echo "${LOOP_RUNNER_PID:-}"
 ## Ticket access: the direct script, not the connector
 
 ```bash
-npm run clickup -- queue --status "In review"                                 # FIRST LINE is the one to review
-npm run clickup -- get --task <id>                                            # the task, the recorded PR, the send-back count
-npm run clickup -- comments --task <id>                                       # the PR URL and every earlier verdict live here
-npm run clickup -- verdict --task <id> --pass --if-status "In review" --body-file -   # RECORD THE VERDICT FIRST — the gate reads this
-npm run clickup -- verdict --task <id> --fail --if-status "In review" --body-file -   # ... or the send-back, same shape
-npm run clickup -- ask --task <id> --status "Ready to launch" --body-file -   # pass: card + status together
-npm run clickup -- ask --task <id> --status "Needs your input" --body-file -  # a judgment call only he can settle
-npm run clickup -- status --task <id> --status Rework --if-status "In review" # send back (assignees auto-cleared)
-npm run clickup -- comment --task <id> --body-file -                          # a plain note
-npm run clickup -- waiting [--task <id>]                                      # read-only: is this ACTUALLY waiting on Dane?
+npm run wavecenter -- queue --status "In review"                                 # FIRST LINE is the one to review
+npm run wavecenter -- get --task <id>                                            # the task, the recorded PR, the send-back count
+npm run wavecenter -- comments --task <id>                                       # the PR URL and every earlier verdict live here
+npm run wavecenter -- verdict --task <id> --pass --if-status "In review" --body-file -   # RECORD THE VERDICT FIRST — the gate reads this
+npm run wavecenter -- verdict --task <id> --fail --if-status "In review" --body-file -   # ... or the send-back, same shape
+npm run wavecenter -- ask --task <id> --status "Ready to launch" --body-file -   # pass: card + status together
+npm run wavecenter -- ask --task <id> --status "Needs your input" --body-file -  # a judgment call only he can settle
+npm run wavecenter -- status --task <id> --status Rework --if-status "In review" # send back (assignees auto-cleared)
+npm run wavecenter -- comment --task <id> --body-file -                          # a plain note
+npm run wavecenter -- waiting [--task <id>]                                      # read-only: is this ACTUALLY waiting on Dane?
 ```
 
 ## The statuses
@@ -149,7 +149,7 @@ look at; this is a check that runs in CI"*).
 4. **Decide — and record the verdict BEFORE you move anything.**
 
    ```bash
-   npm run clickup -- verdict --task <id> --pass --if-status "In review" --body-file -   # or --fail
+   npm run wavecenter -- verdict --task <id> --pass --if-status "In review" --body-file -   # or --fail
    ```
 
    **`--if-status` is required, and it is the guard that matters.** A review

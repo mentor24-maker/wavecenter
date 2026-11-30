@@ -345,7 +345,7 @@ function firstCardWords(comments) {
 
 /**
  * Dane's own words behind a change, and the link to where they were said,
- * read from its ClickUp ticket (`npm run clickup -- ticket-json`):
+ * read from its ClickUp ticket (`npm run wavecenter -- ticket-json`):
  *
  * - a ticket tagged from-wavecenter: the WaveCenter task's title and notes
  *   from its "## From WaveCenter" block, linking to that task (/tasks/<id>,

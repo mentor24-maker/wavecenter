@@ -18,10 +18,9 @@ WaveCenter.
 
 ## The commands
 
-Ticket moves go through `npm run clickup -- <command>` (Spirality's door);
-the commands that read or change a WaveCenter task go through
-`npm run wavecenter -- <command>` (WaveCenter's own door,
-`scripts/wavecenter_tasks.mjs`). Doppler supplies the tracker token and the
+Ticket moves and the commands that read or change a WaveCenter task all go
+through `npm run wavecenter -- <command>` (WaveCenter's own door,
+`scripts/wavecenter_tasks.mjs` and `scripts/door/`). Doppler supplies the tracker token and the
 Supabase service key; you never see or handle either.
 
 The lane signs in to the tracker as its own seat, `TRACKER_TOKEN_LOOP_HANDOFF`
@@ -36,8 +35,8 @@ spirality.project.json>`, run on the Mini). Either way, report it and stop.
 ```bash
 npm run wavecenter -- handoff-sync                                 # finished tickets back to their tasks
 npm run wavecenter -- handoff-next --take                          # the next task, as JSON (exit 3: none, and why)
-npm run clickup -- task --name "..." --status Queued --priority <p> --tags from-wavecenter --body-file - --id-out <file>
-npm run clickup -- ask --task <ticket> --status "Needs your input" --body-file -
+npm run wavecenter -- task --name "..." --status Queued --priority <p> --tags from-wavecenter --body-file - --id-out <file>
+npm run wavecenter -- ask --task <ticket> --status "Needs your input" --body-file -
 npm run wavecenter -- handoff-record --task <wavecenter-id> --ticket <ticket-id>
 npm run wavecenter -- set-type --ticket <ticket-id> --type <type> --started-by <startedBy>
 ```
@@ -97,7 +96,7 @@ only lands if the task still has no ticket.
 4. **File it.** Write the body to a temp file, then:
 
    ```bash
-   npm run clickup -- task --name "<name>" --status Queued --priority <ticketPriority> \
+   npm run wavecenter -- task --name "<name>" --status Queued --priority <ticketPriority> \
      --tags from-wavecenter --body-file <body-file> --id-out <id-file>
    ```
 
@@ -147,7 +146,7 @@ only lands if the task still has no ticket.
    ```
 
    ```bash
-   npm run clickup -- ask --task <ticket-id> --status "Needs your input" --body-file -
+   npm run wavecenter -- ask --task <ticket-id> --status "Needs your input" --body-file -
    ```
 
    If the `ask` fails, retry once; if it still fails, say so in your report.

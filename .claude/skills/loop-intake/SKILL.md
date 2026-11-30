@@ -15,20 +15,20 @@ do NOT write code, open a worktree, or touch a pull request.
 
 ## Ticket access
 
-Every touch goes through **`npm run clickup -- <command>`**, a full standalone
-command each time. Doppler supplies the token; on the Mini the runner names
+Every touch goes through **`npm run wavecenter -- <command>`**, WaveCenter's
+own door, a full standalone command each time. Doppler supplies the token; on the Mini the runner names
 this lane's own sign-in (`TRACKER_TOKEN_LOOP_INTAKE`). The moves this pass
 makes:
 
 ```bash
-npm run clickup -- queue --status Requested                     # the requests, first line = the one to take
-npm run clickup -- get --task <id>                              # his title and his words
-npm run clickup -- attachments --task <id> --to /tmp/<id>-attachments   # save the files he attached, to read
-npm run clickup -- comments --task <id>                         # anything he added since
-npm run clickup -- task --name "..." --status Requested --tags <tag> --body-file -   # a further slice
-npm run clickup -- describe --task <id> --body-file -           # REPLACE the description with the spec
-npm run clickup -- ask --task <id> --status "Needs your input" --body-file -          # hand it to him
-npm run clickup -- comment --task <id> --body-file -            # a plain note (failures)
+npm run wavecenter -- queue --status Requested                     # the requests, first line = the one to take
+npm run wavecenter -- get --task <id>                              # his title and his words
+npm run wavecenter -- attachments --task <id> --to /tmp/<id>-attachments   # save the files he attached, to read
+npm run wavecenter -- comments --task <id>                         # anything he added since
+npm run wavecenter -- task --name "..." --status Requested --tags <tag> --body-file -   # a further slice
+npm run wavecenter -- describe --task <id> --body-file -           # REPLACE the description with the spec
+npm run wavecenter -- ask --task <id> --status "Needs your input" --body-file -          # hand it to him
+npm run wavecenter -- comment --task <id> --body-file -            # a plain note (failures)
 npm run wavecenter -- set-type --ticket <id> --type <type> --started-by operator   # Type and who started it (WaveCenter's own door)
 ```
 
@@ -40,7 +40,7 @@ stick. **A non-zero exit is a failure you report**, never one you talk past.
 1. **Find the request.**
 
    ```bash
-   npm run clickup -- queue --status Requested
+   npm run wavecenter -- queue --status Requested
    ```
 
    Empty: print exactly one line, `loop-intake: no Requested ticket — nothing
@@ -89,7 +89,7 @@ stick. **A non-zero exit is a failure you report**, never one you talk past.
    word of the spec:
 
    ```bash
-   npm run clickup -- attachments --task <id> --to /tmp/<id>-attachments
+   npm run wavecenter -- attachments --task <id> --to /tmp/<id>-attachments
    ```
 
    It prints `saved <path> (<size> bytes)` per file and exits non-zero naming
@@ -160,7 +160,7 @@ stick. **A non-zero exit is a failure you report**, never one you talk past.
    one, so a failure leaves his request untouched:
 
    ```bash
-   npm run clickup -- task --name "..." --status Requested --tags request-form --body-file -
+   npm run wavecenter -- task --name "..." --status Requested --tags request-form --body-file -
    ```
 
    Each slice gets the same shape, the same `## Asked` block (his whole
@@ -179,7 +179,7 @@ stick. **A non-zero exit is a failure you report**, never one you talk past.
    original, so a pass that stops here never slices it twice:
 
    ```bash
-   npm run clickup -- comment --task <original id> --body-file -   # "loop-intake slices filed: <id>, <id> (slice 2 and 3 of 3)"
+   npm run wavecenter -- comment --task <original id> --body-file -   # "loop-intake slices filed: <id>, <id> (slice 2 and 3 of 3)"
    ```
 
    Then `describe` the original with slice 1, whose `## Order` names the

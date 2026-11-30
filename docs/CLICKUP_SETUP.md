@@ -101,7 +101,7 @@ its `…` menu and use **+ New status** and **Rename** there; those work inline.
 Say "statuses done" in your Claude Code session. It will run
 
 ```
-npm run clickup -- queue
+npm run wavecenter -- queue
 ```
 
 and should print every ticket with status `queued` (lower case is how ClickUp
