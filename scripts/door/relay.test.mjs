@@ -164,7 +164,7 @@ test('each gate prints its own line, and nothing is ever written', async () => {
       'WC-7': ['would-refuse', 'no "PR opened:" comment on this ticket — nothing to merge'],
       'WC-8': ['would-refuse', 'checks are red: verify (FAILURE)'],
       'WC-9': ['would-update-branch', 'PR #9: the branch is behind main — this machine catches it up and the checks re-run'],
-      'WC-10': ['would-refuse', "PR #10: GitHub reports this branch as CONFLICTING, and this pass did not cross-check it against git — treated as a conflict because an unconfirmed conflict is still not something to merge — the catch-up ticket filing is not on WaveCenter's own door yet (WC-306); the old relay still files it"],
+      'WC-10': ['would-file-catch-up', 'PR #10: GitHub reports this branch as CONFLICTING, and this pass did not cross-check it against git — treated as a conflict because an unconfirmed conflict is still not something to merge — would file "Find out why PR #10 will not merge" as Queued in list 0'],
       'WC-11': ['would-refuse', 'the PR is CLOSED, not open'],
       'WC-12': ['waiting', 'PR #12: checks still running: verify'],
       'WC-13': ['skip', 'it moved to "rework" during this pass — left where it is'],
@@ -205,7 +205,7 @@ test('a refusal an earlier pass already wrote is quiet; a spent word never acts 
     const r = await run(['relay', '--dry-run'], fake, gh);
     assert.equal(r.code, 0, r.err.join('\n'));
     assert.deepEqual([lineFor(r.out, 'WC-20').outcome, lineFor(r.out, 'WC-20').detail], ['refused-quiet', 'checks are red: verify (FAILURE) (already said; nothing posted) "Ticket 20"']);
-    assert.equal(lineFor(r.out, 'WC-21').outcome, 'would-refuse', 'a different reason is news');
+    assert.equal(lineFor(r.out, 'WC-21').outcome, 'would-file-catch-up', 'a different reason is news (a conflict: its catch-up ticket would be filed)');
     assert.deepEqual([lineFor(r.out, 'WC-22').outcome, lineFor(r.out, 'WC-22').detail], ['nothing', 'no unhandled merge command from the operator "Ticket 22"']);
     assert.equal(lineFor(r.out, 'WC-23').outcome, 'would-merge');
   } finally { await fake.close(); }
