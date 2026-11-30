@@ -174,14 +174,14 @@ while true; do
   # about the process, not a verdict on the pass. The pass's own report is.
   echo "===== $(date "+%Y-%m-%d %H:%M:%S") END /$SKILL (exit $CODE — not a verdict; the pass's report above is) =====" >> "$LOG"
   # A pass the time limit stopped has no report, so the door is asked to say
-  # what it was doing, on the ticket the pass held (lib/passTimeout.js). It
-  # never fails the runner: until the door has a `pass-timeout` command the
-  # line below logs its "Unknown command" answer and carries on.
+  # what it was doing, on the ticket the pass held (WaveCenter's own door,
+  # scripts/door/lanes.mjs). It never fails the runner: whatever it answers
+  # is logged and the runner carries on.
   if [ "$CODE" -eq 124 ]; then
-    npm run --silent clickup -- pass-timeout --pass "$SKILL" \
+    npm run --silent wavecenter -- pass-timeout --pass "$SKILL" \
       --limit "${LOOP_PASS_LIMIT_SECONDS:-7200}" --snapshot "$SNAPSHOT" \
       >> "$LOG" 2>&1 || true
-    echo "[loop-runner] the pass hit the ${LOOP_PASS_LIMIT_SECONDS:-7200}s time limit and was stopped; its ticket may still be in Building — the next pass or a person should hand it back." >> "$LOG"
+    echo "[loop-runner] the pass hit the ${LOOP_PASS_LIMIT_SECONDS:-7200}s time limit and was stopped; if it held a ticket still in Building, the next build pass hands it back (pass-reconcile), so nothing needs doing by hand." >> "$LOG"
   fi
   # Only Claude's own sign-in errors, and only in this pass's last lines: a
   # pass that merely mentions "not logged in" (gh, supabase) is not one.

@@ -7,9 +7,9 @@
 #
 # Prints one line, the verdict in words, and exits 0 (run) or non-zero (do
 # not start a pass). The answer is the Settings page's two switches for this
-# project, the whole pipeline and this lane, read through the door
-# (`npm run clickup -- pause-check`, lib/pipelinePause.js
-# settingsPauseVerdict), which signs in as the lane's own TRACKER_TOKEN_NAME.
+# project, the whole pipeline and this lane, read through WaveCenter's own
+# door (`npm run wavecenter -- pause-check`, scripts/door/lanes.mjs), which
+# signs in as the lane's own TRACKER_TOKEN_NAME.
 #
 # The runners treat ANY non-zero exit as paused: a check that could not run
 # at all (no npm, no Doppler, a broken checkout) must stop a pass the same way
@@ -19,4 +19,4 @@ set -u
 LANE=${1:?usage: pause_check.sh <lane>}
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO" || exit 1
-exec npm run --silent clickup -- pause-check --lane "$LANE"
+exec npm run --silent wavecenter -- pause-check --lane "$LANE"

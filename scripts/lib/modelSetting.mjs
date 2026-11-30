@@ -7,7 +7,7 @@
  *                                                  → default             (exit 0)
  *                                                  → one line saying why (exit 1)
  *
- * It asks the door (`npm run --silent clickup -- settings`, the same read
+ * It asks the door (`npm run --silent wavecenter -- settings`, the same read
  * scripts/lib/wakeSetting.mjs makes) and prints the lane's `model.<lane>`
  * value: `default` (Claude's default: the runner passes no --model, exactly
  * as it always has) or one id from MODELS (scripts/lib/laneModels.mjs). The

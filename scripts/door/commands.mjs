@@ -46,6 +46,14 @@
  *       in Building (WC-285), with the claim marker today's door keeps, and
  *       its lines and exit codes (claim: 3 not claimable or moved; reconcile:
  *       3 handed one back, 2 could not tell). See claim.mjs.
+ *   settings | wip-check
+ *   pause-check --lane <lane>
+ *   pass-timeout --pass <skill> [--limit <seconds>] [--snapshot <file>]
+ *       what the lane runners ask before and after a pass (WC-286): the
+ *       Settings page as name=value lines, may this lane start (0 run, 3
+ *       paused; it fails safe), is there room under the work-in-progress cap
+ *       (0 room, 3 full, 1 could not tell; it fails open), and a note on the
+ *       ticket a pass held when the time limit stopped it. See lanes.mjs.
  *
  * Exit codes: 0 done, 1 failed (a refused write, a read-back that does not
  * match, or a tracker that could not be reached), 2 usage (a value not on
@@ -60,11 +68,12 @@ import { FILE_COMMANDS, FILE_USAGE, checkFiling, readTags, runFileTicket } from 
 import { MOVE_COMMANDS, MOVE_USAGE, danesStatusRefusal, readStatus, runAsk, runStatus } from './move.mjs';
 import { RECORD_COMMANDS, RECORD_USAGE, readHumanHours, readPr, runPrOpened, runVerdict } from './record.mjs';
 import { CLAIM_COMMANDS, CLAIM_USAGE, gitCommonDir, lockDirFor, markerFileIn, readLock, runClaim, runPassReconcile } from './claim.mjs';
+import { LANE_COMMANDS, LANE_NAME, LANE_USAGE, pauseVerdict, runPassTimeout, runPauseCheck, runSettings, runWipCheck, unknownWip } from './lanes.mjs';
 import { NEEDS_YOUR_INPUT, isDanes } from './statuses.mjs';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-export const DOOR_COMMANDS = Object.freeze(['ticket-type', 'set-type', 'type-backfill', ...READ_COMMANDS, ...QUEUE_COMMANDS, ...WRITE_COMMANDS, ...FILE_COMMANDS, ...MOVE_COMMANDS, ...RECORD_COMMANDS, ...CLAIM_COMMANDS]);
+export const DOOR_COMMANDS = Object.freeze(['ticket-type', 'set-type', 'type-backfill', ...READ_COMMANDS, ...QUEUE_COMMANDS, ...WRITE_COMMANDS, ...FILE_COMMANDS, ...MOVE_COMMANDS, ...RECORD_COMMANDS, ...CLAIM_COMMANDS, ...LANE_COMMANDS]);
 
 export const DOOR_USAGE = `  ticket-type --ticket WC-<n>
   set-type --ticket WC-<n> [--type <v>] [--started-by <v>] [--ended <v>]
@@ -75,7 +84,8 @@ ${WRITE_USAGE}
 ${FILE_USAGE}
 ${MOVE_USAGE}
 ${RECORD_USAGE}
-${CLAIM_USAGE}`;
+${CLAIM_USAGE}
+${LANE_USAGE}`;
 
 /** The value after `--name`, or undefined; `true` when it is given with no value. */
 function option(argv, name) {
@@ -92,7 +102,7 @@ function option(argv, name) {
  * `markerFile` (the claim marker), `lock` (the build lane's lock, as
  * claim.mjs's readLock answers) and `worktrees`.
  */
-export async function runDoorCommand(argv, { env = process.env, out = console.log, err = console.error, config, fetchImpl, table, cwd, prState, prView, stdin, writeFile, markerFile, lock, worktrees } = {}) {
+export async function runDoorCommand(argv, { env = process.env, out = console.log, err = console.error, config, fetchImpl, table, cwd, prState, prView, stdin, writeFile, markerFile, lock, worktrees, openPrs, readFile, nowMs } = {}) {
   const [cmd] = argv;
   const usage = (why) => { err(`${cmd}: ${why}`); err(`usage: npm run wavecenter --\n${DOOR_USAGE}`); return 2; };
 
@@ -122,6 +132,52 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
   // where today's door keeps it. Only `claim`, `pass-reconcile`, `status`
   // and `ask` touch it.
   const markerAt = () => ({ file: markerFile ?? markerFileIn(gitCommonDir(cwd ?? process.cwd())) });
+
+  if (LANE_COMMANDS.includes(cmd)) {
+    // The same options as today's `npm run clickup -- <command>`; pass-timeout is new.
+    let lane;
+    let pass;
+    let limit;
+    let snapshotFile;
+    if (cmd === 'pause-check') {
+      lane = option(argv, 'lane');
+      if (typeof lane !== 'string' || !LANE_NAME.test(lane)) {
+        err(`pause-check: refused — --lane names the lane asking, e.g. loop-build or relay; got ${lane === undefined || lane === true ? 'none' : `"${lane}"`}.`);
+        return 2;
+      }
+    }
+    if (cmd === 'pass-timeout') {
+      pass = option(argv, 'pass');
+      if (typeof pass !== 'string' || !LANE_NAME.test(pass)) return usage('name the pass that was stopped with --pass <skill>, e.g. --pass loop-build.');
+      limit = option(argv, 'limit');
+      if (limit === true) return usage('--limit needs the time limit in seconds.');
+      snapshotFile = option(argv, 'snapshot');
+      if (snapshotFile === true) return usage('--snapshot needs the snapshot file.');
+      if (snapshotFile !== undefined) snapshotFile = resolve(cwd ?? process.cwd(), snapshotFile);
+    }
+    if (!door.project && cmd !== 'pass-timeout') {
+      // Each command fails its own way, on its one line: pause-check pauses,
+      // wip-check could not tell, settings prints nothing and exits 1.
+      const why = 'spirality.project.json names no projectSlug, so the Settings page cannot be read';
+      if (cmd === 'pause-check') { const v = pauseVerdict({ ok: false, why }, lane); out(v.line); return v.code; }
+      if (cmd === 'wip-check') { const v = unknownWip(why); out(v.line); return v.code; }
+      err(`${cmd}: ${why}.`);
+      return 1;
+    }
+    // A sign-in that fails is answered the way each command fails: pause-check
+    // pauses, wip-check could not tell, settings and pass-timeout exit 1.
+    let tracker = null;
+    try {
+      tracker = createTracker({ baseUrl: door.apiUrl, token: env[tokenSecretName(env)], timeoutMs: env.TRACKER_HTTP_TIMEOUT_MS, fetchImpl });
+    } catch (e) {
+      err(`${cmd}: could not sign in to the tracker: ${e.message}`);
+      if (cmd === 'settings') return 1;
+    }
+    if (cmd === 'settings') return runSettings({ tracker, door, out, err });
+    if (cmd === 'pause-check') return runPauseCheck({ lane, tracker, door, out });
+    if (cmd === 'wip-check') return runWipCheck({ tracker, door, env, out, err, ...(openPrs ? { openPrs } : {}), ...(nowMs ? { nowMs } : {}) });
+    return runPassTimeout({ pass, limit, snapshotFile, passMarker: markerAt(), tracker, out, err, ...(readFile ? { readFile } : {}) });
+  }
 
   if (CLAIM_COMMANDS.includes(cmd)) {
     // The same options as today's `npm run clickup -- claim` and `pass-reconcile`.

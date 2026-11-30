@@ -7,7 +7,7 @@
  *   node scripts/lib/wakeSetting.mjs relay        → 300       (exit 0)
  *                                                 → one line saying why (exit 1)
  *
- * It asks the door (`npm run --silent clickup -- settings`, which talks to
+ * It asks the door (`npm run --silent wavecenter -- settings`, which talks to
  * the tracker the project config names, with the sign-in the caller's
  * TRACKER_TOKEN_NAME names) and prints the one number. Anything short of a
  * whole number in the Settings page's own range (WAKE_RANGE) is a failure,
@@ -48,7 +48,7 @@ export function wakeFrom(text, job) {
 
 /** The door's own `settings` command, run from this checkout. */
 export function defaultRead() {
-  const r = spawnSync('npm', ['run', '--silent', 'clickup', '--', 'settings'], { cwd: REPO, encoding: 'utf8', timeout: READ_TIMEOUT_MS });
+  const r = spawnSync('npm', ['run', '--silent', 'wavecenter', '--', 'settings'], { cwd: REPO, encoding: 'utf8', timeout: READ_TIMEOUT_MS });
   return { status: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '', error: r.error ?? null };
 }
 
