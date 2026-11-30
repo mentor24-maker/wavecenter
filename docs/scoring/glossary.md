@@ -38,7 +38,8 @@ action, such as attaching a file; one value per kind (Dane, 2026-11-01;
 change a row, not even their own (`docs/DATA_MODEL.md`, "The game layer").
 
 **Points.** The game layer's unit of value. Members earn points and
-tokens, never dollars (canon, "The Economy"). WaveCenter has two kinds
+tokens; "no one is paid in USD or any other fiat currency" (canon,
+"The Economy"). WaveCenter has two kinds
 today, kept separate: a task's `points` (what it is worth) and the
 points a member has earned in the ledger (`docs/SCORING_GAME_PLAN.md`,
 "What exists today").
