@@ -40,6 +40,12 @@
  *       back, with the lines and exit codes of today's commands of the same
  *       names (pr-opened: 4 the PR body has no link to the ticket; verdict:
  *       3 the ticket moved, or a fourth send-back). See record.mjs.
+ *   claim --task WC-<n>
+ *   pass-reconcile
+ *       the build lane's claim and its hand-back of a ticket a dead pass left
+ *       in Building (WC-285), with the claim marker today's door keeps, and
+ *       its lines and exit codes (claim: 3 not claimable or moved; reconcile:
+ *       3 handed one back, 2 could not tell). See claim.mjs.
  *
  * Exit codes: 0 done, 1 failed (a refused write, a read-back that does not
  * match, or a tracker that could not be reached), 2 usage (a value not on
@@ -53,11 +59,12 @@ import { WRITE_COMMANDS, WRITE_USAGE, checkBody, runWriteCommand } from './write
 import { FILE_COMMANDS, FILE_USAGE, checkFiling, readTags, runFileTicket } from './file.mjs';
 import { MOVE_COMMANDS, MOVE_USAGE, danesStatusRefusal, readStatus, runAsk, runStatus } from './move.mjs';
 import { RECORD_COMMANDS, RECORD_USAGE, readHumanHours, readPr, runPrOpened, runVerdict } from './record.mjs';
+import { CLAIM_COMMANDS, CLAIM_USAGE, gitCommonDir, lockDirFor, markerFileIn, readLock, runClaim, runPassReconcile } from './claim.mjs';
 import { NEEDS_YOUR_INPUT, isDanes } from './statuses.mjs';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-export const DOOR_COMMANDS = Object.freeze(['ticket-type', 'set-type', 'type-backfill', ...READ_COMMANDS, ...QUEUE_COMMANDS, ...WRITE_COMMANDS, ...FILE_COMMANDS, ...MOVE_COMMANDS, ...RECORD_COMMANDS]);
+export const DOOR_COMMANDS = Object.freeze(['ticket-type', 'set-type', 'type-backfill', ...READ_COMMANDS, ...QUEUE_COMMANDS, ...WRITE_COMMANDS, ...FILE_COMMANDS, ...MOVE_COMMANDS, ...RECORD_COMMANDS, ...CLAIM_COMMANDS]);
 
 export const DOOR_USAGE = `  ticket-type --ticket WC-<n>
   set-type --ticket WC-<n> [--type <v>] [--started-by <v>] [--ended <v>]
@@ -67,7 +74,8 @@ ${QUEUE_USAGE}
 ${WRITE_USAGE}
 ${FILE_USAGE}
 ${MOVE_USAGE}
-${RECORD_USAGE}`;
+${RECORD_USAGE}
+${CLAIM_USAGE}`;
 
 /** The value after `--name`, or undefined; `true` when it is given with no value. */
 function option(argv, name) {
@@ -80,9 +88,11 @@ function option(argv, name) {
 /**
  * Run one door command. `argv` starts at the command name. Answers the exit
  * code; output goes to `out` and `err` (lines, no trailing newline).
- * `config`, `env`, `fetchImpl` and `cwd` are for the tests.
+ * `config`, `env`, `fetchImpl` and `cwd` are for the tests, and so are
+ * `markerFile` (the claim marker), `lock` (the build lane's lock, as
+ * claim.mjs's readLock answers) and `worktrees`.
  */
-export async function runDoorCommand(argv, { env = process.env, out = console.log, err = console.error, config, fetchImpl, table, cwd, prState, prView, stdin, writeFile } = {}) {
+export async function runDoorCommand(argv, { env = process.env, out = console.log, err = console.error, config, fetchImpl, table, cwd, prState, prView, stdin, writeFile, markerFile, lock, worktrees } = {}) {
   const [cmd] = argv;
   const usage = (why) => { err(`${cmd}: ${why}`); err(`usage: npm run wavecenter --\n${DOOR_USAGE}`); return 2; };
 
@@ -106,6 +116,35 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
       return 1;
     }
     return runBackfill({ tracker, project: door.project, prefix: door.prefix, rows: read.rows, apply: argv.includes('--apply'), out, err });
+  }
+
+  // The claim marker (claim.mjs): beside the checkout's shared git folder,
+  // where today's door keeps it. Only `claim`, `pass-reconcile`, `status`
+  // and `ask` touch it.
+  const markerAt = () => ({ file: markerFile ?? markerFileIn(gitCommonDir(cwd ?? process.cwd())) });
+
+  if (CLAIM_COMMANDS.includes(cmd)) {
+    // The same options as today's `npm run clickup -- claim` and `pass-reconcile`.
+    let id;
+    if (cmd === 'claim') {
+      const taskArg = option(argv, 'task');
+      if (taskArg === undefined || taskArg === true) return usage('name the ticket with --task WC-<n>.');
+      const read = readTicketId(taskArg, door.prefix);
+      if (read.problem) return usage(read.problem);
+      id = read.id;
+    }
+    if (!door.project) { err(`${cmd}: spirality.project.json names no projectSlug, so the build lane's lock cannot be found.`); return 1; }
+    let tracker;
+    try {
+      tracker = createTracker({ baseUrl: door.apiUrl, token: env[tokenSecretName(env)], timeoutMs: env.TRACKER_HTTP_TIMEOUT_MS, fetchImpl });
+    } catch (e) {
+      err(`${cmd}: could not sign in to the tracker: ${e.message}`);
+      return 1;
+    }
+    const laneLock = lock ?? readLock(lockDirFor({ logDir: door.logDir, project: door.project }), { runnerPid: env.LOOP_RUNNER_PID });
+    const passMarker = markerAt();
+    if (cmd === 'claim') return runClaim({ id, tracker, passMarker, lock: laneLock, out, err });
+    return runPassReconcile({ tracker, passMarker, lock: laneLock, out, err, ...(worktrees ? { worktrees } : {}) });
   }
 
   if (QUEUE_COMMANDS.includes(cmd)) {
@@ -295,9 +334,10 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
       err(`${cmd}: could not sign in to the tracker: ${e.message}`);
       return 1;
     }
-    if (cmd === 'status') return runStatus({ id: read.id, status, ifStatus, tracker, out, err });
+    const passMarker = markerAt();
+    if (cmd === 'status') return runStatus({ id: read.id, status, ifStatus, tracker, passMarker, out, err });
     const flags = { operatorAsked: argv.includes('--operator-asked'), afterHisAnswer: argv.includes('--after-his-answer'), askAgain: argv.includes('--ask-again') };
-    return runAsk({ id: read.id, status, noMove: argv.includes('--no-move'), body, flags, tracker, door, out, err });
+    return runAsk({ id: read.id, status, noMove: argv.includes('--no-move'), body, flags, tracker, door, passMarker, out, err });
   }
 
   if (WRITE_COMMANDS.includes(cmd)) {

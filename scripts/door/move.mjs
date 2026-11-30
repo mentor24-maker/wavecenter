@@ -35,16 +35,20 @@
  * launch without a PASS, or Dane already answered or already asked);
  * 3 `--if-status` did not match: the ticket moved, take the next one.
  *
- * Not here (their own tickets, WC-278's plan): the claim marker a build
- * pass's hand-off clears (WC-285), recording verdicts (WC-284), and the old
- * door's refusal to ask about a catch-up ticket whose pull request already
- * merged (the merge lane's own tickets).
+ * Both clear the build pass's claim marker (claim.mjs, WC-285) once a move
+ * of the marked ticket out of Building has read back, as today's door does,
+ * so the next pass's `pass-reconcile` does not find a stale one.
+ *
+ * Not here (their own tickets, WC-278's plan): the old door's refusal to ask
+ * about a catch-up ticket whose pull request already merged (the merge
+ * lane's own tickets).
  */
 import { checkCard, renderCard, cardLanded, CARD_SHAPE } from './card.mjs';
 import { seatNames, trailOf } from './read.mjs';
 import { DANES_STATUSES, READY_TO_LAUNCH, STATUSES, isDanes, statusOf } from './statuses.mjs';
 import { isLoopComment, newestFirst, reviewGate } from './waiting.mjs';
 import { stamped } from './write.mjs';
+import { clearMarkerFor } from './claim.mjs';
 
 export const MOVE_COMMANDS = Object.freeze(['status', 'ask']);
 
@@ -91,7 +95,7 @@ async function assignedText(ticket, nameOf) {
 }
 
 /** `status`: a machine status, guarded on `ifStatus` when given; the assignee cleared; read back. */
-export async function runStatus({ id, status, ifStatus, tracker, out, err }) {
+export async function runStatus({ id, status, ifStatus, tracker, passMarker, out, err }) {
   // Checked again here, not only in commands.mjs: this is the rule that keeps his two statuses his.
   if (isDanes(status)) { for (const line of danesStatusRefusal(id, status)) err(line); return 2; }
 
@@ -118,6 +122,7 @@ export async function runStatus({ id, status, ifStatus, tracker, out, err }) {
   const nameOf = seatNames(tracker);
   if (back.body?.assignee != null) { err(`Assignees did NOT clear: ${await assignedText(back.body, nameOf)} still on ${id}.`); return 1; }
   out(`Task ${id}: "${was}" -> "${now}", assigned: (nobody) (verified from the write response).`);
+  clearMarkerFor(passMarker, id, now, err);
   return 0;
 }
 
@@ -166,7 +171,7 @@ export function askRefusal({ id, ticket, status, door, flags = {} }) {
 }
 
 /** `ask`: check the card, post it, move the ticket into his status and assign him; both read back. */
-export async function runAsk({ id, status, noMove, body, flags = {}, tracker, door, out, err }) {
+export async function runAsk({ id, status, noMove, body, flags = {}, tracker, door, passMarker, out, err }) {
   const checked = checkCard(body);
   if (checked.problems.length) {
     err(`The card is not in the required shape:\n\n- ${checked.problems.join('\n- ')}\n\nNothing was posted and no status was moved.`);
@@ -213,5 +218,6 @@ export async function runAsk({ id, status, noMove, body, flags = {}, tracker, do
     return 1;
   }
   out(`Task ${id}: card ${cardId} posted, "${was}" -> "${now}", assigned: ${await assignedText(back.body, seatNames(tracker))}.`);
+  clearMarkerFor(passMarker, id, now, err);
   return 0;
 }
