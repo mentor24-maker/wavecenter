@@ -80,7 +80,7 @@ export const SKIP_AFTER_TAKES = 2;
 /**
  * The lane's memory of which task each pass took (`handoff-next --take`):
  * `{ takes: { [taskId]: { title, updatedAt, count, lastAt } } }`. It lives in
- * a small file on the Mini (scripts/clickup.mjs reads and writes it); these
+ * a small file on the Mini (scripts/wavecenter_tasks.mjs reads and writes it); these
  * functions only work on the plain object.
  */
 export function emptyTakes() {
