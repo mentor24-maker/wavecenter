@@ -1,19 +1,50 @@
 /**
- * WaveCenter's own merge lane, first slice (WC-290): `relay --dry-run`.
+ * WaveCenter's own merge lane: `relay [--dry-run]`.
  *
  * WHY (Dane on WC-278, 11/28, choosing A): WaveCenter writes its own merge
  * lane, through the tracker's API like the rest of its door, never a copy
- * of Spirality's code (Dane on WC-269). This first slice reads and decides
- * but writes nothing, so every gate can be checked against the live queue
- * before anything merges. Without `--dry-run` it refuses (exit 2), so
- * nothing can merge from here.
+ * of Spirality's code (Dane on WC-269). The first slice (WC-290) read and
+ * decided but wrote nothing; this one (WC-291) carries out the decisions:
+ * the pre-merge step from the exact commit about to merge, the squash
+ * merge through `gh`, the ticket moved on, How It Ended `done`, and the
+ * merge recorded on the ticket, every write read back. `--dry-run` still
+ * writes nothing. `scripts/run_relay.sh` keeps calling the old relay until
+ * the switch ticket, so this runs only by hand or in tests.
  *
  * For every `Ready to launch` and `Needs your input` ticket it prints one
  * line, tab separated, the shape the old relay's log has:
  *
  *   <id>  <status>  <outcome>  <why> "<name>"
  *
- * The outcomes this slice prints:
+ * What a real pass prints (WC-291), as the old relay does:
+ *   merged               the pre-merge step passed, PR squash-merged and
+ *                        read back as MERGED (read back even when gh
+ *                        reported a failure), his word marked spent (and
+ *                        any older standing merge word of his), the
+ *                        merge note posted, the ticket moved (Live with
+ *                        How It Ended done, or Queued for a next slice)
+ *   refused              a gate failed (the pre-merge step included): one
+ *                        note naming it, and a `refused:` marker under his
+ *                        word, which stays unspent so the next pass merges
+ *                        the moment the reason clears
+ *   already-merged       his word stands and the PR was already merged:
+ *                        moved, recorded, his word spent
+ *   merged-elsewhere     no word of his, but its own PR merged under another
+ *                        ticket's word or by hand: moved, recorded
+ *   finished             this lane's own merge of the PR is already recorded
+ *                        here, but its move failed then: moved now, How It
+ *                        Ended done, no second note
+ *   caught-up            the PR was behind main; GitHub brought it up to
+ *                        date and the next pass decides
+ *   skip                 the ticket moved, or his word stopped standing,
+ *                        while the pre-merge step ran: nothing merged, and a
+ *                        note says the step already ran
+ *   (and nothing, refused-quiet, waiting, skip, stale-merged, unchecked,
+ *   as below). Not here yet: the MAIN MOVED notes after a merge, the
+ *   conflict catch-up ticket (WC-306), his close word and the Needs your
+ *   input hand-back (WC-293): the old relay still does those.
+ *
+ * The outcomes a dry run prints:
  *   nothing              no merge word of Dane's to act on (or a Needs your
  *                        input ticket: the hand-back is WC-293's)
  *   would-merge          every gate holds
@@ -32,6 +63,7 @@
  *                        record it, with or without a merge word
  *   stale-merged         his word stands, but the merged PR merged before the
  *                        newest PASS: an earlier round's, refused as before
+ *                        (a real pass prints the refusal line instead)
  *   unchecked            something could not be read; listed again at the
  *                        end, and the exit is 1
  *
@@ -41,21 +73,23 @@
  * PASS and his word is newer than it; a `PR opened:` line names a pull
  * request in this repository; GitHub reads that PR as open, not a draft,
  * conflict-free, green and current; and the ticket is still in Ready to
- * launch when it is read again just before the decision.
+ * launch when it is read again just before the decision. A PR aimed at any
+ * branch but main is refused before anything else, merged or not.
  *
  * Talks to the tracker only through scripts/door/tracker.mjs, and to GitHub
  * only through `gh`. Nothing here comes from the old copy of Spirality's code.
  */
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { NEEDS_YOUR_INPUT, READY_TO_LAUNCH, byPriorityThenAge, statusOf } from './statuses.mjs';
 import { isLoopComment, isMergeWord, newestFirst, recordedPullRequest, unescaped } from './waiting.mjs';
+import { mountainTime } from './lanes.mjs';
+import { setClass } from './tracker.mjs';
+import { stamped } from './write.mjs';
 
 export const RELAY_COMMANDS = Object.freeze(['relay']);
 
-export const RELAY_USAGE = '  relay --dry-run';
-
-/** The slice that makes the relay merge (WC-291). */
-export const NEXT_SLICE_TICKET = 'WC-291';
+export const RELAY_USAGE = '  relay [--dry-run]';
 
 /** What `gh pr view` is asked for. */
 export const PR_FIELDS = Object.freeze([
@@ -134,21 +168,33 @@ const timeOf = (c) => { const t = Date.parse(c?.createdAt ?? ''); return Number.
  * `comments` is every comment the tracker gave, replies included.
  * Answers `{ act: 'nothing' | 'refuse' | 'merge', why, word?, prior?, pr? }`.
  */
-export function mergeWordDecision({ ticket, comments }, { operatorId, mergeWords = [], loopTags = [] }) {
+const repliesIn = (all, id) => all.filter((c) => c && c.parent != null && String(c.parent) === String(id));
+
+/**
+ * Every merge word of the operator's on the ticket that still stands (no
+ * spent marker under it), newest first. A word with only a refusal under it
+ * still stands. `operatorId` must be named; the caller checks.
+ */
+export function standingMergeWords(comments, { operatorId, mergeWords = [], loopTags = [] }) {
+  const all = (comments ?? []).filter(Boolean);
+  // A comment with no author: Number(null) is 0, which would read a nameless
+  // comment as his word.
+  return newestFirst(all.filter((c) => c.parent == null)).filter((c) => c.author != null && String(c.author).trim() !== ''
+    && Number(c.author) === Number(operatorId)
+    && !isLoopComment(c.body, loopTags) && isMergeWord(c.body, mergeWords)
+    && newestMarker(repliesIn(all, c.id))?.kind !== 'spent');
+}
+
+export function mergeWordDecision({ ticket, comments }, rules) {
   const status = statusOf(ticket);
   if (status !== READY_TO_LAUNCH) return { act: 'nothing', why: `status is "${ticket?.status}", not Ready to launch` };
   if (!Array.isArray(comments)) return { act: 'unreadable', why: 'the tracker gave the ticket without its comments, so whether Dane said merge is unknown' };
   const all = comments;
   const top = all.filter((c) => c && c.parent == null);
-  const repliesTo = (id) => all.filter((c) => c && c.parent != null && String(c.parent) === String(id));
+  const repliesTo = (id) => repliesIn(all, id);
 
-  // No operator named, or a comment with no author: Number(null) is 0 for
-  // both, which would read a nameless comment as his word.
-  if (operatorId == null || String(operatorId).trim() === '') return { act: 'unreadable', why: 'spirality.project.json names no operator, so whose word is a merge word is unknown' };
-  const word = newestFirst(top).find((c) => c.author != null && String(c.author).trim() !== ''
-    && Number(c.author) === Number(operatorId)
-    && !isLoopComment(c.body, loopTags) && isMergeWord(c.body, mergeWords)
-    && newestMarker(repliesTo(c.id))?.kind !== 'spent');
+  if (rules?.operatorId == null || String(rules.operatorId).trim() === '') return { act: 'unreadable', why: 'spirality.project.json names no operator, so whose word is a merge word is unknown' };
+  const [word] = standingMergeWords(all, rules);
   if (!word) return { act: 'nothing', why: 'no unhandled merge command from the operator' };
 
   const marker = newestMarker(repliesTo(word.id));
@@ -178,6 +224,17 @@ function isMergeRecord(text, n) {
 }
 
 /**
+ * The newest comment on the ticket that records PR #n's merge: a merge note
+ * (top level) or this lane's spent marker under a merge word (a reply), so a
+ * merge whose note failed still counts as recorded. Null when there is none.
+ */
+export function mergeRecordOf(comments, n) {
+  return newestFirst((comments ?? []).filter(Boolean)).find((c) => (c.parent == null
+    ? isMergeRecord(c.body, n)
+    : (() => { const m = readMarker(c.body); return m?.kind === 'spent' && new RegExp(`^merged PR #${n}\\b`).test(m.reason); })())) ?? null;
+}
+
+/**
  * Was PR #n's merge recorded in an EARLIER round? True when a merge record
  * for it is on the ticket and a review verdict is newer than that record:
  * the ticket went back for its next slice and was reviewed again, so its
@@ -185,17 +242,16 @@ function isMergeRecord(text, n) {
  * recorded, not that this round's work is live.
  */
 export function mergedInEarlierRound(comments, n) {
-  const all = newestFirst((comments ?? []).filter((c) => c && c.parent == null));
-  const record = all.find((c) => isMergeRecord(c.body, n));
+  const record = mergeRecordOf(comments, n);
   if (!record) return false;
-  const verdict = all.find((c) => REVIEW_VERDICT.test(String(c.body ?? '')));
+  const verdict = newestFirst((comments ?? []).filter((c) => c && c.parent == null)).find((c) => REVIEW_VERDICT.test(String(c.body ?? '')));
   return Boolean(verdict) && timeOf(verdict) > timeOf(record);
 }
 
 /** The "would finish" line for a merged PR, worded as the old relay's log has it. */
 function finishLine(n, mergedAt, dest, withWord) {
   const said = withWord ? (mergedAt ? ` (at ${mergedAt})` : '') : ' with no merge word here';
-  return `PR #${n} is already merged${said}; would move the ticket to "${dest.status}" because ${dest.why}, then record it and tell in-flight tickets main moved`;
+  return `PR #${n} is already merged${said}; would move the ticket to "${dest.status}" because ${dest.why}, then record it (the MAIN MOVED notes are not on this door yet)`;
 }
 
 // ── GitHub's side of the gates ─────────────────────────────────────────────
@@ -293,6 +349,21 @@ export function githubGate(pr) {
   return { action: 'refuse', reason: `CANNOT TELL — GitHub reported a merge state this gate does not know how to read (${mergeState ? `mergeStateStatus "${mergeState}"` : 'no mergeStateStatus at all'}, mergeable "${mergeable || 'absent'}")` };
 }
 
+/** The only branch this lane merges into. */
+export const MAIN_BRANCH = 'main';
+
+/**
+ * Null when the PR targets main; otherwise the refusal reason. A stacked PR
+ * (one aimed at another branch) would otherwise run the pre-merge step
+ * against live, squash into that other branch, and go Live with nothing on main.
+ */
+export function baseProblem(pr) {
+  const base = String(pr?.baseRefName ?? '').trim();
+  if (!base) return `GitHub did not say which branch the PR targets, so it is not known to go into ${MAIN_BRANCH}`;
+  if (base !== MAIN_BRANCH) return `the PR targets "${base}", not ${MAIN_BRANCH}`;
+  return null;
+}
+
 // ── Where the ticket goes after a merge ────────────────────────────────────
 
 const NEXT_SLICE = /^[ \t]*(?:[-*]\s+)?(?:\*\*)?next slice(?:\*\*)?\s*:\s*(.*?)\s*$/im;
@@ -307,6 +378,17 @@ export function afterMerge(description) {
   return { status: 'Queued', why: `the description says more remains — "Next slice: ${rest}"` };
 }
 
+/** A time for a note Dane reads: Mountain time, or the text as given when it cannot be read. Markers and log lines keep ISO. */
+export function noteTime(iso) {
+  return mountainTime(iso) ?? String(iso ?? '');
+}
+
+/** Is `b` the same pull request as `a` (owner, repository and number)? */
+export function samePullRequest(a, b) {
+  if (!a || !b) return false;
+  return `${a.owner}/${a.repo}`.toLowerCase() === `${b.owner}/${b.repo}`.toLowerCase() && Number(a.number) === Number(b.number);
+}
+
 /** A command list as one shell-readable line. */
 export function commandLine(command) {
   return (Array.isArray(command) ? command : [command]).filter((p) => p != null)
@@ -319,19 +401,138 @@ export function runGh(args) {
   return { ok: r.status === 0, stdout: r.stdout ?? '', stderr: r.stderr ?? (r.error ? String(r.error.message) : '') };
 }
 
+// ── The pre-merge step ─────────────────────────────────────────────────────
+// WaveCenter's own step before every merge (`preMergeCommand`,
+// scripts/pre_merge.mjs: account emails and the live database's migrations).
+// It is told the exact commit about to merge, and the merge is pinned to that
+// commit, so what merges is what the step checked. A step that fails merges
+// nothing and is refused like any gate, his word left unspent.
+
+/** How long the step may run before it counts as failed. */
+export const PRE_MERGE_TIMEOUT_MS = 10 * 60 * 1000;
+
+/**
+ * The folder the step runs in. The config names it `../scripts/pre_merge.mjs`,
+ * written for a lane that runs one folder down from the repository; this
+ * door's own folder is `scripts/`, one down as well, so the same words find
+ * the same file.
+ */
+export const PRE_MERGE_CWD = fileURLToPath(new URL('..', import.meta.url));
+
+/**
+ * What the step is told about the merge. The variable names are the contract
+ * scripts/pre_merge.mjs reads; every value goes over as text ('' when absent).
+ */
+export function stepEnvironment({ prNumber, prUrl, headSha, baseBranch, ticketId }) {
+  const told = [
+    ['LOOP_PR_NUMBER', prNumber],
+    ['LOOP_PR_URL', prUrl],
+    ['LOOP_HEAD_SHA', headSha],
+    ['LOOP_BASE_BRANCH', baseBranch],
+    ['LOOP_TICKET_ID', ticketId],
+  ];
+  return Object.fromEntries(told.map(([name, value]) => [name, value == null ? '' : `${value}`]));
+}
+
+/** How much of a command's output a note quotes. */
+const NOTE_LINES = 10;
+const NOTE_CHARS = 1500;
+
+/**
+ * The end of a command's output for a note: walking up from the bottom, the
+ * last NOTE_LINES lines that have something on them (trailing spaces off),
+ * cut to the last NOTE_CHARS characters with a line saying so.
+ */
+export function lastLines(text) {
+  const lines = `${text ?? ''}`.split('\n');
+  const picked = [];
+  for (let i = lines.length - 1; i >= 0 && picked.length < NOTE_LINES; i -= 1) {
+    const line = lines[i].trimEnd();
+    if (line.trim() !== '') picked.unshift(line);
+  }
+  const joined = picked.join('\n');
+  if (joined.length <= NOTE_CHARS) return joined;
+  return `(earlier output cut)\n${joined.slice(joined.length - NOTE_CHARS)}`;
+}
+
+/** The step run for real: `spawnSync`'s answer (`{ status, signal, error, stdout, stderr }`). */
+export function runPreMergeStep(command, env, timeoutMs) {
+  return spawnSync(command[0], command.slice(1), {
+    cwd: PRE_MERGE_CWD, env: { ...process.env, ...env }, encoding: 'utf8', timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024,
+  });
+}
+
+/**
+ * How the step's process ended: `{ passed: true }` on a clean exit 0, else
+ * `{ ran, how }`. `ran` is false only when it never started; a time-out or
+ * too much output means it did run and may have changed something.
+ * The `how` words are compared with older refusal markers, so they stay.
+ */
+function howTheStepEnded(result, timeoutMs) {
+  const { status, signal, error } = result ?? {};
+  if (error) {
+    switch (error.code) {
+      case 'ETIMEDOUT': return { ran: true, how: `timed out after ${Math.round(timeoutMs / 1000)} seconds` };
+      case 'ENOBUFS': return { ran: true, how: 'printed more output than the relay keeps (ENOBUFS); it did run' };
+      default: return { ran: false, how: `could not be started (${error.code || error.message})` };
+    }
+  }
+  if (signal) return { ran: true, how: `was stopped by ${signal}` };
+  if (status === 0) return { passed: true };
+  return { ran: true, how: status == null ? 'ended without an exit code' : `exited ${status}` };
+}
+
+/**
+ * Read what the step did: `{ ok: true, tail }`, or `{ ok: false, why, detail }`.
+ * `why` names the command and how it ended, never its output: it is also the
+ * refusal marker the next pass compares, and output with a time in it would
+ * read as news every pass. The output goes in `detail`, the note's text.
+ */
+export function readStepResult(command, result, timeoutMs = PRE_MERGE_TIMEOUT_MS) {
+  const output = [result?.stdout, result?.stderr].filter(Boolean).join('\n');
+  const tail = lastLines(output);
+  const ended = howTheStepEnded(result, timeoutMs);
+  if (ended.passed) return { ok: true, tail };
+  const paragraphs = ['WaveCenter runs its own step before every merge, and it did not pass, so nothing was merged.'];
+  if (ended.ran) paragraphs.push('The step itself did run, so it may have changed something of its own before it failed; "nothing was merged" means GitHub and this ticket only.');
+  paragraphs.push(tail ? `Its last lines of output:\n\`\`\`\n${tail}\n\`\`\`` : 'It printed nothing.');
+  return { ok: false, why: `the project's pre-merge step (\`${commandLine(command)}\`) ${ended.how}`, detail: paragraphs.join('\n\n') };
+}
+
+/** What `gh` printed on a failure, trimmed for a note (never for a once-only reason). */
+export function ghSaid(result) {
+  return lastLines(result?.stderr || result?.stdout || '');
+}
+
+/**
+ * The configured step: `{ command }` (null when none is configured), or
+ * `{ problem }` when the setting is there but is not a list of words.
+ */
+export function preMergeSetting(value) {
+  if (value == null) return { command: null };
+  if (Array.isArray(value) && value.length && value.every((v) => typeof v === 'string' && v.trim())) return { command: value };
+  return { problem: 'the project\'s pre-merge step is misconfigured: "preMergeCommand" in spirality.project.json is not a list of words' };
+}
+
+/**
+ * The `gh pr merge` call: a squash merge that deletes the branch, pinned to
+ * the commit whose checks were read whenever GitHub named it. Never --admin.
+ */
+export function squashMergeArgs({ number, repo, headSha }) {
+  const pin = headSha ? ['--match-head-commit', headSha] : [];
+  return ['pr', 'merge', `${number}`, '--repo', repo, '--squash', '--delete-branch', ...pin];
+}
+
 // ── The pass ───────────────────────────────────────────────────────────────
 
 /**
- * `relay`. `dryRun` must be true in this slice; anything else refuses
- * before the tracker is asked anything. `gh(args)` answers `{ ok, stdout,
- * stderr }`. Exit 0 every ticket decided, 1 something could not be read,
- * 2 not a dry run.
+ * `relay`, a dry run or for real. `gh(args)` answers `{ ok, stdout, stderr }`;
+ * `runStep(command, env, timeoutMs)` runs the pre-merge step and answers as
+ * `spawnSync` does; `now()` is the time written in markers. Exit 0 every
+ * ticket decided (and every write read back), 1 something could not be read
+ * or a write did not stick, each listed at the end.
  */
-export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh }) {
-  if (!dryRun) {
-    err(`relay: not built yet: ${NEXT_SLICE_TICKET} — this slice of WaveCenter's own merge lane only does a dry run, so nothing was read or written. Run \`npm run wavecenter -- relay --dry-run\`; the merges still run through \`npm run clickup -- relay\`.`);
-    return 2;
-  }
+export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh, runStep = runPreMergeStep, now = () => new Date().toISOString() }) {
   if (!door.project) { err('relay: spirality.project.json names no projectSlug.'); return 1; }
   const list = await tracker.listTickets(door.project, { open: true });
   if (!list.ok || !Array.isArray(list.body?.tickets)) {
@@ -340,12 +541,188 @@ export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh }) 
   }
   const ready = list.body.tickets.filter((t) => statusOf(t) === READY_TO_LAUNCH).sort(byPriorityThenAge);
   const asked = list.body.tickets.filter((t) => statusOf(t) === NEEDS_YOUR_INPUT).sort(byPriorityThenAge);
-  err(`relay — DRY RUN, nothing will be written: ${ready.length} "Ready to launch", ${asked.length} "Needs your input" in list ${door.queueList}`);
+  err(`relay${dryRun ? ' — DRY RUN, nothing will be written' : ''}: ${ready.length} "Ready to launch", ${asked.length} "Needs your input" in list ${door.queueList}`);
 
   const unchecked = [];
   const say = (t, outcome, detail) => out(relayLine(t, outcome, detail));
   const rules = { operatorId: door.operatorId, mergeWords: door.mergeWords, loopTags: door.loopTags };
   const repo = String(door.githubRepo ?? '');
+  const who = door.operatorName || 'Dane';
+
+  // ── The writes, each read back (CLAUDE.md rule 6) ────────────────────────
+
+  /** The ticket's comments as they read now, or null. */
+  const commentsNow = async (id) => {
+    const back = await tracker.getTicket(id);
+    return back.ok && Array.isArray(back.body?.comments) ? back.body.comments : null;
+  };
+
+  /** Post a note on the ticket and read it back. The id, or null (said in `unchecked`). */
+  const postNote = async (ticket, body, about) => {
+    const wrote = await tracker.postComment(ticket.id, stamped(body));
+    if (!wrote.ok) { unchecked.push(`${ticket.id}: ${about}, but the note FAILED to post (${wrote.problem}) — ${who} has not been told`); return null; }
+    const id = String(wrote.body?.id ?? '');
+    const stored = (await commentsNow(ticket.id))?.find((c) => String(c.id) === id);
+    if (!id || !stored || !String(stored.body ?? '').trim()) { unchecked.push(`${ticket.id}: ${about}, but the note did not read back intact (id ${id || 'none'})`); return null; }
+    return id;
+  };
+
+  /**
+   * Write the marker under his merge word and read it back. True only when
+   * it stuck; an unverified marker means the next pass may act on the same
+   * word again, which is said, never assumed away.
+   */
+  const markWord = async (ticket, wordId, what) => {
+    const wanted = readMarker(`${MARKER_TAG} ${what}`);
+    const wrote = await tracker.postReply(ticket.id, wordId, stamped(`${MARKER_TAG} ${what} — ${now()}`));
+    if (!wrote.ok) {
+      unchecked.push(`${ticket.id} comment ${wordId}: acted on the merge command (${what}) but could NOT write the marker (${wrote.problem}) — the NEXT pass will see this word as unhandled`);
+      return false;
+    }
+    const replies = ((await commentsNow(ticket.id)) ?? []).filter((c) => c && c.parent != null && String(c.parent) === String(wordId));
+    const stuck = replies.some((r) => { const m = readMarker(r.body); return m && m.kind === wanted.kind && m.reason === wanted.reason; });
+    if (!stuck) unchecked.push(`${ticket.id} comment ${wordId}: the merge marker did not read back — the NEXT pass may act on this word again`);
+    return stuck;
+  };
+
+  /**
+   * Move a merged ticket to its destination, guarded on Ready to launch, the
+   * assignee cleared, and read back. Answers 'moved' only when it stuck;
+   * 'moved-away' when the ticket left Ready to launch first (no later pass
+   * looks at it, so a session has to); 'failed' otherwise (the ticket is
+   * still in Ready to launch, so the next pass finishes the move).
+   */
+  const NEXT_PASS = 'the next pass finishes the move';
+  const MOVED_AWAY = 'it left Ready to launch before the move, so it was left where it is and no later pass will look at it; a session should';
+  const moveMerged = async (ticket, prNumber, dest) => {
+    const wrote = await tracker.changeTicket(ticket.id, { status: statusOf(dest.status), assignee: null, ifStatus: READY_TO_LAUNCH });
+    if (wrote.status === 409) { unchecked.push(`${ticket.id}: PR #${prNumber} MERGED but the ticket moved out of Ready to launch before it could go to ${dest.status} — left where it is; no later pass looks at it, so a session should`); return 'moved-away'; }
+    if (!wrote.ok) { unchecked.push(`${ticket.id}: PR #${prNumber} MERGED but the ticket did NOT move to ${dest.status} (${wrote.problem}) — ${NEXT_PASS}`); return 'failed'; }
+    const back = await tracker.getTicket(ticket.id);
+    const status = back.ok ? statusOf(back.body) : '';
+    if (status !== statusOf(dest.status)) { unchecked.push(`${ticket.id}: PR #${prNumber} MERGED but the move to ${dest.status} did not stick (${back.ok ? `reads back "${back.body?.status ?? '?'}"` : 'could not be read back'}) — ${NEXT_PASS}`); return 'failed'; }
+    if (back.body?.assignee != null) unchecked.push(`${ticket.id}: moved to ${dest.status} but the assignee did not clear (${back.body.assignee})`);
+    return 'moved';
+  };
+  const notMoved = (result) => (result === 'moved-away' ? MOVED_AWAY : 'the next pass tries again');
+
+  /**
+   * After a merge is recorded on one word, every OTHER standing merge word
+   * of his on the ticket is spent too, read back: a second "merge" (or one
+   * written while the step ran) must not stand into the ticket's next round,
+   * where it would be refused as older than that round's PASS and would keep
+   * a hand-merged PR of that round in Ready to launch. True when all stuck.
+   */
+  const spendOtherWords = async (ticket, wordId, prNumber, mergedAt) => {
+    const all = await commentsNow(ticket.id);
+    if (!all) { unchecked.push(`${ticket.id}: PR #${prNumber} is merged, but the ticket could not be re-read to mark ${who}'s other merge commands spent — one may still stand into the next round`); return false; }
+    let ok = true;
+    for (const w of standingMergeWords(all, rules).filter((x) => String(x.id) !== String(wordId))) {
+      ok = (await markWord(ticket, w.id, `merged PR #${prNumber} at ${mergedAt} (on comment ${wordId})`)) && ok;
+    }
+    return ok;
+  };
+
+  /** How It Ended `done` on a ticket that went Live, read back. A ticket going back to Queued is not ended. */
+  const markDone = async (ticket, dest) => {
+    if (statusOf(dest.status) !== 'live') return true;
+    const set = await setClass(tracker, ticket.id, { outcome: 'done' });
+    if (!set.ok) unchecked.push(`${ticket.id}: Live, but How It Ended was not saved as done: ${set.problem}`);
+    return set.ok;
+  };
+
+  /** Refuse on the ticket, once: a note naming the gate, then the marker under his word. */
+  const refuseFor = (ticket, decision) => async (why, plainEnglish) => {
+    if (decision.prior === why) { say(ticket, 'refused-quiet', `${why} (already said; nothing posted)`); return; }
+    if (dryRun) { say(ticket, 'would-refuse', why); return; }
+    const body = [
+      `Merge refused: ${why}.`,
+      plainEnglish,
+      `Your merge command (comment ${decision.word.id}) still stands: the next pass merges the moment this clears, and says nothing more while this same reason holds.`,
+      '(Automatic — relay merge step.)',
+    ].filter(Boolean).join('\n\n');
+    const noteId = await postNote(ticket, body, `merge refused (${why})`);
+    if (!noteId) { say(ticket, 'unchecked', why); return; }
+    const stuck = await markWord(ticket, decision.word.id, `refused: ${why}`);
+    say(ticket, 'refused', `${why} — explained in comment ${noteId}, marker ${stuck ? 'verified' : 'UNVERIFIED'}`);
+  };
+
+  // ── A PR already merged ───────────────────────────────────────────────────
+
+  /**
+   * Its own PR merged with no merge word here (another ticket's merge, a
+   * merge by hand, or an earlier pass that could not record it). MOVE FIRST,
+   * the ticket re-read just before: if he moved it meanwhile, his move stands.
+   */
+  const finishElsewhere = async (ticket, pr, prJson) => {
+    const mergedAt = String(prJson.mergedAt || '').trim();
+    const fresh = await tracker.getTicket(ticket.id);
+    if (!fresh.ok) {
+      unchecked.push(`${ticket.id}: PR #${pr.number} is merged, but the ticket could not be re-read before the move — not moved this pass`);
+      say(ticket, 'unchecked', 'could not re-read the ticket before the move');
+      return;
+    }
+    if (statusOf(fresh.body) !== READY_TO_LAUNCH) { say(ticket, 'skip', `it moved to "${fresh.body?.status || '?'}" during this pass — left where it is`); return; }
+    // Where it goes is read from the description as it is now, not as listed.
+    const dest = afterMerge(fresh.body?.description);
+    const moved = await moveMerged(ticket, pr.number, dest);
+    if (moved !== 'moved') {
+      say(ticket, 'unchecked', `PR #${pr.number} is already merged, but the move to "${dest.status}" FAILED — nothing recorded; ${notMoved(moved)}`);
+      return;
+    }
+    const body = [
+      `Merged elsewhere: PR #${pr.number} (${pr.url}), this ticket's own pull request, was merged into ${MAIN_BRANCH}${mergedAt ? ` at ${noteTime(mergedAt)}` : ''}, with no merge word from ${who} on this ticket: it went in under another ticket's merge, by hand on GitHub, or by an earlier pass that could not record it. Nothing is left to merge, so this records it.`,
+      statusOf(dest.status) === 'live' ? `This ticket is now Live (${dest.why}).` : `This ticket goes back to ${dest.status} for the next build pass, because ${dest.why}.`,
+      '(Automatic — relay merge step.)',
+    ].join('\n\n');
+    const noteId = await postNote(ticket, body, `PR #${pr.number} merged elsewhere and the ticket moved to ${dest.status}`);
+    await markDone(ticket, dest);
+    say(ticket, 'merged-elsewhere', `PR #${pr.number}${mergedAt ? ` merged at ${mergedAt}` : ''} with no merge word here; ticket -> ${dest.status} (verified)${noteId ? '' : ' (note FAILED, see below)'} (${dest.why})`);
+  };
+
+  /**
+   * This lane already merged PR #n and recorded it (a spent marker, or its
+   * merge note), but the move did not happen then. Finish only the move and
+   * How It Ended: no second note, and never "merged elsewhere".
+   */
+  const finishRecorded = async (ticket, pr, record) => {
+    const fresh = await tracker.getTicket(ticket.id);
+    if (!fresh.ok) {
+      unchecked.push(`${ticket.id}: PR #${pr.number}'s merge is recorded here, but the ticket could not be re-read before the move — not moved this pass`);
+      say(ticket, 'unchecked', 'could not re-read the ticket before the move');
+      return;
+    }
+    if (statusOf(fresh.body) !== READY_TO_LAUNCH) { say(ticket, 'skip', `it moved to "${fresh.body?.status || '?'}" during this pass — left where it is`); return; }
+    const dest = afterMerge(fresh.body?.description);
+    const moved = await moveMerged(ticket, pr.number, dest);
+    if (moved !== 'moved') {
+      say(ticket, 'unchecked', `PR #${pr.number}'s merge is recorded (comment ${record.id}), but the move to "${dest.status}" FAILED again; ${notMoved(moved)}`);
+      return;
+    }
+    await markDone(ticket, dest);
+    say(ticket, 'finished', `PR #${pr.number}'s merge was already recorded (comment ${record.id}) and only the move was left; ticket -> ${dest.status} (verified), no new note (${dest.why})`);
+  };
+
+  /** Its own PR already merged, with his word standing: move first, then record it and spend the word. */
+  const finishWithWord = async (ticket, decision, pr, prJson, dest) => {
+    const mergedAt = String(prJson.mergedAt || '').trim();
+    const moved = await moveMerged(ticket, pr.number, dest);
+    if (moved !== 'moved') {
+      say(ticket, 'unchecked', `PR #${pr.number} is already merged, but the move to "${dest.status}" FAILED — nothing recorded, ${who}'s comment ${decision.word.id} left open; ${notMoved(moved)}`);
+      return;
+    }
+    const body = [
+      `Merged: PR #${pr.number} (${pr.url}) was already merged into ${MAIN_BRANCH}${mergedAt ? ` at ${noteTime(mergedAt)}` : ''} when this step came to merge it on your comment ${decision.word.id}: an earlier pass merged it and could not record it, or it was merged by hand on GitHub. Nothing was left to merge, so this records it.`,
+      statusOf(dest.status) === 'live' ? `This ticket is now Live (${dest.why}).` : `This ticket goes back to ${dest.status} for the next build pass, because ${dest.why}.`,
+      '(Automatic — relay merge step.)',
+    ].join('\n\n');
+    const noteId = await postNote(ticket, body, `PR #${pr.number} already merged and the ticket moved to ${dest.status}`);
+    const stuck = await markWord(ticket, decision.word.id, `merged PR #${pr.number} at ${mergedAt || 'an unknown time'}`);
+    const othersSpent = await spendOtherWords(ticket, decision.word.id, pr.number, mergedAt || 'an unknown time');
+    await markDone(ticket, dest);
+    const failed = [!noteId && 'note FAILED', !stuck && 'marker UNVERIFIED', !othersSpent && 'other merge words UNSPENT'].filter(Boolean);
+    say(ticket, 'already-merged', `PR #${pr.number}${mergedAt ? ` merged at ${mergedAt}` : ''}; ticket -> ${dest.status} (verified); recorded on ${who}'s comment ${decision.word.id}${failed.length ? ` (${failed.join(', ')}, see below)` : ''} (${dest.why})`);
+  };
 
   // No merge word of his, but the ticket's own PR may already be merged.
   // GitHub is asked only when a PR is recorded; a PR that cannot be read is
@@ -374,8 +751,27 @@ export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh }) 
       say(ticket, 'nothing', `PR #${pr.number}'s merge is already recorded here and the ticket has been reviewed again since, so its new pull request was never recorded`);
       return;
     }
-    say(ticket, 'would-finish-merged', finishLine(pr.number, String(prJson.mergedAt || '').trim(), afterMerge(ticket.description), false));
+    // GitHub not naming the base is "not known to be main", never "main".
+    if (!String(prJson.baseRefName ?? '').trim()) {
+      unchecked.push(`${ticket.id}: PR #${pr.number} is merged, but GitHub did not say which branch it went into, so whether its work is live is unknown — left in Ready to launch`);
+      say(ticket, 'unchecked', `PR #${pr.number} is merged, but GitHub did not name its target branch`);
+      return;
+    }
+    if (baseProblem(prJson)) {
+      say(ticket, 'nothing', `PR #${pr.number} merged into "${prJson.baseRefName}", not ${MAIN_BRANCH}, so its work is not live — left in Ready to launch`);
+      return;
+    }
+    const recorded = mergeRecordOf(ticket.comments, pr.number);
+    if (dryRun) {
+      const line = finishLine(pr.number, String(prJson.mergedAt || '').trim(), afterMerge(ticket.description), Boolean(recorded));
+      say(ticket, 'would-finish-merged', recorded ? `${line} (its merge is already recorded in comment ${recorded.id}; no new note)` : line);
+      return;
+    }
+    if (recorded) { await finishRecorded(ticket, pr, recorded); return; }
+    await finishElsewhere(ticket, pr, prJson);
   };
+
+  // ── One Ready to launch ticket ────────────────────────────────────────────
 
   const decideReady = async (listed) => {
     const read = await tracker.getTicket(listed.id);
@@ -386,10 +782,6 @@ export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh }) 
     }
     const ticket = read.body;
     const decision = mergeWordDecision({ ticket, comments: ticket.comments }, rules);
-    const refuse = (why) => {
-      if (decision.prior === why) say(ticket, 'refused-quiet', `${why} (already said; nothing posted)`);
-      else say(ticket, 'would-refuse', why);
-    };
     if (decision.act === 'unreadable') {
       unchecked.push(`${ticket.id}: ${decision.why} — not decided this pass`);
       say(ticket, 'unchecked', Array.isArray(ticket.comments) ? 'no operator is named, so his word cannot be told from anyone else\'s' : 'the ticket came back without its comments');
@@ -400,7 +792,8 @@ export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh }) 
       else say(ticket, 'nothing', decision.why);
       return;
     }
-    if (decision.act === 'refuse') { refuse(decision.why); return; }
+    const refuse = refuseFor(ticket, decision);
+    if (decision.act === 'refuse') { await refuse(decision.why, 'This ticket is not in a state a script may merge from.'); return; }
 
     const pr = decision.pr;
     if (`${pr.owner}/${pr.repo}`.toLowerCase() !== repo.toLowerCase()) {
@@ -421,25 +814,63 @@ export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh }) 
       say(ticket, 'unchecked', `PR #${pr.number} unreadable`);
       return;
     }
-    const gate = githubGate(prJson);
-    if (gate.action === 'wait') { say(ticket, 'waiting', `PR #${pr.number}: ${gate.reason}`); return; }
-    if (gate.action === 'update-branch') { say(ticket, 'would-update-branch', `PR #${pr.number}: ${gate.reason}`); return; }
+    const notMergeable = `PR #${pr.number} is not in a state that can be merged safely.`;
+    // Before anything else, merged or open: this lane only ever lands work on main.
+    const offMain = baseProblem(prJson);
+    if (offMain) {
+      await refuse(offMain, `${notMergeable} This lane merges only into ${MAIN_BRANCH}: a pull request aimed at another branch would put nothing on the live site, so the pre-merge step was not run and nothing was merged. Point the PR at ${MAIN_BRANCH} on GitHub, or close this ticket.`);
+      return;
+    }
+    let gate = githubGate(prJson);
     if (gate.action === 'refuse' && String(prJson.state || '').toUpperCase() === 'MERGED') {
       const mergedAt = String(prJson.mergedAt || '').trim();
       const mergedMs = Date.parse(mergedAt);
       if (Number.isFinite(mergedMs) && decision.passedAt > 0 && mergedMs < decision.passedAt) {
-        say(ticket, 'stale-merged', `PR #${pr.number} merged at ${mergedAt}, before the newest PASS verdict, so it belongs to an earlier round — refused as before`);
+        // One line per ticket: the dry run names the case, a real pass refuses.
+        if (dryRun) { say(ticket, 'stale-merged', `PR #${pr.number} merged at ${mergedAt}, before the newest PASS verdict, so it belongs to an earlier round — refused as before`); return; }
+        await refuse(gate.reason, `${notMergeable} It merged at ${noteTime(mergedAt)}, before the newest PASS verdict, so it belongs to an earlier round.`);
         return;
       }
-      say(ticket, 'would-finish-merged', finishLine(pr.number, mergedAt, afterMerge(ticket.description), true));
+      const dest = afterMerge(ticket.description);
+      if (dryRun) { say(ticket, 'would-finish-merged', finishLine(pr.number, mergedAt, dest, true)); return; }
+      await finishWithWord(ticket, decision, pr, prJson, dest);
       return;
     }
-    if (gate.action === 'refuse') { refuse(gate.reason); return; }
-    // A conflict is refused the same way, but the old relay also files a
-    // catch-up ticket for it; that filing is WC-306's, so the line says so
-    // rather than claiming the old relay's outcome.
+    // Behind main: the machine's own job. Catch it up through GitHub, let the
+    // checks re-run, and decide on a later pass against the new run — never
+    // merge on a green that described an older branch.
+    if (gate.action === 'update-branch') {
+      if (dryRun) { say(ticket, 'would-update-branch', `PR #${pr.number}: ${gate.reason}`); return; }
+      const upd = gh(['pr', 'update-branch', String(pr.number), '--repo', repo]);
+      if (upd.ok) { say(ticket, 'caught-up', `PR #${pr.number} was behind main; caught up, its checks re-run, the next pass decides`); return; }
+      const said = ghSaid(upd);
+      // Only GitHub saying "conflict" is a conflict. A 502, a rate limit or a
+      // sign-in failure is this machine not knowing: his word is left
+      // untouched, nothing is posted, and the next pass tries again.
+      if (!/\bconflict/i.test(said)) {
+        unchecked.push(`${ticket.id}: PR #${pr.number} is behind main and \`gh pr update-branch\` failed without naming a conflict (${said.split('\n').at(-1) || 'it printed nothing'}) — nothing written; the next pass tries again`);
+        say(ticket, 'unchecked', `PR #${pr.number} could not be caught up with main, and GitHub did not say it conflicts`);
+        return;
+      }
+      // The reason stays the same words every pass (it is the once-only
+      // key); what GitHub said goes in the note.
+      gate = { action: 'conflict', reason: 'the branch could not be caught up with main', said };
+    }
+    if (gate.action === 'wait') { say(ticket, 'waiting', `PR #${pr.number}: ${gate.reason}`); return; }
+    if (gate.action === 'refuse') { await refuse(gate.reason, notMergeable); return; }
+    // A conflict is never resolved by a script. It is refused the same way;
+    // the old relay also files a catch-up ticket for it, and that filing is
+    // WC-306's, so the line and the note say so.
     if (gate.action === 'conflict') {
-      say(ticket, decision.prior === gate.reason ? 'refused-quiet' : 'would-refuse', `PR #${pr.number}: ${gate.reason} — the catch-up ticket filing is not on WaveCenter's own door yet (${CONFLICT_SLICE_TICKET}); the old relay still files it`);
+      const filing = `the catch-up ticket filing is not on WaveCenter's own door yet (${CONFLICT_SLICE_TICKET}); the old relay still files it`;
+      if (dryRun) {
+        say(ticket, decision.prior === gate.reason ? 'refused-quiet' : 'would-refuse', `PR #${pr.number}: ${gate.reason} — ${filing}`);
+        return;
+      }
+      await refuse(gate.reason, [
+        `PR #${pr.number}'s branch conflicts with main, and a script never resolves a conflict: a build pass has to bring main into the branch. ${filing[0].toUpperCase()}${filing.slice(1)}.`,
+        gate.said ? `GitHub said:\n\`\`\`\n${gate.said}\n\`\`\`` : '',
+      ].filter(Boolean).join('\n\n'));
       return;
     }
 
@@ -455,18 +886,128 @@ export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh }) 
       say(ticket, 'skip', `it moved to "${again.body.status || '?'}" during this pass — left where it is`);
       return;
     }
-    const dest = afterMerge(again.body.description);
-    const preMerge = door.preMergeCommand;
-    const step = preMerge && (!Array.isArray(preMerge) || preMerge.length)
-      ? `would first run the pre-merge step \`${commandLine(preMerge)}\` for ${String(prJson.headRefOid || '').slice(0, 12) || 'an unknown commit'} (not run in a dry run), then merge `
-      : 'would merge ';
-    say(ticket, 'would-merge', `${step}PR #${pr.number} (${gate.reason}); then "${dest.status}" because ${dest.why}`);
+    let dest = afterMerge(again.body.description);
+    const setting = preMergeSetting(door.preMergeCommand);
+    if (setting.problem) {
+      await refuse(setting.problem, 'WaveCenter runs its own step before every merge, and its setting could not be read as a command, so the step was not run and nothing was merged. A session has to fix the setting.');
+      return;
+    }
+    const preMerge = setting.command;
+    const headSha = String(prJson.headRefOid || '');
+    if (dryRun) {
+      const step = preMerge
+        ? `would first run the pre-merge step \`${commandLine(preMerge)}\` for ${headSha.slice(0, 12) || 'an unknown commit'} (not run in a dry run), then merge `
+        : 'would merge ';
+      say(ticket, 'would-merge', `${step}PR #${pr.number} (${gate.reason}); then "${dest.status}" because ${dest.why}`);
+      return;
+    }
+
+    // The pre-merge step first, from the exact commit about to merge.
+    let stepTail = null;
+    if (preMerge) {
+      if (!headSha) {
+        await refuse(`the project's pre-merge step (\`${commandLine(preMerge)}\`) was not run: GitHub did not say which commit the PR's branch is at`,
+          'WaveCenter runs its own step before every merge, and that step has to be told the exact commit about to merge. GitHub did not give one, so the step was not run and nothing was merged.');
+        return;
+      }
+      const result = runStep(preMerge, stepEnvironment({ prNumber: pr.number, prUrl: pr.url, headSha, baseBranch: prJson.baseRefName, ticketId: ticket.id }), PRE_MERGE_TIMEOUT_MS);
+      const step = readStepResult(preMerge, result);
+      if (!step.ok) { await refuse(step.why, step.detail); return; }
+      stepTail = step.tail;
+
+      // The step can take minutes. Read the ticket again AFTER it: if he
+      // moved the ticket or his word no longer stands, nothing merges.
+      const stepRan = `The project's pre-merge step (\`${commandLine(preMerge)}\`) had already run and passed for commit ${headSha.slice(0, 12)}, so the live site's database and emails may now be ahead of main until this PR merges.`;
+      const after = await tracker.getTicket(ticket.id);
+      if (!after.ok) {
+        unchecked.push(`${ticket.id}: the pre-merge step passed, but the ticket could not be re-read before the merge (${after.problem}) — NOT merged. ${stepRan}`);
+        say(ticket, 'unchecked', 'could not re-read the ticket after the pre-merge step; nothing merged');
+        return;
+      }
+      const still = mergeWordDecision({ ticket: after.body, comments: after.body?.comments }, rules);
+      if (still.act !== 'merge' || String(still.word?.id) !== String(decision.word.id) || !samePullRequest(still.pr, pr)) {
+        const why = statusOf(after.body) !== READY_TO_LAUNCH
+          ? `it moved to "${after.body?.status || '?'}" while the pre-merge step ran`
+          : still.act !== 'merge'
+            ? `${who}'s merge command no longer stands after the pre-merge step (${still.why})`
+            : String(still.word?.id) !== String(decision.word.id)
+              // A newer word of his arrived meanwhile. It is not acted on in the
+              // middle of the old one's pass; the next pass decides on it.
+              ? `${who} wrote a newer merge command (comment ${still.word.id}) while the pre-merge step ran; the next pass decides on that one`
+              // The step checked this PR's commit, not the newly recorded one.
+              : `the ticket's recorded pull request changed to ${still.pr.url} while the pre-merge step ran (the step checked PR #${pr.number}); the next pass decides on the new one`;
+        const noteId = await postNote(ticket, [
+          `Not merged: ${why}, so PR #${pr.number} was left unmerged and this ticket where it is.`,
+          stepRan,
+          '(Automatic — relay merge step.)',
+        ].join('\n\n'), `the pre-merge step ran but the merge was withheld (${why})`);
+        say(ticket, 'skip', `${why} — nothing merged; the step already ran${noteId ? `, said in comment ${noteId}` : ' (note FAILED, see below)'}`);
+        return;
+      }
+      dest = afterMerge(after.body?.description);
+    }
+
+    // --squash, never --admin, never any force.
+    const merged = gh(squashMergeArgs({ number: pr.number, repo, headSha }));
+
+    // What gh's exit says is not what happened: it exits 0 without a merge
+    // sometimes, and non-zero after a squash that DID land (the branch delete
+    // failed, or the call dropped after GitHub merged). Read the PR back
+    // either way; only MERGED earns the record.
+    const after = gh(['pr', 'view', String(pr.number), '--repo', repo, '--json', 'state,mergedAt,baseRefName']);
+    let afterJson = null;
+    try { afterJson = after.ok ? JSON.parse(after.stdout) : null; } catch { afterJson = null; }
+    const state = String(afterJson?.state || '').toUpperCase();
+    const stepAlreadyRan = preMerge ? `The project's pre-merge step (\`${commandLine(preMerge)}\`) had ALREADY run and passed before the merge failed, so the live site's database and emails may now be ahead of main. The next pass runs the step again before it tries the merge again.` : '';
+    const mergeSaid = merged.ok ? '' : ghSaid(merged);
+    if (!merged.ok && state !== 'MERGED') {
+      if (!state) {
+        // Neither "merged" nor "not merged" is known: nothing is written and
+        // his word is untouched; the next pass reads the PR and decides.
+        unchecked.push(`${ticket.id}: \`gh pr merge\` failed for PR #${pr.number} (${mergeSaid.split('\n').at(-1) || 'it printed nothing'}) and the PR could not be read back, so whether it merged is unknown — nothing written; the next pass reads it again.${preMerge ? ' The pre-merge step had already run and passed.' : ''}`);
+        say(ticket, 'unchecked', `PR #${pr.number}: the merge command failed and the PR could not be read back`);
+        return;
+      }
+      // The reason is the same words every pass (the once-only key); what
+      // gh said, which can name a commit or a request id, goes in the note.
+      await refuse('the merge command itself failed', [
+        `PR #${pr.number} could not be merged: \`gh pr merge\` failed, and GitHub reads the PR as ${state}.`,
+        mergeSaid ? `It said:\n\`\`\`\n${mergeSaid}\n\`\`\`` : 'It printed nothing.',
+        stepAlreadyRan,
+      ].filter(Boolean).join('\n\n'));
+      return;
+    }
+    if (state !== 'MERGED') {
+      unchecked.push(`${ticket.id}: \`gh pr merge\` exited 0 but PR #${pr.number} reads back as "${state || 'unreadable'}", not MERGED — nothing recorded on the ticket; the next pass re-decides`);
+      say(ticket, 'unchecked', `PR #${pr.number} merge not observed`);
+      return;
+    }
+    const mergedAt = String(afterJson.mergedAt || '').trim() || now();
+
+    // Spent forever, FIRST: if anything after this fails, the one thing that
+    // must never happen (a second decision on a merged PR) still cannot.
+    const stuck = await markWord(ticket, decision.word.id, `merged PR #${pr.number} at ${mergedAt}`);
+    const othersSpent = await spendOtherWords(ticket, decision.word.id, pr.number, mergedAt);
+    const body = [
+      `Merged: PR #${pr.number} (${pr.url}) squash-merged into ${MAIN_BRANCH} at ${noteTime(mergedAt)}, on your comment ${decision.word.id}.\nBefore the merge GitHub read it as ${gate.reason}${headSha ? `, at commit ${headSha.slice(0, 12)}, and the merge was pinned to that commit` : ''}; the merge asked GitHub to delete the branch.`,
+      ...(merged.ok ? [] : [`\`gh pr merge\` itself reported a failure, but GitHub reads the PR as merged, so it is recorded as merged.${mergeSaid ? ` It said:\n\`\`\`\n${mergeSaid}\n\`\`\`` : ''}`]),
+      statusOf(dest.status) === 'live' ? `This ticket is now Live (${dest.why}).` : `This ticket goes back to ${dest.status} for the next build pass, because ${dest.why}.`,
+      ...(preMerge ? [`The project's pre-merge step (\`${commandLine(preMerge)}\`) passed first.${stepTail ? ' Its last lines of output:' : ' It printed nothing.'}${stepTail ? `\n\`\`\`\n${stepTail}\n\`\`\`` : ''}`] : []),
+      '(Automatic — relay merge step.)',
+    ].join('\n\n');
+    const noteId = await postNote(ticket, body, `PR #${pr.number} MERGED`);
+    const moved = (await moveMerged(ticket, pr.number, dest)) === 'moved';
+    if (moved) await markDone(ticket, dest);
+    const failed = [!moved && 'MOVE FAILED', !noteId && 'note FAILED', !stuck && 'marker UNVERIFIED', !othersSpent && 'other merge words UNSPENT'].filter(Boolean);
+    say(ticket, 'merged', `PR #${pr.number} at ${mergedAt}; ticket -> ${dest.status}${failed.length ? ` (${failed.join(', ')}, see below)` : ''} (${dest.why})`);
   };
 
   for (const t of ready) {
     // One ticket's crash must not end the pass for the tickets after it.
     try { await decideReady(t); } catch (e) {
-      unchecked.push(`${t.id}: the relay stopped on this ticket (${e.message}) — nothing more was decided for it`);
+      unchecked.push(dryRun
+        ? `${t.id}: the relay stopped on this ticket (${e.message}) — not decided this pass`
+        : `${t.id}: the relay stopped on this ticket (${e.message}) — it may already have merged, marked or noted part of its work before it stopped; a session should read the ticket and its PR`);
       say(t, 'unchecked', `the relay stopped on this ticket: ${e.message}`);
     }
   }
@@ -478,6 +1019,6 @@ export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh }) 
     err(`\nUNCHECKED — ${unchecked.length} step(s) failed and say so:`);
     for (const line of unchecked) err(`  - ${line}`);
   }
-  err(`relay done: ${ready.length + asked.length} ticket(s) looked at, nothing written (dry run).`);
+  err(`relay done: ${ready.length + asked.length} ticket(s) looked at${dryRun ? ', nothing written (dry run)' : ''}.`);
   return unchecked.length ? 1 : 0;
 }

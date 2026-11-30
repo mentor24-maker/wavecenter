@@ -16,7 +16,9 @@
  *                                      WC-281, `description`, and `tags` guarded on `ifVersion`;
  *                                      and, for WC-283, `status` and `assignee`, guarded on
  *                                      `ifStatus`: a ticket no longer in that status answers 409)
- *   POST  /tickets/<id>/comments       post a note on it (WC-281)
+ *   POST  /tickets/<id>/comments       post a note on it (WC-281), or, with `parent`, a reply
+ *                                      under one of its comments (WC-291: the merge lane's marker
+ *                                      under Dane's merge word)
  *   POST  /projects/<slug>/tickets     file a new ticket in one project (WC-282)
  *   GET   /projects/<slug>/tickets     every ticket in one project, closed ones too (WC-277),
  *                                      or only the open ones with `?open=true` (WC-280)
@@ -126,8 +128,8 @@ export function readDoorConfig(file = new URL('../../spirality.project.json', im
     // For `claim` and `pass-reconcile` (WC-285): where the lane runners keep
     // their logs and locks (scripts/loop_runner.sh).
     logDir: s.logDir,
-    // For `relay --dry-run` (WC-290): the step the merge lane runs before
-    // each merge, named in the line that says it would merge.
+    // For `relay` (WC-290, WC-291): the step the merge lane runs before
+    // each merge, from the exact commit about to merge.
     preMergeCommand: s.preMergeCommand,
   };
 }
@@ -224,6 +226,8 @@ export function createTracker({ baseUrl, token, timeoutMs = 60_000, fetchImpl = 
     createTicket: (project, fields) => call('POST', `/projects/${encodeURIComponent(String(project))}/tickets`, fields),
     /** Post one top-level comment; the answer is the comment as stored (`{ id, body, ... }`). */
     postComment: (id, text) => call('POST', `${path(id)}/comments`, { body: text }),
+    /** Post one reply under comment `parent` on ticket `id` (WC-291); the answer is the reply as stored. */
+    postReply: (id, parent, text) => call('POST', `${path(id)}/comments`, { body: text, parent: Number(parent) }),
     /** Every ticket in one project, closed (Live) ones too, or only the open ones with `{ open: true }`: `body.tickets`. */
     listTickets: (project, { open = false } = {}) => call('GET', `/projects/${encodeURIComponent(String(project))}/tickets${open ? '?open=true' : ''}`),
     /** A ticket's files, oldest first, without their bytes: `body.attachments` = `[{ id, name, size, ... }]`. */

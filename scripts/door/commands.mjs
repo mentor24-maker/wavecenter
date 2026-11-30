@@ -54,11 +54,13 @@
  *       paused; it fails safe), is there room under the work-in-progress cap
  *       (0 room, 3 full, 1 could not tell; it fails open), and a note on the
  *       ticket a pass held when the time limit stopped it. See lanes.mjs.
- *   relay --dry-run
- *       WaveCenter's own merge lane, first slice (WC-290): one line per
- *       Ready to launch and Needs your input ticket saying what it would do
- *       and why; writes nothing. Without --dry-run it exits 2 (not built
- *       yet). Exit 1 when something could not be read. See relay.mjs.
+ *   relay [--dry-run]
+ *       WaveCenter's own merge lane (WC-290, WC-291): one line per Ready to
+ *       launch and Needs your input ticket saying what it did (or, with
+ *       --dry-run, would do) and why. For real it runs the pre-merge step,
+ *       squash-merges on Dane's word, moves the ticket on and marks How It
+ *       Ended done, every write read back. Exit 1 when something could not
+ *       be read or a write did not stick. See relay.mjs.
  *
  * Exit codes: 0 done, 1 failed (a refused write, a read-back that does not
  * match, or a tracker that could not be reached), 2 usage (a value not on
@@ -118,7 +120,7 @@ function option(argv, name) {
  * `markerFile` (the claim marker), `lock` (the build lane's lock, as
  * claim.mjs's readLock answers) and `worktrees`.
  */
-export async function runDoorCommand(argv, { env = process.env, out = console.log, err = console.error, config, fetchImpl, table, cwd, prState, prView, stdin, writeFile, markerFile, lock, worktrees, openPrs, readFile, nowMs, gh } = {}) {
+export async function runDoorCommand(argv, { env = process.env, out = console.log, err = console.error, config, fetchImpl, table, cwd, prState, prView, stdin, writeFile, markerFile, lock, worktrees, openPrs, readFile, nowMs, gh, runStep, nowIso } = {}) {
   const [cmd] = argv;
   const usage = (why) => { err(`${cmd}: ${why}`); err(`usage: npm run wavecenter --\n${DOOR_USAGE}`); return 2; };
 
@@ -220,10 +222,13 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
   }
 
   if (RELAY_COMMANDS.includes(cmd)) {
-    // Only --dry-run in this slice (WC-290); anything else refuses before
-    // the tracker is asked anything, so nothing can merge from here.
+    // A dry run writes nothing (WC-290); without it the lane merges on
+    // Dane's word (WC-291). Only by hand or in tests until the switch ticket.
+    // Anything but `--dry-run` is refused before the tracker is touched: a
+    // mistyped `--dryrun` must never run a real pass that merges.
+    const extra = argv.slice(1).filter((a) => a !== '--dry-run');
+    if (extra.length) return usage(`${JSON.stringify(extra[0])} is not an option of relay; the only one is --dry-run (nothing was read or written).`);
     const dryRun = argv.includes('--dry-run');
-    if (!dryRun) return runRelay({ dryRun, door, out, err });
     let tracker;
     try {
       tracker = createTracker({ baseUrl: door.apiUrl, token: env[tokenSecretName(env)], timeoutMs: env.TRACKER_HTTP_TIMEOUT_MS, fetchImpl });
@@ -231,7 +236,7 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
       err(`${cmd}: could not sign in to the tracker: ${e.message}`);
       return 1;
     }
-    return runRelay({ dryRun, tracker, door, out, err, ...(gh ? { gh } : {}) });
+    return runRelay({ dryRun, tracker, door, out, err, ...(gh ? { gh } : {}), ...(runStep ? { runStep } : {}), ...(nowIso ? { now: nowIso } : {}) });
   }
 
   if (QUEUE_COMMANDS.includes(cmd)) {
