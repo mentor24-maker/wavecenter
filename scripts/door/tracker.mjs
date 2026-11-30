@@ -23,6 +23,8 @@
  *   GET   /tickets/<id>/attachments    the list of a ticket's files, without their bytes (WC-279)
  *   GET   /tickets/<id>/attachments/<n> one file's bytes (WC-279)
  *   GET   /actors/<n>                  who a seat is, for the name beside an assignee or comment (WC-279)
+ *   GET   /pipeline-controls/<slug>    the Settings page's controls and their change log, for the
+ *                                      lane runners' `settings`, `pause-check` and `wip-check` (WC-286)
  *
  * The token is the caller's own tracker sign-in, from Doppler. It goes in
  * the Authorization header and nowhere else: never printed, logged or
@@ -225,6 +227,8 @@ export function createTracker({ baseUrl, token, timeoutMs = 60_000, fetchImpl = 
     downloadAttachment: (id, attachment) => bytesOf(`${path(id)}/attachments/${encodeURIComponent(String(attachment))}`),
     /** One seat (`{ id, kind, name }`), by its number. */
     getActor: (actor) => call('GET', `/actors/${encodeURIComponent(String(actor))}`),
+    /** One project's Settings page: `body.controls` = `[{ key, value, isDefault, ... }]`, `body.changes` its change log. */
+    getPipelineControls: (project) => call('GET', `/pipeline-controls/${encodeURIComponent(String(project))}`),
   };
 }
 

@@ -48,9 +48,9 @@ const STATUS_OF = Object.freeze({ 'loop-review': 'In review', 'loop-intake': 'Re
 /** The lanes this check knows. */
 export const LANES = Object.freeze(['loop-build', ...Object.keys(STATUS_OF)]);
 
-/** The door, run from this checkout: `npm run --silent clickup -- <args>`. */
+/** The door, run from this checkout: `npm run --silent wavecenter -- <args>`. */
 export function defaultDoor(args) {
-  const r = spawnSync('npm', ['run', '--silent', 'clickup', '--', ...args], { cwd: REPO, encoding: 'utf8', timeout: CALL_TIMEOUT_MS });
+  const r = spawnSync('npm', ['run', '--silent', 'wavecenter', '--', ...args], { cwd: REPO, encoding: 'utf8', timeout: CALL_TIMEOUT_MS });
   return { status: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '', error: r.error ?? null };
 }
 

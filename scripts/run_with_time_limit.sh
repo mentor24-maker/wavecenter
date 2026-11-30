@@ -13,7 +13,7 @@
 # command. A pass prints its report only at the end, so a stuck gate used to
 # look exactly like a dead machine (StarCaster, 2026-10-04: five passes in a
 # row stopped while re-running one 8-minute check). loop_runner.sh hands the
-# file to `clickup pass-timeout`, which lib/passTimeout.js turns into words.
+# file to `wavecenter pass-timeout` (scripts/door/lanes.mjs), which turns it into words.
 set -u
 LIMIT=${1:?usage: run_with_time_limit.sh <seconds> -- <command...>}
 shift
