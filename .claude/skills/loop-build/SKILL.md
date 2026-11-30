@@ -51,7 +51,7 @@ pass begins with this, **once, before it claims, never later** (later, the
 marker is your own claim and it would hand back the ticket you are building):
 
 ```bash
-npm run clickup -- pass-reconcile
+npm run wavecenter -- pass-reconcile
 ```
 
 A `claim` made by the build runner's pass writes a claim marker naming the
@@ -72,24 +72,26 @@ leave it.
 
 ## Ticket access: the direct script, not the connector
 
-Every ticket touch (the tracker, since the switch from ClickUp) goes through **`npm run clickup -- <command>`** — a full
-standalone command each time (shell state does not survive between tool
-calls). Doppler supplies the token; you never see or handle it. The moves this
+Every ticket touch (the tracker, since the switch from ClickUp) goes through **`npm run wavecenter -- <command>`**,
+WaveCenter's own door (`scripts/door/`, written for WaveCenter, talking to
+the tracker only through its API) — a full standalone command each time
+(shell state does not survive between tool calls). Doppler supplies the
+token; you never see or handle it. The moves this
 loop makes:
 
 ```bash
-npm run clickup -- pass-reconcile                                      # FIRST: hand back the ticket a dead pass left in Building
-npm run clickup -- queue --claimable                                   # FIRST LINE is the task to claim (all Rework, then Queued)
-npm run clickup -- claim --task <id>                                   # safe claim; exit 3 = moved or still waits on a ticket, take the next
-npm run clickup -- get --task <id>                                     # header + body; also shows any recorded PR, send-back rounds and attachments
-npm run clickup -- attachments --task <id> --to /tmp/<id>-attachments  # save the ticket's files, to read before building
-npm run clickup -- comments --task <id>                                # the review notes live here on a Rework ticket
-npm run clickup -- pr-opened --task <id> --pr <pr-url> --human-hours <N> --body-file -   # record the PR — REQUIRED, and it verifies itself
-npm run clickup -- status --task <id> --status "In review"             # hand off (assignees auto-cleared)
-npm run clickup -- ask --task <id> --status "Needs your input" --body-file -   # escalate: card + status together
-npm run clickup -- comment --task <id> --body-file -                   # a plain note
-npm run clickup -- waiting [--task <id>]                               # read-only: is this ACTUALLY waiting on Dane?
-npm run clickup -- describe --task <id> --body-file -                  # REPLACE the description (left column)
+npm run wavecenter -- pass-reconcile                                      # FIRST: hand back the ticket a dead pass left in Building
+npm run wavecenter -- queue --claimable                                   # FIRST LINE is the task to claim (all Rework, then Queued)
+npm run wavecenter -- claim --task <id>                                   # safe claim; exit 3 = moved or still waits on a ticket, take the next
+npm run wavecenter -- get --task <id>                                     # header + body; also shows any recorded PR, send-back rounds and attachments
+npm run wavecenter -- attachments --task <id> --to /tmp/<id>-attachments  # save the ticket's files, to read before building
+npm run wavecenter -- comments --task <id>                                # the review notes live here on a Rework ticket
+npm run wavecenter -- pr-opened --task <id> --pr <pr-url> --human-hours <N> --body-file -   # record the PR — REQUIRED, and it verifies itself
+npm run wavecenter -- status --task <id> --status "In review"             # hand off (assignees auto-cleared)
+npm run wavecenter -- ask --task <id> --status "Needs your input" --body-file -   # escalate: card + status together
+npm run wavecenter -- comment --task <id> --body-file -                   # a plain note
+npm run wavecenter -- waiting [--task <id>]                               # read-only: is this ACTUALLY waiting on Dane?
+npm run wavecenter -- describe --task <id> --body-file -                  # REPLACE the description (left column)
 ```
 
 **`describe` REPLACES the description.** The spec and acceptance criteria live
@@ -117,7 +119,7 @@ run yourself.
 ## Never say something is waiting on Dane without checking
 
 ```bash
-npm run clickup -- waiting --task <id>
+npm run wavecenter -- waiting --task <id>
 ```
 
 Exit **0** nothing of his / **3** something IS his / **1** could not tell.
@@ -127,9 +129,9 @@ Exit **0** nothing of his / **3** something IS his / **1** could not tell.
 1. **Claim the next task.**
 
    ```bash
-   npm run clickup -- pass-reconcile
-   npm run clickup -- queue --claimable
-   npm run clickup -- claim --task <id>
+   npm run wavecenter -- pass-reconcile
+   npm run wavecenter -- queue --claimable
+   npm run wavecenter -- claim --task <id>
    ```
 
    `--claimable` returns every `Rework` ticket before any `Queued` one —
@@ -206,7 +208,7 @@ Exit **0** nothing of his / **3** something IS his / **1** could not tell.
    Read tool opens a picture) before writing any code:
 
    ```bash
-   npm run clickup -- attachments --task <id> --to /tmp/<id>-attachments
+   npm run wavecenter -- attachments --task <id> --to /tmp/<id>-attachments
    ```
 
    It prints `saved <path> (<size> bytes)` per file and exits non-zero naming
@@ -242,7 +244,7 @@ Exit **0** nothing of his / **3** something IS his / **1** could not tell.
 4. **Run the gates — the definition of done.**
 
    **Catch up with `main` first.** Another ticket may have merged while you
-   built. Run `npm run clickup -- get --task <id>` and read its `main:` line:
+   built. Run `npm run wavecenter -- get --task <id>` and read its `main:` line:
    the relay writes a `MAIN MOVED:` note on your ticket after every merge.
    On anything but `no-overlap` (or always, it is cheap), merge it in now,
    before review finds it: `git fetch origin && git merge origin/main
@@ -293,7 +295,7 @@ Exit **0** nothing of his / **3** something IS his / **1** could not tell.
      (its Non-goals say `after the merge: WC-<n>`) is reused, never filed
      twice. Otherwise file one per step, the
      WaveCenter way (`npm run wavecenter -- chat-task`, then
-     `npm run clickup -- task --status Queued --tags "from-wavecenter,<epic>"`,
+     `npm run wavecenter -- task --status Queued --tags "from-wavecenter,<epic>"`,
      then `npm run wavecenter -- chat-record`, then
      `npm run wavecenter -- set-type --ticket WC-<n> --type operational
      --started-by agent`; the recipe is `loop-spec` step 4). A follow-up
@@ -302,7 +304,7 @@ Exit **0** nothing of his / **3** something IS his / **1** could not tell.
      still `--started-by agent`. A non-zero `set-type` exit is a failed
      filing: say so in your report and the comment, naming the ticket.
      A follow-up this pass filed twice by mistake is closed, not built:
-     `npm run clickup -- tag --task WC-<n> --add wont-do`, a `comment`
+     `npm run wavecenter -- tag --task WC-<n> --add wont-do`, a `comment`
      naming the one kept, `status --status Live`, then
      `npm run wavecenter -- set-type --ticket WC-<n> --ended duplicate`.
      Any ticket an agent closes without building it gets its How It Ended
@@ -320,7 +322,7 @@ Exit **0** nothing of his / **3** something IS his / **1** could not tell.
      ticket" (Spirality's contract: "Work that is left after the merge
      gets its own ticket").
    - **The PR title is the ticket name, copied exactly**
-     (`npm run clickup -- task-name --task <id>` prints it). Dane pairs the
+     (`npm run wavecenter -- task-name --task <id>` prints it). Dane pairs the
      Live tickets against the deploy list by name.
    - Push the branch and open a PR to `main` with `gh pr create`. The body
      must include **the ticket link `pr-opened` reads**, on a line of its
@@ -344,7 +346,7 @@ Exit **0** nothing of his / **3** something IS his / **1** could not tell.
 
    ```bash
    echo "Why that estimate: <one line>" | \
-     npm run clickup -- pr-opened --task <id> --pr <pr-url> --human-hours <N> --body-file -
+     npm run wavecenter -- pr-opened --task <id> --pr <pr-url> --human-hours <N> --body-file -
    ```
 
    It refuses if the PR body has no link back to the ticket, posts the one
@@ -365,7 +367,7 @@ Exit **0** nothing of his / **3** something IS his / **1** could not tell.
    ticket, the newest `PR opened:` comment is the one counted, so if you
    record the PR again, estimate the whole pull request as it now stands.
 
-8. **Hand off to review.** `npm run clickup -- status --task <id> --status
+8. **Hand off to review.** `npm run wavecenter -- status --task <id> --status
    "In review"`. Leave it unassigned (it is the machine's turn). **Do NOT
    merge** — merges happen only on Dane's explicit say-so. `loop-review` takes
    it from here.

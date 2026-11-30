@@ -123,7 +123,7 @@ const cmd = process.argv[2];
 const COMMANDS = ['chat-task', 'chat-record', 'handoff-next', 'handoff-record', 'handoff-sync', 'ticket-json', ...DOOR_COMMANDS];
 if (!cmd || cmd === '--help' || cmd === 'help') usage();
 if (!COMMANDS.includes(cmd)) {
-  console.error(`Unknown command "${cmd}". Other ticket commands (relay, ...) are Spirality's door: npm run clickup -- ${cmd}`);
+  console.error(`Unknown command "${cmd}". The few commands not here yet (relay, whoami, ...) are still on the old door: npm run clickup -- ${cmd}`);
   usage();
 }
 

@@ -106,7 +106,7 @@ test('queue --claimable prints the first ticket to take, and a skipped line for 
       'skipped WC-4: waits on wc-91 (could not be read)',
       'skipped WC-5: its Waits on: line names "WC-1 and WC-2", which is not a ticket id or link',
       '2 task(s) claimable by loop-build (rework then queued) in list 0 (first line is the one to take)',
-      '  claim it: npm run clickup -- claim --task WC-6',
+      '  claim it: npm run wavecenter -- claim --task WC-6',
     ]);
     assert.ok(fake.requests.every((q) => q.method === 'GET'), 'queue writes nothing');
     assert.ok(fake.requests.some((q) => q.url === '/projects/wavecenter/tickets?open=true'));
