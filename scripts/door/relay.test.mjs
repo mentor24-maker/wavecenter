@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { runDoorCommand } from './commands.mjs';
-import { afterMerge, checkSummary, githubGate, readMarker, relayLine } from './relay.mjs';
+import { afterMerge, checkSummary, githubGate, mergedInEarlierRound, readMarker, relayLine } from './relay.mjs';
 
 const TOKEN = 'fake-token-never-printed-290';
 const MACHINE = "[machine] posted by a loop under Dane's token — not his word";
@@ -17,7 +17,7 @@ const DANE = 1;
 const LOOP = 25;
 const REPO = 'o/r';
 
-async function fakeTracker({ tickets = [], unreadable = [], brokenList = false, movedOnSecondRead = {} } = {}) {
+async function fakeTracker({ tickets = [], unreadable = [], noComments = [], brokenList = false, movedOnSecondRead = {} } = {}) {
   const requests = [];
   const byId = new Map(tickets.map((t) => [t.id, t]));
   const reads = new Map();
@@ -37,6 +37,7 @@ async function fakeTracker({ tickets = [], unreadable = [], brokenList = false, 
     if (!t) return send(404, { error: 'not-found' });
     const n = (reads.get(t.id) ?? 0) + 1;
     reads.set(t.id, n);
+    if (noComments.includes(t.id)) { const { comments, ...rest } = t; return send(200, rest); }
     if (n > 1 && movedOnSecondRead[t.id]) return send(200, { comments: [], ...t, status: movedOnSecondRead[t.id] });
     return send(200, { comments: [], ...t });
   });
@@ -111,7 +112,7 @@ test('a ticket that passes every gate prints "would merge", naming the pre-merge
     assert.match(l.detail, /^would first run the pre-merge step `node \.\.\/scripts\/pre_merge\.mjs` for abcdef123456 \(not run in a dry run\), then merge PR #1 \(open, 1 check\(s\) green, no conflicts\); then "Live" because no "Next slice:" line in the description "Ticket 1"$/);
     assert.equal(r.err[0], 'relay — DRY RUN, nothing will be written: 1 "Ready to launch", 0 "Needs your input" in list 0');
     assert.equal(r.err.at(-1), 'relay done: 1 ticket(s) looked at, nothing written (dry run).');
-    assert.deepEqual(calls[0], ['pr', 'view', '1', '--repo', REPO, '--json', 'state,isDraft,mergeable,mergeStateStatus,statusCheckRollup,url,headRefOid,number,headRefName,baseRefName']);
+    assert.deepEqual(calls[0], ['pr', 'view', '1', '--repo', REPO, '--json', 'state,isDraft,mergeable,mergeStateStatus,statusCheckRollup,url,headRefOid,number,headRefName,baseRefName,mergedAt']);
   } finally { await fake.close(); }
 });
 
@@ -145,6 +146,7 @@ test('each gate prints its own line, and nothing is ever written', async () => {
   const fake = await fakeTracker({ tickets, movedOnSecondRead: { 'WC-13': 'rework' } });
   const red = { statusCheckRollup: [{ __typename: 'CheckRun', name: 'verify', status: 'COMPLETED', conclusion: 'FAILURE', startedAt: at(1) }] };
   const { gh } = fakeGh({
+    2: green(2), 3: green(3), 17: green(17),
     8: green(8, red), 9: green(9, { mergeStateStatus: 'BEHIND' }), 10: green(10, { mergeable: 'CONFLICTING', mergeStateStatus: 'DIRTY' }),
     11: green(11, { state: 'CLOSED' }), 12: green(12, { statusCheckRollup: [{ __typename: 'CheckRun', name: 'verify', status: 'IN_PROGRESS', startedAt: at(1) }] }),
     13: green(13), 14: green(14, { state: 'MERGED' }), 15: green(15, { isDraft: true }), 16: green(16, { statusCheckRollup: [] }),
@@ -165,7 +167,7 @@ test('each gate prints its own line, and nothing is ever written', async () => {
       'WC-11': ['would-refuse', 'the PR is CLOSED, not open'],
       'WC-12': ['waiting', 'PR #12: checks still running: verify'],
       'WC-13': ['skip', 'it moved to "rework" during this pass — left where it is'],
-      'WC-14': ['would-refuse', 'the PR is already merged'],
+      'WC-14': ['would-finish-merged', 'PR #14 is already merged; would move the ticket to "Live" because no "Next slice:" line in the description, then record it and tell in-flight tickets main moved'],
       'WC-15': ['would-refuse', 'the PR is still a draft'],
       'WC-16': ['would-refuse', 'the PR reports no checks at all — nothing verified this branch'],
       'WC-17': ['nothing', 'no unhandled merge command from the operator'],
@@ -197,7 +199,7 @@ test('a refusal an earlier pass already wrote is quiet; a spent word never acts 
   ];
   const fake = await fakeTracker({ tickets });
   const red = { statusCheckRollup: [{ __typename: 'CheckRun', name: 'verify', status: 'COMPLETED', conclusion: 'FAILURE', startedAt: at(1) }] };
-  const { gh } = fakeGh({ 20: green(20, red), 21: green(21, { mergeable: 'CONFLICTING' }), 23: green(23) });
+  const { gh } = fakeGh({ 20: green(20, red), 21: green(21, { mergeable: 'CONFLICTING' }), 22: green(22), 23: green(23) });
   try {
     const r = await run(['relay', '--dry-run'], fake, gh);
     assert.equal(r.code, 0, r.err.join('\n'));
@@ -206,6 +208,72 @@ test('a refusal an earlier pass already wrote is quiet; a spent word never acts 
     assert.deepEqual([lineFor(r.out, 'WC-22').outcome, lineFor(r.out, 'WC-22').detail], ['nothing', 'no unhandled merge command from the operator "Ticket 22"']);
     assert.equal(lineFor(r.out, 'WC-23').outcome, 'would-merge');
   } finally { await fake.close(); }
+});
+
+test('markers and [machine] stamps the tracker stored with markdown escapes read the same as plain ones', async () => {
+  const esc = (t) => t.replace(/([[\]])/g, '\\$1');
+  const escMachine = esc(MACHINE);
+  const tickets = [
+    // a spent word whose marker was stored escaped: never judged again
+    ticket(40, 'ready to launch', [...happy(40), c(404, `${esc('[merge-on-comment]')} merged PR #40 at x — 2026-11-29T10:06:01.000Z\n\n${escMachine}`, 6, 28, 403)]),
+    // a refusal stored escaped, its stamp escaped too: still quiet
+    ticket(41, 'ready to launch', [...happy(41), c(414, `${esc('[merge-on-comment]')} refused: checks are red: verify (FAILURE) — 2026-11-29T10:05:00.000Z\n\n${escMachine}`, 5, 28, 413)]),
+  ];
+  const fake = await fakeTracker({ tickets });
+  const red = { statusCheckRollup: [{ __typename: 'CheckRun', name: 'verify', status: 'COMPLETED', conclusion: 'FAILURE', startedAt: at(1) }] };
+  const { gh } = fakeGh({ 40: green(40), 41: green(41, red) });
+  try {
+    const r = await run(['relay', '--dry-run'], fake, gh);
+    assert.equal(r.code, 0, r.err.join('\n'));
+    assert.deepEqual([lineFor(r.out, 'WC-40').outcome, lineFor(r.out, 'WC-40').detail], ['nothing', 'no unhandled merge command from the operator "Ticket 40"']);
+    assert.equal(lineFor(r.out, 'WC-41').outcome, 'refused-quiet');
+  } finally { await fake.close(); }
+  assert.equal(readMarker(`\\[merge-on-comment\\] refused: x — 2026-11-29T10:00:00Z\n\n\\[machine\\] posted by a loop`).kind, 'refused');
+});
+
+test('a Ready to launch ticket whose own PR is already merged prints would-finish-merged, word or no word', async () => {
+  const record = (id, n, minute) => c(id, `Merged: PR #${n} (https://github.com/${REPO}/pull/${n}) was merged.\n\n${MACHINE}`, minute);
+  const tickets = [
+    // no word: merged elsewhere (the #256 case)
+    ticket(50, 'ready to launch', [prOpened(501, 50), pass(502)]),
+    // no word, a next slice left: goes back to Queued
+    ticket(51, 'ready to launch', [prOpened(511, 51), pass(512)], { description: 'Next slice: WC-999 the rest' }),
+    // his word, PR merged after the PASS
+    ticket(52, 'ready to launch', happy(52)),
+    // his word, PR merged BEFORE the newest PASS: an earlier round's
+    ticket(53, 'ready to launch', happy(53)),
+    // no word, merge recorded and reviewed again since: an earlier round's
+    ticket(54, 'ready to launch', [prOpened(541, 54, 1), record(542, 54, 2), pass(543, 4)]),
+    // no word, PR open: nothing
+    ticket(55, 'ready to launch', [prOpened(551, 55), pass(552)]),
+    // no word, GitHub unreadable: unchecked, never a guess
+    ticket(56, 'ready to launch', [prOpened(561, 56), pass(562)]),
+  ];
+  const fake = await fakeTracker({ tickets });
+  const merged = (n, mergedAt) => green(n, { state: 'MERGED', mergedAt });
+  const { gh } = fakeGh({ 50: merged(50, at(9)), 51: merged(51, at(9)), 52: merged(52, at(9)), 53: merged(53, at(1)), 54: merged(54, at(1)), 55: green(55), 56: { fail: 'HTTP 502' } });
+  try {
+    const r = await run(['relay', '--dry-run'], fake, gh);
+    assert.equal(r.code, 1, 'WC-56 could not be read');
+    const want = {
+      'WC-50': ['would-finish-merged', `PR #50 is already merged with no merge word here; would move the ticket to "Live" because no "Next slice:" line in the description, then record it and tell in-flight tickets main moved`],
+      'WC-51': ['would-finish-merged', `PR #51 is already merged with no merge word here; would move the ticket to "Queued" because the description says more remains — "Next slice: WC-999 the rest", then record it and tell in-flight tickets main moved`],
+      'WC-52': ['would-finish-merged', `PR #52 is already merged (at ${at(9)}); would move the ticket to "Live" because no "Next slice:" line in the description, then record it and tell in-flight tickets main moved`],
+      'WC-53': ['stale-merged', `PR #53 merged at ${at(1)}, before the newest PASS verdict, so it belongs to an earlier round — refused as before`],
+      'WC-54': ['nothing', "PR #54's merge is already recorded here and the ticket has been reviewed again since, so its new pull request was never recorded"],
+      'WC-55': ['nothing', 'no unhandled merge command from the operator'],
+      'WC-56': ['unchecked', 'could not read PR #56: HTTP 502'],
+    };
+    for (const [id, [outcome, detail]] of Object.entries(want)) {
+      const l = lineFor(r.out, id);
+      assert.equal(l.outcome, outcome, `${id}: ${l.line}`);
+      assert.equal(l.detail, `${detail} "Ticket ${id.slice(3)}"`, `${id}: ${l.line}`);
+    }
+    assert.ok(r.err.some((l) => /WC-56: could not read PR #56 from GitHub \(HTTP 502\) to see whether it is already merged/.test(l)), r.err.join('\n'));
+    assert.deepEqual(fake.requests.filter((q) => q.method !== 'GET'), [], 'a dry run writes nothing');
+  } finally { await fake.close(); }
+
+  assert.equal(mergedInEarlierRound([record(1, 7, 2), pass(2, 1)], 7), false, 'a record with no newer verdict is this round\'s own merge');
 });
 
 test('without --dry-run it exits 2 and asks the tracker nothing', async () => {
@@ -228,8 +296,9 @@ test('what cannot be read says so and exits 1; the other tickets are still decid
     ticket(32, 'ready to launch', happy(32)), // gh answers non-JSON
     ticket(33, 'ready to launch', [c(331, `PR opened: https://github.com/someone/else/pull/33\n\n${MACHINE}`, 1), pass(332), word(333)]),
     ticket(34, 'ready to launch', happy(34)),
+    ticket(35, 'ready to launch', null), // read back without a comments list
   ];
-  const fake = await fakeTracker({ tickets, unreadable: ['WC-30'] });
+  const fake = await fakeTracker({ tickets, unreadable: ['WC-30'], noComments: ['WC-35'] });
   const { gh } = fakeGh({ 31: { fail: 'HTTP 502' }, 32: { raw: 'not json' }, 34: green(34) });
   try {
     const r = await run(['relay', '--dry-run'], fake, gh);
@@ -239,8 +308,10 @@ test('what cannot be read says so and exits 1; the other tickets are still decid
     assert.equal(lineFor(r.out, 'WC-32').detail, 'PR #32 unreadable "Ticket 32"');
     assert.equal(lineFor(r.out, 'WC-33').detail, 'PR #33 is in another repository (someone/else) "Ticket 33"');
     assert.equal(lineFor(r.out, 'WC-34').outcome, 'would-merge');
-    assert.ok(r.err.includes('\nUNCHECKED — 4 step(s) failed and say so:'), r.err.join('\n'));
-    assert.equal(r.err.at(-1), 'relay done: 5 ticket(s) looked at, nothing written (dry run).');
+    assert.deepEqual([lineFor(r.out, 'WC-35').outcome, lineFor(r.out, 'WC-35').detail], ['unchecked', 'the ticket came back without its comments "Ticket 35"']);
+    assert.ok(r.err.some((l) => /WC-35: the tracker gave the ticket without its comments/.test(l)), r.err.join('\n'));
+    assert.ok(r.err.includes('\nUNCHECKED — 5 step(s) failed and say so:'), r.err.join('\n'));
+    assert.equal(r.err.at(-1), 'relay done: 6 ticket(s) looked at, nothing written (dry run).');
   } finally { await fake.close(); }
 
   const broken = await fakeTracker({ brokenList: true });

@@ -24,6 +24,12 @@
  *   waiting              GitHub is still working (checks running, merge
  *                        state not computed)
  *   skip                 the ticket moved out of Ready to launch meanwhile
+ *   would-finish-merged  its own PR is already merged (an earlier pass that
+ *                        could not record it, a merge by hand, or another
+ *                        ticket's merge): the lane would move it on and
+ *                        record it, with or without a merge word
+ *   stale-merged         his word stands, but the merged PR merged before the
+ *                        newest PASS: an earlier round's, refused as before
  *   unchecked            something could not be read; listed again at the
  *                        end, and the exit is 1
  *
@@ -40,7 +46,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { NEEDS_YOUR_INPUT, READY_TO_LAUNCH, byPriorityThenAge, statusOf } from './statuses.mjs';
-import { isLoopComment, isMergeWord, newestFirst, recordedPullRequest } from './waiting.mjs';
+import { isLoopComment, isMergeWord, newestFirst, recordedPullRequest, unescaped } from './waiting.mjs';
 
 export const RELAY_COMMANDS = Object.freeze(['relay']);
 
@@ -52,7 +58,7 @@ export const NEXT_SLICE_TICKET = 'WC-291';
 /** What `gh pr view` is asked for. */
 export const PR_FIELDS = Object.freeze([
   'state', 'isDraft', 'mergeable', 'mergeStateStatus', 'statusCheckRollup',
-  'url', 'headRefOid', 'number', 'headRefName', 'baseRefName',
+  'url', 'headRefOid', 'number', 'headRefName', 'baseRefName', 'mergedAt',
 ]);
 
 /** One decision line. */
@@ -72,9 +78,13 @@ export function relayLine(ticket, outcome, detail) {
 const MARKER_TAG = '[merge-on-comment]';
 const LEGACY_HAND_OFF = /^conflict hand-off on PR #\d+$/i;
 
-/** The text without the `[machine]` line a loop's note ends with. */
+/**
+ * The text without the `[machine]` line a loop's note ends with. Markdown
+ * escapes are undone first, the way the rest of the door reads a comment:
+ * the tracker can store `\[merge-on-comment\]` and `\[machine\]`.
+ */
 function withoutMachineLine(text) {
-  const lines = String(text ?? '').split('\n');
+  const lines = unescaped(text).split('\n');
   while (lines.length && (!lines[lines.length - 1].trim() || lines[lines.length - 1].trim().startsWith('[machine]'))) lines.pop();
   return lines.join('\n').trim();
 }
@@ -121,7 +131,8 @@ const timeOf = (c) => { const t = Date.parse(c?.createdAt ?? ''); return Number.
 export function mergeWordDecision({ ticket, comments }, { operatorId, mergeWords = [], loopTags = [] }) {
   const status = statusOf(ticket);
   if (status !== READY_TO_LAUNCH) return { act: 'nothing', why: `status is "${ticket?.status}", not Ready to launch` };
-  const all = Array.isArray(comments) ? comments : [];
+  if (!Array.isArray(comments)) return { act: 'unreadable', why: 'the tracker gave the ticket without its comments, so whether Dane said merge is unknown' };
+  const all = comments;
   const top = all.filter((c) => c && c.parent == null);
   const repliesTo = (id) => all.filter((c) => c && c.parent != null && String(c.parent) === String(id));
 
@@ -137,10 +148,44 @@ export function mergeWordDecision({ ticket, comments }, { operatorId, mergeWords
   const verdict = newestFirst(top).find((c) => REVIEW_VERDICT.test(String(c.body ?? '')));
   if (!verdict) return refuse('no review verdict on this ticket — loop-review has not passed it');
   if (!REVIEW_PASSED.test(String(verdict.body ?? ''))) return refuse('the most recent review verdict is not a PASS');
-  if (timeOf(word) < timeOf(verdict)) return refuse('the merge command predates the current review verdict — it authorized an earlier round');
+  const passedAt = timeOf(verdict);
+  if (timeOf(word) < passedAt) return refuse('the merge command predates the current review verdict — it authorized an earlier round');
   const pr = recordedPullRequest(top);
   if (!pr) return refuse('no "PR opened:" comment on this ticket — nothing to merge');
-  return { act: 'merge', why: `authorized by comment ${word.id}`, word, prior, pr };
+  return { act: 'merge', why: `authorized by comment ${word.id}`, word, prior, pr, passedAt };
+}
+
+// ── A PR that is already merged ────────────────────────────────────────────
+// The #256 case: the ticket is in Ready to launch, but its own PR is already
+// merged (an earlier pass merged it and could not record it, it was merged by
+// hand on GitHub, or it went in under another ticket's merge). Nothing is
+// left to merge; the lane moves the ticket on and records it.
+
+/** A line this lane (or a lane before it) writes when it records PR #n's merge. */
+function isMergeRecord(text, n) {
+  const s = unescaped(text);
+  return new RegExp(`^\\s*(?:Merged(?: by Lane \\w+| elsewhere)?: PR #${n} \\(|PR #${n} \\(\\S+\\) is already merged|CLOSED, WORK ALREADY LIVE: PR #${n} \\()`, 'm').test(s);
+}
+
+/**
+ * Was PR #n's merge recorded in an EARLIER round? True when a merge record
+ * for it is on the ticket and a review verdict is newer than that record:
+ * the ticket went back for its next slice and was reviewed again, so its
+ * newest `PR opened:` line naming the old PR means the new PR was never
+ * recorded, not that this round's work is live.
+ */
+export function mergedInEarlierRound(comments, n) {
+  const all = newestFirst((comments ?? []).filter((c) => c && c.parent == null));
+  const record = all.find((c) => isMergeRecord(c.body, n));
+  if (!record) return false;
+  const verdict = all.find((c) => REVIEW_VERDICT.test(String(c.body ?? '')));
+  return Boolean(verdict) && timeOf(verdict) > timeOf(record);
+}
+
+/** The "would finish" line for a merged PR, worded as the old relay's log has it. */
+function finishLine(n, mergedAt, dest, withWord) {
+  const said = withWord ? (mergedAt ? ` (at ${mergedAt})` : '') : ' with no merge word here';
+  return `PR #${n} is already merged${said}; would move the ticket to "${dest.status}" because ${dest.why}, then record it and tell in-flight tickets main moved`;
 }
 
 // ── GitHub's side of the gates ─────────────────────────────────────────────
@@ -274,6 +319,36 @@ export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh }) 
   const rules = { operatorId: door.operatorId, mergeWords: door.mergeWords, loopTags: door.loopTags };
   const repo = String(door.githubRepo ?? '');
 
+  // No merge word of his, but the ticket's own PR may already be merged.
+  // GitHub is asked only when a PR is recorded; a PR that cannot be read is
+  // never treated as open or as merged.
+  const finishUnasked = async (ticket, why) => {
+    const top = ticket.comments.filter((c) => c && c.parent == null);
+    const pr = recordedPullRequest(top);
+    if (!pr) { say(ticket, 'nothing', why); return; }
+    if (`${pr.owner}/${pr.repo}`.toLowerCase() !== repo.toLowerCase()) {
+      unchecked.push(`${ticket.id}: the recorded PR ${pr.url} is in ${pr.owner}/${pr.repo}, not this project's ${repo || '(none named)'}, so whether it is already merged is unknown — left in Ready to launch`);
+      say(ticket, 'unchecked', `PR #${pr.number} is in another repository (${pr.owner}/${pr.repo})`);
+      return;
+    }
+    const view = gh(['pr', 'view', String(pr.number), '--repo', repo, '--json', 'state,mergedAt,baseRefName']);
+    let prJson = null;
+    if (view.ok) { try { prJson = JSON.parse(view.stdout); } catch { prJson = null; } }
+    const state = String(prJson?.state || '').toUpperCase();
+    if (!state) {
+      const problem = view.ok ? 'gh returned non-JSON' : (String(view.stderr).trim().slice(0, 200) || 'gh failed');
+      unchecked.push(`${ticket.id}: could not read PR #${pr.number} from GitHub (${problem}) to see whether it is already merged — left in Ready to launch`);
+      say(ticket, 'unchecked', `could not read PR #${pr.number}: ${problem}`);
+      return;
+    }
+    if (state !== 'MERGED') { say(ticket, 'nothing', why); return; }
+    if (mergedInEarlierRound(ticket.comments, pr.number)) {
+      say(ticket, 'nothing', `PR #${pr.number}'s merge is already recorded here and the ticket has been reviewed again since, so its new pull request was never recorded`);
+      return;
+    }
+    say(ticket, 'would-finish-merged', finishLine(pr.number, String(prJson.mergedAt || '').trim(), afterMerge(ticket.description), false));
+  };
+
   const decideReady = async (listed) => {
     const read = await tracker.getTicket(listed.id);
     if (!read.ok) {
@@ -287,7 +362,16 @@ export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh }) 
       if (decision.prior === why) say(ticket, 'refused-quiet', `${why} (already said; nothing posted)`);
       else say(ticket, 'would-refuse', why);
     };
-    if (decision.act === 'nothing') { say(ticket, 'nothing', decision.why); return; }
+    if (decision.act === 'unreadable') {
+      unchecked.push(`${ticket.id}: ${decision.why} — not decided this pass`);
+      say(ticket, 'unchecked', 'the ticket came back without its comments');
+      return;
+    }
+    if (decision.act === 'nothing') {
+      if (statusOf(ticket) === READY_TO_LAUNCH) await finishUnasked(ticket, decision.why);
+      else say(ticket, 'nothing', decision.why);
+      return;
+    }
     if (decision.act === 'refuse') { refuse(decision.why); return; }
 
     const pr = decision.pr;
@@ -312,6 +396,16 @@ export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh }) 
     const gate = githubGate(prJson);
     if (gate.action === 'wait') { say(ticket, 'waiting', `PR #${pr.number}: ${gate.reason}`); return; }
     if (gate.action === 'update-branch') { say(ticket, 'would-update-branch', `PR #${pr.number}: ${gate.reason}`); return; }
+    if (gate.action === 'refuse' && String(prJson.state || '').toUpperCase() === 'MERGED') {
+      const mergedAt = String(prJson.mergedAt || '').trim();
+      const mergedMs = Date.parse(mergedAt);
+      if (Number.isFinite(mergedMs) && decision.passedAt > 0 && mergedMs < decision.passedAt) {
+        say(ticket, 'stale-merged', `PR #${pr.number} merged at ${mergedAt}, before the newest PASS verdict, so it belongs to an earlier round — refused as before`);
+        return;
+      }
+      say(ticket, 'would-finish-merged', finishLine(pr.number, mergedAt, afterMerge(ticket.description), true));
+      return;
+    }
     if (gate.action === 'refuse') { refuse(gate.reason); return; }
 
     // Every gate holds. The ticket is read again right before the decision:

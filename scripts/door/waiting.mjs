@@ -39,7 +39,7 @@ const SHARED_LOOP_TAGS = Object.freeze(['[Antigravity]', '[CC-pulse]', '[auto-me
 const LOOP_TAG = /^\[\s*(cc-[a-z0-9-]+|ag-[a-z0-9-]+|antigravity|cx-[a-z0-9-]+|cr-[a-z0-9-]+|bus-relay|auto-merge|reconciler)\b[^\]]*\]/i;
 
 /** The text with markdown's backslash escapes undone (`\[machine\]` reads as `[machine]`). */
-const unescaped = (text) => String(text ?? '').replace(/\\([[\]()*_`~#!>+\-.])/g, '$1');
+export const unescaped = (text) => String(text ?? '').replace(/\\([[\]()*_`~#!>+\-.])/g, '$1');
 
 /** Was this comment written by a loop? `extraTags` are the project's own older tags. */
 export function isLoopComment(text, extraTags = []) {

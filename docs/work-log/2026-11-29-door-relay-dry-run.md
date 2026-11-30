@@ -16,3 +16,18 @@ can be laid next to the old lane's, ticket for ticket. On the Mini tonight
 both printed exactly the same line for the one waiting ticket. The next
 pieces (WC-291 merging, WC-292 the "main moved" notes, WC-293 Dane's answers)
 build on these same checks, and WC-294 switches the schedule over.
+
+**After review (same night).** The review found three gaps, now fixed:
+
+- The tracker sometimes stores a loop's note with markdown's backslashes
+  (`\[machine\]`). The dry run now reads those the same as plain notes, so
+  a merge already done is never judged again and a refusal already written
+  stays quiet instead of being said twice.
+- If the tracker hands back a ticket without its comments, the dry run now
+  says "could not read" and exits with an error, instead of calling it
+  "nothing to do". To Dane, an empty answer and a broken read must not look
+  the same.
+- A ticket in Ready to launch whose pull request is already merged (an
+  earlier merge that never got recorded, or one done by hand) now prints
+  "would finish merged", as the old lane does, instead of being left
+  stuck. A merge from an earlier round is told apart and left alone.
