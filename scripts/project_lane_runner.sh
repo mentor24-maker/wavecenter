@@ -181,7 +181,7 @@ while true; do
     npm run --silent wavecenter -- pass-timeout --pass "$SKILL" \
       --limit "${LOOP_PASS_LIMIT_SECONDS:-7200}" --snapshot "$SNAPSHOT" \
       >> "$LOG" 2>&1 || true
-    echo "[loop-runner] the pass hit the ${LOOP_PASS_LIMIT_SECONDS:-7200}s time limit and was stopped; its ticket may still be in Building — the next pass or a person should hand it back." >> "$LOG"
+    echo "[loop-runner] the pass hit the ${LOOP_PASS_LIMIT_SECONDS:-7200}s time limit and was stopped; if it held a ticket still in Building, the next build pass hands it back (pass-reconcile), so nothing needs doing by hand." >> "$LOG"
   fi
   # Only Claude's own sign-in errors, and only in this pass's last lines: a
   # pass that merely mentions "not logged in" (gh, supabase) is not one.

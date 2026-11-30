@@ -66,12 +66,18 @@ test('wip-check: both doors print the same line and exit on the same tickets and
   const prs = [
     pr(1, link('WC-2')), pr(2, link('WC-3')), pr(3, link('WC-4')), pr(4, link('WC-5')), pr(5, link('WC-6')),
     pr(6, link('WC-12')), pr(7, link('WC-2')), pr(8, 'Ticket: https://app.clickup.com/t/86bd1frf2'), pr(9, link('WC-123')),
+    // another ticket named above the link: both doors read the link (WC-1), not the earlier WC-5
+    pr(10, `Follows WC-5 (merged).\n\n${link('WC-1')}`),
+    // the API link, on another host: still the tracker's
+    pr(11, 'Follows WC-5.\nTicket: http://127.0.0.1:4180/tickets/WC-7'),
+    // no link at all: both fall back to the earliest id named
+    pr(12, 'Picks up where WC-8 left off; see WC-1.'),
   ];
   const newShape = rows.map(([id, status, m]) => ({ id, status, updatedAt: new Date(ago(m)).toISOString() }));
   const oldShape = rows.map(([id, status, m]) => ({ id, status: { status }, date_updated: ago(m) }));
   for (const cap of [1, 4, 5, 9]) {
-    const now = wipVerdict({ tickets: newShape, prs, cap, nowMs: NOW });
+    const now = wipVerdict({ tickets: newShape, prs, cap, nowMs: NOW, pageUrl: 'http://mac-mini.local:4180', prefix: 'WC' });
     const old = wipCheck.wipCheckVerdict({ tickets: oldShape, prs, cap, nowMs: NOW });
-    assert.deepEqual([now.code, now.line], [old.code, old.line], `cap ${cap}`);
+    assert.deepEqual([now.code, now.line, now.detail], [old.code, old.line, old.detail], `cap ${cap}`);
   }
 });

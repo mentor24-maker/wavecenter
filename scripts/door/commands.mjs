@@ -68,7 +68,7 @@ import { FILE_COMMANDS, FILE_USAGE, checkFiling, readTags, runFileTicket } from 
 import { MOVE_COMMANDS, MOVE_USAGE, danesStatusRefusal, readStatus, runAsk, runStatus } from './move.mjs';
 import { RECORD_COMMANDS, RECORD_USAGE, readHumanHours, readPr, runPrOpened, runVerdict } from './record.mjs';
 import { CLAIM_COMMANDS, CLAIM_USAGE, gitCommonDir, lockDirFor, markerFileIn, readLock, runClaim, runPassReconcile } from './claim.mjs';
-import { LANE_COMMANDS, LANE_NAME, LANE_USAGE, runPassTimeout, runPauseCheck, runSettings, runWipCheck } from './lanes.mjs';
+import { LANE_COMMANDS, LANE_NAME, LANE_USAGE, pauseVerdict, runPassTimeout, runPauseCheck, runSettings, runWipCheck, unknownWip } from './lanes.mjs';
 import { NEEDS_YOUR_INPUT, isDanes } from './statuses.mjs';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -155,7 +155,15 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
       if (snapshotFile === true) return usage('--snapshot needs the snapshot file.');
       if (snapshotFile !== undefined) snapshotFile = resolve(cwd ?? process.cwd(), snapshotFile);
     }
-    if (!door.project && cmd !== 'pass-timeout') { err(`${cmd}: spirality.project.json names no projectSlug, so the Settings page cannot be read.`); return 1; }
+    if (!door.project && cmd !== 'pass-timeout') {
+      // Each command fails its own way, on its one line: pause-check pauses,
+      // wip-check could not tell, settings prints nothing and exits 1.
+      const why = 'spirality.project.json names no projectSlug, so the Settings page cannot be read';
+      if (cmd === 'pause-check') { const v = pauseVerdict({ ok: false, why }, lane); out(v.line); return v.code; }
+      if (cmd === 'wip-check') { const v = unknownWip(why); out(v.line); return v.code; }
+      err(`${cmd}: ${why}.`);
+      return 1;
+    }
     // A sign-in that fails is answered the way each command fails: pause-check
     // pauses, wip-check could not tell, settings and pass-timeout exit 1.
     let tracker = null;

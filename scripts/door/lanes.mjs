@@ -74,7 +74,7 @@ export async function runSettings({ tracker, door, out, err }) {
     return 1;
   }
   for (const c of read.controls) out(`${c.key}=${c.value}`);
-  const changed = read.controls.filter((c) => c.isDefault === false).length;
+  const changed = read.controls.filter((c) => !c.isDefault).length;
   err(`settings: ${read.controls.length} pipeline control(s) for ${door.project}, ${changed} changed from the default.`);
   return 0;
 }
@@ -157,11 +157,41 @@ export function strandedAfterMs(env = process.env) {
 const escapeRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
- * The ticket an open pull request is for, from its body: the first of
- * `ids` it names as a whole word (WC-12 is never WC-123), earliest in the
- * body first, so the `Ticket:` line near the top wins. Null when none.
+ * The first ticket link in a body: a tracker link, `/t/WC-<n>` (its page)
+ * or `/tickets/WC-<n>` (its API) on the tracker's port, whatever the host,
+ * or a ClickUp link (`app.clickup.com/t/<id>`, for older pull requests).
+ * Answers the id in capitals, or null when the body links to no ticket.
  */
-export function ticketOfPr(body, ids) {
+export function linkedTicket(body, { pageUrl, prefix = 'WC' } = {}) {
+  let port = '';
+  let path = '';
+  try {
+    const u = new URL(pageUrl);
+    port = u.port;
+    path = u.pathname.replace(/\/+$/, '');
+  } catch { /* no address: any host without a port */ }
+  const trackerId = `${escapeRe(prefix)}-\\d+(?!\\d)`;
+  const portRe = port ? `:${escapeRe(port)}(?!\\d)` : '(?!:)';
+  const re = new RegExp(
+    `https?:\\/\\/app\\.clickup\\.com\\/t\\/(?:\\d+\\/)?((?:${trackerId}|[a-z0-9]+))`
+    + `|https?:\\/\\/[^\\s/:?#<>()\\[\\]]+${portRe}${escapeRe(path)}\\/(?:t|tickets)\\/(${trackerId})`,
+    'i',
+  );
+  const m = re.exec(String(body ?? ''));
+  return m ? String(m[1] || m[2]).toUpperCase() : null;
+}
+
+/**
+ * The ticket an open pull request is for, from its body, read the way
+ * today's door reads it: its ticket link first (the `Ticket:` line), even
+ * when another ticket is named above it; only a body with no link falls
+ * back to the earliest of `ids` it names as a whole word (WC-12 is never
+ * WC-123). A link to a ticket not in `ids` answers that id, which the
+ * count reads as "no ticket found". Null when none.
+ */
+export function ticketOfPr(body, ids, { pageUrl, prefix } = {}) {
+  const linked = linkedTicket(body, { pageUrl, prefix });
+  if (linked) return linked;
   const text = String(body ?? '');
   let best = null;
   for (const id of ids) {
@@ -178,15 +208,15 @@ export function ticketOfPr(body, ids) {
  * request yet. Waiting on Dane, in Rework, Queued or Live never counts.
  * Answers `{ code, line, detail }`: 0 room, 3 full.
  */
-export function wipVerdict({ tickets, prs, cap, nowMs = Date.now(), strandedMs = STRANDED_AFTER_MS, operatorName = 'Dane' }) {
+export function wipVerdict({ tickets, prs, cap, nowMs = Date.now(), strandedMs = STRANDED_AFTER_MS, operatorName = 'Dane', pageUrl, prefix }) {
   const byId = new Map(tickets.map((t) => [String(t.id).toUpperCase(), t]));
   const ids = [...byId.keys()];
   const open = prs.filter((p) => p && typeof p === 'object' && String(p.state || 'OPEN').toUpperCase() === 'OPEN');
   const prFor = new Map();
   const tally = { held: 0, stranded: 0, rework: 0, queued: 0, live: 0, unknown: 0, other: 0, counted: 0 };
   for (const pr of open) {
-    const id = ticketOfPr(pr.body, ids);
-    if (!id) { tally.unknown += 1; continue; }
+    const id = ticketOfPr(pr.body, ids, { pageUrl, prefix });
+    if (!id || !byId.has(id)) { tally.unknown += 1; continue; }
     if (!prFor.has(id)) prFor.set(id, pr.number);
     const t = byId.get(id);
     const s = statusOf(t);
@@ -246,7 +276,7 @@ export async function runWipCheck({ tracker, door, env, out, err, openPrs = gith
   if (!door.githubRepo) return stop('spirality.project.json names no githubRepo, so the open pull requests cannot be listed');
   const prs = openPrs(door.githubRepo);
   if (!prs.ok) return stop(`GitHub's open pull requests for ${door.githubRepo} could not be listed: ${prs.problem}`);
-  const verdict = wipVerdict({ tickets: list.body.tickets, prs: prs.prs, cap: cap.cap, nowMs, strandedMs: strandedAfterMs(env), operatorName: door.operatorName });
+  const verdict = wipVerdict({ tickets: list.body.tickets, prs: prs.prs, cap: cap.cap, nowMs, strandedMs: strandedAfterMs(env), operatorName: door.operatorName, pageUrl: door.pageUrl, prefix: door.prefix });
   out(verdict.line);
   err(`wip-check: cap ${cap.cap} from ${cap.source}; ${verdict.detail}`);
   return verdict.code;
@@ -259,12 +289,18 @@ const SNAPSHOT_LINES = 5;
 const COMMAND_CHARS = 160;
 
 /**
- * A command line with anything that looks like a secret hidden: a bearer
- * token, a `token=`/`key=`/`password=` value, or any long run of key-like
+ * A command line with anything that looks like a secret hidden: the
+ * `user:password@` part of an address, the value after a secret flag given
+ * with a space (`--password x`), a bearer token, a `token=`/`key=`/
+ * `password=` value, or any long run of key-like
  * characters. The note goes on a ticket, so nothing secret may ride in it.
  */
 export function hideSecrets(command) {
   return String(command ?? '')
+    // the user:password part of an address (https://dane:ghp_x@github.com/...)
+    .replace(/([a-z][a-z0-9+.-]*:\/\/)[^\s/@]+@/gi, '$1[hidden]@')
+    // a secret flag given with a space: --password hunter2, --token "abc", --api-key x
+    .replace(/(--?[A-Za-z-]*(?:token|key|secret|password|passwd|pwd|auth)[A-Za-z_-]*\s+)("[^"]*"|'[^']*'|\S+)/gi, '$1[hidden]')
     .replace(/(bearer\s+)\S+/gi, '$1[hidden]')
     .replace(/((?:token|key|secret|password|passwd|pwd|auth)[A-Za-z_]*\s*[=:]\s*)("[^"]*"|'[^']*'|\S+)/gi, '$1[hidden]')
     // a long run of key-like characters with letters and digits both (a path has slashes, so it stays)

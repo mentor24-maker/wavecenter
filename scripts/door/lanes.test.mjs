@@ -11,7 +11,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runDoorCommand } from './commands.mjs';
-import { hideSecrets, limitWords, readSnapshot, ticketOfPr, wipVerdict } from './lanes.mjs';
+import { hideSecrets, limitWords, linkedTicket, readSnapshot, ticketOfPr, wipVerdict } from './lanes.mjs';
 import { writeMarker } from './claim.mjs';
 
 const TOKEN = 'fake-token-never-printed-286';
@@ -216,6 +216,40 @@ test('ticketOfPr never reads WC-12 as WC-123, and the earliest named ticket wins
   assert.equal(wipVerdict({ tickets: [], prs: [], cap: 1 }).line, 'room: 0 of 1 in flight');
 });
 
+test('ticketOfPr reads the ticket link first, even when another ticket is named above it', () => {
+  const at = { pageUrl: 'http://mac-mini.local:4180', prefix: 'WC' };
+  const body = 'Follows WC-12 (merged).\n\nTicket: http://mac-mini.local:4180/t/WC-20';
+  assert.equal(ticketOfPr(body, ['WC-12', 'WC-20'], at), 'WC-20');
+  assert.equal(ticketOfPr('Follows WC-12.\nTicket: http://127.0.0.1:4180/tickets/WC-20', ['WC-12', 'WC-20'], at), 'WC-20', 'any host, the API link too');
+  assert.equal(ticketOfPr('Follows WC-12.\nhttp://mac-mini.local:9999/t/WC-20', ['WC-12', 'WC-20'], at), 'WC-12', 'another port is not the tracker: fall back');
+  assert.equal(linkedTicket('Ticket: http://mac-mini.local:4180/t/WC-123', at), 'WC-123');
+  assert.equal(linkedTicket('Ticket: https://app.clickup.com/t/86bd1frf2', at), '86BD1FRF2');
+  assert.equal(linkedTicket('no link, just WC-4', at), null);
+  // the cap counts the linked ticket: WC-20 in review is in flight, WC-12 is Live
+  const tickets = [{ id: 'WC-12', status: 'live' }, { id: 'WC-20', status: 'in review' }];
+  const v = wipVerdict({ tickets, prs: [{ number: 7, state: 'OPEN', body }], cap: 1, ...at });
+  assert.equal(v.line, 'full: 1 of 1 in flight (WC-20)');
+  // a link to a ticket the tracker does not list is "no ticket found", never a guess
+  const u = wipVerdict({ tickets, prs: [{ number: 8, state: 'OPEN', body: 'Ticket: http://mac-mini.local:4180/t/WC-99 after WC-20' }], cap: 1, ...at });
+  assert.equal(u.line, 'room: 0 of 1 in flight');
+  assert.match(u.detail, /1 with no ticket found/);
+});
+
+test('pause-check and wip-check keep their one line when the config names no project', async () => {
+  const config = { apiUrl: 'http://127.0.0.1:9', pageUrl: 'http://mac-mini.local:4180', prefix: 'WC', project: null, operatorName: 'Dane', githubRepo: 'o/r' };
+  const paused = await run(['pause-check', '--lane', 'loop-build'], null, { config });
+  assert.equal(paused.code, 3);
+  assert.equal(paused.out.length, 1);
+  assert.match(paused.out[0], /treated as PAUSED.*names no projectSlug/);
+  const wip = await run(['wip-check'], null, { config });
+  assert.equal(wip.code, 1);
+  assert.equal(wip.out.length, 1);
+  assert.match(wip.out[0], /^could not tell how many tickets are in flight \(spirality\.project\.json names no projectSlug/);
+  const settings = await run(['settings'], null, { config });
+  assert.equal(settings.code, 1);
+  assert.deepEqual(settings.out, []);
+});
+
 // ── pass-timeout ─────────────────────────────────────────────────────────────
 
 const markerIn = (task, skill = 'loop-build') => {
@@ -281,6 +315,13 @@ test('the snapshot is read deepest first, cut short, with secrets hidden', () =>
   assert.equal(readSnapshot(`1\t1\t00:01\t${'x '.repeat(200)}`)[0].command.length, 161);
   assert.equal(hideSecrets('cat /Users/someone/WebApps/wavecenter/scripts/door/lanes.mjs'), 'cat /Users/someone/WebApps/wavecenter/scripts/door/lanes.mjs');
   assert.equal(hideSecrets('PASSWORD="a b c" run'), 'PASSWORD=[hidden] run');
+  assert.equal(hideSecrets('mysql -u root --password hunter2'), 'mysql -u root --password [hidden]');
+  assert.equal(hideSecrets('curl --token abc123short x'), 'curl --token [hidden] x');
+  assert.equal(hideSecrets('node tool.js --api-key "a b" --secret \'s\' y'), 'node tool.js --api-key [hidden] --secret [hidden] y');
+  assert.equal(hideSecrets('git clone https://dane:ghp_short12@github.com/x'), 'git clone https://[hidden]@github.com/x');
+  assert.equal(hideSecrets('psql postgres://u:pw@db:5432/x'), 'psql postgres://[hidden]@db:5432/x');
+  assert.equal(hideSecrets('git -C /a/b fetch https://github.com/o/r'), 'git -C /a/b fetch https://github.com/o/r');
+  assert.equal(hideSecrets('npm run --silent wavecenter -- wip-check'), 'npm run --silent wavecenter -- wip-check');
   assert.equal(limitWords(7200), '2 hours');
   assert.equal(limitWords(90 * 60), '90 minutes');
   assert.equal(limitWords(undefined), 'its time limit');
