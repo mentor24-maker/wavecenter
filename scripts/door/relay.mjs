@@ -39,15 +39,19 @@
  *   skip                 the ticket moved, or his word stopped standing,
  *                        while the pre-merge step ran: nothing merged, and a
  *                        note says the step already ran
- *   filed                his word met a conflict already said, and the
+ *   main-moved           after each of merged, already-merged and
+ *                        merged-elsewhere (WC-292): how many in-flight
+ *                        tickets were told that main moved, each one's own
+ *                        line before it, indented (`  main-moved<TAB>...`),
+ *                        as the old relay's log has them (mainMoved.mjs)
+ *   filed              his word met a conflict already said, and the
  *                        catch-up ticket filing missing until now was made
  *   stalled              a conflict hand-off already said whose catch-up
  *                        ticket has sat a day (or was never filed): listed
  *                        again at the end of the pass
  *   (and nothing, refused-quiet, waiting, skip, stale-merged, unchecked,
- *   as below). Not here yet: the MAIN MOVED notes after a merge, his close
- *   word and the Needs your input hand-back (WC-293): the old relay still
- *   does those.
+ *   as below). Not here yet: his close word and the Needs your input
+ *   hand-back (WC-293): the old relay still does those.
  *
  * A conflicting PR (WC-306, scripts/door/conflicts.mjs): under his word, a
  * PR GitHub reads as CONFLICTING or DIRTY gets one Queued catch-up ticket in
@@ -110,6 +114,7 @@ import {
   KINDS, catchUpBody, catchUpName, cleanSentence, conflictSentence, filedNote, filingPlan, findFiledCatchUp,
   handOffNote, handOffReason, isWorked, mergeTreeArgs, readMergeTree, stallCheck, stalledHeadline, stalledLine, ticketAddress,
 } from './conflicts.mjs';
+import { runGit, tellMainMoved } from './mainMoved.mjs';
 
 export const RELAY_COMMANDS = Object.freeze(['relay']);
 
@@ -273,7 +278,7 @@ export function mergedInEarlierRound(comments, n) {
 /** The "would finish" line for a merged PR, worded as the old relay's log has it. */
 function finishLine(n, mergedAt, dest, withWord) {
   const said = withWord ? (mergedAt ? ` (at ${mergedAt})` : '') : ' with no merge word here';
-  return `PR #${n} is already merged${said}; would move the ticket to "${dest.status}" because ${dest.why}, then record it (the MAIN MOVED notes are not on this door yet)`;
+  return `PR #${n} is already merged${said}; would move the ticket to "${dest.status}" because ${dest.why}, then record it and tell the tickets in flight that main moved`;
 }
 
 // ── GitHub's side of the gates ─────────────────────────────────────────────
@@ -415,15 +420,6 @@ export function samePullRequest(a, b) {
 export function commandLine(command) {
   return (Array.isArray(command) ? command : [command]).filter((p) => p != null)
     .map((p) => (/^[\w./:=@%+-]+$/.test(String(p)) ? String(p) : `'${String(p).replace(/'/g, "'\\''")}'`)).join(' ');
-}
-
-/** The repository's own folder, where `git` runs. */
-export const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url));
-
-/** `git` itself, in the repository's folder: `{ status, stdout, stderr }`. */
-export function runGit(args) {
-  const r = spawnSync('git', args, { cwd: REPO_ROOT, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
-  return { status: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? (r.error ? String(r.error.message) : '') };
 }
 
 /** `gh` itself: `{ ok, stdout, stderr }`. */
@@ -640,6 +636,23 @@ export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh, gi
   const notMoved = (result) => (result === 'moved-away' ? MOVED_AWAY : 'the next pass tries again');
 
   /**
+   * main just moved (WC-292): tell every ticket still in flight whether the
+   * merge matters to its branch, so its next pass catches up before review.
+   * Runs after a merge already recorded; a failure is listed, never thrown.
+   */
+  const afterMainMoved = async (ticket, prNumber) => {
+    let news;
+    try {
+      news = await tellMainMoved({ mergedNumber: prNumber, tracker, door, gh, git });
+    } catch (e) {
+      news = { lines: [], problems: [`the step stopped (${e?.message ?? e})`], told: 0 };
+    }
+    for (const l of news.lines) out(`  main-moved\t${l}`);
+    unchecked.push(...news.problems.map((p) => `main-moved after PR #${prNumber}: ${p}`));
+    say(ticket, 'main-moved', `${news.told} in-flight ticket(s) told that PR #${prNumber} moved main`);
+  };
+
+  /**
    * After a merge is recorded on one word, every OTHER standing merge word
    * of his on the ticket is spent too, read back: a second "merge" (or one
    * written while the step ran) must not stand into the ticket's next round,
@@ -711,6 +724,7 @@ export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh, gi
     const noteId = await postNote(ticket, body, `PR #${pr.number} merged elsewhere and the ticket moved to ${dest.status}`);
     await markDone(ticket, dest);
     say(ticket, 'merged-elsewhere', `PR #${pr.number}${mergedAt ? ` merged at ${mergedAt}` : ''} with no merge word here; ticket -> ${dest.status} (verified)${noteId ? '' : ' (note FAILED, see below)'} (${dest.why})`);
+    await afterMainMoved(ticket, pr.number);
   };
 
   /**
@@ -755,6 +769,7 @@ export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh, gi
     await markDone(ticket, dest);
     const failed = [!noteId && 'note FAILED', !stuck && 'marker UNVERIFIED', !othersSpent && 'other merge words UNSPENT'].filter(Boolean);
     say(ticket, 'already-merged', `PR #${pr.number}${mergedAt ? ` merged at ${mergedAt}` : ''}; ticket -> ${dest.status} (verified); recorded on ${who}'s comment ${decision.word.id}${failed.length ? ` (${failed.join(', ')}, see below)` : ''} (${dest.why})`);
+    await afterMainMoved(ticket, pr.number);
     await checkAhead(ticket.id, pr.number);
   };
 
@@ -1186,6 +1201,7 @@ export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh, gi
     if (moved) await markDone(ticket, dest);
     const failed = [!moved && 'MOVE FAILED', !noteId && 'note FAILED', !stuck && 'marker UNVERIFIED', !othersSpent && 'other merge words UNSPENT'].filter(Boolean);
     say(ticket, 'merged', `PR #${pr.number} at ${mergedAt}; ticket -> ${dest.status}${failed.length ? ` (${failed.join(', ')}, see below)` : ''} (${dest.why})`);
+    await afterMainMoved(ticket, pr.number);
     await checkAhead(ticket.id, pr.number);
   };
 
