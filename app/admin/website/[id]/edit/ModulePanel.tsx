@@ -127,6 +127,16 @@ export default function ModulePanel({
           </>
         )}
 
+        {m.type === "working_tasks" && (
+          <>
+            <label htmlFor={`${id}-heading`}>Heading</label>
+            <input id={`${id}-heading`} type="text" maxLength={SITE_HEADING_MAX} value={m.settings.heading} disabled={disabled} autoFocus
+              placeholder="No heading" onChange={(e) => set({ heading: e.target.value })} />
+            <span />
+            <span className="note">Shows every task being worked on right now (status &ldquo;doing&rdquo;), in the task list&apos;s order: the same list as Home&apos;s Currently working tasks box. Visitors who are not signed in see only a note to sign in.</span>
+          </>
+        )}
+
         {m.type === "latestMembers" && (
           <>
             <label htmlFor={`${id}-heading`}>Heading</label>

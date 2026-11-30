@@ -857,6 +857,7 @@ export const SITE_MODULE_TYPES = [
   { key: 'button', label: 'Button' },
   { key: 'leaderboard', label: 'Leaderboard' },
   { key: 'completed_tasks', label: 'Recently completed tasks' },
+  { key: 'working_tasks', label: 'Currently working tasks' },
   { key: 'latestMembers', label: 'Latest members' },
   { key: 'timeline', label: 'Timeline slider' },
 ] as const;
@@ -904,6 +905,16 @@ export interface SiteCompletedTasksSettings { /** Plain words; "" draws no headi
 
 /** The heading a new Recently completed tasks module starts with. */
 export const SITE_COMPLETED_TASKS_HEADING = 'Recently completed tasks';
+
+/**
+ * The Currently working tasks module (WC-307): the same tasks, in the same
+ * order, as Home's box of that name (core/currentlyWorking.ts).
+ * Its one setting is the heading above the list.
+ */
+export interface SiteWorkingTasksSettings { /** Plain words; "" draws no heading. */ heading: string }
+
+/** The heading a new Currently working tasks module starts with. */
+export const SITE_WORKING_TASKS_HEADING = 'Currently working tasks';
 
 /**
  * The Latest members module (WC-263): the newest members, newest first, the
@@ -986,6 +997,7 @@ export type SiteModule =
   | (SiteModuleBase & { type: 'button'; settings: SiteButtonSettings })
   | (SiteModuleBase & { type: 'leaderboard'; settings: SiteLeaderboardSettings })
   | (SiteModuleBase & { type: 'completed_tasks'; settings: SiteCompletedTasksSettings })
+  | (SiteModuleBase & { type: 'working_tasks'; settings: SiteWorkingTasksSettings })
   | (SiteModuleBase & { type: 'latestMembers'; settings: SiteLatestMembersSettings })
   | (SiteModuleBase & { type: 'timeline'; settings: SiteTimelineSettings });
 
@@ -1147,6 +1159,8 @@ function settingsOf(type: SiteModuleType, value: unknown): SiteModule['settings'
       return { heading: s.heading === undefined ? SITE_LEADERBOARD_HEADING : text(s.heading, SITE_HEADING_MAX) };
     case 'completed_tasks':
       return { heading: s.heading === undefined ? SITE_COMPLETED_TASKS_HEADING : text(s.heading, SITE_HEADING_MAX) };
+    case 'working_tasks':
+      return { heading: s.heading === undefined ? SITE_WORKING_TASKS_HEADING : text(s.heading, SITE_HEADING_MAX) };
     case 'latestMembers':
       return { heading: s.heading === undefined ? SITE_LATEST_MEMBERS_HEADING : text(s.heading, SITE_HEADING_MAX) };
     case 'timeline':
@@ -1262,6 +1276,8 @@ export function newSiteModule(type: SiteModuleType, cell: string, sections: read
       return { id, cell, type, settings: { heading: SITE_LEADERBOARD_HEADING } };
     case 'completed_tasks':
       return { id, cell, type, settings: { heading: SITE_COMPLETED_TASKS_HEADING } };
+    case 'working_tasks':
+      return { id, cell, type, settings: { heading: SITE_WORKING_TASKS_HEADING } };
     case 'latestMembers':
       return { id, cell, type, settings: { heading: SITE_LATEST_MEMBERS_HEADING } };
     case 'timeline':
@@ -1381,6 +1397,7 @@ export function siteModuleDrawsLive(module: SiteModule): boolean {
     case 'button':
     case 'leaderboard':
     case 'completed_tasks':
+    case 'working_tasks':
     case 'latestMembers':
     case 'timeline':
       return true;
