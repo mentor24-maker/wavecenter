@@ -267,15 +267,15 @@ test("each gate's refusal is written once across two passes, and nothing merges"
     ticket(13, 'ready to launch', happy(13)), // red checks
     ticket(14, 'ready to launch', happy(14)), // draft
     ticket(15, 'ready to launch', happy(15)), // closed
-    ticket(16, 'ready to launch', happy(16)), // conflict
     ticket(17, 'ready to launch', happy(17)), // the merge command fails
-    ticket(18, 'ready to launch', happy(18)), // behind, and the catch-up fails: a conflict
   ];
+  // A conflict (GitHub's, or a catch-up that failed on one) files a catch-up
+  // ticket as well: relayConflict.test.mjs.
   const fake = await fakeTracker(tickets);
   const { gh, merges } = fakeGh({
     10: green(10), 11: green(11), 13: green(13, red), 14: green(14, { isDraft: true }), 15: green(15, { state: 'CLOSED' }),
-    16: green(16, { mergeable: 'CONFLICTING', mergeStateStatus: 'DIRTY' }), 17: green(17), 18: green(18, { mergeStateStatus: 'BEHIND' }),
-  }, { mergeFails: [17], updateFails: [18] });
+    17: green(17),
+  }, { mergeFails: [17] });
   const step = fakeStep();
   try {
     const first = await run(['relay'], fake, gh, step);
@@ -287,9 +287,7 @@ test("each gate's refusal is written once across two passes, and nothing merges"
       'WC-13': 'checks are red: verify (FAILURE)',
       'WC-14': 'the PR is still a draft',
       'WC-15': 'the PR is CLOSED, not open',
-      'WC-16': 'GitHub reports this branch as CONFLICTING',
       'WC-17': 'the merge command itself failed — explained',
-      'WC-18': 'the branch could not be caught up with main — explained',
     };
     for (const [id, why] of Object.entries(want)) {
       const l = lineFor(first.out, id);
@@ -299,11 +297,9 @@ test("each gate's refusal is written once across two passes, and nothing merges"
       assert.equal(notesOn(fake.ticket(id)).length, 1, id);
       assert.equal(fake.ticket(id).status, 'ready to launch', id);
     }
-    assert.match(notesOn(fake.ticket('WC-16'))[0].body, /a script never resolves a conflict.*WC-306/s);
     // What GitHub said goes in the note, never in the once-only reason.
     assert.match(notesOn(fake.ticket('WC-17'))[0].body, /It said:\n```\nGraphQL: Pull request is not mergeable \(request \d+A2F\)\n```/);
     assert.match(notesOn(fake.ticket('WC-17'))[0].body, /pre-merge step \(`node \.\.\/scripts\/pre_merge\.mjs`\) had ALREADY run and passed before the merge failed, so the live site's database and emails may now be ahead of main/);
-    assert.match(notesOn(fake.ticket('WC-18'))[0].body, /GitHub said:\n```\nmerge conflict between base and head \(at \d+\)\n```/);
 
     const second = await run(['relay'], fake, gh, step);
     assert.equal(second.code, 0, second.err.join('\n'));

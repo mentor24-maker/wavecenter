@@ -120,7 +120,7 @@ function option(argv, name) {
  * `markerFile` (the claim marker), `lock` (the build lane's lock, as
  * claim.mjs's readLock answers) and `worktrees`.
  */
-export async function runDoorCommand(argv, { env = process.env, out = console.log, err = console.error, config, fetchImpl, table, cwd, prState, prView, stdin, writeFile, markerFile, lock, worktrees, openPrs, readFile, nowMs, gh, runStep, nowIso } = {}) {
+export async function runDoorCommand(argv, { env = process.env, out = console.log, err = console.error, config, fetchImpl, table, cwd, prState, prView, stdin, writeFile, markerFile, lock, worktrees, openPrs, readFile, nowMs, gh, git, runStep, nowIso } = {}) {
   const [cmd] = argv;
   const usage = (why) => { err(`${cmd}: ${why}`); err(`usage: npm run wavecenter --\n${DOOR_USAGE}`); return 2; };
 
@@ -236,7 +236,7 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
       err(`${cmd}: could not sign in to the tracker: ${e.message}`);
       return 1;
     }
-    return runRelay({ dryRun, tracker, door, out, err, ...(gh ? { gh } : {}), ...(runStep ? { runStep } : {}), ...(nowIso ? { now: nowIso } : {}) });
+    return runRelay({ dryRun, tracker, door, out, err, ...(gh ? { gh } : {}), ...(git ? { git } : {}), ...(runStep ? { runStep } : {}), ...(nowIso ? { now: nowIso } : {}) });
   }
 
   if (QUEUE_COMMANDS.includes(cmd)) {

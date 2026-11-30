@@ -39,18 +39,38 @@
  *   skip                 the ticket moved, or his word stopped standing,
  *                        while the pre-merge step ran: nothing merged, and a
  *                        note says the step already ran
+ *   filed                his word met a conflict already said, and the
+ *                        catch-up ticket filing missing until now was made
+ *   stalled              a conflict hand-off already said whose catch-up
+ *                        ticket has sat a day (or was never filed): listed
+ *                        again at the end of the pass
  *   (and nothing, refused-quiet, waiting, skip, stale-merged, unchecked,
- *   as below). Not here yet: the MAIN MOVED notes after a merge, the
- *   conflict catch-up ticket (WC-306), his close word and the Needs your
- *   input hand-back (WC-293): the old relay still does those.
+ *   as below). Not here yet: the MAIN MOVED notes after a merge, his close
+ *   word and the Needs your input hand-back (WC-293): the old relay still
+ *   does those.
+ *
+ * A conflicting PR (WC-306, scripts/door/conflicts.mjs): under his word, a
+ * PR GitHub reads as CONFLICTING or DIRTY gets one Queued catch-up ticket in
+ * WaveCenter's queue, recorded on the waiting ticket with a `CONFLICT TICKET
+ * FILED:` line, never a second while one a loop still works is on file, and
+ * a new one once the one on file is finished and main moved again. After
+ * each merge this lane makes (a real pass only), every other Ready to launch
+ * PR is checked against the new main with `git merge-tree` (in memory,
+ * nothing checked out or pushed):
+ *   catch-up-locally     git merges it cleanly; his word catches it up
+ *   ahead-conflict       git finds a conflict: its catch-up ticket is filed
+ *                        now, before his word
+ *   ahead-unchecked      the check could not run (listed at the end, exit 1)
  *
  * The outcomes a dry run prints:
  *   nothing              no merge word of Dane's to act on (or a Needs your
  *                        input ticket: the hand-back is WC-293's)
  *   would-merge          every gate holds
- *   would-refuse         his word stands but a gate fails (the gate named);
- *                        a conflicting PR's line adds that its catch-up
- *                        ticket filing is not here yet (WC-306)
+ *   would-refuse         his word stands but a gate fails (the gate named)
+ *   would-file-catch-up  his word met a conflict and no catch-up ticket a
+ *                        loop still works is on file: it would file one
+ *   would-report-stalled a conflict hand-off already said, its catch-up
+ *                        ticket a day old or never filed
  *   refused-quiet        the same refusal an earlier pass already wrote
  *   would-update-branch  the PR is behind main: the lane catches it up
  *                        first and decides on a later pass
@@ -86,6 +106,10 @@ import { isLoopComment, isMergeWord, newestFirst, recordedPullRequest, unescaped
 import { mountainTime } from './lanes.mjs';
 import { setClass } from './tracker.mjs';
 import { stamped } from './write.mjs';
+import {
+  KINDS, catchUpBody, catchUpName, cleanSentence, conflictSentence, filedNote, filingPlan, findFiledCatchUp,
+  handOffNote, handOffReason, isWorked, mergeTreeArgs, readMergeTree, stallCheck, stalledHeadline, stalledLine, ticketAddress,
+} from './conflicts.mjs';
 
 export const RELAY_COMMANDS = Object.freeze(['relay']);
 
@@ -97,9 +121,6 @@ export const PR_FIELDS = Object.freeze([
   'url', 'headRefOid', 'number', 'headRefName', 'baseRefName', 'mergedAt',
   'reviewDecision',
 ]);
-
-/** The catch-up ticket filing for a conflicting PR (not on this door yet). */
-export const CONFLICT_SLICE_TICKET = 'WC-306';
 
 /** One decision line. */
 export function relayLine(ticket, outcome, detail) {
@@ -199,7 +220,8 @@ export function mergeWordDecision({ ticket, comments }, rules) {
 
   const marker = newestMarker(repliesTo(word.id));
   const prior = marker?.kind === 'refused' ? marker.reason : null;
-  const refuse = (why) => ({ act: 'refuse', why, word, prior });
+  const priorAt = marker?.kind === 'refused' ? marker.at : null;
+  const refuse = (why) => ({ act: 'refuse', why, word, prior, priorAt });
 
   const verdict = newestFirst(top).find((c) => REVIEW_VERDICT.test(String(c.body ?? '')));
   if (!verdict) return refuse('no review verdict on this ticket — loop-review has not passed it');
@@ -208,7 +230,7 @@ export function mergeWordDecision({ ticket, comments }, rules) {
   if (timeOf(word) < passedAt) return refuse('the merge command predates the current review verdict — it authorized an earlier round');
   const pr = recordedPullRequest(top);
   if (!pr) return refuse('no "PR opened:" comment on this ticket — nothing to merge');
-  return { act: 'merge', why: `authorized by comment ${word.id}`, word, prior, pr, passedAt };
+  return { act: 'merge', why: `authorized by comment ${word.id}`, word, prior, priorAt, pr, passedAt };
 }
 
 // ── A PR that is already merged ────────────────────────────────────────────
@@ -395,6 +417,15 @@ export function commandLine(command) {
     .map((p) => (/^[\w./:=@%+-]+$/.test(String(p)) ? String(p) : `'${String(p).replace(/'/g, "'\\''")}'`)).join(' ');
 }
 
+/** The repository's own folder, where `git` runs. */
+export const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url));
+
+/** `git` itself, in the repository's folder: `{ status, stdout, stderr }`. */
+export function runGit(args) {
+  const r = spawnSync('git', args, { cwd: REPO_ROOT, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+  return { status: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? (r.error ? String(r.error.message) : '') };
+}
+
 /** `gh` itself: `{ ok, stdout, stderr }`. */
 export function runGh(args) {
   const r = spawnSync('gh', args, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
@@ -532,7 +563,7 @@ export function squashMergeArgs({ number, repo, headSha }) {
  * ticket decided (and every write read back), 1 something could not be read
  * or a write did not stick, each listed at the end.
  */
-export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh, runStep = runPreMergeStep, now = () => new Date().toISOString() }) {
+export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh, git = runGit, runStep = runPreMergeStep, now = () => new Date().toISOString() }) {
   if (!door.project) { err('relay: spirality.project.json names no projectSlug.'); return 1; }
   const list = await tracker.listTickets(door.project, { open: true });
   if (!list.ok || !Array.isArray(list.body?.tickets)) {
@@ -544,6 +575,8 @@ export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh, ru
   err(`relay${dryRun ? ' — DRY RUN, nothing will be written' : ''}: ${ready.length} "Ready to launch", ${asked.length} "Needs your input" in list ${door.queueList}`);
 
   const unchecked = [];
+  const stalled = [];
+  const openTickets = list.body.tickets;
   const say = (t, outcome, detail) => out(relayLine(t, outcome, detail));
   const rules = { operatorId: door.operatorId, mergeWords: door.mergeWords, loopTags: door.loopTags };
   const repo = String(door.githubRepo ?? '');
@@ -722,6 +755,7 @@ export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh, ru
     await markDone(ticket, dest);
     const failed = [!noteId && 'note FAILED', !stuck && 'marker UNVERIFIED', !othersSpent && 'other merge words UNSPENT'].filter(Boolean);
     say(ticket, 'already-merged', `PR #${pr.number}${mergedAt ? ` merged at ${mergedAt}` : ''}; ticket -> ${dest.status} (verified); recorded on ${who}'s comment ${decision.word.id}${failed.length ? ` (${failed.join(', ')}, see below)` : ''} (${dest.why})`);
+    await checkAhead(ticket.id, pr.number);
   };
 
   // No merge word of his, but the ticket's own PR may already be merged.
@@ -769,6 +803,170 @@ export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh, ru
     }
     if (recorded) { await finishRecorded(ticket, pr, recorded); return; }
     await finishElsewhere(ticket, pr, prJson);
+  };
+
+  // ── A conflict's catch-up ticket (WC-306) ─────────────────────────────────
+
+  /** The status of the catch-up ticket a trail names: from this pass's list, else read; '' when unreadable. */
+  const filedStatusOf = async (trail) => {
+    if (!trail) return null;
+    const listed = openTickets.find((t) => String(t.id).toUpperCase() === String(trail.id).toUpperCase());
+    if (listed) return statusOf(listed);
+    const read = await tracker.getTicket(trail.id);
+    return read.ok ? statusOf(read.body) : '';
+  };
+
+  /** The filing plan for one PR on one waiting ticket, the twin's address filled in. */
+  const planFor = async (comments, prNumber, name) => {
+    const trail = findFiledCatchUp(comments, prNumber);
+    const plan = filingPlan({ comments, prNumber, open: openTickets, name, filedStatus: await filedStatusOf(trail) });
+    if (plan.filed && !plan.filed.url) plan.filed = { ...plan.filed, url: ticketAddress(door.apiUrl, plan.filed.id) };
+    return plan;
+  };
+
+  /**
+   * File the catch-up ticket, Queued and High, in WaveCenter's queue, and
+   * read it back. `{ id, url }` only when it reads back with that name, in
+   * Queued, with its description; otherwise null, said in `unchecked`.
+   */
+  const fileCatchUp = async (waiting, prNumber, name, description) => {
+    const made = await tracker.createTicket(door.project, { name, description, status: 'queued', priority: 'high' });
+    const id = made.ok ? String(made.body?.id ?? '') : '';
+    if (!id) {
+      unchecked.push(`${waiting.id}: PR #${prNumber} conflicts, and filing the catch-up ticket FAILED (${made.ok ? 'the tracker gave no id' : made.problem}) — the next pass tries again`);
+      return null;
+    }
+    const back = await tracker.getTicket(id);
+    const b = back.ok ? back.body : null;
+    if (!b || String(b.name ?? '').trim() !== name || statusOf(b) !== 'queued' || String(b.description ?? '').trim() !== description.trim()) {
+      const why = !b ? 'it could not be read back' : `it reads back as "${b.name}" in "${b.status || '?'}"${String(b.description ?? '').trim() === description.trim() ? '' : ' with its description not as sent'}`;
+      unchecked.push(`${waiting.id}: PR #${prNumber} conflicts; catch-up ticket ${id} was created but ${why} — not counted as filed, a session must look`);
+      return null;
+    }
+    return { id, url: ticketAddress(door.apiUrl, id) };
+  };
+
+  /** Write the `CONFLICT TICKET FILED:` line on the waiting ticket and read it back through the same reader. */
+  const recordCatchUp = async (waiting, filed, prNumber, kind, refiledFrom) => {
+    const noteId = await postNote(waiting, filedNote({ id: filed.id, url: filed.url, prNumber, kind, refiledFrom }), `catch-up ticket ${filed.id} filed for PR #${prNumber}`);
+    if (!noteId) return false;
+    const found = findFiledCatchUp(await commentsNow(waiting.id), prNumber);
+    if (!found || found.id !== filed.id) {
+      unchecked.push(`${waiting.id}: the "CONFLICT TICKET FILED" line for ${filed.id} posted but does not read back — the next pass finds the ticket by name instead`);
+      return false;
+    }
+    return true;
+  };
+
+  /** His word met a conflict: file the catch-up ticket (once), say it (once), and stay quiet after, unless it is stuck. */
+  const conflictAtWord = async (ticket, decision, pr, prJson, gate) => {
+    const kind = KINDS.UNCHECKED;
+    const branch = String(prJson.headRefName || '');
+    const name = catchUpName({ prNumber: pr.number, branch, kind });
+    const plan = await planFor(ticket.comments, pr.number, name);
+    if (plan.act === 'cannot-tell') {
+      unchecked.push(`${ticket.id}: PR #${pr.number} conflicts, and the catch-up ticket on file (${plan.filed.id}) could not be read — not counted as on file and nothing filed; a session must look`);
+      say(ticket, 'unchecked', `PR #${pr.number}: ${gate.reason} — catch-up ticket ${plan.filed.id} could not be read`);
+      return;
+    }
+    const again = plan.refiledFrom ? ` (the earlier catch-up ${plan.refiledFrom.id} is in ${plan.refiledFrom.status}; main moved again)` : '';
+    const reason = handOffReason(pr.number);
+    const alreadySaid = decision.prior === reason;
+    const stall = alreadySaid && plan.act !== 'file'
+      ? stallCheck({ at: decision.priorAt, nowMs: Date.parse(now()), filed: plan.filed, kind })
+      : { stalled: false };
+    if (stall.stalled) stalled.push({ kind, line: stalledLine({ ticket, prNumber: pr.number, filed: plan.filed, why: stall.why, kind }) });
+
+    if (dryRun) {
+      const filing = plan.act === 'file' ? `would file "${name}" as Queued in list ${door.queueList}${again}`
+        : `catch-up ticket ${plan.filed.id} already on file${plan.recorded ? '' : ' (would record it on this ticket)'}${again}`;
+      const stuck = stall.stalled ? `; STUCK: ${stall.why}` : '';
+      const outcome = plan.act === 'file' ? 'would-file-catch-up' : stall.stalled ? 'would-report-stalled' : alreadySaid ? 'refused-quiet' : 'would-refuse';
+      say(ticket, outcome, `PR #${pr.number}: ${gate.reason} — ${filing}${alreadySaid ? '; hand-off already said' : ''}${stuck}`);
+      return;
+    }
+
+    let filed = plan.filed;
+    if (plan.act === 'file') {
+      const waiting = { id: ticket.id, name: ticket.name, url: ticketAddress(door.apiUrl, ticket.id) };
+      filed = await fileCatchUp(ticket, pr.number, name, catchUpBody({ waiting, pr, branch, kind, wordId: decision.word.id, who }));
+    }
+    const recordedNow = filed && !plan.recorded ? await recordCatchUp(ticket, filed, pr.number, kind, plan.refiledFrom) : false;
+
+    if (alreadySaid && !recordedNow && stall.stalled) { say(ticket, 'stalled', `PR #${pr.number}: ${stall.why}`); return; }
+    if (alreadySaid) {
+      say(ticket, recordedNow ? 'filed' : 'refused-quiet', recordedNow
+        ? `PR #${pr.number}: ${gate.reason} — catch-up ticket ${filed.id} filed and recorded${again} (hand-off already said)`
+        : `${gate.reason} (already said; nothing posted)${filed ? '' : ' — the catch-up ticket could NOT be filed, see below'}`);
+      return;
+    }
+    const noteId = await postNote(ticket, [
+      handOffNote({ wordId: decision.word.id, pr, filed, who }),
+      gate.said ? `GitHub said:\n\`\`\`\n${gate.said}\n\`\`\`` : '',
+    ].filter(Boolean).join('\n\n'), `merge refused (${gate.reason})`);
+    if (!noteId) { say(ticket, 'unchecked', gate.reason); return; }
+    const stuck = await markWord(ticket, decision.word.id, `refused: ${reason}`);
+    say(ticket, 'refused', `PR #${pr.number}: ${gate.reason} — explained in comment ${noteId}, marker ${stuck ? 'verified' : 'UNVERIFIED'}${filed ? `, catch-up ticket ${filed.id}${again}` : ', NO catch-up ticket'}`);
+  };
+
+  // ── After a merge: every other Ready to launch PR against the new main ────
+
+  /**
+   * Run once per merge this pass makes, after it is recorded. Each other
+   * Ready to launch ticket's PR is checked with `git merge-tree` against
+   * the fresh main: clean is said (his word catches it up), a conflict gets
+   * its catch-up ticket filed now. One ticket's failure never stops the rest.
+   */
+  const checkAhead = async (mergedTicketId, mergedNumber) => {
+    const others = openTickets.filter((t) => statusOf(t) === READY_TO_LAUNCH && String(t.id) !== String(mergedTicketId));
+    if (!others.length) return;
+    const fetched = git(['fetch', 'origin', '--quiet']);
+    for (const listed of others) {
+      try {
+        const read = await tracker.getTicket(listed.id);
+        if (!read.ok) { unchecked.push(`${listed.id}: could not be read to check it against main after PR #${mergedNumber} merged (${read.problem})`); say(listed, 'ahead-unchecked', `could not read the ticket after PR #${mergedNumber} merged`); continue; }
+        const ticket = read.body;
+        if (statusOf(ticket) !== READY_TO_LAUNCH) continue;
+        const pr = recordedPullRequest((ticket.comments ?? []).filter((x) => x && x.parent == null));
+        if (!pr || `${pr.owner}/${pr.repo}`.toLowerCase() !== repo.toLowerCase() || Number(pr.number) === Number(mergedNumber)) continue;
+        const view = gh(['pr', 'view', String(pr.number), '--repo', repo, '--json', 'state,headRefName,baseRefName,mergeable']);
+        let prJson = null;
+        if (view.ok) { try { prJson = JSON.parse(view.stdout); } catch { prJson = null; } }
+        if (!prJson) { unchecked.push(`${ticket.id}: PR #${pr.number} could not be read from GitHub to check it against main after PR #${mergedNumber} merged`); say(ticket, 'ahead-unchecked', `could not read PR #${pr.number}`); continue; }
+        if (String(prJson.state).toUpperCase() !== 'OPEN' || baseProblem(prJson)) continue;
+        const branch = String(prJson.headRefName || '');
+        const verdict = fetched.status === 0
+          ? readMergeTree(git(mergeTreeArgs(MAIN_BRANCH, branch)))
+          : { kind: 'cannot-tell', files: [], reason: `git fetch failed (${String(fetched.stderr).trim().slice(0, 200) || `exit ${fetched.status}`})` };
+        if (verdict.kind === 'cannot-tell') {
+          unchecked.push(`${ticket.id}: PR #${pr.number} could not be checked against main after PR #${mergedNumber} merged (${verdict.reason}) — nothing filed; his merge word meets the merge step as before`);
+          say(ticket, 'ahead-unchecked', `PR #${pr.number}: ${verdict.reason}`);
+          continue;
+        }
+        if (verdict.kind === 'clean') { say(ticket, 'catch-up-locally', `PR #${pr.number}: ${cleanSentence({ base: MAIN_BRANCH, branch, github: prJson.mergeable })}`); continue; }
+
+        const kind = KINDS.CONFIRMED;
+        const what = conflictSentence({ files: verdict.files, github: prJson.mergeable });
+        const name = catchUpName({ prNumber: pr.number, branch, kind });
+        const plan = await planFor(ticket.comments, pr.number, name);
+        if (plan.act === 'cannot-tell') {
+          unchecked.push(`${ticket.id}: PR #${pr.number} conflicts, and the catch-up ticket on file (${plan.filed.id}) could not be read — nothing filed; a session must look`);
+          say(ticket, 'ahead-unchecked', `PR #${pr.number}: ${what} — catch-up ticket ${plan.filed.id} could not be read`);
+          continue;
+        }
+        let filed = plan.filed;
+        if (plan.act === 'file') {
+          const waiting = { id: ticket.id, name: ticket.name, url: ticketAddress(door.apiUrl, ticket.id) };
+          filed = await fileCatchUp(ticket, pr.number, name, catchUpBody({ waiting, pr, branch, kind, ahead: { mergedNumber, files: verdict.files }, who }));
+          if (!filed) { say(ticket, 'ahead-unchecked', `PR #${pr.number}: ${what} — the catch-up ticket was NOT filed, see below`); continue; }
+        }
+        if (!plan.recorded) await recordCatchUp(ticket, filed, pr.number, kind, plan.refiledFrom);
+        say(ticket, 'ahead-conflict', `PR #${pr.number}: ${what} — catch-up ticket ${filed.id} ${plan.act === 'file' ? 'filed' : 'already on file'}`);
+      } catch (e) {
+        unchecked.push(`${listed.id}: the check against main after PR #${mergedNumber} merged stopped on this ticket (${e.message})`);
+        say(listed, 'ahead-unchecked', `the check stopped on this ticket: ${e.message}`);
+      }
+    }
   };
 
   // ── One Ready to launch ticket ────────────────────────────────────────────
@@ -858,21 +1056,9 @@ export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh, ru
     }
     if (gate.action === 'wait') { say(ticket, 'waiting', `PR #${pr.number}: ${gate.reason}`); return; }
     if (gate.action === 'refuse') { await refuse(gate.reason, notMergeable); return; }
-    // A conflict is never resolved by a script. It is refused the same way;
-    // the old relay also files a catch-up ticket for it, and that filing is
-    // WC-306's, so the line and the note say so.
-    if (gate.action === 'conflict') {
-      const filing = `the catch-up ticket filing is not on WaveCenter's own door yet (${CONFLICT_SLICE_TICKET}); the old relay still files it`;
-      if (dryRun) {
-        say(ticket, decision.prior === gate.reason ? 'refused-quiet' : 'would-refuse', `PR #${pr.number}: ${gate.reason} — ${filing}`);
-        return;
-      }
-      await refuse(gate.reason, [
-        `PR #${pr.number}'s branch conflicts with main, and a script never resolves a conflict: a build pass has to bring main into the branch. ${filing[0].toUpperCase()}${filing.slice(1)}.`,
-        gate.said ? `GitHub said:\n\`\`\`\n${gate.said}\n\`\`\`` : '',
-      ].filter(Boolean).join('\n\n'));
-      return;
-    }
+    // A conflict is never resolved by a script: a catch-up ticket is filed
+    // for a build pass (WC-306), and his word stands until the branch is clean.
+    if (gate.action === 'conflict') { await conflictAtWord(ticket, decision, pr, prJson, gate); return; }
 
     // Every gate holds. The ticket is read again right before the decision:
     // if it moved meanwhile, that move stands.
@@ -1000,6 +1186,7 @@ export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh, ru
     if (moved) await markDone(ticket, dest);
     const failed = [!moved && 'MOVE FAILED', !noteId && 'note FAILED', !stuck && 'marker UNVERIFIED', !othersSpent && 'other merge words UNSPENT'].filter(Boolean);
     say(ticket, 'merged', `PR #${pr.number} at ${mergedAt}; ticket -> ${dest.status}${failed.length ? ` (${failed.join(', ')}, see below)` : ''} (${dest.why})`);
+    await checkAhead(ticket.id, pr.number);
   };
 
   for (const t of ready) {
@@ -1015,6 +1202,10 @@ export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh, ru
     say(t, 'nothing', 'the hand-back on his answer is not on WaveCenter\'s own door yet (WC-293) — the old relay still carries it out');
   }
 
+  if (stalled.length) {
+    err(`\n${stalledHeadline(stalled.map((h) => h.kind))} — ${stalled.length} approved merge(s) are not moving:`);
+    for (const h of stalled) err(`  - ${h.line}`);
+  }
   if (unchecked.length) {
     err(`\nUNCHECKED — ${unchecked.length} step(s) failed and say so:`);
     for (const line of unchecked) err(`  - ${line}`);
