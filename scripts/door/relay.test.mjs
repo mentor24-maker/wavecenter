@@ -112,7 +112,9 @@ test('a ticket that passes every gate prints "would merge", naming the pre-merge
     assert.equal(l.outcome, 'would-merge');
     assert.match(l.detail, /^would first run the pre-merge step `node \.\.\/scripts\/pre_merge\.mjs` for abcdef123456 \(not run in a dry run\), then merge PR #1 \(open, 1 check\(s\) green, no conflicts\); then "Live" because no "Next slice:" line in the description "Ticket 1"$/);
     assert.equal(r.err[0], 'relay — DRY RUN, nothing will be written: 1 "Ready to launch", 0 "Needs your input" in list 0');
-    assert.equal(r.err.at(-1), 'relay done: 1 ticket(s) looked at, nothing written (dry run).');
+    assert.equal(r.err.at(-2), 'relay done: 1 ticket(s) looked at, nothing written (dry run).');
+    // The old relay's last line, so the log reads the same after the switch (WC-294).
+    assert.equal(r.err.at(-1), `  tracker: ${fake.requests.length} request(s) this run`);
     assert.deepEqual(calls[0], ['pr', 'view', '1', '--repo', REPO, '--json', 'state,isDraft,mergeable,mergeStateStatus,statusCheckRollup,url,headRefOid,number,headRefName,baseRefName,mergedAt,reviewDecision']);
   } finally { await fake.close(); }
 });
@@ -300,7 +302,8 @@ test('what cannot be read says so and exits 1; the other tickets are still decid
     assert.deepEqual([lineFor(r.out, 'WC-35').outcome, lineFor(r.out, 'WC-35').detail], ['unchecked', 'the ticket came back without its comments "Ticket 35"']);
     assert.ok(r.err.some((l) => /WC-35: the tracker gave the ticket without its comments/.test(l)), r.err.join('\n'));
     assert.ok(r.err.includes('\nUNCHECKED — 5 step(s) failed and say so:'), r.err.join('\n'));
-    assert.equal(r.err.at(-1), 'relay done: 6 ticket(s) looked at, nothing written (dry run).');
+    assert.equal(r.err.at(-2), 'relay done: 6 ticket(s) looked at, nothing written (dry run).');
+    assert.match(r.err.at(-1), /^  tracker: \d+ request\(s\) this run$/);
   } finally { await fake.close(); }
 
   const broken = await fakeTracker({ brokenList: true });

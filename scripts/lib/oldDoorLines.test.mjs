@@ -11,8 +11,8 @@ test('a command the new door has, named through the old door, is found with its 
   ]);
 });
 
-test('relay and whoami may still name the old door', () => {
-  assert.deepEqual(oldDoorLines('npm run clickup -- relay\nnpm run clickup -- whoami', COMMANDS), []);
+test('a command the new door does not have (whoami) may still name the old door', () => {
+  assert.deepEqual(oldDoorLines('npm run clickup -- whoami', COMMANDS), []);
 });
 
 test('the new door, and the bare old name, are not findings', () => {
