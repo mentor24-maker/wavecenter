@@ -1,0 +1,7 @@
+## 2026-11-29 — WaveCenter's lane runners use WaveCenter's own door for timeouts and pauses (#259)
+
+Every lane (build, review, intake, relay) asks a few questions before and after each pass: "Has Dane paused me on the Settings page?", "How long should I sleep, and which model do I use?", "Is the build lane already at its limit of tickets in flight?". Until now those went through the old copy of Spirality's door. Now they go through WaveCenter's own door, written for WaveCenter, which talks to the tracker only through its API. It is one more step in keeping WaveCenter and Spirality clearly separate, as Dane asked on WC-269.
+
+The answers are the same as before. A test feeds the same Settings page, tickets and pull requests to the old rules and the new ones and checks they agree. Live, both doors gave identical answers for every lane. The safety habits stay too: if the settings cannot be read, a lane counts as paused rather than running blind, and if the work limit cannot be counted, the build lane carries on rather than stalling.
+
+One new thing: when a pass runs past its time limit and the runner stops it, the pass never gets to write its own report. Now the door leaves a plain note on the ticket that pass was building: it ran out of time, what was running at that moment (with anything that looks like a password or key hidden), and that the next build pass hands the ticket back on its own.
