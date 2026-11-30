@@ -95,7 +95,7 @@ import {
   ticketPriority as ticketPriorityOf, handOffStartedBy, ticketUrl, FROM_WAVECENTER_TAG, emptyTakes, withTake, skipLine,
 } from './lib/handoff.mjs';
 import { ticketRef } from './lib/ticketLinks.mjs';
-import { DOOR_COMMANDS, DOOR_USAGE, runDoorCommand } from './door/commands.mjs';
+import { DOOR_COMMANDS, DOOR_USAGE, RELAY_COMMANDS, runDoorCommand } from './door/commands.mjs';
 import { createTracker, readDoorConfig, tokenSecretName } from './door/tracker.mjs';
 import { createClickupReader } from './door/clickupReader.mjs';
 import { trailOf } from './door/read.mjs';
@@ -120,16 +120,16 @@ function usage() { console.error(USAGE); process.exit(2); }
 function readBody(file) { return readFileSync(file === '-' ? 0 : file, 'utf8'); }
 
 const cmd = process.argv[2];
-const COMMANDS = ['chat-task', 'chat-record', 'handoff-next', 'handoff-record', 'handoff-sync', 'ticket-json', ...DOOR_COMMANDS];
+const COMMANDS = ['chat-task', 'chat-record', 'handoff-next', 'handoff-record', 'handoff-sync', 'ticket-json', ...DOOR_COMMANDS, ...RELAY_COMMANDS];
 if (!cmd || cmd === '--help' || cmd === 'help') usage();
 if (!COMMANDS.includes(cmd)) {
-  console.error(`Unknown command "${cmd}". The few commands not here yet (relay, whoami, ...) are still on the old door: npm run clickup -- ${cmd}`);
+  console.error(`Unknown command "${cmd}". The few commands not here yet (whoami, ...) are still on the old door: npm run clickup -- ${cmd}`);
   usage();
 }
 
 // WaveCenter's own door: its commands read their own settings and never
 // touch the old loop/ copy's tracker code.
-if (DOOR_COMMANDS.includes(cmd)) {
+if (DOOR_COMMANDS.includes(cmd) || RELAY_COMMANDS.includes(cmd)) {
   const code = await runDoorCommand(process.argv.slice(2));
   await new Promise((done) => process.stdout.write('', done)); // every line out before the exit
   process.exit(code);
