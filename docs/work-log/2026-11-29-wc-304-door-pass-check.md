@@ -1,4 +1,4 @@
-## 2026-11-29 — Check the first lane passes run on WaveCenter's own door
+## 2026-11-29 — Check the first lane passes run on WaveCenter's own door (#264)
 
 WC-288 moved every lane's skill from the old door (Spirality's code, `npm run clickup`) to WaveCenter's own (`npm run wavecenter`). The only way to prove that worked was to watch the lanes' first real passes after the merge, so this ticket did that. No code changed.
 
