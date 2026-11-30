@@ -125,7 +125,7 @@ import { createServer } from 'node:net';
 import { createHash, randomBytes } from 'node:crypto';
 import { isLocalUrl, cliError, scrub, takeTestDbLock, releaseTestDbLock, TEST_DB_LOCK } from './lib/migrations.mjs';
 import { ensureTestDb, mainCheckout, projectId } from './lib/testDbStack.mjs';
-import { loadProjectConfig } from '../loop/lib/projectConfig.mjs';
+import { readSettings } from './door/config.mjs';
 import { addChatWords, asOf, BUCKET, captureWords, chatWords, choosePage, COPIED_TABLES, danesWords, entryRow, noTaskLine, failureComment, fillPage, typedWords, laneCapturedOnMerge, listLine, missingShas, nextRunState, parseSubject, previousCard, nextRecaptureState, recaptureDoneNote, recaptureDue, recaptureFailedComment, recoveredNote, RULES_FILE, RUN_ALERT_NAME, runAlertCard, runAlertDescription, samePage, ticketId, ticketUrl } from './lib/evolution.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -136,7 +136,7 @@ const VIEWPORT = { width: 1280, height: 800 };
 // Where tickets live (spirality.project.json). A PR body names its ticket by
 // the tracker's page, at the local or the public address; the card records
 // the public one, the only one that opens off the Mac Mini.
-const PROJECT = loadProjectConfig({ cwd: REPO });
+const PROJECT = readSettings({ cwd: REPO });
 const TRACKER_URLS = PROJECT.tracker === 'api' ? [PROJECT.trackerPublicUrl, PROJECT.trackerUrl] : [];
 const TICKET_LINKS = { trackerUrls: TRACKER_URLS, publicUrl: PROJECT.tracker === 'api' ? PROJECT.trackerPublicUrl : null };
 const ticketOf = (url) => ticketId(url, TRACKER_URLS);
@@ -726,29 +726,31 @@ function writeRunState(state) {
   writeFileSync(RUN_STATE, `${JSON.stringify(state, null, 2)}\n`);
 }
 
-/** One command of Spirality's ticket door (`npm run clickup`), the one every ticket write goes through. */
+/**
+ * One command of WaveCenter's own door (`npm run wavecenter`,
+ * scripts/wavecenter_tasks.mjs, WC-287), the one its ticket writes go
+ * through. This script already runs under `doppler run`, and the lane names
+ * its seat in TRACKER_TOKEN_NAME, so the door signs in as that seat.
+ */
 function door(args, input) {
   try {
-    return sh(process.execPath, [join(REPO, 'loop/scripts/clickup.mjs'), ...args], { input });
+    return sh(process.execPath, [join(REPO, 'scripts/wavecenter_tasks.mjs'), ...args], { input });
   } catch (err) {
     return { ok: false, out: err.message };
   }
 }
 
 /**
- * A plain note on a ticket, read back: a tracker ticket through Spirality's
- * door (`comment`), a ClickUp ticket from before the move through the old
- * one, where its history is. The door refuses "> " lines (ClickUp deletes
- * them), so a quoted line in a failure reason is escaped (\>) out of a quote.
+ * A plain note on a tracker ticket, read back, through the door's `comment`.
+ * A quoted ("> ") line in a failure reason is escaped (\>) out of a quote,
+ * so the note reads the same everywhere. A ClickUp ticket from before the
+ * move is history, read only (CLAUDE.md: never a ClickUp write for new
+ * work), so it gets no note, and the log says so.
  */
 function noteTicket(task, body) {
   const text = String(body).replace(/^(\s*)>/gm, '$1\\>');
   if (onTracker(task)) return door(['comment', '--task', task, '--body-file', '-'], text);
-  try {
-    return sh(process.execPath, [join(REPO, 'scripts/clickup.mjs'), 'comment', '--task', task, '--body-file', '-'], { input: text });
-  } catch (err) {
-    return { ok: false, out: err.message };
-  }
+  return { ok: false, out: `${task} is a ClickUp ticket from before the move, and ClickUp is read only now` };
 }
 
 /**

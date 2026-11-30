@@ -24,7 +24,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { CONFIG_FILE } from '../../loop/lib/projectConfig.mjs';
+import { SETTINGS_FILE as CONFIG_FILE } from '../door/config.mjs';
 
 /** What launchd runs (scripts/install_loop_runner.sh writes this path). */
 export const SERVER_ENTRY = 'tracker/server.mjs';

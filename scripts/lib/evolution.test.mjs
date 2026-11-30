@@ -4,7 +4,7 @@ import { parseCard, validateCard, costlyTriggers } from './operatorCard.mjs';
 import { nameProblem } from './ticketName.mjs';
 import { parseSubject, ticketUrl, choosePage, samePage, previousCard, fillPage, asOf, entryRow, mountain, listLine, missingShas, ticketId, typedWords, createdTickets, chatWords, addChatWords, captureWords, laneCapturedOnMerge, failureComment, danesWords, ALERT_AFTER, reasonKey, fixCommand, nextRunState, runAlertCard, runAlertDescription, recoveredNote, RUN_ALERT_NAME, RULES_FILE, recaptureDue, nextRecaptureState, recaptureFailedComment, recaptureDoneNote, RECAPTURE_CUTOFF_LIMIT, noTaskLine, BACKFILL_TOOL } from './evolution.mjs';
 import { readFileSync } from 'node:fs';
-import { buildCard } from '../../loop/scripts/lib/operatorCard.mjs';
+import { checkCard } from '../door/card.mjs';
 
 // The app's files at three real points in main's history.
 const PLACEHOLDER = ['app/favicon.ico', 'app/globals.css', 'app/layout.tsx', 'app/page.tsx'];
@@ -617,10 +617,10 @@ test('the card passes the operator-card rules for every real reason, and is not 
   }
 });
 
-test('the card passes the ticket door\'s own card rules (Spirality\'s ask), for every real reason', () => {
+test('the card passes the card rules of WaveCenter\'s own door (its ask), for every real reason', () => {
   for (const reason of [NO_BROWSER, NO_TEST_DB, NO_KEYS, BAD_READ]) {
     const state = { reason, count: 3, since: '2026-11-01T02:16:00Z', tickets: [] };
-    assert.doesNotThrow(() => buildCard(runAlertCard(state)), reason);
+    assert.deepEqual(checkCard(runAlertCard(state)).problems, [], reason);
   }
 });
 

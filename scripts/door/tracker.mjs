@@ -30,7 +30,8 @@
  * the Authorization header and nowhere else: never printed, logged or
  * written to a file, and no message this file builds ever contains it.
  */
-import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { readSettings, SettingsError } from './config.mjs';
 
 /**
  * A ticket's three class fields, with the tracker's meaning. The word shown
@@ -94,36 +95,37 @@ export function tokenSecretName(env = process.env) {
 
 /**
  * The project settings this door reads, from `spirality.project.json` at
- * the repository root: the tracker's API address, the page address Dane
+ * the repository root (read and checked by WaveCenter's own reader,
+ * scripts/door/config.mjs): the tracker's API address, the page address Dane
  * clicks, the ticket prefix (WC) and the project's slug on the tracker.
  */
-export function readDoorConfig(file = new URL('../../spirality.project.json', import.meta.url)) {
-  let json;
+export function readDoorConfig(file = new URL('../../spirality.project.json', import.meta.url), env = process.env) {
+  let s;
   try {
-    json = JSON.parse(readFileSync(file, 'utf8'));
+    s = readSettings({ file: file instanceof URL ? fileURLToPath(file) : file, env });
   } catch (err) {
-    throw new Error(`could not read spirality.project.json (${err.code || err.message}).`);
+    if (err instanceof SettingsError) throw new Error(`spirality.project.json is not usable: ${err.message}`);
+    throw err;
   }
-  const apiUrl = json.trackerApiUrl || json.trackerUrl;
-  if (!apiUrl) throw new Error('spirality.project.json names no trackerApiUrl.');
-  if (!json.trackerPrefix) throw new Error('spirality.project.json names no trackerPrefix.');
+  if (!s.trackerApiUrl) throw new Error('spirality.project.json names no trackerApiUrl.');
+  if (!s.trackerPrefix) throw new Error('spirality.project.json names no trackerPrefix.');
   return {
-    apiUrl, pageUrl: json.trackerUrl || apiUrl, prefix: String(json.trackerPrefix).toUpperCase(), project: json.projectSlug || null,
+    apiUrl: s.trackerApiUrl, pageUrl: s.trackerUrl || s.trackerApiUrl, prefix: s.trackerPrefix, project: s.projectSlug,
     // The tracker's public https address (WC-282): a WaveCenter task records
     // only an https ticket link, and Dane's screen shows it.
-    publicUrl: json.trackerPublicUrl || null,
+    publicUrl: s.trackerPublicUrl,
     // For `queue` and `waiting` (WC-280): the list name their summary lines
     // print, who Dane is on the tracker, his merge words, any older loop
     // tags, and the repository his pull requests live in.
-    queueList: json.loopQueueListId ?? json.projectSlug ?? null,
-    operatorId: json.operatorUserId == null ? null : Number(json.operatorUserId),
-    operatorName: json.operatorName || 'Dane',
-    mergeWords: Array.isArray(json.mergePhrases) ? json.mergePhrases : ['merge', 'merge it', 'ship it', 'approve'],
-    loopTags: Array.isArray(json.legacyMachinePrefixes) ? json.legacyMachinePrefixes : [],
-    githubRepo: json.githubRepo || null,
+    queueList: s.loopQueueListId ?? s.projectSlug,
+    operatorId: s.operatorUserId == null ? null : Number(s.operatorUserId),
+    operatorName: s.operatorName,
+    mergeWords: [...s.mergePhrases],
+    loopTags: [...s.legacyMachinePrefixes],
+    githubRepo: s.githubRepo,
     // For `claim` and `pass-reconcile` (WC-285): where the lane runners keep
     // their logs and locks (scripts/loop_runner.sh).
-    logDir: json.logDir || '~/loop-logs',
+    logDir: s.logDir,
   };
 }
 
