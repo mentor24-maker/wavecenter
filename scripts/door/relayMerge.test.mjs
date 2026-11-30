@@ -20,7 +20,7 @@ const RELAY_SEAT = 28;
 const REPO = 'o/r';
 const STEP = ['node', '../scripts/pre_merge.mjs'];
 
-/** A tracker that keeps state. `refuse` makes one kind of write fail: { move, outcome, comment, reply, outcomeSticks }. */
+/** A tracker that keeps state. `refuse` makes one kind of call fail: { move, outcome, comment, reply, outcomeSticks, get }. */
 async function fakeTracker(tickets, { refuse = {} } = {}) {
   const requests = [];
   const byId = new Map(tickets.map((t) => [t.id, structuredClone(t)]));
@@ -40,7 +40,7 @@ async function fakeTracker(tickets, { refuse = {} } = {}) {
       m = /^\/tickets\/([A-Z0-9-]+)(\/comments)?$/.exec(req.url);
       const t = m && byId.get(m[1]);
       if (!t) return send(404, { error: 'not-found' });
-      if (req.method === 'GET' && !m[2]) return send(200, structuredClone(t));
+      if (req.method === 'GET' && !m[2]) return refuse.get ? send(500, { error: 'boom', message: 'read refused' }) : send(200, structuredClone(t));
       if (req.method === 'POST' && m[2]) {
         if (body.parent != null && refuse.reply) return send(500, { error: 'boom', message: 'reply refused' });
         if (body.parent == null && refuse.comment) return send(500, { error: 'boom', message: 'comment refused' });
@@ -77,16 +77,18 @@ async function fakeTracker(tickets, { refuse = {} } = {}) {
  */
 function fakeGh(prs, { mergeFails = [], mergeDoesNotStick = [], updateFails = [] } = {}) {
   const calls = [];
+  let failures = 0;
   const gh = (args) => {
     calls.push(args);
     const n = Number(args[2]);
     const pr = prs[n];
     if (args[1] === 'merge') {
-      if (mergeFails.includes(n)) return { ok: false, stdout: '', stderr: 'GraphQL: Pull request is not mergeable' };
+      // Each failure names a different request id, the way GitHub's do.
+      if (mergeFails.includes(n)) return { ok: false, stdout: '', stderr: `GraphQL: Pull request is not mergeable (request ${++failures}A2F)` };
       if (!mergeDoesNotStick.includes(n)) Object.assign(pr, { state: 'MERGED', mergedAt: '2026-11-29T11:30:00Z' });
       return { ok: true, stdout: '', stderr: '' };
     }
-    if (args[1] === 'update-branch') return updateFails.includes(n) ? { ok: false, stdout: '', stderr: 'merge conflict between base and head' } : { ok: true, stdout: '', stderr: '' };
+    if (args[1] === 'update-branch') return updateFails.includes(n) ? { ok: false, stdout: '', stderr: `merge conflict between base and head (at ${++failures})` } : { ok: true, stdout: '', stderr: '' };
     if (!pr) return { ok: false, stdout: '', stderr: `no pull requests found for ${n}` };
     if (pr.fail) return { ok: false, stdout: '', stderr: pr.fail };
     return { ok: true, stdout: JSON.stringify(pr), stderr: '' };
@@ -271,8 +273,8 @@ test("each gate's refusal is written once across two passes, and nothing merges"
       'WC-14': 'the PR is still a draft',
       'WC-15': 'the PR is CLOSED, not open',
       'WC-16': 'GitHub reports this branch as CONFLICTING',
-      'WC-17': 'the merge command itself failed (GraphQL: Pull request is not mergeable)',
-      'WC-18': 'the branch could not be caught up with main (merge conflict between base and head)',
+      'WC-17': 'the merge command itself failed — explained',
+      'WC-18': 'the branch could not be caught up with main — explained',
     };
     for (const [id, why] of Object.entries(want)) {
       const l = lineFor(first.out, id);
@@ -283,6 +285,10 @@ test("each gate's refusal is written once across two passes, and nothing merges"
       assert.equal(fake.ticket(id).status, 'ready to launch', id);
     }
     assert.match(notesOn(fake.ticket('WC-16'))[0].body, /a script never resolves a conflict.*WC-306/s);
+    // What GitHub said goes in the note, never in the once-only reason.
+    assert.match(notesOn(fake.ticket('WC-17'))[0].body, /It said:\n```\nGraphQL: Pull request is not mergeable \(request \d+A2F\)\n```/);
+    assert.match(notesOn(fake.ticket('WC-17'))[0].body, /pre-merge step \(`node \.\.\/scripts\/pre_merge\.mjs`\) had ALREADY run and passed before the merge failed, so the live site's database and emails may now be ahead of main/);
+    assert.match(notesOn(fake.ticket('WC-18'))[0].body, /GitHub said:\n```\nmerge conflict between base and head \(at \d+\)\n```/);
 
     const second = await run(['relay'], fake, gh, step);
     assert.equal(second.code, 0, second.err.join('\n'));
@@ -292,6 +298,8 @@ test("each gate's refusal is written once across two passes, and nothing merges"
       assert.equal(fake.ticket(id).comments.filter((x) => x.parent != null).length, 1, `${id}: one marker`);
     }
     assert.deepEqual(merges().map((a) => a[2]), ['17', '17'], 'only the PR whose gates all held was tried, and its failure merged nothing');
+    // gh's words differed between the passes (another request id) and the refusal still stayed quiet.
+    assert.ok(!second.out.some((l) => l.includes('request ')), second.out.join('\n'));
   } finally { await fake.close(); }
 });
 
@@ -425,4 +433,104 @@ test("the pre-merge step's folder finds the configured step file", async () => {
   const config = JSON.parse(readFileSync(new URL('../../spirality.project.json', import.meta.url), 'utf8'));
   const [, script] = config.preMergeCommand;
   assert.ok(existsSync(resolve(PRE_MERGE_CWD, script)), `${script} from ${PRE_MERGE_CWD}`);
+});
+
+test('relay refuses any argument but --dry-run, before the tracker is touched', async () => {
+  const fake = await fakeTracker([ticket(80, 'ready to launch', happy(80))]);
+  const { gh, calls } = fakeGh({ 80: green(80) });
+  const step = fakeStep();
+  try {
+    for (const bad of ['--dryrun', '--dry_run', '-n', '--help', 'dry-run']) {
+      const r = await run(['relay', bad], fake, gh, step);
+      assert.equal(r.code, 2, bad);
+      assert.match(r.err[0], new RegExp(`^relay: ${JSON.stringify(bad).replace(/[-]/g, '\\$&')} is not an option of relay; the only one is --dry-run`), r.err.join('\n'));
+      assert.deepEqual(r.out, []);
+    }
+    const both = await run(['relay', '--dry-run', '--force'], fake, gh, step);
+    assert.equal(both.code, 2, 'a real option beside an unknown one is still refused');
+    assert.deepEqual(fake.requests, [], 'the tracker was never asked anything');
+    assert.deepEqual(calls, [], 'GitHub was never asked anything');
+    assert.equal(step.runs.length, 0);
+  } finally { await fake.close(); }
+});
+
+test('the ticket moves while the pre-merge step runs: nothing merges, and one note says the step already ran', async () => {
+  const fake = await fakeTracker([ticket(81, 'ready to launch', happy(81)), ticket(82, 'ready to launch', happy(82))]);
+  const { gh, merges } = fakeGh({ 81: green(81), 82: green(82) });
+  const runs = [];
+  // Dane moves WC-81 to Rework, and marks WC-82's word spent by another hand, during the step.
+  const runStep = (command, env) => {
+    runs.push(env.LOOP_TICKET_ID);
+    if (env.LOOP_TICKET_ID === 'WC-81') fake.ticket('WC-81').status = 'rework';
+    if (env.LOOP_TICKET_ID === 'WC-82') {
+      fake.ticket('WC-82').comments.push({ id: 8299, ticket: 'WC-82', parent: 823, author: LOOP, body: `[merge-on-comment] merged PR #82 at 2026-11-29T11:00:00Z — 2026-11-29T11:00:00Z\n\n${MACHINE}`, createdAt: at(50) });
+    }
+    return { status: 0, signal: null, error: null, stdout: 'ok', stderr: '' };
+  };
+  try {
+    const r = await run(['relay'], fake, gh, { runStep });
+    assert.equal(r.code, 0, r.err.join('\n'));
+    assert.deepEqual(runs, ['WC-81', 'WC-82']);
+    assert.deepEqual(merges(), [], 'nothing merged');
+    const l81 = lineFor(r.out, 'WC-81');
+    assert.equal(l81.all.length, 1, 'one line per ticket');
+    assert.equal(l81.outcome, 'skip');
+    assert.match(l81.detail, /^it moved to "rework" while the pre-merge step ran — nothing merged; the step already ran, said in comment \d+/);
+    assert.equal(fake.ticket('WC-81').status, 'rework', 'his move stands');
+    const [note] = notesOn(fake.ticket('WC-81'));
+    assert.match(note.body, /^Not merged: it moved to "rework" while the pre-merge step ran, so PR #81 was left unmerged/);
+    assert.match(note.body, /had already run and passed for commit abcdef811234, so the live site's database and emails may now be ahead of main/);
+    assert.equal(lineFor(r.out, 'WC-82').outcome, 'skip');
+    assert.match(lineFor(r.out, 'WC-82').detail, /^Dane's merge command no longer stands after the pre-merge step/);
+    assert.equal(fake.ticket('WC-82').status, 'ready to launch');
+  } finally { await fake.close(); }
+});
+
+test('the ticket cannot be re-read after the pre-merge step: nothing merges, exit 1', async () => {
+  const fake = await fakeTracker([ticket(83, 'ready to launch', happy(83))]);
+  const { gh, merges } = fakeGh({ 83: green(83) });
+  const runStep = () => { fake.refuse.get = true; return { status: 0, signal: null, error: null, stdout: '', stderr: '' }; };
+  try {
+    const r = await run(['relay'], fake, gh, { runStep });
+    assert.equal(r.code, 1);
+    assert.equal(lineFor(r.out, 'WC-83').outcome, 'unchecked');
+    assert.ok(r.err.some((l) => /WC-83: the pre-merge step passed, but the ticket could not be re-read before the merge .* NOT merged\. The project's pre-merge step/.test(l)), r.err.join('\n'));
+    assert.deepEqual(merges(), []);
+  } finally { await fake.close(); }
+});
+
+test('a preMergeCommand that is not a list of words is refused as a misconfiguration, never skipped', async () => {
+  for (const bad of ['node ../scripts/pre_merge.mjs', [], [''], { run: 'x' }]) {
+    const fake = await fakeTracker([ticket(84, 'ready to launch', happy(84))]);
+    const { gh, merges } = fakeGh({ 84: green(84) });
+    const step = fakeStep();
+    try {
+      const r = await run(['relay'], fake, gh, step, { preMergeCommand: bad });
+      assert.equal(r.code, 0, r.err.join('\n'));
+      assert.equal(lineFor(r.out, 'WC-84').outcome, 'refused', JSON.stringify(bad));
+      assert.match(lineFor(r.out, 'WC-84').detail, /^the project's pre-merge step is misconfigured/);
+      assert.deepEqual(merges(), [], 'nothing merged');
+      assert.equal(step.runs.length, 0);
+      const dry = await run(['relay', '--dry-run'], fake, gh, step, { preMergeCommand: bad });
+      assert.equal(lineFor(dry.out, 'WC-84').outcome, 'refused-quiet');
+    } finally { await fake.close(); }
+  }
+  // No step configured at all: merges with no step and no pin, as before.
+  const fake = await fakeTracker([ticket(85, 'ready to launch', happy(85))]);
+  const { gh, merges } = fakeGh({ 85: green(85) });
+  try {
+    const r = await run(['relay'], fake, gh, fakeStep(), { preMergeCommand: null });
+    assert.equal(lineFor(r.out, 'WC-85').outcome, 'merged');
+    assert.deepEqual(merges(), [['pr', 'merge', '85', '--repo', REPO, '--squash', '--delete-branch']]);
+  } finally { await fake.close(); }
+});
+
+test('the merged line names a note that failed to post', async () => {
+  const fake = await fakeTracker([ticket(86, 'ready to launch', happy(86))], { refuse: { comment: true } });
+  const { gh } = fakeGh({ 86: green(86) });
+  try {
+    const r = await run(['relay'], fake, gh, fakeStep());
+    assert.equal(r.code, 1);
+    assert.equal(lineFor(r.out, 'WC-86').detail, 'PR #86 at 2026-11-29T11:30:00Z; ticket -> Live (note FAILED, see below) (no "Next slice:" line in the description) "Ticket 86"');
+  } finally { await fake.close(); }
 });

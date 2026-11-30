@@ -168,7 +168,7 @@ test('each gate prints its own line, and nothing is ever written', async () => {
       'WC-11': ['would-refuse', 'the PR is CLOSED, not open'],
       'WC-12': ['waiting', 'PR #12: checks still running: verify'],
       'WC-13': ['skip', 'it moved to "rework" during this pass — left where it is'],
-      'WC-14': ['would-finish-merged', 'PR #14 is already merged; would move the ticket to "Live" because no "Next slice:" line in the description, then record it and tell in-flight tickets main moved'],
+      'WC-14': ['would-finish-merged', 'PR #14 is already merged; would move the ticket to "Live" because no "Next slice:" line in the description, then record it (the MAIN MOVED notes are not on this door yet)'],
       'WC-15': ['would-refuse', 'the PR is still a draft'],
       'WC-16': ['would-refuse', 'the PR reports no checks at all — nothing verified this branch'],
       'WC-17': ['nothing', 'no unhandled merge command from the operator'],
@@ -257,9 +257,9 @@ test('a Ready to launch ticket whose own PR is already merged prints would-finis
     const r = await run(['relay', '--dry-run'], fake, gh);
     assert.equal(r.code, 1, 'WC-56 could not be read');
     const want = {
-      'WC-50': ['would-finish-merged', `PR #50 is already merged with no merge word here; would move the ticket to "Live" because no "Next slice:" line in the description, then record it and tell in-flight tickets main moved`],
-      'WC-51': ['would-finish-merged', `PR #51 is already merged with no merge word here; would move the ticket to "Queued" because the description says more remains — "Next slice: WC-999 the rest", then record it and tell in-flight tickets main moved`],
-      'WC-52': ['would-finish-merged', `PR #52 is already merged (at ${at(9)}); would move the ticket to "Live" because no "Next slice:" line in the description, then record it and tell in-flight tickets main moved`],
+      'WC-50': ['would-finish-merged', `PR #50 is already merged with no merge word here; would move the ticket to "Live" because no "Next slice:" line in the description, then record it (the MAIN MOVED notes are not on this door yet)`],
+      'WC-51': ['would-finish-merged', `PR #51 is already merged with no merge word here; would move the ticket to "Queued" because the description says more remains — "Next slice: WC-999 the rest", then record it (the MAIN MOVED notes are not on this door yet)`],
+      'WC-52': ['would-finish-merged', `PR #52 is already merged (at ${at(9)}); would move the ticket to "Live" because no "Next slice:" line in the description, then record it (the MAIN MOVED notes are not on this door yet)`],
       'WC-53': ['stale-merged', `PR #53 merged at ${at(1)}, before the newest PASS verdict, so it belongs to an earlier round — refused as before`],
       'WC-54': ['nothing', "PR #54's merge is already recorded here and the ticket has been reviewed again since, so its new pull request was never recorded"],
       'WC-55': ['nothing', 'no unhandled merge command from the operator'],

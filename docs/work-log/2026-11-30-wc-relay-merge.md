@@ -19,3 +19,15 @@ was left waiting.
 
 The nightly schedule still uses the old merge lane; moving it over is
 its own ticket.
+
+**After review sent it back (same day):** four safety gaps closed.
+A mistyped option such as `relay --dryrun` now stops with an error
+before anything is read, instead of running a real pass that merges.
+The ticket is read again after the safety step finishes, so if Dane
+moves it while the step runs, nothing merges and a note says the step
+already ran. A refusal is worded the same every time, so a changing
+error message from GitHub no longer posts the same refusal over and
+over (GitHub's own words go in the note). And when the safety step
+passed but the merge itself then failed, the note now says plainly
+that the live site may be ahead of the code on `main`. A broken
+safety-step setting is now refused rather than quietly skipped.

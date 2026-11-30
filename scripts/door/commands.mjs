@@ -224,6 +224,10 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
   if (RELAY_COMMANDS.includes(cmd)) {
     // A dry run writes nothing (WC-290); without it the lane merges on
     // Dane's word (WC-291). Only by hand or in tests until the switch ticket.
+    // Anything but `--dry-run` is refused before the tracker is touched: a
+    // mistyped `--dryrun` must never run a real pass that merges.
+    const extra = argv.slice(1).filter((a) => a !== '--dry-run');
+    if (extra.length) return usage(`${JSON.stringify(extra[0])} is not an option of relay; the only one is --dry-run (nothing was read or written).`);
     const dryRun = argv.includes('--dry-run');
     let tracker;
     try {
