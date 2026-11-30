@@ -16,6 +16,9 @@ works in one place: start a scoring wiki that can grow as the system does".
 
 ### Start here
 
+- [How scoring works: a guide for new members](new-member-guide.md): the
+  whole system in one read, from everyday actions to what a task is worth
+  and how your total adds up. Longer than the other pages on purpose.
 - [Principles](principles.md): the two types of score, why scores grow
   with the complexity of the engagement, why granular points are small,
   and why every form of engagement earns points.
@@ -28,7 +31,7 @@ works in one place: start a scoring wiki that can grow as the system does".
   while scoring is provisional.
 - [Globular scoring](globular.md): values that need thought, such as what a
   task is worth. What exists today, and Dane's rule: final = the average of
-  the AI score and the owner's score.
+  the owner's, the AI's and the other members' scores.
 
 ### Keeping scores honest
 
