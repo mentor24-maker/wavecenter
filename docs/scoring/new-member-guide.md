@@ -214,7 +214,8 @@ reopened. Reopening and finishing a task again doesn't earn a second
 One special case: Dane, as founder, chose not to set values on his own
 tasks: "I'll leave it to AI to set the value of my tasks algorithmically."
 On tasks Dane owns, the owner's score is left out, and the value is the AI
-score averaged with other members' votes.
+score averaged with other members' votes, unless he types a new owner's
+score on an open task himself.
 
 ## How it adds up: your total
 
@@ -237,8 +238,9 @@ did to earn them and your finished tasks.
 When you earn points, small coloured discs, called **tokens**, float up to
 your point total in the header. Bigger earnings show bigger discs.
 
-Points are the game layer's measure of contribution. The whitepaper says
-members earn points and tokens, "never dollars".
+Points are the game layer's measure of contribution. In the whitepaper's
+words ("The Economy"), "no one is paid in USD or any other fiat currency":
+members earn points and tokens instead.
 
 ## Keeping it fair
 
