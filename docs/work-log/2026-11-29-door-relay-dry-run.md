@@ -31,3 +31,20 @@ build on these same checks, and WC-294 switches the schedule over.
   earlier merge that never got recorded, or one done by hand) now prints
   "would finish merged", as the old lane does, instead of being left
   stuck. A merge from an earlier round is told apart and left alone.
+
+**Second review (same night).** Three more gaps, now fixed:
+
+- When GitHub holds a merge for a review, the dry run now says so in the
+  old lane's exact words ("a required review has not been given", or "a
+  reviewer requested changes"), and when GitHub names no rule it uses the
+  old lane's full "cannot tell" sentence. Matching the words matters: the
+  lane stays quiet when it has already said the same thing, so different
+  words would have meant a repeat comment on every pass.
+- If the settings file names no operator, the dry run no longer risks
+  reading a comment with no author as Dane's "merge". It says it could not
+  tell and exits with an error.
+- A pull request that conflicts with newer work still gets refused, and the
+  line now says the next step, filing a ticket so a build pass fixes the
+  conflict, is not on WaveCenter's own door yet. That step is its own
+  ticket, WC-306, and the switch to the new lane (WC-294) now waits for it,
+  so no conflicting pull request can get silently stuck.

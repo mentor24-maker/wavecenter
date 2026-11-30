@@ -60,7 +60,7 @@ function fakeGh(prs) {
   return { gh, calls };
 }
 
-async function run(argv, fake, gh) {
+async function run(argv, fake, gh, configOver = {}) {
   const out = [];
   const err = [];
   const code = await runDoorCommand(argv, {
@@ -70,6 +70,7 @@ async function run(argv, fake, gh) {
       apiUrl: fake?.baseUrl ?? 'http://127.0.0.1:9', pageUrl: 'http://mac-mini.local:4180', prefix: 'WC', project: 'wavecenter',
       queueList: '0', operatorId: DANE, operatorName: 'Dane', mergeWords: ['merge', 'ship it'], loopTags: [], githubRepo: REPO,
       preMergeCommand: ['node', '../scripts/pre_merge.mjs'],
+      ...configOver,
     },
   });
   return { code, out, err };
@@ -112,7 +113,7 @@ test('a ticket that passes every gate prints "would merge", naming the pre-merge
     assert.match(l.detail, /^would first run the pre-merge step `node \.\.\/scripts\/pre_merge\.mjs` for abcdef123456 \(not run in a dry run\), then merge PR #1 \(open, 1 check\(s\) green, no conflicts\); then "Live" because no "Next slice:" line in the description "Ticket 1"$/);
     assert.equal(r.err[0], 'relay — DRY RUN, nothing will be written: 1 "Ready to launch", 0 "Needs your input" in list 0');
     assert.equal(r.err.at(-1), 'relay done: 1 ticket(s) looked at, nothing written (dry run).');
-    assert.deepEqual(calls[0], ['pr', 'view', '1', '--repo', REPO, '--json', 'state,isDraft,mergeable,mergeStateStatus,statusCheckRollup,url,headRefOid,number,headRefName,baseRefName,mergedAt']);
+    assert.deepEqual(calls[0], ['pr', 'view', '1', '--repo', REPO, '--json', 'state,isDraft,mergeable,mergeStateStatus,statusCheckRollup,url,headRefOid,number,headRefName,baseRefName,mergedAt,reviewDecision']);
   } finally { await fake.close(); }
 });
 
@@ -163,7 +164,7 @@ test('each gate prints its own line, and nothing is ever written', async () => {
       'WC-7': ['would-refuse', 'no "PR opened:" comment on this ticket — nothing to merge'],
       'WC-8': ['would-refuse', 'checks are red: verify (FAILURE)'],
       'WC-9': ['would-update-branch', 'PR #9: the branch is behind main — this machine catches it up and the checks re-run'],
-      'WC-10': ['would-refuse', 'GitHub reports this branch as CONFLICTING, and this pass did not cross-check it against git — treated as a conflict because an unconfirmed conflict is still not something to merge'],
+      'WC-10': ['would-refuse', "PR #10: GitHub reports this branch as CONFLICTING, and this pass did not cross-check it against git — treated as a conflict because an unconfirmed conflict is still not something to merge — the catch-up ticket filing is not on WaveCenter's own door yet (WC-306); the old relay still files it"],
       'WC-11': ['would-refuse', 'the PR is CLOSED, not open'],
       'WC-12': ['waiting', 'PR #12: checks still running: verify'],
       'WC-13': ['skip', 'it moved to "rework" during this pass — left where it is'],
@@ -340,10 +341,68 @@ test('the pieces: markers, checks, GitHub gate, destination, line', () => {
   ]).failed, ['verify (cannot tell which of its 2 runs is newest)']);
 
   assert.equal(githubGate(green(1, { mergeable: 'UNKNOWN' })).action, 'wait');
-  assert.equal(githubGate(green(1, { mergeStateStatus: 'BLOCKED' })).action, 'refuse');
-  assert.equal(githubGate(green(1, { mergeStateStatus: 'WEIRD' })).action, 'refuse');
+  assert.equal(githubGate(green(1, { mergeable: 'CONFLICTING' })).action, 'conflict');
+  assert.deepEqual(githubGate(green(1, { mergeStateStatus: 'WEIRD', mergeable: '' })), { action: 'refuse', reason: 'CANNOT TELL — GitHub reported a merge state this gate does not know how to read (mergeStateStatus "WEIRD", mergeable "absent")' });
+  assert.equal(githubGate(green(1, { mergeStateStatus: '' })).reason, 'CANNOT TELL — GitHub reported a merge state this gate does not know how to read (no mergeStateStatus at all, mergeable "MERGEABLE")');
 
   assert.deepEqual(afterMerge('Goal\n\nNext slice: WC-291 merges'), { status: 'Queued', why: 'the description says more remains — "Next slice: WC-291 merges"' });
   assert.equal(afterMerge('**Next slice:** none.').status, 'Live');
   assert.equal(relayLine({ id: 'WC-1', status: 'ready to launch', name: 'N' }, 'nothing', 'why'), 'WC-1\tready to launch\tnothing\twhy "N"');
+});
+
+test('a BLOCKED merge names the review rule when GitHub gave one, and says CANNOT TELL in the old words when it did not', async () => {
+  assert.deepEqual(githubGate(green(1, { mergeStateStatus: 'BLOCKED', reviewDecision: 'REVIEW_REQUIRED' })), { action: 'refuse', reason: 'GitHub is holding the merge because a required review has not been given' });
+  assert.deepEqual(githubGate(green(1, { mergeStateStatus: 'BLOCKED', reviewDecision: 'CHANGES_REQUESTED' })), { action: 'refuse', reason: 'GitHub is holding the merge because a reviewer requested changes' });
+  const cannotTell = 'CANNOT TELL which rule — GitHub reports the merge is blocked while every check this gate can read is green, and it did not name the rule. It is not necessarily a missing review: a conflict GitHub has not finished recomputing reads exactly like this, so re-read the PR before acting on it';
+  for (const reviewDecision of [undefined, '', 'APPROVED']) {
+    assert.deepEqual(githubGate(green(1, { mergeStateStatus: 'BLOCKED', reviewDecision })), { action: 'refuse', reason: cannotTell });
+  }
+
+  // The old lane already wrote the same refusal: quiet, so no second comment once WC-291 writes.
+  const marker = (id, parent, why) => c(id, `[merge-on-comment] refused: ${why} — 2026-11-29T10:05:00.000Z\n\n${MACHINE}`, 5, 28, parent);
+  const tickets = [
+    ticket(60, 'ready to launch', [...happy(60), marker(604, 603, 'GitHub is holding the merge because a required review has not been given')]),
+    ticket(61, 'ready to launch', [...happy(61), marker(614, 613, cannotTell)]),
+    ticket(62, 'ready to launch', happy(62)),
+  ];
+  const fake = await fakeTracker({ tickets });
+  const { gh } = fakeGh({
+    60: green(60, { mergeStateStatus: 'BLOCKED', reviewDecision: 'REVIEW_REQUIRED' }),
+    61: green(61, { mergeStateStatus: 'BLOCKED', reviewDecision: '' }),
+    62: green(62, { mergeStateStatus: 'BLOCKED', reviewDecision: 'CHANGES_REQUESTED' }),
+  });
+  try {
+    const r = await run(['relay', '--dry-run'], fake, gh);
+    assert.equal(r.code, 0, r.err.join('\n'));
+    assert.equal(lineFor(r.out, 'WC-60').outcome, 'refused-quiet');
+    assert.equal(lineFor(r.out, 'WC-61').outcome, 'refused-quiet');
+    assert.deepEqual([lineFor(r.out, 'WC-62').outcome, lineFor(r.out, 'WC-62').detail], ['would-refuse', 'GitHub is holding the merge because a reviewer requested changes "Ticket 62"']);
+  } finally { await fake.close(); }
+});
+
+test('no operator named: nothing is read as his word, the ticket is unchecked and the exit is 1', async () => {
+  const tickets = [
+    // a merge comment with no author at all: Number(null) is 0, and so is Number(null) for a missing operator
+    ticket(70, 'ready to launch', [prOpened(701, 70), pass(702), c(703, 'merge', 3, null)]),
+  ];
+  for (const operatorId of [null, undefined, '']) {
+    const fake = await fakeTracker({ tickets });
+    const { gh } = fakeGh({ 70: green(70) });
+    try {
+      const r = await run(['relay', '--dry-run'], fake, gh, { operatorId });
+      assert.equal(r.code, 1, `operatorId ${JSON.stringify(operatorId)}: ${r.out.join('\n')}`);
+      assert.deepEqual([lineFor(r.out, 'WC-70').outcome, lineFor(r.out, 'WC-70').detail], ['unchecked', "no operator is named, so his word cannot be told from anyone else's \"Ticket 70\""]);
+      assert.ok(r.err.some((l) => /WC-70: spirality\.project\.json names no operator/.test(l)), r.err.join('\n'));
+      assert.deepEqual(fake.requests.filter((q) => q.method !== 'GET'), []);
+    } finally { await fake.close(); }
+  }
+
+  // With the operator named, an authorless "merge" is still nobody's word.
+  const fake = await fakeTracker({ tickets });
+  const { gh } = fakeGh({ 70: green(70) });
+  try {
+    const r = await run(['relay', '--dry-run'], fake, gh);
+    assert.equal(r.code, 0, r.err.join('\n'));
+    assert.equal(lineFor(r.out, 'WC-70').outcome, 'nothing');
+  } finally { await fake.close(); }
 });

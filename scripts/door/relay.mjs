@@ -17,7 +17,9 @@
  *   nothing              no merge word of Dane's to act on (or a Needs your
  *                        input ticket: the hand-back is WC-293's)
  *   would-merge          every gate holds
- *   would-refuse         his word stands but a gate fails (the gate named)
+ *   would-refuse         his word stands but a gate fails (the gate named);
+ *                        a conflicting PR's line adds that its catch-up
+ *                        ticket filing is not here yet (WC-306)
  *   refused-quiet        the same refusal an earlier pass already wrote
  *   would-update-branch  the PR is behind main: the lane catches it up
  *                        first and decides on a later pass
@@ -59,7 +61,11 @@ export const NEXT_SLICE_TICKET = 'WC-291';
 export const PR_FIELDS = Object.freeze([
   'state', 'isDraft', 'mergeable', 'mergeStateStatus', 'statusCheckRollup',
   'url', 'headRefOid', 'number', 'headRefName', 'baseRefName', 'mergedAt',
+  'reviewDecision',
 ]);
+
+/** The catch-up ticket filing for a conflicting PR (not on this door yet). */
+export const CONFLICT_SLICE_TICKET = 'WC-306';
 
 /** One decision line. */
 export function relayLine(ticket, outcome, detail) {
@@ -136,7 +142,11 @@ export function mergeWordDecision({ ticket, comments }, { operatorId, mergeWords
   const top = all.filter((c) => c && c.parent == null);
   const repliesTo = (id) => all.filter((c) => c && c.parent != null && String(c.parent) === String(id));
 
-  const word = newestFirst(top).find((c) => Number(c.author) === Number(operatorId)
+  // No operator named, or a comment with no author: Number(null) is 0 for
+  // both, which would read a nameless comment as his word.
+  if (operatorId == null || String(operatorId).trim() === '') return { act: 'unreadable', why: 'spirality.project.json names no operator, so whose word is a merge word is unknown' };
+  const word = newestFirst(top).find((c) => c.author != null && String(c.author).trim() !== ''
+    && Number(c.author) === Number(operatorId)
     && !isLoopComment(c.body, loopTags) && isMergeWord(c.body, mergeWords)
     && newestMarker(repliesTo(c.id))?.kind !== 'spent');
   if (!word) return { act: 'nothing', why: 'no unhandled merge command from the operator' };
@@ -237,8 +247,22 @@ export function checkSummary(rollup) {
 }
 
 /**
+ * The branch-protection rule GitHub is holding the merge on, only when it
+ * named one: `reviewDecision` is the one rule `gh pr view` exposes. Null
+ * otherwise (absent reads as "could not tell", never as "no rule").
+ */
+export function namedProtectionRule(pr) {
+  const decision = String(pr?.reviewDecision || '').toUpperCase();
+  if (decision === 'REVIEW_REQUIRED') return 'a required review has not been given';
+  if (decision === 'CHANGES_REQUESTED') return 'a reviewer requested changes';
+  return null;
+}
+
+/**
  * What GitHub's reading of the PR allows: `{ action, reason }`, action one
- * of 'merge', 'refuse', 'wait', 'update-branch'.
+ * of 'merge', 'refuse', 'wait', 'update-branch', 'conflict'. The reasons
+ * are word for word the old relay's, because an earlier pass's refusal marker
+ * is compared with them to stay quiet.
  */
 export function githubGate(pr) {
   const state = String(pr?.state || '').toUpperCase();
@@ -248,7 +272,7 @@ export function githubGate(pr) {
   const mergeable = String(pr.mergeable || '').toUpperCase();
   const mergeState = String(pr.mergeStateStatus || '').toUpperCase();
   if (mergeable === 'CONFLICTING' || mergeState === 'DIRTY') {
-    return { action: 'refuse', reason: `GitHub reports this branch as ${mergeable === 'CONFLICTING' ? 'CONFLICTING' : 'DIRTY'}, and this pass did not cross-check it against git — treated as a conflict because an unconfirmed conflict is still not something to merge` };
+    return { action: 'conflict', reason: `GitHub reports this branch as ${mergeable === 'CONFLICTING' ? 'CONFLICTING' : 'DIRTY'}, and this pass did not cross-check it against git — treated as a conflict because an unconfirmed conflict is still not something to merge` };
   }
   if (mergeable === 'UNKNOWN' || mergeState === 'UNKNOWN') {
     return { action: 'wait', reason: 'CANNOT TELL yet — GitHub is still computing whether the branch merges cleanly; the next pass asks again' };
@@ -259,10 +283,14 @@ export function githubGate(pr) {
   if (!checks.total) return { action: 'refuse', reason: 'the PR reports no checks at all — nothing verified this branch' };
   if (mergeState === 'BEHIND') return { action: 'update-branch', reason: 'the branch is behind main — this machine catches it up and the checks re-run' };
   if (mergeState === 'UNSTABLE') return { action: 'refuse', reason: 'CANNOT TELL — GitHub reports a check on this branch is not passing, but every check this gate can read is green, so it cannot name which one; read the PR\'s checks on GitHub' };
-  if (mergeState === 'BLOCKED') return { action: 'refuse', reason: 'CANNOT TELL which rule — GitHub reports the merge is blocked while every check this gate can read is green, and it did not name the rule' };
+  if (mergeState === 'BLOCKED') {
+    const rule = namedProtectionRule(pr);
+    if (rule) return { action: 'refuse', reason: `GitHub is holding the merge because ${rule}` };
+    return { action: 'refuse', reason: 'CANNOT TELL which rule — GitHub reports the merge is blocked while every check this gate can read is green, and it did not name the rule. It is not necessarily a missing review: a conflict GitHub has not finished recomputing reads exactly like this, so re-read the PR before acting on it' };
+  }
   if (mergeState === 'DRAFT') return { action: 'refuse', reason: 'GitHub still reports the PR as a draft' };
   if (mergeState === 'CLEAN' || mergeState === 'HAS_HOOKS') return { action: 'merge', reason: `open, ${checks.total} check(s) green, no conflicts` };
-  return { action: 'refuse', reason: `GitHub reports the merge state as "${mergeState || 'unreadable'}", which this gate does not know — not something to merge` };
+  return { action: 'refuse', reason: `CANNOT TELL — GitHub reported a merge state this gate does not know how to read (${mergeState ? `mergeStateStatus "${mergeState}"` : 'no mergeStateStatus at all'}, mergeable "${mergeable || 'absent'}")` };
 }
 
 // ── Where the ticket goes after a merge ────────────────────────────────────
@@ -364,7 +392,7 @@ export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh }) 
     };
     if (decision.act === 'unreadable') {
       unchecked.push(`${ticket.id}: ${decision.why} — not decided this pass`);
-      say(ticket, 'unchecked', 'the ticket came back without its comments');
+      say(ticket, 'unchecked', Array.isArray(ticket.comments) ? 'no operator is named, so his word cannot be told from anyone else\'s' : 'the ticket came back without its comments');
       return;
     }
     if (decision.act === 'nothing') {
@@ -407,6 +435,13 @@ export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh }) 
       return;
     }
     if (gate.action === 'refuse') { refuse(gate.reason); return; }
+    // A conflict is refused the same way, but the old relay also files a
+    // catch-up ticket for it; that filing is WC-306's, so the line says so
+    // rather than claiming the old relay's outcome.
+    if (gate.action === 'conflict') {
+      say(ticket, decision.prior === gate.reason ? 'refused-quiet' : 'would-refuse', `PR #${pr.number}: ${gate.reason} — the catch-up ticket filing is not on WaveCenter's own door yet (${CONFLICT_SLICE_TICKET}); the old relay still files it`);
+      return;
+    }
 
     // Every gate holds. The ticket is read again right before the decision:
     // if it moved meanwhile, that move stands.
