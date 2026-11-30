@@ -1031,16 +1031,22 @@ export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh, gi
 
   /**
    * Move the ticket out of `from` to `target`, guarded on `from`, the
-   * assignee cleared, and read back. `{ result: 'moved' | 'moved-away' | 'failed', why, now, stillHis }`.
+   * assignee cleared, and read back. `{ result: 'moved' | 'moved-away' | 'failed' | 'unknown', why, now, stillHis }`.
+   * 'unknown': the tracker took the write but the ticket could not be read
+   * back, twice, so whether it moved cannot be told; never reported as still
+   * his, because a move that landed is never looked at again (exit 1, a
+   * session must look).
    */
   const moveFrom = async (ticket, from, target) => {
     const wrote = await tracker.changeTicket(ticket.id, { status: target, assignee: null, ifStatus: from });
     if (wrote.status === 409) return { result: 'moved-away' };
-    const back = wrote.ok ? await tracker.getTicket(ticket.id) : null;
-    const now = back?.ok ? statusOf(back.body) : '';
-    if (!wrote.ok || now !== target) {
-      const why = !wrote.ok ? wrote.problem : back?.ok ? `the ticket reads back as "${back.body?.status || '?'}"` : 'the ticket could not be read back';
-      return { result: 'failed', why, now: back?.body?.status ?? '', stillHis: !back?.ok || now === from };
+    if (!wrote.ok) return { result: 'failed', why: wrote.problem, now: '', stillHis: true };
+    let back = await tracker.getTicket(ticket.id);
+    if (!back.ok) back = await tracker.getTicket(ticket.id);
+    if (!back.ok) return { result: 'unknown', why: `the move was accepted, but the ticket could not be read back (${back.problem})` };
+    const now = statusOf(back.body);
+    if (now !== target) {
+      return { result: 'failed', why: `the ticket reads back as "${back.body?.status || '?'}"`, now: back.body?.status ?? '', stillHis: now === from };
     }
     if (back.body?.assignee != null) unchecked.push(`${ticket.id}: moved to "${displayOf(target)}" but the assignee did not clear (${back.body.assignee})`);
     return { result: 'moved' };
@@ -1077,7 +1083,7 @@ export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh, gi
     if (plan.act === 'refused-quiet') { say(ticket, 'close-refused-quiet', plan.why); return true; }
     if (plan.act === 'refuse') {
       if (dryRun) { say(ticket, 'would-refuse-close', plan.why); return true; }
-      const note = await replyUnder(ticket, answerId, closeRefusedText({ why: plan.why, pending: plan.pending, at: now() }), (r) => latestCloseRefusal(r) === plan.why);
+      const note = await replyUnder(ticket, answerId, closeRefusedText({ why: plan.why, pending: plan.pending, at: noteTime(now()) }), (r) => latestCloseRefusal(r) === plan.why);
       if (!note.ok) {
         unchecked.push(`${ticket.id}: did not close it (${plan.why}), and the reply saying so under comment ${answerId} FAILED (${note.why})`);
         say(ticket, 'unchecked', `close refused (${plan.why}); the reply did not stick`);
@@ -1099,6 +1105,12 @@ export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh, gi
     if (statusOf(fresh.body) !== READY_TO_LAUNCH) { say(ticket, 'skip', `it moved to "${fresh.body?.status || '?'}" during this pass — left where it is`); return true; }
     const moved = await moveFrom(ticket, READY_TO_LAUNCH, target);
     if (moved.result === 'moved-away') { say(ticket, 'skip', 'it moved out of Ready to launch during this pass — left where it is'); return true; }
+    if (moved.result === 'unknown') {
+      // No retry claim: if the move landed, no pass reads this ticket again.
+      unchecked.push(`${ticket.id}: ${who} said to close it; ${moved.why}, so whether it is now "${displayOf(target)}" is unknown — a session must look`);
+      say(ticket, 'unchecked', `move to "${displayOf(target)}" unknown (${moved.why})`);
+      return true;
+    }
     if (moved.result !== 'moved') {
       // No done reply was written, so the next pass reads this again and retries.
       unchecked.push(`${ticket.id}: ${who} said to close it and its work is merged, but the move to "${displayOf(target)}" FAILED (${moved.why}) — the next pass tries again`);
@@ -1106,7 +1118,7 @@ export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh, gi
       return true;
     }
     await setEnding(ticket, endingFor({ target, pr: ownPr, unstuckPr }));
-    const done = await replyUnder(ticket, answerId, doneText({ target, at: now() }), showsDone);
+    const done = await replyUnder(ticket, answerId, doneText({ target, at: noteTime(now()) }), showsDone);
     if (!done.ok) unchecked.push(`${ticket.id}: closed to "${displayOf(target)}", but the reply saying so under comment ${answerId} FAILED (${done.why})`);
     say(ticket, 'closed', `-> "${displayOf(target)}" on ${who}'s comment ${answerId}, reply ${done.ok ? 'verified' : 'UNVERIFIED'}: ${plan.why}`);
     return true;
@@ -1165,13 +1177,20 @@ export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh, gi
     if (before !== NEEDS_YOUR_INPUT) { say(ticket, 'skip', `it moved to "${fresh.body?.status || '?'}" during this pass — left where it is`); return; }
     const moved = await moveFrom(ticket, NEEDS_YOUR_INPUT, target);
     if (moved.result === 'moved-away') { say(ticket, 'skip', 'it moved out of Needs your input during this pass — left where it is'); return; }
+    if (moved.result === 'unknown') {
+      // Not "still in Needs your input": if the move landed, no pass reads
+      // this ticket again and the done marker is never written.
+      unchecked.push(`${ticket.id}: ${who} answered; ${moved.why}, so whether it is now "${displayOf(target)}" is unknown — a session must look, no later pass will retry`);
+      say(ticket, 'unchecked', `move to "${displayOf(target)}" unknown (${moved.why})`);
+      return;
+    }
     if (moved.result !== 'moved') {
       unchecked.push(moved.stillHis
         ? `${ticket.id}: ${who} answered, but the move to "${displayOf(target)}" FAILED (${moved.why}) — still in "Needs your input"; the next pass reads it again and tries again`
         : `${ticket.id}: ${who} answered; the move to "${displayOf(target)}" was accepted but the ticket reads back as "${moved.now}" — a session must look, no later pass will retry`);
       // Said under his answer ONCE, not every ten minutes while the write keeps failing.
       if (!plan.failureNoted) {
-        const note = await replyUnder(ticket, answerId, failureText({ target, before: 'Needs your input', now: moved.now, why: moved.why, stillHis: moved.stillHis, at: now() }), showsFailure);
+        const note = await replyUnder(ticket, answerId, failureText({ target, before: 'Needs your input', now: moved.now, why: moved.why, stillHis: moved.stillHis, at: noteTime(now()) }), showsFailure);
         if (!note.ok) unchecked.push(`${ticket.id}: could not record the failed move under comment ${answerId} either (${note.why})`);
       }
       say(ticket, 'unchecked', `move to "${displayOf(target)}" failed (${moved.why})`);
@@ -1180,7 +1199,7 @@ export async function runRelay({ dryRun, tracker, door, out, err, gh = runGh, gi
     await setEnding(ticket, endingFor({ target, pr }));
     // Spent only AFTER the move read back: a marker on a move that did not
     // happen would stop the retry.
-    const done = await replyUnder(ticket, answerId, doneText({ target, at: now() }), showsDone);
+    const done = await replyUnder(ticket, answerId, doneText({ target, at: noteTime(now()) }), showsDone);
     if (!done.ok) unchecked.push(`${ticket.id}: moved to "${displayOf(target)}", but the hand-back marker under comment ${answerId} FAILED (${done.why}) — parking this ticket here again by hand could release it again`);
     say(ticket, 'handed-back', `-> "${displayOf(target)}" on ${who}'s comment ${answerId}, marker ${done.ok ? 'verified' : 'UNVERIFIED'}: ${plan.why}`);
   };

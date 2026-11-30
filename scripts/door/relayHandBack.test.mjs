@@ -22,8 +22,12 @@ const LOOP = 25;
 const RELAY_SEAT = 28;
 const REPO = 'o/r';
 
-/** A tracker that keeps state. `refuse`: { move, reply, outcome }; `moveSticksAs` makes a move read back as another status. */
-async function fakeTracker(tickets, { refuse = {}, moveSticksAs = null } = {}) {
+/**
+ * A tracker that keeps state. `refuse`: { move, reply, outcome }; `moveSticksAs` makes a move read back as another status;
+ * `readBackFails` makes that many ticket reads fail right after a move it took.
+ */
+async function fakeTracker(tickets, { refuse = {}, moveSticksAs = null, readBackFails = 0 } = {}) {
+  let failReads = 0;
   const requests = [];
   const byId = new Map(tickets.map((t) => [t.id, structuredClone(t)]));
   let nextComment = 9000;
@@ -42,7 +46,10 @@ async function fakeTracker(tickets, { refuse = {}, moveSticksAs = null } = {}) {
       m = /^\/tickets\/([A-Z0-9-]+)(\/comments)?$/.exec(req.url);
       const t = m && byId.get(m[1]);
       if (!t) return send(404, { error: 'not-found' });
-      if (req.method === 'GET' && !m[2]) return send(200, structuredClone(t));
+      if (req.method === 'GET' && !m[2]) {
+        if (failReads > 0) { failReads -= 1; return send(503, { error: 'unavailable', message: 'read refused' }); }
+        return send(200, structuredClone(t));
+      }
       if (req.method === 'POST' && m[2]) {
         if (body.parent != null && refuse.reply) return send(500, { error: 'boom', message: 'reply refused' });
         const cm = { id: nextComment++, ticket: t.id, parent: body.parent ?? null, author: RELAY_SEAT, body: body.body, createdAt: new Date(Date.UTC(2026, 10, 29, 11, 0, 0) + nextComment * 1000).toISOString() };
@@ -54,7 +61,7 @@ async function fakeTracker(tickets, { refuse = {}, moveSticksAs = null } = {}) {
         if ('status' in body && refuse.move) return send(500, { error: 'boom', message: 'move refused' });
         if ('outcome' in body && refuse.outcome) return send(500, { error: 'boom', message: 'outcome refused' });
         if ('outcome' in body && t.status !== 'live' && body.outcome != null) return send(400, { error: 'not-closed', message: 'How It Ended is only for a closed ticket.' });
-        if ('status' in body) t.status = moveSticksAs ?? body.status;
+        if ('status' in body) { t.status = moveSticksAs ?? body.status; failReads = readBackFails; }
         if ('assignee' in body) t.assignee = body.assignee;
         if ('outcome' in body) t.outcome = body.outcome;
         return send(200, structuredClone(t));
@@ -228,6 +235,8 @@ test('each row of the hand-back table moves the ticket where the table says, onc
       assert.equal(more.length, 0, `${id}: one marker`);
       assert.match(marker.body, /^\[bus-relay-handback-done\] /);
       assert.match(marker.body, /\n\[machine\]/, 'stamped as a loop\'s note');
+      assert.match(marker.body, /\(Automatic — relay, Nov 29, 2026, 4:31 AM MST\.\)/, 'the time Dane reads is Mountain time');
+      assert.doesNotMatch(marker.body, /\d{4}-\d\d-\d\dT/, 'no raw UTC time');
       assert.equal(t.comments.filter((x) => x.parent == null && x.author === RELAY_SEAT).length, 0, `${id}: no top-level note`);
     }
     assert.deepEqual(writes(), [], 'gh is only read: no merge, no close, nothing on GitHub');
@@ -287,6 +296,7 @@ test('a move that fails is said once under his answer and retried by the next pa
     let notes = repliesOn(fake.ticket('WC-1'), 12);
     assert.equal(notes.length, 1);
     assert.match(notes[0].body, /^\[bus-relay-handback\] Your answer was read, but returning this ticket to "Queued" FAILED/);
+    assert.match(notes[0].body, /\(Automatic — relay, Nov 29, 2026, 4:31 AM MST\.\)/, 'Mountain time');
 
     const again = await run(['relay'], fake, gh);
     assert.equal(again.code, 1);
@@ -310,6 +320,39 @@ test('a move the tracker takes but that reads back as another status: said once,
     assert.match(r.err.join('\n'), /the move to "Queued" was accepted but the ticket reads back as "building" — a session must look/);
     const [note] = repliesOn(fake.ticket('WC-1'), 12);
     assert.match(note.body, /did not stick: it reads back as "building"/);
+  } finally { await fake.close(); }
+});
+
+test('a move the tracker takes whose read-back fails once is read again, and counts as moved', async () => {
+  const fake = await fakeTracker([ticket(1, 'needs your input', [card(11), his(12, 'go')])], { readBackFails: 1 });
+  const { gh } = fakeGh({});
+  try {
+    const r = await run(['relay'], fake, gh);
+    assert.equal(r.code, 0, r.err.join('\n'));
+    assert.equal(lineFor(r.out, 'WC-1').outcome, 'handed-back');
+    assert.equal(fake.ticket('WC-1').status, 'queued');
+    assert.equal(repliesOn(fake.ticket('WC-1'), 12).length, 1, 'the done marker, nothing else');
+  } finally { await fake.close(); }
+});
+
+test('a move the tracker takes but that cannot be read back twice is unknown, never "still in Needs your input": exit 1', async () => {
+  const fake = await fakeTracker([
+    ticket(1, 'needs your input', [card(11), his(12, 'go')]),
+    ticket(2, 'ready to launch', [prOpened(21, 3), card(22, 5, 'Close'), his(23, 'close it')]),
+  ], { readBackFails: 2 });
+  const { gh } = fakeGh({ 3: { state: 'MERGED' } });
+  try {
+    const r = await run(['relay'], fake, gh);
+    assert.equal(r.code, 1);
+    const err = r.err.join('\n');
+    assert.match(err, /WC-1: Dane answered; the move was accepted, but the ticket could not be read back \(.*\), so whether it is now "Queued" is unknown — a session must look, no later pass will retry/);
+    assert.match(err, /WC-2: Dane said to close it; the move was accepted, but the ticket could not be read back \(.*\), so whether it is now "Live" is unknown — a session must look/);
+    assert.doesNotMatch(err, /still in "Needs your input"|tries again/, 'no retry is promised');
+    assert.equal(lineFor(r.out, 'WC-1').outcome, 'unchecked');
+    assert.equal(lineFor(r.out, 'WC-2').outcome, 'unchecked');
+    assert.equal(fake.ticket('WC-1').status, 'queued', 'the move did land');
+    assert.deepEqual(repliesOn(fake.ticket('WC-1'), 12), [], 'no note under his answer claims it is still his');
+    assert.deepEqual(repliesOn(fake.ticket('WC-2'), 23), []);
   } finally { await fake.close(); }
 });
 
@@ -375,6 +418,7 @@ test('his close word on unmerged work is refused once under his word, then quiet
     const [said] = repliesOn(fake.ticket('WC-1'), 13);
     assert.match(said.body, /^\[bus-relay-close-refused\] Not closed yet: its own PR #3 is still open, so its work is not live yet\.\n\nThis ticket stays where it is\. Your close word still stands/);
     assert.match(repliesOn(fake.ticket('WC-2'), 23)[0].body, /No merge is coming/);
+    assert.match(said.body, /\(Automatic — relay, Nov 29, 2026, 4:31 AM MST\.\)/, 'Mountain time');
     assert.equal(fake.ticket('WC-1').status, 'ready to launch');
 
     const before = fake.writes().length;
