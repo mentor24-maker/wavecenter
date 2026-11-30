@@ -126,6 +126,9 @@ export function readDoorConfig(file = new URL('../../spirality.project.json', im
     // For `claim` and `pass-reconcile` (WC-285): where the lane runners keep
     // their logs and locks (scripts/loop_runner.sh).
     logDir: s.logDir,
+    // For `relay --dry-run` (WC-290): the step the merge lane runs before
+    // each merge, named in the line that says it would merge.
+    preMergeCommand: s.preMergeCommand,
   };
 }
 

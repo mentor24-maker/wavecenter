@@ -54,6 +54,11 @@
  *       paused; it fails safe), is there room under the work-in-progress cap
  *       (0 room, 3 full, 1 could not tell; it fails open), and a note on the
  *       ticket a pass held when the time limit stopped it. See lanes.mjs.
+ *   relay --dry-run
+ *       WaveCenter's own merge lane, first slice (WC-290): one line per
+ *       Ready to launch and Needs your input ticket saying what it would do
+ *       and why; writes nothing. Without --dry-run it exits 2 (not built
+ *       yet). Exit 1 when something could not be read. See relay.mjs.
  *
  * Exit codes: 0 done, 1 failed (a refused write, a read-back that does not
  * match, or a tracker that could not be reached), 2 usage (a value not on
@@ -69,6 +74,7 @@ import { MOVE_COMMANDS, MOVE_USAGE, danesStatusRefusal, readStatus, runAsk, runS
 import { RECORD_COMMANDS, RECORD_USAGE, readHumanHours, readPr, runPrOpened, runVerdict } from './record.mjs';
 import { CLAIM_COMMANDS, CLAIM_USAGE, gitCommonDir, lockDirFor, markerFileIn, readLock, runClaim, runPassReconcile } from './claim.mjs';
 import { LANE_COMMANDS, LANE_NAME, LANE_USAGE, pauseVerdict, runPassTimeout, runPauseCheck, runSettings, runWipCheck, unknownWip } from './lanes.mjs';
+import { RELAY_COMMANDS, RELAY_USAGE, runRelay } from './relay.mjs';
 import { NEEDS_YOUR_INPUT, isDanes } from './statuses.mjs';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -85,7 +91,17 @@ ${FILE_USAGE}
 ${MOVE_USAGE}
 ${RECORD_USAGE}
 ${CLAIM_USAGE}
-${LANE_USAGE}`;
+${LANE_USAGE}
+${RELAY_USAGE}`;
+
+/**
+ * WaveCenter's own merge lane (WC-290), kept OFF the DOOR_COMMANDS list on
+ * purpose: check:door-names fails on any skill or doc line that sends a
+ * DOOR_COMMANDS command through the old door, and the relay schedule and
+ * CLAUDE.md still truly run the merges through `npm run clickup -- relay`
+ * until the switch ticket. runDoorCommand runs it all the same.
+ */
+export { RELAY_COMMANDS };
 
 /** The value after `--name`, or undefined; `true` when it is given with no value. */
 function option(argv, name) {
@@ -102,7 +118,7 @@ function option(argv, name) {
  * `markerFile` (the claim marker), `lock` (the build lane's lock, as
  * claim.mjs's readLock answers) and `worktrees`.
  */
-export async function runDoorCommand(argv, { env = process.env, out = console.log, err = console.error, config, fetchImpl, table, cwd, prState, prView, stdin, writeFile, markerFile, lock, worktrees, openPrs, readFile, nowMs } = {}) {
+export async function runDoorCommand(argv, { env = process.env, out = console.log, err = console.error, config, fetchImpl, table, cwd, prState, prView, stdin, writeFile, markerFile, lock, worktrees, openPrs, readFile, nowMs, gh } = {}) {
   const [cmd] = argv;
   const usage = (why) => { err(`${cmd}: ${why}`); err(`usage: npm run wavecenter --\n${DOOR_USAGE}`); return 2; };
 
@@ -201,6 +217,21 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
     const passMarker = markerAt();
     if (cmd === 'claim') return runClaim({ id, tracker, passMarker, lock: laneLock, out, err });
     return runPassReconcile({ tracker, passMarker, lock: laneLock, out, err, ...(worktrees ? { worktrees } : {}) });
+  }
+
+  if (RELAY_COMMANDS.includes(cmd)) {
+    // Only --dry-run in this slice (WC-290); anything else refuses before
+    // the tracker is asked anything, so nothing can merge from here.
+    const dryRun = argv.includes('--dry-run');
+    if (!dryRun) return runRelay({ dryRun, door, out, err });
+    let tracker;
+    try {
+      tracker = createTracker({ baseUrl: door.apiUrl, token: env[tokenSecretName(env)], timeoutMs: env.TRACKER_HTTP_TIMEOUT_MS, fetchImpl });
+    } catch (e) {
+      err(`${cmd}: could not sign in to the tracker: ${e.message}`);
+      return 1;
+    }
+    return runRelay({ dryRun, tracker, door, out, err, ...(gh ? { gh } : {}) });
   }
 
   if (QUEUE_COMMANDS.includes(cmd)) {
