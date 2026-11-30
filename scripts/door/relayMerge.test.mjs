@@ -183,7 +183,8 @@ test('his word with every gate green: the pre-merge step runs, the PR merges onc
     const r = await run(['relay'], fake, gh, step);
     assert.equal(r.code, 0, r.err.join('\n'));
     assert.equal(r.err[0], 'relay: 1 "Ready to launch", 0 "Needs your input" in list 0');
-    assert.equal(r.err.at(-1), 'relay done: 1 ticket(s) looked at.');
+    assert.equal(r.err.at(-2), 'relay done: 1 ticket(s) looked at.');
+    assert.match(r.err.at(-1), /^  tracker: \d+ request\(s\) this run$/);
     const l = lineFor(r.out, 'WC-1');
     assert.equal(l.outcome, 'merged');
     assert.equal(l.detail, 'PR #1 at 2026-11-29T11:30:00Z; ticket -> Live (no "Next slice:" line in the description) "Ticket 1"');

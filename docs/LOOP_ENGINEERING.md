@@ -63,7 +63,7 @@ npm run wavecenter -- verdict --task <id> --pass|--fail --if-status "In review" 
 npm run wavecenter -- describe --task <id> --body-file -           # REPLACE the description (left column)
 npm run wavecenter -- comment --task <id> --body-file -            # a plain note
 npm run wavecenter -- tag --task <id> --add wont-do                # kill or park (see below)
-npm run clickup -- relay [--dry-run]                            # act on Dane's merge phrase and his answers
+npm run wavecenter -- relay [--dry-run]                         # the merge lane: act on Dane's merge phrase and his answers
 npm run doctor                                                  # every expected key in Doppler; tracker and repo agree
 ```
 
@@ -280,12 +280,20 @@ three reasons listed and named options (respec / split / drop).
 | `com.wavecenter.loop-build` | a Claude pass of `loop-build` | every 30 minutes |
 | `com.wavecenter.loop-review` | a Claude pass of `loop-review` | every 30 minutes |
 | `com.wavecenter.loop-intake` | a Claude pass of `loop-intake` | every 30 minutes |
-| `com.wavecenter.relay` | `npm run clickup -- relay`, no Claude | every 10 minutes |
+| `com.wavecenter.relay` | `npm run wavecenter -- relay`, no Claude | every 10 minutes |
 
 Each lane pulls a clean `main` before every pass and signs in to the tracker
 as itself (`loop-build`, `loop-review`, `loop-intake`, `relay`). The scripts
 are in `scripts/` (`install_loop_runner.sh`, `loop_runner.sh`, `run_relay.sh`
 and their helpers), copied from Spirality (`loop/README.md`).
+
+**Which relay runs WaveCenter's merges (WC-294).** WaveCenter's own merge
+lane, `npm run wavecenter -- relay` (`scripts/door/relay.mjs`, written for
+WaveCenter and talking to the tracker only through its API). The relay job
+runs it through `scripts/run_relay.sh`. The old copy's relay (the
+`clickup` door in `loop/`) no longer runs on the schedule; if
+the new one ever misbehaves, switching back is one word in that script,
+`wavecenter` back to `clickup`, until `loop/` is removed (WC-289).
 
 **Where the lanes' Claude sign-in comes from (WC-181).** Every pass signs in
 to Claude with `CLAUDE_CODE_OAUTH_TOKEN` from Doppler `wavecenter/dev` (the

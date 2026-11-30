@@ -8,8 +8,8 @@
  * WHY (Dane on WC-278, 11/28, choosing A): WaveCenter's merge lane is its
  * own, written for WaveCenter and talking to the tracker only through its
  * API, never a copy of Spirality's code. These are the rules the old relay
- * (`npm run clickup -- relay`) carries out today, written again here so the
- * switch is a change of one word: the same outcomes, the same log lines,
+ * carried out until WC-294 moved the relay schedule here, written again so
+ * the switch was a change of one word: the same outcomes, the same log lines,
  * and the same markers on the ticket, so a word the old relay already acted
  * on stays spent for this one.
  *
