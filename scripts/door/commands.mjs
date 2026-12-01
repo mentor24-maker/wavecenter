@@ -86,11 +86,12 @@ import { CLAIM_COMMANDS, CLAIM_USAGE, gitCommonDir, lockDirFor, markerFileIn, re
 import { LANE_COMMANDS, LANE_NAME, LANE_USAGE, pauseVerdict, runPassTimeout, runPauseCheck, runSettings, runWipCheck, unknownWip } from './lanes.mjs';
 import { RELAY_COMMANDS, RELAY_USAGE, runGh, runRelay } from './relay.mjs';
 import { MAIN_MOVED_COMMANDS, MAIN_MOVED_USAGE, runGit, runMainMoved } from './mainMoved.mjs';
+import { DOCTOR_COMMANDS, DOCTOR_USAGE, runRepoCheck } from './doctor.mjs';
 import { NEEDS_YOUR_INPUT, isDanes } from './statuses.mjs';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-export const DOOR_COMMANDS = Object.freeze(['ticket-type', 'set-type', 'type-backfill', ...READ_COMMANDS, ...QUEUE_COMMANDS, ...WRITE_COMMANDS, ...FILE_COMMANDS, ...MOVE_COMMANDS, ...RECORD_COMMANDS, ...CLAIM_COMMANDS, ...LANE_COMMANDS, ...MAIN_MOVED_COMMANDS, ...RELAY_COMMANDS]);
+export const DOOR_COMMANDS = Object.freeze(['ticket-type', 'set-type', 'type-backfill', ...READ_COMMANDS, ...QUEUE_COMMANDS, ...WRITE_COMMANDS, ...FILE_COMMANDS, ...MOVE_COMMANDS, ...RECORD_COMMANDS, ...CLAIM_COMMANDS, ...LANE_COMMANDS, ...MAIN_MOVED_COMMANDS, ...DOCTOR_COMMANDS, ...RELAY_COMMANDS]);
 
 export const DOOR_USAGE = `  ticket-type --ticket WC-<n>
   set-type --ticket WC-<n> [--type <v>] [--started-by <v>] [--ended <v>]
@@ -104,6 +105,7 @@ ${RECORD_USAGE}
 ${CLAIM_USAGE}
 ${LANE_USAGE}
 ${MAIN_MOVED_USAGE}
+${DOCTOR_USAGE}
 ${RELAY_USAGE}`;
 
 /**
@@ -159,6 +161,18 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
   // where today's door keeps it. Only `claim`, `pass-reconcile`, `status`
   // and `ask` touch it.
   const markerAt = () => ({ file: markerFile ?? markerFileIn(gitCommonDir(cwd ?? process.cwd())) });
+
+  if (DOCTOR_COMMANDS.includes(cmd)) {
+    // `repo-check` (WC-295), read-only, asked by `npm run doctor`.
+    let tracker;
+    try {
+      tracker = createTracker({ baseUrl: door.apiUrl, token: env[tokenSecretName(env)], timeoutMs: env.TRACKER_HTTP_TIMEOUT_MS, fetchImpl });
+    } catch (e) {
+      err(`${cmd}: could not sign in to the tracker: ${e.message}`);
+      return 1;
+    }
+    return runRepoCheck({ tracker, door, out, err });
+  }
 
   if (LANE_COMMANDS.includes(cmd)) {
     // The same options as today's `npm run clickup -- <command>`; pass-timeout is new.
