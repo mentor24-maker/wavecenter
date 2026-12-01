@@ -5,12 +5,10 @@
  * which wraps this in `doppler run`, so the Supabase service key and the
  * tracker token reach only this process and are never printed.
  *
- * `npm run clickup` is the old copy of Spirality's ticket door
- * (loop/scripts/clickup.mjs), so WaveCenter's own commands cannot live
- * there. They live here, and since WC-282 every one of them reaches the
- * tracker through WaveCenter's own door (scripts/door/, written for
- * WaveCenter, talking to the tracker only through its API): nothing in this
- * file imports from loop/.
+ * Every one of them reaches the tracker through WaveCenter's own door
+ * (scripts/door/, written for WaveCenter, talking to the tracker only
+ * through its API). The old copy of Spirality's ticket door that came
+ * before it was retired in WC-289; this is WaveCenter's only door.
  *
  *   chat-task --title "..." [--notes-file <f|->] [--points n] [--priority p]
  *       loop-spec: make the WaveCenter task, owned by Dane, for work he asked
@@ -43,26 +41,21 @@
  *       read or set a ticket's Type, Started By and How It Ended, through
  *       WaveCenter's own door (scripts/door/, WC-274): written for
  *       WaveCenter, talking to the tracker only through its API, with no
- *       code from loop/. See scripts/door/commands.mjs.
+ *       code from Spirality. See scripts/door/commands.mjs.
  *   get | task-name | comments --task WC-<n>
  *   attachments --task WC-<n> --to <folder>
- *       read-only, through WaveCenter's own door (WC-279): the same lines
- *       and exit codes as `npm run clickup --` commands of the same names,
- *       which the skills keep using until they switch. See scripts/door/read.mjs.
+ *       read-only, through WaveCenter's own door (WC-279): the lines the
+ *       skills read. See scripts/door/read.mjs.
  *   queue [--claimable | --status S]
  *   waiting [--task WC-<n>]
- *       read-only, through WaveCenter's own door (WC-280): the same lines
- *       and exit codes as today's `npm run clickup --` commands of the same
- *       names. See scripts/door/queue.mjs.
+ *       read-only, through WaveCenter's own door (WC-280): the lines the
+ *       skills read. See scripts/door/queue.mjs.
  *   comment | describe --task WC-<n> --body-file <f|->
  *   tag --task WC-<n> --add <name> | --remove <name>
  *       the plain writes, through WaveCenter's own door (WC-281): each is
- *       read back, with the same lines and exit codes as today's
- *       `npm run clickup --` commands of the same names (`describe` REPLACES
- *       the description). See scripts/door/write.mjs.
+ *       read back (`describe` REPLACES the description). See scripts/door/write.mjs.
  *   task --name "..." --body-file <f|-> [--status S] [--priority p] [--tags a,b] [--id-out <file>]
- *       files a new ticket in WaveCenter's queue and reads it back (WC-282),
- *       with the same lines and exit codes as `npm run clickup -- task`.
+ *       files a new ticket in WaveCenter's queue and reads it back (WC-282).
  *       See scripts/door/file.mjs.
  *   status --task WC-<n> --status S [--if-status S]
  *   ask --task WC-<n> [--status S] --body-file <f|-> [--no-move]
@@ -81,8 +74,7 @@
  *   claim --task WC-<n>
  *   pass-reconcile
  *       the build lane's safe claim and its hand-back of a ticket a dead
- *       pass left in Building (WC-285): the same claim marker, lines and
- *       exit codes as `npm run clickup --` commands of the same names; the
+ *       pass left in Building (WC-285); the
  *       hand-offs (`status`, `ask`) clear the marker. See scripts/door/claim.mjs.
  *
  * Exit codes: 0 done, 1 failed (nothing was changed), 2 usage, 3 as above.
@@ -123,12 +115,11 @@ const cmd = process.argv[2];
 const COMMANDS = ['chat-task', 'chat-record', 'handoff-next', 'handoff-record', 'handoff-sync', 'ticket-json', ...DOOR_COMMANDS, ...RELAY_COMMANDS];
 if (!cmd || cmd === '--help' || cmd === 'help') usage();
 if (!COMMANDS.includes(cmd)) {
-  console.error(`Unknown command "${cmd}". The few commands not here yet (whoami, ...) are still on the old door: npm run clickup -- ${cmd}`);
+  console.error(`Unknown command "${cmd}".`);
   usage();
 }
 
-// WaveCenter's own door: its commands read their own settings and never
-// touch the old loop/ copy's tracker code.
+// WaveCenter's own door: its commands read their own settings.
 if (DOOR_COMMANDS.includes(cmd) || RELAY_COMMANDS.includes(cmd)) {
   const code = await runDoorCommand(process.argv.slice(2));
   await new Promise((done) => process.stdout.write('', done)); // every line out before the exit
@@ -181,7 +172,7 @@ async function readTicket(id) {
 
 function duplicate(err, ticket) {
   console.error(`NOT recorded: ${err.message}`);
-  console.error(`Ticket ${ticketUrl(ticket, TRACKER_URL)} is a duplicate. Close it: npm run clickup -- tag --task ${ticket} --add wont-do, a comment saying why, status Live, then npm run wavecenter -- set-type --ticket ${ticket} --ended duplicate.`);
+  console.error(`Ticket ${ticketUrl(ticket, TRACKER_URL)} is a duplicate. Close it: npm run wavecenter -- tag --task ${ticket} --add wont-do, a comment saying why, status Live, then npm run wavecenter -- set-type --ticket ${ticket} --ended duplicate.`);
   process.exit(3);
 }
 

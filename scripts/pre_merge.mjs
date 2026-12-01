@@ -20,9 +20,9 @@
  *      read them back (`pushEmailStep`).
  * Each step that fails stops the ones after it.
  *
- * The relay runs it from `loop/`, so the config names it
- * `../scripts/pre_merge.mjs` (a test in migrations.test.mjs checks that path
- * resolves). This file finds the repository from its own location.
+ * The relay (scripts/door/relay.mjs) runs it from `scripts/`
+ * (`PRE_MERGE_CWD`), so the config names it `../scripts/pre_merge.mjs` (a
+ * test in migrations.test.mjs checks that path resolves). This file finds the repository from its own location.
  */
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';

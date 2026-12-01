@@ -11,10 +11,10 @@
  * supplies DATABASE_URL. Exit 0 lets the merge go ahead; any other exit merges
  * nothing. The work is `preMergeStep` in scripts/lib/migrations.mjs.
  *
- * The relay runs it from the folder its own copy lives in, which in WaveCenter
- * is `loop/`, not the repository root, so the config names pre_merge.mjs as
- * `../scripts/pre_merge.mjs`. A test in migrations.test.mjs reads the
- * relay's code and fails if that path stops resolving. This file finds the
+ * The relay (scripts/door/relay.mjs) runs the configured step from
+ * `scripts/` (`PRE_MERGE_CWD`), not the repository root, so the config names
+ * pre_merge.mjs as `../scripts/pre_merge.mjs`. A test in migrations.test.mjs
+ * fails if that path stops resolving. This file finds the
  * repository from its own location, so the folder it is run from does not
  * matter once it starts.
  *

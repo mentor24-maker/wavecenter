@@ -369,7 +369,7 @@ ends:
 doppler run --project wavecenter --config dev -- <command>
 ```
 
-`npm run clickup` already does this for the ClickUp script.
+`npm run wavecenter` already does this for the ticket commands.
 
 **Checking the setup: `npm run doctor`.** It asks Doppler which key NAMES each
 config holds (never the values) and prints a table of every expected name

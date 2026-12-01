@@ -204,7 +204,7 @@ test('the conflict refusal no longer asks Dane to move the ticket', () => {
   const d = prDecision(pr({ mergeable: 'CONFLICTING' }));
   assert.equal(d.todo, SETTLE_TODO);
   assert.doesNotMatch(SETTLE_TODO, /move the ticket|Rework/i);
-  assert.match(SETTLE_TODO, /build loop/);
+  assert.match(SETTLE_TODO, /build loop\b/);
 });
 
 test('a settle-blocked card must tell Dane to write merge after his answer', () => {

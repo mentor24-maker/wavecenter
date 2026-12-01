@@ -19,7 +19,7 @@
  * Written for WaveCenter, talking to the tracker only through its API
  * (scripts/door/tracker.mjs: `GET /tickets/<id>`, `POST /tickets/<id>/comments`),
  * and to GitHub through `gh`, as today. The options, the lines printed and
- * the exit codes are those of today's `npm run clickup -- pr-opened` and
+ * the exit codes are those of the old door's `pr-opened` and
  * `verdict`, so the later switch of the skills is a change of one word:
  *
  *   pr-opened --task WC-<n> --pr <url|number> [--repo owner/name] [--if-missing] [--human-hours <N>] [--body-file <f|->]

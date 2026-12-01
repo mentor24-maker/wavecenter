@@ -2,7 +2,7 @@
  * `queue` and `waiting` on WaveCenter's own door (WC-280): the two
  * read-only commands the lanes use to pick their work and to check whether
  * a ticket is really Dane's. They print the lines today's
- * `npm run clickup -- queue` and `waiting` print, with the same exit codes,
+ * the old door's `queue` and `waiting` print, with the same exit codes,
  * so the later switch of the skills is a change of one word.
  *
  *   queue [--claimable | --status S]

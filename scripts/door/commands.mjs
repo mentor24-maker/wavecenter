@@ -13,7 +13,7 @@
  *       (WC-277). A dry run unless --apply; see typeBackfill.mjs.
  *   get | task-name | comments --task WC-<n>
  *   attachments --task WC-<n> --to <folder>
- *       read-only (WC-279), printing the lines today's `npm run clickup --`
+ *       read-only (WC-279), printing the lines the old door's
  *       commands of the same names print; see read.mjs.
  *   queue [--claimable | --status S]
  *   waiting [--task WC-<n>]
@@ -26,7 +26,7 @@
  *       codes of today's commands of the same names; see write.mjs.
  *   task --name "..." --body-file <f|-> [--status S] [--priority p] [--tags a,b] [--id-out <file>]
  *       files a new ticket in WaveCenter's queue and reads it back (WC-282),
- *       with the lines and exit codes of today's `npm run clickup -- task`;
+ *       with the lines and exit codes of the old door's `task`;
  *       see file.mjs.
  *   status --task WC-<n> --status S [--if-status S]
  *   ask --task WC-<n> [--status S] --body-file <f|-> [--no-move]
@@ -175,7 +175,7 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
   }
 
   if (LANE_COMMANDS.includes(cmd)) {
-    // The same options as today's `npm run clickup -- <command>`; pass-timeout is new.
+    // The same options as the old door's `<command>`; pass-timeout is new.
     let lane;
     let pass;
     let limit;
@@ -221,7 +221,7 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
   }
 
   if (CLAIM_COMMANDS.includes(cmd)) {
-    // The same options as today's `npm run clickup -- claim` and `pass-reconcile`.
+    // The same options as the old door's `claim` and `pass-reconcile`.
     let id;
     if (cmd === 'claim') {
       const taskArg = option(argv, 'task');
@@ -286,7 +286,7 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
   }
 
   if (QUEUE_COMMANDS.includes(cmd)) {
-    // The same options as today's `npm run clickup -- queue` and `waiting`.
+    // The same options as the old door's `queue` and `waiting`.
     let id;
     let status;
     const claimable = argv.includes('--claimable');
@@ -318,7 +318,7 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
   }
 
   if (FILE_COMMANDS.includes(cmd)) {
-    // The same options as today's `npm run clickup -- task`, less --list:
+    // The same options as the old door's `task`, less --list:
     // WaveCenter files only in its own queue. Everything is checked, and the
     // body read, before the tracker is asked anything.
     const values = {};
@@ -354,7 +354,7 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
   }
 
   if (RECORD_COMMANDS.includes(cmd)) {
-    // The same options as today's `npm run clickup -- pr-opened` and
+    // The same options as the old door's `pr-opened` and
     // `verdict`. Everything is checked, and the body read, before the
     // tracker or GitHub is asked anything.
     const taskArg = option(argv, 'task');
@@ -425,7 +425,7 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
   }
 
   if (MOVE_COMMANDS.includes(cmd)) {
-    // The same options as today's `npm run clickup -- status` and `ask`.
+    // The same options as the old door's `status` and `ask`.
     // Everything is checked, the card read and checked too, before the
     // tracker is asked anything.
     const taskArg = option(argv, 'task');
@@ -479,7 +479,7 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
   }
 
   if (WRITE_COMMANDS.includes(cmd)) {
-    // The same options as today's `npm run clickup -- <command>`. Everything
+    // The same options as the old door's `<command>`. Everything
     // is checked, and the body read, before the tracker is asked anything.
     const taskArg = option(argv, 'task');
     if (taskArg === undefined || taskArg === true) return usage('name the ticket with --task WC-<n>.');
@@ -519,7 +519,7 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
   }
 
   if (READ_COMMANDS.includes(cmd)) {
-    // The same option as today's `npm run clickup -- <command>`: --task.
+    // The same option as the old door's `<command>`: --task.
     const taskArg = option(argv, 'task');
     if (taskArg === undefined || taskArg === true) return usage('name the ticket with --task WC-<n>.');
     const read = readTicketId(taskArg, door.prefix);
