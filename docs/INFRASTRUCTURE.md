@@ -37,6 +37,28 @@ A transaction pooler suits serverless functions, which is what Vercel runs. It
 does not support some session features (prepared statements, `LISTEN`); use
 the session pooler or the direct host for a migration tool if one needs them.
 
+### Reading live data from a session
+
+On Dane's MacBook, Claude Code's permission check refuses a read of the live
+database with the service key (it happened 2026-11-30). What a signed-out
+browser may see can still be read with the **anon key**, the public one
+(Doppler `wavecenter`/`prd`, `SUPABASE_URL` and `SUPABASE_ANON_KEY`): for
+example the published rows of `site_pages`, with `is_home`. That is how the
+2026-11-30 "home page isn't showing" question was answered. Anything behind
+row-level security (tasks, members, drafts) needs Dane, or a lane on the
+Mac Mini.
+
+The claude.ai Vercel connector cannot see the `dane-of-earth` team: on
+2026-11-30 listing deployments returned 403 and runtime logs 404 for
+`app-wavecenter`. Deployment state and server logs come from the Vercel CLI
+or the dashboard, not that connector. The MacBook's shell has no `gh` on its
+path either.
+
+Off the Mini, `npm run wavecenter` aims at the tracker on `127.0.0.1:4180`
+and fails with ECONNREFUSED. Run it with
+`TRACKER_API_URL=http://mac-mini.local:4180` (and `/opt/homebrew/bin` on the
+path, for `doppler`); that is how WC-311 was filed from the MacBook.
+
 ### Where a database change goes, and when
 
 There are two databases. Only one of them is real.
