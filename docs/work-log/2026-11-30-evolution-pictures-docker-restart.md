@@ -1,4 +1,4 @@
-## 2026-11-30 — Evolution pictures have stopped: the Mac Mini cannot take them (#PR)
+## 2026-11-30 — Evolution pictures have stopped: the Mac Mini cannot take them (#275)
 
 From about 1:45 PM, the Mac Mini could not take any Evolution pictures, so the
 last three merged changes were missing from the Evolution row on Home.
