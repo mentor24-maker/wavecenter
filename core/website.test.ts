@@ -18,6 +18,8 @@ import {
   SITE_DESKTOP_MIN_WIDTH, SITE_DEVICES, SITE_PHONE_MAX_WIDTH, sitePageHasContentOn, siteSectionClasses, siteSectionShowsOn,
   SITE_IMAGES_BUCKET, SITE_IMAGE_UPLOAD_MAX_BYTES, SITE_IMAGE_UPLOAD_TYPES, planSiteImageUpload, siteImagePath, siteImageUploadProblem, withSiteImageUrl,
   SITE_COMPLETED_TASKS_HEADING, SITE_WORKING_TASKS_HEADING, SITE_LATEST_MEMBERS_HEADING, SITE_LEADERBOARD_HEADING, SITE_MODULE_TYPES, latestMembersAccess,
+  SITE_MODULE_ALIGNMENTS, SITE_MODULE_BORDER_MAX, SITE_MODULE_RADIUS_MAX, SITE_MODULE_SPACE_MAX, SITE_MODULE_STYLE_DEFAULT,
+  normalizeSiteModuleStyle, siteModuleStyle, siteModuleStyleOf, siteModuleStyleProblem, withSiteModuleStyle,
   SITE_TIMELINE_HEADING, SITE_TIMELINE_TIMEFRAMES, siteTimelineKeeps, siteTimelineSince, siteTimelineTimeframeLabel, type SiteModule, type SitePage, type SitePageDeps, type SiteSection,
 } from './website.ts';
 
@@ -1338,4 +1340,91 @@ test('the home-page migration keeps one home page, never a draft, chosen by a we
   assert.match(sql, /security invoker/);
   assert.match(sql, /private\.may\('site\.edit'\)/);
   assert.match(sql, /revoke execute on function public\.set_site_home_page\(uuid\) from public, anon/);
+});
+
+// ── A module's style (WC-313) ───────────────────────────────────────────────
+
+test('a module saved before WC-313 has no style and reads back exactly as stored', () => {
+  const stored = [{ id: 's1', layout: 'single', modules: [{ id: 'm1', type: 'heading', cell: 'main', settings: { text: 'Hi', level: 'h2', color: '' } }] }];
+  const [section] = normalizeSiteSections(stored);
+  assert.deepEqual(section.modules[0], { id: 'm1', type: 'heading', cell: 'main', settings: { text: 'Hi', level: 'h2', color: '' } });
+  assert.equal('style' in section.modules[0], false);
+  assert.deepEqual(siteModuleStyle(section.modules[0]), {});
+  assert.deepEqual(siteModuleStyleOf(section.modules[0]), SITE_MODULE_STYLE_DEFAULT);
+  // A style that is all defaults is not stored either.
+  const [again] = normalizeSiteSections([{ ...stored[0], modules: [{ ...stored[0].modules[0], style: { ...SITE_MODULE_STYLE_DEFAULT } }] }]);
+  assert.equal('style' in again.modules[0], false);
+});
+
+test('a module style is tidied on load: bad colours none, sizes clamped to whole pixels, odd alignment follows the section', () => {
+  assert.equal(normalizeSiteModuleStyle(null), undefined);
+  assert.equal(normalizeSiteModuleStyle('red'), undefined);
+  assert.equal(normalizeSiteModuleStyle([]), undefined);
+  const style = normalizeSiteModuleStyle({
+    background: 'red; position: fixed', borderWidth: 99, borderColor: 'url(x)', borderRadius: -4, paddingTop: '12.6',
+    paddingRight: 'lots', paddingBottom: 1e9, paddingLeft: 8, marginTop: 7, marginBottom: null, alignment: 'justify',
+  });
+  assert.deepEqual(style, {
+    background: '', borderWidth: SITE_MODULE_BORDER_MAX, borderColor: SITE_MODULE_STYLE_DEFAULT.borderColor, borderRadius: 0,
+    paddingTop: 13, paddingRight: 0, paddingBottom: SITE_MODULE_SPACE_MAX, paddingLeft: 8, marginTop: 7, marginBottom: 0, alignment: 'section',
+  });
+  assert.equal(normalizeSiteModuleStyle({ background: '#ABC', borderRadius: 500 })?.background, '#aabbcc');
+  assert.equal(normalizeSiteModuleStyle({ borderRadius: 500 })?.borderRadius, SITE_MODULE_RADIUS_MAX);
+  assert.deepEqual(SITE_MODULE_ALIGNMENTS.map((a) => a.key), ['section', 'left', 'center', 'right']);
+});
+
+test('a module style turns into CSS property names, only what is set', () => {
+  const m = withSiteModuleStyle(newSiteModule('heading', 'main'), {
+    background: '#f0f4f8', borderWidth: 2, borderColor: '#102030', paddingTop: 24, paddingRight: 24, paddingBottom: 24, paddingLeft: 24, alignment: 'center',
+  });
+  assert.deepEqual(siteModuleStyle(m), {
+    background: '#f0f4f8', borderStyle: 'solid', borderWidth: 2, borderColor: '#102030',
+    paddingTop: 24, paddingRight: 24, paddingBottom: 24, paddingLeft: 24, marginTop: 0, marginBottom: 0, textAlign: 'center',
+  });
+  // A border colour with no width draws no border; rounding alone draws rounding.
+  const rounded = withSiteModuleStyle(newSiteModule('text', 'main'), { borderColor: '#ff0000', borderRadius: 12 });
+  assert.deepEqual(siteModuleStyle(rounded), { borderRadius: 12, paddingTop: 0, paddingRight: 0, paddingBottom: 0, paddingLeft: 0, marginTop: 0, marginBottom: 0 });
+});
+
+test('withSiteModuleStyle tidies a change and drops a style put back to the default', () => {
+  const plain = newSiteModule('button', 'main');
+  const styled = withSiteModuleStyle(plain, { marginTop: 300, background: 'nope' });
+  assert.deepEqual(styled.style, { ...SITE_MODULE_STYLE_DEFAULT, marginTop: SITE_MODULE_SPACE_MAX });
+  assert.deepEqual(styled.settings, plain.settings);
+  const back = withSiteModuleStyle(styled, { marginTop: 0 });
+  assert.equal('style' in back, false);
+  assert.deepEqual(back, plain);
+});
+
+test('an out-of-range or malformed module style is refused in plain words, and a page with one is not saved', async () => {
+  assert.equal(siteModuleStyleProblem(undefined), null);
+  assert.equal(siteModuleStyleProblem({ ...SITE_MODULE_STYLE_DEFAULT, background: '#a1b2c3', borderWidth: 3 }), null);
+  assert.match(siteModuleStyleProblem('big') ?? '', /style was not readable/);
+  assert.match(siteModuleStyleProblem({ background: 'red;x:y' }) ?? '', /background colour "red;x:y" cannot be used/);
+  assert.match(siteModuleStyleProblem({ borderColor: '#abc' }) ?? '', /border colour "#abc" cannot be used/);
+  assert.match(siteModuleStyleProblem({ borderWidth: SITE_MODULE_BORDER_MAX + 1 }) ?? '', /border width "21" .* from 0 to 20/);
+  assert.match(siteModuleStyleProblem({ paddingLeft: 2.5 }) ?? '', /padding on the left "2.5"/);
+  assert.match(siteModuleStyleProblem({ marginTop: '10' }) ?? '', /margin above "10"/);
+  assert.match(siteModuleStyleProblem({ borderRadius: -1 }) ?? '', /corner rounding/);
+  assert.match(siteModuleStyleProblem({ alignment: 'justify' }) ?? '', /"justify" is not an alignment .* follow the section, left, centre or right/);
+  const heading = { id: 'm1', type: 'heading', cell: 'main', settings: { text: 'Hi' }, style: { paddingTop: 999 } };
+  assert.match(siteModuleProblem(heading) ?? '', /padding at the top "999"/);
+
+  const deps = setup();
+  const page = await addSitePage(deps, { actorId: 'dane', name: 'Styled' }, TOOL);
+  await assert.rejects(
+    saveSitePageSections(deps, { actorId: 'dane', id: page.id, sections: [{ id: 's1', layout: 'single', modules: [heading] }] }, TOOL),
+    /Section 1, module 1: The padding at the top "999" cannot be used\. .* Nothing was saved\./,
+  );
+  const good = { ...heading, style: { background: '#fafafa', paddingTop: 16, alignment: 'right' } };
+  const saved = await saveSitePageSections(deps, { actorId: 'dane', id: page.id, sections: [{ id: 's1', layout: 'single', modules: [good] }] }, TOOL);
+  assert.deepEqual(saved.sections[0].modules[0].style, { ...SITE_MODULE_STYLE_DEFAULT, background: '#fafafa', paddingTop: 16, alignment: 'right' });
+});
+
+test('a style change is named among the unsaved changes', () => {
+  const m = newSiteModule('heading', 'main');
+  const before: SiteSection = { ...newSiteSection('single'), id: 's1', modules: [m] };
+  const after: SiteSection = { ...before, modules: [withSiteModuleStyle(m, { background: '#eeeeee' })] };
+  assert.deepEqual(siteSectionChanges([before], [after]), ['1 section changed', 'the style of 1 module changed']);
+  assert.deepEqual(siteSectionChanges([after], [after]), []);
 });
