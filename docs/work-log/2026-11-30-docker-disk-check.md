@@ -1,4 +1,4 @@
-## 2026-11-30 — Check the Mac Mini Docker machine's data disk for errors (#PR)
+## 2026-11-30 — Check the Mac Mini Docker machine's data disk for errors (#276)
 
 The Mac Mini runs every test database inside a small virtual machine
 (Colima). On 30 November, about 13:45, that machine's disks stopped
