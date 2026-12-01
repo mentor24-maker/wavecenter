@@ -881,7 +881,11 @@ main > .tasks-heading { margin: 0 0 0.35rem; }
 .evolution:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* The row between its two arrow buttons: big round buttons in the link
    colour, so stepping through the changes is obvious; greyed out at an end. */
-.evolution-rail { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 var(--space); }
+/* The rail never asks for more width than its box gives it (WC-312): without
+   `contain: inline-size` a grid or flex box around it (a website page's
+   column) grew to fit every card side by side and the whole page scrolled
+   sideways. Contained, only the card row scrolls, between the arrows. */
+.evolution-rail { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 var(--space); min-width: 0; contain: inline-size; }
 .evolution-rail .evolution { flex: 1; min-width: 0; margin: 0; }
 button.evolution-arrow {
   flex: none; display: grid; place-items: center; width: 3rem; height: 3rem; padding: 0; border-radius: 50%;
