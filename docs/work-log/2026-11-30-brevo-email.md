@@ -14,3 +14,8 @@ WaveCenter owns the domain with records at GoDaddy (editing the one existing
 SPF record rather than adding a second), make the API key and the separate
 SMTP key Supabase uses for sign-in emails, and how to switch back. Turning
 it on for sign-in emails is WC-270.
+
+Review caught one miss: the `npm run email:test` command itself still read
+the old Resend key name, so it would have said "missing" even with Brevo's
+key in Doppler. It now reads `BREVO_API_KEY`, says "Brevo accepted", and a
+test pins the key name in one place so the two cannot drift apart again.

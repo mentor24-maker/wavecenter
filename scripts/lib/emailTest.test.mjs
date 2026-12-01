@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseTo, sendTestEmail } from './emailTest.mjs';
+import { KEY_NAME, keyFromEnv, parseTo, sendTestEmail } from './emailTest.mjs';
 
 const KEY = 'test-key-not-real';
 const base = { key: KEY, to: 'a@example.com', from: 'WaveCenter <noreply@wavecenter.com>' };
@@ -45,4 +45,10 @@ test('unreachable, or an answer with no message id, is a failure', async () => {
   assert.match(down.reason, /could not be reached/);
   const noId = await sendTestEmail({ ...base, fetchImpl: reply(201, {}) });
   assert.equal(noId.ok, false);
+});
+
+test('the script reads Brevo\'s key, never Resend\'s old one (WC-315 review)', () => {
+  assert.equal(KEY_NAME, 'BREVO_API_KEY');
+  assert.equal(keyFromEnv({ BREVO_API_KEY: 'b' }), 'b');
+  assert.equal(keyFromEnv({ RESEND_API_KEY: 'r' }), undefined);
 });

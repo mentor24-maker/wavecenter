@@ -7,6 +7,18 @@
  */
 import { brevoRequest } from '../../app/lib/mailer.ts';
 
+/**
+ * The key `npm run email:test` sends with: Brevo's, from Doppler. One place
+ * names it, so the script and the "missing" sentence cannot drift apart
+ * (WC-315's review found the script still reading Resend's old key).
+ */
+export const KEY_NAME = 'BREVO_API_KEY';
+
+/** The Brevo key from an environment (process.env in the script). */
+export function keyFromEnv(env) {
+  return env[KEY_NAME];
+}
+
 /** The address after `--to`, or an error sentence. */
 export function parseTo(argv) {
   const i = argv.indexOf('--to');
@@ -22,7 +34,7 @@ export function parseTo(argv) {
  */
 export async function sendTestEmail({ key, to, from, fetchImpl = fetch }) {
   if (!key) {
-    return { ok: false, reason: 'BREVO_API_KEY is missing from Doppler (wavecenter, dev), so no email can be sent. Add it as docs/EMAIL_SETUP.md step 3 says.' };
+    return { ok: false, reason: `${KEY_NAME} is missing from Doppler (wavecenter, dev), so no email can be sent. Add it as docs/EMAIL_SETUP.md step 3 says.` };
   }
   const { url, init } = brevoRequest(key, {
     from,
