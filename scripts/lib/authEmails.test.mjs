@@ -30,7 +30,7 @@ function fakeApi({ state = {}, patchStatus = 200, getStatus = 200, keep = (body)
       return reply(patchStatus, live);
     }
     if (getStatus >= 300) return reply(getStatus, errorBody ?? { message: 'nope' });
-    return reply(getStatus, { ...live, smtp_host: 'smtp.resend.com', rate_limit_email_sent: 30 });
+    return reply(getStatus, { ...live, smtp_host: 'smtp-relay.brevo.com', rate_limit_email_sent: 30 });
   };
   return { fetch, calls, live };
 }

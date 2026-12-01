@@ -18,9 +18,7 @@ export const EXPECTED_SECRETS = [
   { name: 'DATABASE_URL', configs: ['dev', 'prd'], what: 'the Postgres connection string' },
   { name: 'CLICKUP_API_TOKEN', configs: ['dev'], what: 'the ClickUp token, for scripts only' },
   { name: 'SUPABASE_ACCESS_TOKEN', configs: ['dev'], what: 'a Supabase personal access token; the relay pushes the account emails with it (WC-271)' },
-  // Not yet (Dane on WC-310, 11/30: "not yet for Resend only, switching to
-  // Brevo (WC-315)"). Back to ['dev', 'prd'] if Resend is switched on.
-  { name: 'RESEND_API_KEY', configs: [], notYet: 'Dane, WC-310 (11/30): not yet for Resend, switching to Brevo (WC-315)', what: 'the Resend key that sends email (server only)' },
+  { name: 'BREVO_API_KEY', configs: ['dev', 'prd'], what: "the Brevo key that sends members' messages (server only; WC-315)" },
 ];
 
 /**

@@ -13,7 +13,7 @@ import { revalidatePath } from "next/cache";
 import { setMemberRole, type RoleKey } from "../../core/members.ts";
 import { sendMessage, senderName } from "../../core/messages.ts";
 import { CoreError, WAVECENTER_TOOL } from "../../core/tool.ts";
-import { resendMailer } from "../lib/mailer";
+import { brevoMailer } from "../lib/mailer";
 import { supabaseMemberProfileStore } from "../lib/memberProfileStore";
 import { readRolesAndPermissions, supabaseMemberRoleStore } from "../lib/memberRoleStore";
 import { serviceAddressBook } from "../lib/messageAddressBook";
@@ -84,7 +84,7 @@ export async function sendMemberMessage(recipientId: string, subject: string, bo
     const from = senderName(await supabaseMemberProfileStore(supabase, user.id).get().catch(() => null));
     const outcome = await sendMessage(
       { roles: supabaseMemberRoleStore(supabase), messages: supabaseMessageStore(supabase), addresses: serviceAddressBook() },
-      resendMailer(),
+      brevoMailer(),
       { senderId: user.id, recipientId, subject, body, senderName: from, grants },
       WAVECENTER_TOOL,
     );

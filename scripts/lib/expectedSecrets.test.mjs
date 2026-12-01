@@ -44,9 +44,13 @@ test('the table has a header and one line per expected name', () => {
 });
 
 test('a key put off (configs: []) is listed as not needed everywhere and never fails the report', () => {
-  const report = doctorReport({ dev: all('dev'), prd: all('prd') });
+  const offList = [...EXPECTED_SECRETS, { name: 'SOME_LATER_KEY', configs: [], notYet: 'Dane, later', what: 'a key put off' }];
+  const report = doctorReport({ dev: all('dev'), prd: all('prd') }, offList);
   assert.equal(report.ok, true);
-  const resend = report.rows.find((r) => r.name === 'RESEND_API_KEY');
-  assert.deepEqual(resend.cells, { dev: 'not needed', prd: 'not needed' });
-  assert.match(EXPECTED_SECRETS.find((s) => s.name === 'RESEND_API_KEY').notYet, /WC-310/);
+  assert.deepEqual(report.rows.find((r) => r.name === 'SOME_LATER_KEY').cells, { dev: 'not needed', prd: 'not needed' });
+});
+
+test("the email key is Brevo's, in dev and prd; Resend's is gone from the list (WC-315)", () => {
+  assert.deepEqual(EXPECTED_SECRETS.find((s) => s.name === 'BREVO_API_KEY').configs, ['dev', 'prd']);
+  assert.equal(EXPECTED_SECRETS.some((s) => s.name === 'RESEND_API_KEY'), false);
 });
