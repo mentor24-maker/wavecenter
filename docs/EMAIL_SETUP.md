@@ -186,7 +186,11 @@ npm run doctor
 npm run email:test -- --to daneofearth@gmail.com
 ```
 
-`doctor` should show `RESEND_API_KEY  present  present`. `email:test` should
+`doctor` should show `RESEND_API_KEY  present  present`. (On 11/30 Dane put
+Resend off, switching to Brevo, WC-315, so the doctor's list,
+`scripts/lib/expectedSecrets.mjs`, marks the key `not needed` for now. If
+Resend is switched on after all, put its configs back to `['dev', 'prd']`
+there first.) `email:test` should
 print `sent: Resend accepted the test email … (id …)`, and the email should
 arrive at `daneofearth@gmail.com` within a minute. If it prints
 `Resend refused the email (HTTP 403): … not verified`, step 1 is not finished

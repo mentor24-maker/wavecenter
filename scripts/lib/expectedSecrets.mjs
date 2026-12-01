@@ -3,6 +3,10 @@
  * each one must be in. A ticket that adds a key adds a line here, so
  * `npm run doctor` starts reporting it the moment the code depends on it.
  * Names only: no value ever appears in this repository (it is public).
+ *
+ * A key with `configs: []` is one Dane has put off: the doctor still lists it,
+ * as `not needed` everywhere, and `notYet` says whose word and why. Put the
+ * configs back when he switches it on.
  */
 export const DOPPLER_PROJECT = 'wavecenter';
 export const CONFIGS = ['dev', 'prd'];
@@ -14,7 +18,9 @@ export const EXPECTED_SECRETS = [
   { name: 'DATABASE_URL', configs: ['dev', 'prd'], what: 'the Postgres connection string' },
   { name: 'CLICKUP_API_TOKEN', configs: ['dev'], what: 'the ClickUp token, for scripts only' },
   { name: 'SUPABASE_ACCESS_TOKEN', configs: ['dev'], what: 'a Supabase personal access token; the relay pushes the account emails with it (WC-271)' },
-  { name: 'RESEND_API_KEY', configs: ['dev', 'prd'], what: 'the Resend key that sends email (server only)' },
+  // Not yet (Dane on WC-310, 11/30: "not yet for Resend only, switching to
+  // Brevo (WC-315)"). Back to ['dev', 'prd'] if Resend is switched on.
+  { name: 'RESEND_API_KEY', configs: [], notYet: 'Dane, WC-310 (11/30): not yet for Resend, switching to Brevo (WC-315)', what: 'the Resend key that sends email (server only)' },
 ];
 
 /**

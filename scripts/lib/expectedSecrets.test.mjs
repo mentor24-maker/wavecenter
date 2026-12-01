@@ -4,11 +4,11 @@ import { EXPECTED_SECRETS, CONFIGS, doctorReport, formatReport } from './expecte
 
 const all = (config) => new Set(EXPECTED_SECRETS.filter((s) => s.configs.includes(config)).map((s) => s.name));
 
-test('every expected name is in at least one known config, and names are unique', () => {
+test('every expected name is in a known config (or put off with a reason), and names are unique', () => {
   const names = EXPECTED_SECRETS.map((s) => s.name);
   assert.equal(new Set(names).size, names.length);
   for (const s of EXPECTED_SECRETS) {
-    assert.ok(s.configs.length > 0, s.name);
+    if (s.configs.length === 0) assert.match(s.notYet ?? '', /\S/, `${s.name}: needed nowhere, so it must say why (notYet)`);
     for (const c of s.configs) assert.ok(CONFIGS.includes(c), `${s.name}: ${c}`);
   }
 });
@@ -40,5 +40,13 @@ test('the table has a header and one line per expected name', () => {
   assert.equal(lines.length, EXPECTED_SECRETS.length + 1);
   assert.match(lines[0], /^NAME\s+dev\s+prd$/);
   assert.match(text, /CLICKUP_API_TOKEN\s+present\s+not needed/);
-  assert.match(text, /RESEND_API_KEY\s+present\s+present/);
+  assert.match(text, /SUPABASE_ANON_KEY\s+present\s+present/);
+});
+
+test('a key put off (configs: []) is listed as not needed everywhere and never fails the report', () => {
+  const report = doctorReport({ dev: all('dev'), prd: all('prd') });
+  assert.equal(report.ok, true);
+  const resend = report.rows.find((r) => r.name === 'RESEND_API_KEY');
+  assert.deepEqual(resend.cells, { dev: 'not needed', prd: 'not needed' });
+  assert.match(EXPECTED_SECRETS.find((s) => s.name === 'RESEND_API_KEY').notYet, /WC-310/);
 });
