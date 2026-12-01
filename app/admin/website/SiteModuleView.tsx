@@ -45,7 +45,7 @@ import type { LeaderboardTop } from "../../../core/leaderboard.ts";
 import { AVATARS } from "../../../core/profiles.ts";
 import type { CurrentlyWorking } from "../../../core/currentlyWorking.ts";
 import { completedDay, type RecentlyCompleted } from "../../../core/recentlyCompleted.ts";
-import { siteButtonHref, siteImageUrl, siteModuleDrawsLive, siteTimelineTimeframeLabel, type SiteLatestMembers, type SiteModule, type SiteTimelineSettings } from "../../../core/website.ts";
+import { siteButtonHref, siteImageUrl, siteModuleDrawsLive, siteModuleStyle, siteTimelineTimeframeLabel, type SiteLatestMembers, type SiteModule, type SiteTimelineSettings } from "../../../core/website.ts";
 import { shownName } from "../../members/memberView";
 import Evolution from "../../tasks/Evolution";
 import { timelineCards, timelineEmptyNote, type SiteTimeline } from "../../tasks/evolutionView";
@@ -60,7 +60,22 @@ const ALL_MEMBERS = "/members";
 /** Join dates are shown in Mountain time, Dane's own, as on Home. */
 const DAY = new Intl.DateTimeFormat("en-US", { timeZone: "America/Denver", month: "short", day: "numeric", year: "numeric" });
 
-export default function SiteModuleView({ module: m, live = false, leaderboard, completed, working, latestMembers, timeline }: {
+type ModuleViewProps = Parameters<typeof ModuleBody>[0];
+
+/**
+ * A module drawn inside its own box when it has a style (WC-313:
+ * background, border, padding, margin, alignment; core's siteModuleStyle).
+ * One place, so the editor, the device preview and the public page all draw
+ * the same box. A module with no style gets no box, so a page made before
+ * WC-313 draws exactly as it did.
+ */
+export default function SiteModuleView(props: ModuleViewProps) {
+  if (props.live && !siteModuleDrawsLive(props.module)) return null;
+  const body = <ModuleBody {...props} />;
+  return props.module.style ? <div className="site-module-box" style={siteModuleStyle(props.module)}>{body}</div> : body;
+}
+
+function ModuleBody({ module: m, live = false, leaderboard, completed, working, latestMembers, timeline }: {
   module: SiteModule;
   live?: boolean;
   /** The leaderboard read on the server, for a Leaderboard module; missing reads as not loaded. */
