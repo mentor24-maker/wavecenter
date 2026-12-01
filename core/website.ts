@@ -502,6 +502,10 @@ export function siteSectionChanges(saved: readonly SiteSection[], now: readonly 
   if (removed) out.push(`${plural(removed, 'section')} removed`);
   if (changed) out.push(`${plural(changed, 'section')} changed`);
   if (stayedBefore.join('\n') !== stayedNow.join('\n')) out.push('the order changed');
+  // A module's style (WC-313) is named on its own, so Dane sees it among the unsaved changes.
+  const styleBefore = new Map(saved.flatMap((s) => s.modules.map((m) => [m.id, JSON.stringify(m.style ?? null)] as const)));
+  const restyled = now.flatMap((s) => s.modules).filter((m) => styleBefore.has(m.id) && styleBefore.get(m.id) !== JSON.stringify(m.style ?? null)).length;
+  if (restyled) out.push(`the style of ${plural(restyled, 'module')} changed`);
   return out;
 }
 
@@ -987,7 +991,193 @@ export interface SiteButtonSettings {
   newTab: boolean;
 }
 
-interface SiteModuleBase { id: string; /** One of its section's layout cells. */ cell: string }
+interface SiteModuleBase {
+  id: string;
+  /** One of its section's layout cells. */
+  cell: string;
+  /**
+   * The module's own box (WC-313): background, border, padding, margin and
+   * alignment, the same for every type. Stored only when something differs
+   * from SITE_MODULE_STYLE_DEFAULT, so a module saved before WC-313, or never
+   * styled, has none and draws exactly as it did. Read it through
+   * `siteModuleStyleOf`; change it through `withSiteModuleStyle`.
+   */
+  style?: SiteModuleStyle;
+}
+
+// ── A module's style (WC-313) ───────────────────────────────────────────────
+//
+// Dane, 2026-12-01: "We need a basic set of style settings for every module,
+// similar to how Starcaster does it. We can start with just the basics:
+// Background, borders, padding, margin, alignment." Every value is a
+// "#rrggbb" colour, a whole number of pixels in range, or one of four
+// alignments, so nothing typed into a style can carry CSS of its own onto a
+// visitor's page.
+
+/** A module's alignment: its section's (the default), or its own. */
+export const SITE_MODULE_ALIGNMENTS = [
+  { key: 'section', label: 'Follow the section' },
+  { key: 'left', label: 'Left' },
+  { key: 'center', label: 'Centre' },
+  { key: 'right', label: 'Right' },
+] as const;
+
+export type SiteModuleAlignment = (typeof SITE_MODULE_ALIGNMENTS)[number]['key'];
+
+/** The widest border, in pixels. */
+export const SITE_MODULE_BORDER_MAX = 20;
+/** The most corner rounding, in pixels. */
+export const SITE_MODULE_RADIUS_MAX = 40;
+/** The most padding or margin on one side, in pixels: the same ceiling as a section's spacing. */
+export const SITE_MODULE_SPACE_MAX = SITE_SECTION_SPACING_MAX;
+
+export interface SiteModuleStyle {
+  /** "#rrggbb", or "" for none. */
+  background: string;
+  /** Whole pixels, 0 (no border) to SITE_MODULE_BORDER_MAX. */
+  borderWidth: number;
+  /** "#rrggbb"; drawn only when borderWidth is more than 0. */
+  borderColor: string;
+  /** Whole pixels, 0 to SITE_MODULE_RADIUS_MAX. */
+  borderRadius: number;
+  /** Space inside the border, whole pixels, 0 to SITE_MODULE_SPACE_MAX. */
+  paddingTop: number;
+  paddingRight: number;
+  paddingBottom: number;
+  paddingLeft: number;
+  /** Space outside the module, above and below, whole pixels, 0 to SITE_MODULE_SPACE_MAX. */
+  marginTop: number;
+  marginBottom: number;
+  alignment: SiteModuleAlignment;
+}
+
+/** No style at all: no background, no border, no space, the section's alignment. */
+export const SITE_MODULE_STYLE_DEFAULT: Readonly<SiteModuleStyle> = Object.freeze({
+  background: '',
+  borderWidth: 0,
+  borderColor: '#18324a',
+  borderRadius: 0,
+  paddingTop: 0,
+  paddingRight: 0,
+  paddingBottom: 0,
+  paddingLeft: 0,
+  marginTop: 0,
+  marginBottom: 0,
+  alignment: 'section',
+});
+
+const STYLE_PIXELS: readonly { key: keyof SiteModuleStyle; max: number; words: string }[] = [
+  { key: 'borderWidth', max: SITE_MODULE_BORDER_MAX, words: 'border width' },
+  { key: 'borderRadius', max: SITE_MODULE_RADIUS_MAX, words: 'corner rounding' },
+  { key: 'paddingTop', max: SITE_MODULE_SPACE_MAX, words: 'padding at the top' },
+  { key: 'paddingRight', max: SITE_MODULE_SPACE_MAX, words: 'padding on the right' },
+  { key: 'paddingBottom', max: SITE_MODULE_SPACE_MAX, words: 'padding at the bottom' },
+  { key: 'paddingLeft', max: SITE_MODULE_SPACE_MAX, words: 'padding on the left' },
+  { key: 'marginTop', max: SITE_MODULE_SPACE_MAX, words: 'margin above' },
+  { key: 'marginBottom', max: SITE_MODULE_SPACE_MAX, words: 'margin below' },
+];
+
+function isModuleAlignment(value: unknown): value is SiteModuleAlignment {
+  return SITE_MODULE_ALIGNMENTS.some((a) => a.key === value);
+}
+
+/** Whole pixels from 0 to `max`; a number or a numeric string; anything else is 0. */
+function pixels(value: unknown, max: number): number {
+  return Math.min(spacing(value), max);
+}
+
+/**
+ * Whatever is stored as a module's style, tidied: never throws. Anything but
+ * an object is no style; a colour that is not "#rrggbb" (or "#rgb") is none
+ * (the border's, its default); a number is clamped to whole pixels in range;
+ * an alignment not allowed follows the section. Returns undefined when the
+ * result is the default, so an unstyled module stores no style at all.
+ */
+export function normalizeSiteModuleStyle(value: unknown): SiteModuleStyle | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const s = value as Record<string, unknown>;
+  const style: SiteModuleStyle = {
+    background: colour(s.background),
+    borderWidth: pixels(s.borderWidth, SITE_MODULE_BORDER_MAX),
+    borderColor: colour(s.borderColor) || SITE_MODULE_STYLE_DEFAULT.borderColor,
+    borderRadius: pixels(s.borderRadius, SITE_MODULE_RADIUS_MAX),
+    paddingTop: pixels(s.paddingTop, SITE_MODULE_SPACE_MAX),
+    paddingRight: pixels(s.paddingRight, SITE_MODULE_SPACE_MAX),
+    paddingBottom: pixels(s.paddingBottom, SITE_MODULE_SPACE_MAX),
+    paddingLeft: pixels(s.paddingLeft, SITE_MODULE_SPACE_MAX),
+    marginTop: pixels(s.marginTop, SITE_MODULE_SPACE_MAX),
+    marginBottom: pixels(s.marginBottom, SITE_MODULE_SPACE_MAX),
+    alignment: isModuleAlignment(s.alignment) ? s.alignment : 'section',
+  };
+  const isDefault = (Object.keys(SITE_MODULE_STYLE_DEFAULT) as (keyof SiteModuleStyle)[]).every((k) => style[k] === SITE_MODULE_STYLE_DEFAULT[k]);
+  return isDefault ? undefined : style;
+}
+
+/** A module's whole style, the defaults filled in where it has none. */
+export function siteModuleStyleOf(module: { style?: unknown }): SiteModuleStyle {
+  return normalizeSiteModuleStyle(module.style) ?? { ...SITE_MODULE_STYLE_DEFAULT };
+}
+
+/** `module` with `change` made to its style, tidied; a style back at the default is dropped altogether. */
+export function withSiteModuleStyle<M extends SiteModule>(module: M, change: Partial<SiteModuleStyle>): M {
+  const { style: _old, ...rest } = module;
+  const style = normalizeSiteModuleStyle({ ...siteModuleStyleOf(module), ...change });
+  return (style ? { ...rest, style } : rest) as M;
+}
+
+/**
+ * What is wrong with a module's style as sent, in words for a person, or null
+ * when it may be saved: what the tidy-up would otherwise silently change. A
+ * colour must be "#rrggbb"; every size whole pixels in range.
+ */
+export function siteModuleStyleProblem(value: unknown): string | null {
+  if (value === undefined) return null;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return "Its style was not readable.";
+  const s = value as Record<string, unknown>;
+  for (const [key, words] of [['background', 'background colour'], ['borderColor', 'border colour']] as const) {
+    if (s[key] === undefined || (key === 'background' && s[key] === '')) continue;
+    if (typeof s[key] !== 'string' || !HEX_COLOUR.test(s[key].trim().toLowerCase())) {
+      return `The ${words} "${shown(String(s[key]))}" cannot be used. A colour is written as # and six digits or letters a to f, such as #1a2b3c.`;
+    }
+  }
+  for (const { key, max, words } of STYLE_PIXELS) {
+    const v = s[key];
+    if (v === undefined) continue;
+    if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > max) {
+      return `The ${words} "${shown(String(v))}" cannot be used. It must be a whole number of pixels from 0 to ${max}.`;
+    }
+  }
+  if (s.alignment !== undefined && !isModuleAlignment(s.alignment)) {
+    return `"${shown(String(s.alignment))}" is not an alignment a module has. Choose ${SITE_MODULE_ALIGNMENTS.map((a) => a.label.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' or $1')}.`;
+  }
+  return null;
+}
+
+/**
+ * A module's style as CSS property names (beside `siteSectionStyle`), for
+ * every screen that draws a module: the editor, the device preview and the
+ * public page. Empty when the module has no style, so it draws as before.
+ */
+export function siteModuleStyle(module: { style?: unknown }): {
+  background?: string; borderStyle?: 'solid'; borderWidth?: number; borderColor?: string; borderRadius?: number;
+  paddingTop?: number; paddingRight?: number; paddingBottom?: number; paddingLeft?: number;
+  marginTop?: number; marginBottom?: number; textAlign?: SiteSectionAlignment;
+} {
+  const style = normalizeSiteModuleStyle(module.style);
+  if (!style) return {};
+  return {
+    ...(style.background ? { background: style.background } : {}),
+    ...(style.borderWidth > 0 ? { borderStyle: 'solid' as const, borderWidth: style.borderWidth, borderColor: style.borderColor } : {}),
+    ...(style.borderRadius > 0 ? { borderRadius: style.borderRadius } : {}),
+    paddingTop: style.paddingTop,
+    paddingRight: style.paddingRight,
+    paddingBottom: style.paddingBottom,
+    paddingLeft: style.paddingLeft,
+    marginTop: style.marginTop,
+    marginBottom: style.marginBottom,
+    ...(style.alignment !== 'section' ? { textAlign: style.alignment } : {}),
+  };
+}
 
 /** One module in a section's cell, in core's own names. */
 export type SiteModule =
@@ -1171,6 +1361,8 @@ function settingsOf(type: SiteModuleType, value: unknown): SiteModule['settings'
   }
 }
 
+const shown = (value: string) => (value.length > 60 ? `${value.slice(0, 57)}…` : value);
+
 const isEntry = (m: unknown): m is Record<string, unknown> => Boolean(m) && typeof m === 'object' && !Array.isArray(m);
 
 /**
@@ -1197,7 +1389,8 @@ export function normalizeSiteModules(value: unknown, layout: SiteSectionLayout, 
     }
     const type = m.type as SiteModuleType;
     const cell = typeof m.cell === 'string' && cells.includes(m.cell) ? m.cell : cells[0];
-    return { id, type, cell, settings: settingsOf(type, m.settings) } as SiteModule;
+    const style = normalizeSiteModuleStyle(m.style);
+    return { id, type, cell, settings: settingsOf(type, m.settings), ...(style ? { style } : {}) } as SiteModule;
   });
 }
 
@@ -1213,7 +1406,6 @@ export function siteModulesInLayout(modules: readonly SiteModule[], layout: Site
   return modules.map((m) => (cells.includes(m.cell) ? m : { ...m, cell: cells[0] }));
 }
 
-const shown = (value: string) => (value.length > 60 ? `${value.slice(0, 57)}…` : value);
 
 /**
  * What is wrong with one module as typed, in words for a person, or null when
@@ -1231,6 +1423,8 @@ export function siteModuleProblem(module: unknown): string | null {
   if (module.type === 'button' && s.href !== undefined && siteButtonHref(s.href) === null) {
     return `The button link "${shown(String(s.href))}" cannot be used. A button may link to a web address starting with https:// or http://, or to a WaveCenter page such as /about.`;
   }
+  const styleProblem = siteModuleStyleProblem(module.style);
+  if (styleProblem) return styleProblem;
   if (module.type === 'timeline' && s.timeframe !== undefined && !isTimelineTimeframe(s.timeframe)) {
     return `"${shown(String(s.timeframe))}" is not a timeframe the timeline slider has. Choose ${SITE_TIMELINE_TIMEFRAMES.map((t) => t.label).join(', ').replace(/, ([^,]*)$/, ' or $1')}.`;
   }
