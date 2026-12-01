@@ -347,3 +347,33 @@ on the ticket: only members who are signed in see it.
   Core refuses anyone else (`setSiteHomePage` in `core/website.ts`), and so
   does the database.
 - Migration: `20261129160000_site_pages_home.sql` adds `site_pages.is_home`.
+
+## Built in WC-313: style settings for every module
+
+Dane, 2026-12-01: "We need a basic set of style settings for every module,
+similar to how Starcaster does it. We can start with just the basics:
+Background, borders, padding, margin, alignment."
+
+- Every module's panel has a **Style** group, the same for every type:
+  background (a colour, or none), border (width 0 to 20 pixels, 0 for none;
+  its colour; corner rounding 0 to 40), padding on all four sides and margin
+  above and below (each 0 to 160 pixels, the same ceiling as a section's
+  spacing), and alignment (follow the section, left, centre or right).
+- A styled module is drawn inside its own box carrying that style
+  (`siteModuleStyle` in `core/website.ts`, drawn by
+  `app/admin/website/SiteModuleView.tsx`), so the editor, the phone, tablet
+  and desktop preview and the public page look the same.
+- A module keeps a `style` only when something differs from no style at
+  all. A module made before this change has none, gets no box, and draws
+  exactly as it did. Putting every field back to nothing drops the style.
+- Colours are only `#rrggbb` and every size is a whole number of pixels in
+  range, so nothing typed into a style can carry CSS onto a visitor's page.
+  A stored value out of range is tidied when the page loads
+  (`normalizeSiteModuleStyle`); one sent to Save is refused in plain words
+  (`siteModuleStyleProblem`), and nothing is saved.
+- The unsaved-changes list names a style change ("the style of 1 module
+  changed").
+- No migration: the sections are stored as JSON and the database checks
+  only their count and size, which stay as they were.
+- Not yet: per-screen styles, shadows, background pictures, gradients, and
+  a style for a whole layout column rather than the modules in it.
