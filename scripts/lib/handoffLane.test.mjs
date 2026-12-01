@@ -63,7 +63,7 @@ test("the project config names loop-handoff, and its runner's secret name is a s
 
 test("WaveCenter's commands sign in through its own door, never the old copy's, and never exit on a refused sign-in", () => {
   const door = readFileSync(join(REPO, "scripts", "wavecenter_tasks.mjs"), "utf8");
-  assert.doesNotMatch(door, /from ['"]\.\.\/loop\//, "scripts/wavecenter_tasks.mjs imports nothing from loop/");
+  assert.doesNotMatch(door, /from ['"]\.\.\/loop\//, "scripts/wavecenter_tasks.mjs imports nothing from the old loop copy");
   const body = door.match(/^function theTracker\(\) \{\n[\s\S]*?^\}$/m);
   assert.ok(body, "scripts/wavecenter_tasks.mjs defines no theTracker()");
   assert.match(body[0], /createTracker\(\{ baseUrl: door\.apiUrl, token: process\.env\[tokenSecretName\(process\.env\)\]/);

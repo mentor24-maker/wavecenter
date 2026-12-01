@@ -19,7 +19,7 @@
  * (scripts/door/tracker.mjs: `PATCH /tickets/<id>` with `status`,
  * `assignee` and `ifStatus`, `POST /tickets/<id>/comments`). The options,
  * the lines printed and the exit codes are the ones today's
- * `npm run clickup -- status` and `ask` use, so the later switch of the
+ * the old door's `status` and `ask` use, so the later switch of the
  * skills is a change of one word:
  *
  *   status --task WC-<n> --status S [--if-status S]
