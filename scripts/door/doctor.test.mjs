@@ -137,9 +137,9 @@ test('doctor: every key there and the repository agrees: exit 0', async () => {
 });
 
 test('doctor: one missing key fails, and names it', async () => {
-  const r = await doctor({ namesIn: async (_, config) => { const n = namesFor(config); n.delete('RESEND_API_KEY'); return { names: n }; } });
+  const r = await doctor({ namesIn: async (_, config) => { const n = namesFor(config); n.delete('SUPABASE_ANON_KEY'); return { names: n }; } });
   assert.equal(r.code, 1);
-  assert.match(r.text, /RESEND_API_KEY\s+MISSING\s+MISSING/);
+  assert.match(r.text, /SUPABASE_ANON_KEY\s+MISSING\s+MISSING/);
   assert.match(r.text, /doctor: something is MISSING or unreadable/);
 });
 
