@@ -315,9 +315,9 @@ opens the page is told so.
 ### Messages to members: `messages`
 
 An admin writes to a member from the Members page (Dane, 2026-10-30). Each
-message is saved, then emailed to the member through Resend (his choice,
-2026-10-30); the email comes from a WaveCenter address and replies go to
-Dane's Gmail.
+message is saved, then emailed to the member through Brevo (his choice,
+2026-11-30, WC-315, replacing Resend, chosen 2026-10-30); the email comes
+from a WaveCenter address with no reply-to address.
 
 | Column | What it holds |
 |---|---|
