@@ -24,7 +24,7 @@
  *       for any other lane, or a build pass that had already handed its
  *       ticket on, it says so and writes nothing.
  *
- * Each prints the lines today's `npm run clickup -- <command>` of the same
+ * Each prints the lines the old door's `<command>` of the same
  * name prints where the runners read them (`pass-timeout` is new: today's
  * door has no such command, and the runners log its "unknown command").
  */

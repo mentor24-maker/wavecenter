@@ -7,7 +7,7 @@
  *
  * Written for WaveCenter, talking to the tracker only through its API
  * (scripts/door/tracker.mjs). The options, the lines printed and the exit
- * codes are the ones today's `npm run clickup -- <command>` uses, so the
+ * codes are the ones the old door's `<command>` uses, so the
  * later switch of the skills is a change of one word:
  *
  *   comment  --task WC-<n> --body-file <f|->

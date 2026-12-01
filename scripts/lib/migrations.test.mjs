@@ -328,25 +328,19 @@ test('pre-merge step: the time limit fits inside the relay pass limit', async ()
   assert.ok(both <= limit - 120, `the database and email steps' ${both}s leave the relay at least 2 minutes of its ${limit}s`);
 });
 
-// The relay runs the step with cwd set to the vendored clickup.mjs's REPO_ROOT,
-// which in WaveCenter is loop/, not the repository root (review of PR #160).
+// The relay (scripts/door/relay.mjs) runs the step with cwd set to its
+// PRE_MERGE_CWD, `scripts/`, not the repository root (review of PR #160).
 // A configured path that does not resolve from there refuses every merge.
 test('pre-merge step: the configured command resolves from the folder the relay runs it in', async () => {
   const { readFileSync, existsSync, realpathSync } = await import('node:fs');
   const { fileURLToPath } = await import('node:url');
   const { resolve } = await import('node:path');
-  const clickupUrl = new URL('../../loop/scripts/clickup.mjs', import.meta.url);
-  const source = readFileSync(clickupUrl, 'utf8');
-  const rootLine = source.match(/^const REPO_ROOT = fileURLToPath\(new URL\('([^']+)', import\.meta\.url\)\);$/m);
-  assert.ok(rootLine, 'loop/scripts/clickup.mjs still sets REPO_ROOT the way this test reads it');
-  const premerge = source.slice(source.indexOf('mergeWithPreMergeStep({'));
-  assert.match(premerge.slice(0, 800), /spawnSync\(command\[0\], command\.slice\(1\), \{\s*cwd: REPO_ROOT,/, 'the step is still spawned from REPO_ROOT');
-  const relayCwd = fileURLToPath(new URL(rootLine[1], clickupUrl));
+  const { PRE_MERGE_CWD } = await import('../door/relay.mjs');
 
   const config = JSON.parse(readFileSync(new URL('../../spirality.project.json', import.meta.url), 'utf8'));
   const [program, script] = config.preMergeCommand;
   assert.equal(program, 'node');
-  const resolved = resolve(relayCwd, script);
-  assert.ok(existsSync(resolved), `${script} from ${relayCwd} must exist`);
+  const resolved = resolve(PRE_MERGE_CWD, script);
+  assert.ok(existsSync(resolved), `${script} from ${PRE_MERGE_CWD} must exist`);
   assert.equal(realpathSync(resolved), realpathSync(fileURLToPath(new URL('../pre_merge.mjs', import.meta.url))));
 });

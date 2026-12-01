@@ -2,8 +2,8 @@
 #
 # What the relay schedule actually runs: bring the main checkout up to date,
 # then one `relay` pass of WaveCenter's own merge lane (`npm run wavecenter`,
-# scripts/door/relay.mjs, since WC-294; before that the old copy's
-# `npm run clickup`, and switching back is that one word), then one pass of the project's
+# scripts/door/relay.mjs, since WC-294; the old copy it replaced was retired
+# in WC-289), then one pass of the project's
 # application checks (`npm run app-checks`, SP-274).
 #
 #   ./scripts/run_relay.sh            # one pass, output to stdout

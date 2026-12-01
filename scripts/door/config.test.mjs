@@ -111,9 +111,10 @@ test('npm run wavecenter signs in through WaveCenter\'s own Doppler step, on the
   assert.ok(m, `the wavecenter script is a plain doppler run: ${script}`);
   assert.equal(m[1], REAL.dopplerProject);
   assert.equal(m[2], REAL.dopplerConfig);
-  // Only Spirality's door (kept until the merge-lane ticket) still uses the old wrapper.
+  // The old copy's wrapper went with it (WC-289): no script uses it, and no old door is left.
   const wrapped = Object.entries(pkg.scripts).filter(([, v]) => v.includes('with_doppler')).map(([k]) => k);
-  assert.deepEqual(wrapped, ['clickup']);
+  assert.deepEqual(wrapped, []);
+  assert.equal(Object.hasOwn(pkg.scripts, 'clickup'), false, 'the old door is gone');
 });
 
 test("WaveCenter's own scripts import nothing from the old loop copy", () => {
