@@ -197,8 +197,9 @@ server, and never in a browser, a chat or a terminal.
 **2b. The SMTP key** (for Supabase's sign-in emails, step 4).
 
 1. On the **SMTP** tab, note the **SMTP server** (`smtp-relay.brevo.com`),
-   the **Port** (`587`) and the **Login** (an address Brevo made for the
-   account, often ending `@smtp-brevo.com`; it is not your own email).
+   the **Port** (`587`) and the **Login**. Use the Login exactly as Brevo
+   shows it: on older accounts it is the account's own email, on newer ones
+   an address ending `@smtp-brevo.com`. Both are normal.
 2. Click **Generate a new SMTP key**, name it `Supabase`, and copy the key
    (starts `xsmtpsib-`). It too is shown once; it goes straight into step 4.
 
@@ -278,7 +279,7 @@ activate transactional email.
    | Sender name | `WaveCenter Admin` |
    | Host | `smtp-relay.brevo.com` |
    | Port number | `587` |
-   | Username | the SMTP **Login** from step 2b |
+   | Username | the SMTP **Login** from step 2b, exactly as Brevo shows it |
    | Password | the SMTP key from step 2b (`xsmtpsib-…`) |
 
    Leave the minimum interval as it is.
