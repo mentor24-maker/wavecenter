@@ -374,9 +374,14 @@ doppler run --project wavecenter --config dev -- <command>
 **Checking the setup: `npm run doctor`.** It asks Doppler which key NAMES each
 config holds (never the values) and prints a table of every expected name
 against `dev` and `prd`: `present`, `MISSING`, or `not needed` for a key that
-config does not use. It exits 0 when everything is there and 1 otherwise. The
-expected names live in one place, `scripts/lib/expectedSecrets.mjs`; a ticket
-that adds a key adds its line there.
+config does not use. Each lane's tracker sign-in is on the list too, in `dev`
+(one per built-in lane, plus one per lane `projectLanes` names in
+`spirality.project.json`). Then it asks the door's `repo-check` whether the
+tracker project's GitHub repository agrees with `githubRepo`. It exits 0 when
+everything is there and agrees, and 1 otherwise. The expected names live in
+one place, `scripts/lib/expectedSecrets.mjs`; a ticket that adds a key adds
+its line there. It is WaveCenter's own code (`scripts/doctor.mjs`,
+`scripts/door/doctor.mjs`, WC-295), not the old loop copy's.
 
 **Catching a leaked key: `check:secrets`.** Part of `npm run verify`, so it
 runs locally and in CI on every pull request. It fails if any file in the
