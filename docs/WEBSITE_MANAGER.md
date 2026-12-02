@@ -376,4 +376,42 @@ Background, borders, padding, margin, alignment."
 - No migration: the sections are stored as JSON and the database checks
   only their count and size, which stay as they were.
 - Not yet: per-screen styles, shadows, background pictures, gradients, and
-  a style for a whole layout column rather than the modules in it.
+  a style for a whole layout column rather than the modules in it (that
+  came next, in WC-319).
+
+## Built in WC-319: style settings for every column
+
+Dane, 2026-12-02: "Style controls were added to the modules within the
+pods. Now add them to the containers around them." Asked which box the
+"pod" is, he answered **A**: each column (cell) inside a section.
+
+- Under each section's settings, every column has its own **Style**
+  (for example "Left column style"), with exactly the fields a module's
+  Style group has (WC-313): background, border width, colour and rounding,
+  padding on four sides, margin above and below, and alignment. The fields
+  are one shared component (`app/admin/website/[id]/edit/StyleFields.tsx`),
+  so a module and a column can never drift apart. A section that follows a
+  saved original cannot be styled here, like its other settings.
+- A section keeps `cellStyles`, by cell name, only for a column whose style
+  differs from no style. A section saved before this change has none and
+  draws exactly as it did. `siteCellStyle` in `core/website.ts` turns a
+  column's style into CSS; the public page and the phone, tablet and
+  desktop preview put it on the `site-cell` box, and the editor draws each
+  column's modules inside a box with the same style. A module inside keeps
+  its own style. A module's "Follow the section" alignment now follows its
+  column's alignment when the column has one.
+- **When the layout changes**, a style for a column the new layout does not
+  have is **dropped** (`siteCellStylesInLayout`), and the read-back does the
+  same. Modules move to the first column instead, but a style belongs to its
+  column's box, and moving it would overwrite the first column's own.
+  "Undo unsaved changes" brings it back before a save.
+- A value sent to Save that the tidy-up would change (a colour not
+  `#rrggbb`, a size out of range, a column the layout lacks) is refused in
+  plain words ("Section 1: The left column: The padding at the top "999"
+  cannot be used. ..."), and nothing is saved; a saved section is checked
+  the same way.
+- The unsaved-changes list names a column style change ("the style of 1
+  column changed").
+- No migration: the database checks only the sections' count and size.
+- Not yet: per-screen styles, shadows, background pictures, gradients, and
+  border or padding for a whole section.

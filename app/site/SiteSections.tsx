@@ -1,7 +1,8 @@
 /**
  * Draws a page's sections and their modules as a visitor sees them (WC-210):
  * each section a grid of its layout's cells, with its alignment, spacing and
- * background (core's siteSectionStyle), and each module drawn live by
+ * background (core's siteSectionStyle), each column (cell) with its own
+ * style (WC-319, core's siteCellStyle), and each module drawn live by
  * SiteModuleView. One renderer, for the public page and the editor's
  * phone, tablet and desktop preview (WC-211): a section's per-screen settings
  * go out as class names, and the CSS's container queries on `.site-page`
@@ -15,7 +16,7 @@
 import type { LeaderboardTop } from "../../core/leaderboard.ts";
 import type { CurrentlyWorking } from "../../core/currentlyWorking.ts";
 import type { RecentlyCompleted } from "../../core/recentlyCompleted.ts";
-import { siteSectionCells, siteSectionClasses, siteSectionStyle, type SiteLatestMembers, type SiteSection } from "../../core/website.ts";
+import { siteCellStyle, siteSectionCells, siteSectionClasses, siteSectionStyle, type SiteLatestMembers, type SiteSection } from "../../core/website.ts";
 import SiteModuleView from "../admin/website/SiteModuleView";
 import type { SiteTimeline } from "../tasks/evolutionView";
 
@@ -32,7 +33,7 @@ export default function SiteSections({ sections, leaderboard, completed, working
       {sections.map((s) => (
         <section key={s.id} className={["site-section", ...siteSectionClasses(s)].join(" ")} style={siteSectionStyle(s)} aria-label={s.title || undefined}>
           {siteSectionCells(s.layout).map((cell) => (
-            <div key={cell} className="site-cell">
+            <div key={cell} className="site-cell" style={siteCellStyle(s, cell)}>
               {s.modules.filter((m) => m.cell === cell).map((m) => (
                 <SiteModuleView key={m.id} module={m} live leaderboard={leaderboard} completed={completed} working={working} latestMembers={latestMembers} timeline={timeline} />
               ))}
