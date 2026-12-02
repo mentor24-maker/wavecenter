@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   deletePost,
   deleteThread,
@@ -15,6 +16,7 @@ import {
   THREAD_TITLE_MAX,
   threadCountWords,
 } from './forumThreads.ts';
+import { MemoryEngagementStore } from './memoryEngagementStore.ts';
 import { forumThreadData, MemoryForumThreadStore } from './memoryForumThreadStore.ts';
 
 const DANE = { memberId: 'dane', isAdmin: false };
@@ -166,4 +168,98 @@ test('count words read naturally', () => {
   assert.equal(replyCountWords(0), 'No replies yet');
   assert.equal(replyCountWords(1), '1 reply');
   assert.equal(replyCountWords(2), '2 replies');
+});
+
+// The game layer: starting a thread and replying earn points (WC-318,
+// supabase/migrations/20261201190000_score_forum_threads_and_replies.sql).
+
+function scoredForum() {
+  const ledger = new MemoryEngagementStore();
+  const data = forumThreadData(['topic-1']);
+  return {
+    ledger,
+    data,
+    dane: new MemoryForumThreadStore(data, 'dane', false, ledger),
+    other: new MemoryForumThreadStore(data, 'other', false, ledger),
+    admin: new MemoryForumThreadStore(data, 'admin', true, ledger),
+    // The service key: nobody signed in.
+    service: new MemoryForumThreadStore(data, null, false, ledger),
+  };
+}
+
+const scored = (ledger: MemoryEngagementStore, kind: string) => ledger.rows.filter((e) => e.kind === kind).map((e) => [e.memberId, e.points, e.tool, e.taskId]);
+
+test('starting a thread records one engagement for its starter, naming the tool, and its opening post none; a refused or failed one, or a service-key one, records none', async () => {
+  const { ledger, data, dane, service } = scoredForum();
+  const worth = (await ledger.rules()).find((r) => r.kind === 'started_a_forum_thread')!.points;
+  assert.equal(worth, 1);
+
+  await startThread(dane, 'topic-1', 'How should votes count?', 'The opening message.', 'forum-tool');
+  assert.deepEqual(scored(ledger, 'started_a_forum_thread'), [['dane', worth, 'forum-tool', null]]);
+  // The opening post is part of starting the thread: one point, not two.
+  assert.deepEqual(scored(ledger, 'replied_in_a_forum_thread'), []);
+  assert.equal(ledger.rows.length, 1);
+
+  // Refused by core: nothing saved, nothing recorded.
+  await assert.rejects(startThread(dane, 'topic-1', '  ', 'words', 'wavecenter'), /needs a title/);
+  await assert.rejects(startThread(dane, 'gone', 'Title', 'words', 'wavecenter'), /topic was not found/);
+  // Refused by the database.
+  dane.failNext = true;
+  await assert.rejects(startThread(dane, 'topic-1', 'Title', 'words', 'wavecenter'), /database refused/);
+  assert.equal(ledger.rows.length, 1);
+
+  // If the engagement cannot be written, the thread is not saved either.
+  ledger.failInsert = true;
+  await assert.rejects(startThread(dane, 'topic-1', 'Unscored', 'words', 'wavecenter'), /ledger is down/);
+  ledger.failInsert = false;
+  assert.deepEqual(data.threads.map((t) => t.title), ['How should votes count?']);
+  assert.equal(data.posts.length, 1);
+
+  // A service-key write (nobody signed in) saves the thread and scores nothing.
+  await startThread(service, 'topic-1', 'Imported', 'words', 'import-tool');
+  assert.equal(data.threads.length, 2);
+  assert.equal(ledger.rows.length, 1);
+});
+
+test('each reply records one engagement for its writer, naming the tool; a refused or failed one, an edit, a delete, or a service-key one, records none', async () => {
+  const { ledger, data, dane, other, admin, service } = scoredForum();
+  const worth = (await ledger.rules()).find((r) => r.kind === 'replied_in_a_forum_thread')!.points;
+  assert.equal(worth, 1);
+  const { thread } = await startThread(dane, 'topic-1', 'Title', 'opening', 'wavecenter');
+
+  const r1 = await replyToThread(other, thread.id, 'first reply', 'reply-tool');
+  await replyToThread(dane, thread.id, 'my own follow-up', 'wavecenter');
+  assert.deepEqual(scored(ledger, 'replied_in_a_forum_thread'), [['other', worth, 'reply-tool', null], ['dane', worth, 'wavecenter', null]]);
+
+  // Refused by core or by the database: nothing recorded.
+  await assert.rejects(replyToThread(other, thread.id, '  ', 'wavecenter'), /needs some words/);
+  await assert.rejects(replyToThread(other, 'no-such-thread', 'words', 'wavecenter'), /thread was not found/);
+  other.failNext = true;
+  await assert.rejects(replyToThread(other, thread.id, 'words', 'wavecenter'), /database refused/);
+  // If the engagement cannot be written, the reply is not saved either.
+  ledger.failInsert = true;
+  await assert.rejects(replyToThread(other, thread.id, 'unscored', 'wavecenter'), /ledger is down/);
+  ledger.failInsert = false;
+  assert.equal(data.posts.length, 3);
+
+  // Editing and deleting earn nothing yet.
+  await editPost(other, r1.id, 'first reply, edited', OTHER, 'wavecenter');
+  await deletePost(admin, r1.id, ADMIN, 'wavecenter');
+
+  // A service-key reply (nobody signed in) is saved and scores nothing.
+  await replyToThread(service, thread.id, 'imported reply', 'import-tool');
+  assert.equal(data.posts.length, 3);
+  assert.equal(scored(ledger, 'replied_in_a_forum_thread').length, 2);
+  assert.deepEqual(ledger.rows.map((e) => e.kind), ['started_a_forum_thread', 'replied_in_a_forum_thread', 'replied_in_a_forum_thread']);
+});
+
+test('the migration scores a new thread for its signed-in starter, and only a post that is not the opening one as a reply', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/20261201190000_score_forum_threads_and_replies.sql', import.meta.url), 'utf8');
+  assert.match(sql, /if new\.created_by is not null and new\.created_by = auth\.uid\(\) then\s+perform public\.record_engagement\(new\.created_by, 'started_a_forum_thread', new\.tool, null\);/);
+  assert.match(sql, /if not new\.opening and new\.created_by is not null and new\.created_by = auth\.uid\(\) then\s+perform public\.record_engagement\(new\.created_by, 'replied_in_a_forum_thread', new\.tool, null\);/);
+  assert.match(sql, /create trigger forum_threads_score\s+after insert on public\.forum_threads/);
+  assert.match(sql, /create trigger forum_posts_score\s+after insert on public\.forum_posts/);
+  for (const fn of ['forum_threads_score', 'forum_posts_score']) {
+    assert.match(sql, new RegExp(`revoke execute on function public\\.${fn}\\(\\) from public, anon, authenticated;`), `${fn}: nobody calls it directly`);
+  }
 });

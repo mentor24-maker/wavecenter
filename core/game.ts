@@ -74,6 +74,8 @@ export const ENGAGEMENT_KINDS = [
   'made_points_final',
   'made_a_page',
   'published_a_page',
+  'started_a_forum_thread',
+  'replied_in_a_forum_thread',
 ] as const;
 export type EngagementKind = (typeof ENGAGEMENT_KINDS)[number];
 
@@ -257,6 +259,12 @@ export const STARTING_SCORING_RULES: readonly (ScoringRule & { kind: EngagementK
   // both sweeps' 40 rows, worth 1 each until an admin scores their factors.
   { kind: 'made_a_page', name: 'Made a page', description: 'Made a new page of the website on the Admin page\'s website manager.', criteria: 'A new page is saved.', points: 1, position: 41 },
   { kind: 'published_a_page', name: 'Published a page', description: 'Made a draft page of the website public.', criteria: 'A draft page is published.', points: 1, position: 42 },
+  // A Forum topic's discussion board's two actions (WC-318,
+  // supabase/migrations/20261201190000_score_forum_threads_and_replies.sql),
+  // listed after the website manager's, worth 1 each until an admin puts the
+  // formula's value live; their factors and reasons are in the document.
+  { kind: 'started_a_forum_thread', name: 'Started a forum thread', description: "Started a new thread on a Forum topic's discussion board.", criteria: 'A new thread is saved with its opening message.', points: 1, position: 43 },
+  { kind: 'replied_in_a_forum_thread', name: 'Replied in a forum thread', description: "Posted a reply in a thread on a Forum topic's discussion board.", criteria: 'A reply is saved in a thread. The opening message counts as starting the thread, not as a reply.', points: 1, position: 44 },
 ];
 
 /** Returns the kind if it is one WaveCenter knows, or throws a message a person can read. */
@@ -518,6 +526,14 @@ export const SCORING_TRIGGERS: Record<EngagementKind, ScoringTrigger> = {
   published_a_page: {
     fn: 'changeSitePage', file: 'core/website.ts', database: 'site_pages_score_published',
     test: 'publishing a draft page records one engagement for the member who published it, naming the tool; a rename, a refused or failed one, or a service-key one, records none', testFile: 'core/website.test.ts',
+  },
+  started_a_forum_thread: {
+    fn: 'startThread', file: 'core/forumThreads.ts', database: 'forum_threads_score',
+    test: 'starting a thread records one engagement for its starter, naming the tool, and its opening post none; a refused or failed one, or a service-key one, records none', testFile: 'core/forumThreads.test.ts',
+  },
+  replied_in_a_forum_thread: {
+    fn: 'replyToThread', file: 'core/forumThreads.ts', database: 'forum_posts_score',
+    test: 'each reply records one engagement for its writer, naming the tool; a refused or failed one, an edit, a delete, or a service-key one, records none', testFile: 'core/forumThreads.test.ts',
   },
 };
 
