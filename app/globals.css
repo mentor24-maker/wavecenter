@@ -551,6 +551,8 @@ table.game .block { display: block; font-size: 0.9rem; }
 .pod-rules { background: linear-gradient(160deg, var(--level-2), var(--level-1) 55%, var(--level-3)); }
 .pod-engagements { background: linear-gradient(110deg, var(--level-1), var(--level-2) 45%, var(--level-3)); }
 .pod h2 { margin: 0; font-size: 1.15rem; }
+.pod-link h2 a { color: var(--accent); text-decoration: none; }
+.pod-link h2 a:hover { text-decoration: underline; }
 .pod p { margin: 0; }
 .pod-big { font-size: 1.1rem; }
 .pod-big b { font-size: 2.5rem; line-height: 1.1; color: var(--accent); }
@@ -1331,3 +1333,15 @@ table.game.leaderboard td:last-child, table.game.leaderboard th:last-child { pad
 .resend form { margin-top: 0.75rem; }
 
 .meeting-answer button { margin: 0 0.4rem 0.4rem 0; }
+
+/* A topic's discussion board (WC-317). */
+.start-thread { margin: 0 0 var(--space); padding: 0.6rem 0.85rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.start-thread h2 { margin: 0 0 0.4rem; font-size: 1.05rem; }
+.start-thread label { display: block; margin-bottom: 0.4rem; }
+.start-thread input[type="text"] { display: block; width: 100%; margin-top: 0.2rem; }
+.start-thread p { margin: 0.4rem 0 0; }
+.forum-threads { list-style: none; padding: 0; margin: 0; }
+.forum-thread-row { padding: 0.55rem 0; border-bottom: 1px solid var(--line); }
+.forum-thread-row .note { margin: 0.15rem 0 0; }
+.forum-thread-title { font-weight: 600; }
+.discussion.forum-thread { margin: 0.5rem 0 0; }
