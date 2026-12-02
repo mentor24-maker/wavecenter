@@ -7,8 +7,18 @@
  * the member may not make, saves nothing (and comes back as null or false,
  * the way a quietly skipped write does). Deleting a thread deletes its posts.
  * Two stores given the same `data` are two members looking at one Forum.
+ *
+ * Given an engagement store, it scores starting a thread and replying the
+ * way the tables' game-layer triggers do
+ * (supabase/migrations/20261201190000_score_forum_threads_and_replies.sql):
+ * each thread started records one "started_a_forum_thread" engagement for
+ * its starter, and each reply (never the opening post) one
+ * "replied_in_a_forum_thread" for its writer, each naming the tool. A store
+ * acting with nobody signed in (`memberId` null, a service-key write) saves
+ * unscored. If the engagement cannot be written, nothing is saved either.
  */
 import type { ForumPost, ForumThread, ForumThreadStore, NewPostRow, NewThreadRow } from './forumThreads.ts';
+import { recordEngagement, type EngagementStore } from './game.ts';
 
 let next = 1;
 let tick = 0;
@@ -31,15 +41,22 @@ export function forumThreadData(topicIds: string[] = ['topic-1']): ForumThreadDa
 
 export class MemoryForumThreadStore implements ForumThreadStore {
   readonly data: ForumThreadData;
-  private readonly memberId: string;
+  private readonly memberId: string | null;
   private readonly isAdmin: boolean;
+  private readonly engagements: EngagementStore | null;
   /** When set, the next save fails the way a refused database call does. */
   failNext = false;
 
-  constructor(data: ForumThreadData = forumThreadData(), memberId = 'member-1', isAdmin = false) {
+  constructor(data: ForumThreadData = forumThreadData(), memberId: string | null = 'member-1', isAdmin = false, engagements: EngagementStore | null = null) {
     this.data = data;
     this.memberId = memberId;
     this.isAdmin = isAdmin;
+    this.engagements = engagements;
+  }
+
+  /** Score as the trigger does, before anything is kept: if this fails, nothing is saved, as in one transaction. */
+  private async score(kind: 'started_a_forum_thread' | 'replied_in_a_forum_thread', tool: string) {
+    if (this.engagements && this.memberId) await recordEngagement(this.engagements, { memberId: this.memberId, kind, tool });
   }
 
   private maybeFail(what: string) {
@@ -75,6 +92,7 @@ export class MemoryForumThreadStore implements ForumThreadStore {
       createdAt: at,
       updatedAt: at,
     };
+    await this.score('started_a_forum_thread', row.tool);
     this.data.threads.push(thread);
     this.data.posts.push(post);
     return { thread: { ...thread }, post: { ...post } };
@@ -108,6 +126,7 @@ export class MemoryForumThreadStore implements ForumThreadStore {
       createdAt: at,
       updatedAt: at,
     };
+    if (!post.opening) await this.score('replied_in_a_forum_thread', row.tool);
     this.data.posts.push(post);
     return { ...post };
   }

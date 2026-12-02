@@ -18,7 +18,7 @@ later never rewrites what someone already earned (`docs/DATA_MODEL.md`,
 "The game layer"). The one way past points move is a rescore, which adds
 correction rows instead ([Rescoring past points](#rescoring-past-points)).
 
-42 actions are listed on a fresh database, and all 42 earn points today.
+44 actions are listed on a fresh database, and all 44 earn points today.
 The first 40 came from the app itself and two sweeps of it;
 the second sweep of the app on 2026-11-22 (WC-188,
 `supabase/migrations/20261122140000_scoring_actions_sweep_2.sql`) found
@@ -52,6 +52,38 @@ write made with the service key (nobody signed in) earn nothing. Taking a
 page back to a draft and publishing it again is a second publish; only a
 role with the Manage website permission (admins, to start) can do either.
 Changing a page's sections is not scored yet.
+
+### The Forum discussion board's actions
+
+A Forum topic's discussion board (WC-317) added two more on 2026-12-01
+(WC-318, `supabase/migrations/20261201190000_score_forum_threads_and_replies.sql`;
+Dane: "Game layer is fundamental."), each worth 1 point to start. Their
+four factors and a reason for each are stored on their rows, so the Admin
+page's batch proposes the formula's value
+([GRANULAR_SCORING_ALGORITHM.md](../GRANULAR_SCORING_ALGORITHM.md), "A
+Forum topic's discussion board"):
+
+| Action | Counts when | Credited to | E | V | R | F | Formula |
+|---|---|---|---|---|---|---|---|
+| Started a forum thread (`started_a_forum_thread`) | A new thread is saved with its opening message. | The member who started it. | 1 | 2 | 1 | 3 | 7 |
+| Replied in a forum thread (`replied_in_a_forum_thread`) | A reply is saved in a thread. | The member who wrote it. | 1 | 2 | 0 | 3 | 6 |
+
+Why each factor got its score:
+
+- **Started a forum thread.** Effort 1: a title and an opening message, a
+  short form, under a minute. Value 2: it opens a discussion the other
+  members read and reply to. Rarity 1: new threads are started a few times
+  a week. Farm risk 3: its starter can delete it while nobody else has
+  replied, so start-and-delete loops.
+- **Replied in a forum thread.** Effort 1: a few words, under a minute.
+  Value 2: the other members read it in the thread. Rarity 0: members can
+  reply many times a day. Farm risk 3: its writer can delete it, so
+  reply-and-delete loops.
+
+The opening message is part of starting the thread, so a new thread earns
+one point, not two. A refused save and a write made with the service key
+(nobody signed in) earn nothing; editing or deleting a post or a thread is
+not scored yet.
 
 ## Rescoring past points
 

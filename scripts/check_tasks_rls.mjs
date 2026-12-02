@@ -63,7 +63,9 @@
  * only their own posts, deletes a reply only as its writer or an admin, never
  * deletes an opening post on its own, and deletes a thread only as an admin
  * or as its starter while every post is theirs, all gone with the topic
- * (`public.forum_threads`, `public.forum_posts`); and that only a role with Manage website adds
+ * (`public.forum_threads`, `public.forum_posts`), with each thread started and
+ * each reply (never the opening post) scored once for its member, and no
+ * engagement a member can forge; and that only a role with Manage website adds
  * a page of the website, as an empty draft only it sees, a published page is
  * seen by anyone, and only such a role renames, readdresses, publishes or
  * deletes one, or saves its sections (at most 50, at most 200000 bytes),
@@ -2268,8 +2270,9 @@ try {
   // admin (A); the opening post goes only with its thread; a thread is
   // deleted by an admin, or by its starter (B) while every post is theirs;
   // signed-out visitors read and write nothing; deleting a topic deletes its
-  // threads and posts. The topic is added with the service key, so nothing is
-  // scored and the point totals other checks keep are untouched.
+  // threads and posts. The topic is added with the service key, so adding it
+  // scores nothing; the threads B starts and the replies A and B post here
+  // are scored (WC-318), and the block after this one counts them.
   {
     const word = randomUUID().slice(0, 8);
     const topicIds = [];
@@ -2388,6 +2391,110 @@ try {
     } finally {
       if (topicIds.length) await admin(`/rest/v1/forum_topics?id=in.(${topicIds.join(',')})`, { method: 'DELETE' });
     }
+  }
+
+  // Starting a forum thread and replying earn their points
+  // (20261201190000_score_forum_threads_and_replies.sql, WC-318): a new
+  // thread is scored once for its starter and each reply once for its
+  // writer, naming the row's tool; the opening post scores nothing of its
+  // own (the thread's point covers it); a refused save, an edit, a delete and
+  // a service-key insert score nothing; nobody can write either engagement
+  // themselves. Counts are taken at the start of the block, so the threads
+  // and replies the block above made do not matter here beyond being scored.
+  const FORUM_KINDS = ['started_a_forum_thread', 'replied_in_a_forum_thread'];
+  let forumPostPointsA = 0;
+  {
+    const FORUM_TOOL = 'rls-check-forum-tool';
+    const REPLY_TOOL = 'rls-check-reply-tool';
+    const rowsOf = async (member, kind) => (await admin(`/rest/v1/engagements?member_id=eq.${member.id}&kind=eq.${kind}&select=points,tool,task_id&order=created_at`)).json ?? [];
+    const counts = async () => ({
+      aStarted: (await rowsOf(a, FORUM_KINDS[0])).length, aReplied: (await rowsOf(a, FORUM_KINDS[1])).length,
+      bStarted: (await rowsOf(b, FORUM_KINDS[0])).length, bReplied: (await rowsOf(b, FORUM_KINDS[1])).length,
+    });
+    const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+    const rules = (await admin(`/rest/v1/game_scoring_rules?kind=in.(${FORUM_KINDS.join(',')})&select=kind,name,points,effort,value,rarity,farm_risk,effort_reason,value_reason,rarity_reason,farm_risk_reason&order=position`)).json ?? [];
+    const startRule = rules.find((r) => r.kind === FORUM_KINDS[0]);
+    const replyRule = rules.find((r) => r.kind === FORUM_KINDS[1]);
+    const start = (who, title, body, topicId, tool = FORUM_TOOL) => call('/rest/v1/rpc/forum_thread_start', {
+      method: 'POST', token: who?.token, body: { p_topic: topicId, p_title: title, p_body: body, p_tool: tool },
+    });
+    const post = (who, body) => call('/rest/v1/forum_posts', { method: 'POST', token: who?.token, prefer: 'return=representation', body });
+    const topicIds = [];
+    try {
+      const [bStartedBefore, aRepliedBefore, bRepliedBefore] = [await rowsOf(b, FORUM_KINDS[0]), await rowsOf(a, FORUM_KINDS[1]), await rowsOf(b, FORUM_KINDS[1])];
+      check('each thread B started and each reply A and B posted above recorded one engagement for them, worth what the rule says, naming its tool',
+        bStartedBefore.length === 3 && aRepliedBefore.length === 3 && bRepliedBefore.length === 1
+          && [...bStartedBefore, ...aRepliedBefore, ...bRepliedBefore].every((e) => e.tool === TOOL && e.task_id === null)
+          && bStartedBefore.every((e) => e.points === startRule?.points) && [...aRepliedBefore, ...bRepliedBefore].every((e) => e.points === replyRule?.points),
+        `B started ${JSON.stringify(bStartedBefore)}, A replied ${JSON.stringify(aRepliedBefore)}, B replied ${JSON.stringify(bRepliedBefore)}`);
+
+      check('"Started a forum thread" and "Replied in a forum thread" are active at 1 point, each with its four factors and a reason for each',
+        startRule?.name === 'Started a forum thread' && replyRule?.name === 'Replied in a forum thread' && startRule.points === 1 && replyRule.points === 1
+          && startRule.effort === 1 && startRule.value === 2 && startRule.rarity === 1 && startRule.farm_risk === 3
+          && replyRule.effort === 1 && replyRule.value === 2 && replyRule.rarity === 0 && replyRule.farm_risk === 3
+          && rules.every((r) => ['effort_reason', 'value_reason', 'rarity_reason', 'farm_risk_reason'].every((k) => typeof r[k] === 'string' && r[k].length > 0)),
+        JSON.stringify(rules));
+
+      const made = await admin('/rest/v1/forum_topics', { method: 'POST', prefer: 'return=representation', body: { name: `RLS scored board ${randomUUID().slice(0, 8)}`, created_by: a.id } });
+      if (made.json?.[0]?.id) topicIds.push(made.json[0].id);
+      const c0 = await counts();
+
+      const started = await start(a, 'Scored thread', 'Its opening message', topicIds[0]);
+      const threadId = typeof started.json === 'string' ? started.json : null;
+      const c1 = await counts();
+      const aStartedRows = await rowsOf(a, FORUM_KINDS[0]);
+      check('starting a thread records exactly one engagement for its starter, naming the tool it sent; its opening post records none',
+        started.status === 200 && threadId !== null && same(c1, { ...c0, aStarted: c0.aStarted + 1 })
+          && aStartedRows.at(-1)?.tool === FORUM_TOOL && aStartedRows.at(-1)?.points === startRule?.points && aStartedRows.at(-1)?.task_id === null,
+        `HTTP ${started.status} ${JSON.stringify(started.json)}, before ${JSON.stringify(c0)}, after ${JSON.stringify(c1)}, A's last ${JSON.stringify(aStartedRows.at(-1))}`);
+
+      const reply = await post(b, { thread_id: threadId, body: 'A scored reply', tool: REPLY_TOOL });
+      const replyId = reply.json?.[0]?.id;
+      const c2 = await counts();
+      const bRepliedRows = await rowsOf(b, FORUM_KINDS[1]);
+      check('each reply records exactly one engagement for its writer, naming the tool it sent',
+        reply.status === 201 && same(c2, { ...c1, bReplied: c1.bReplied + 1 })
+          && bRepliedRows.at(-1)?.tool === REPLY_TOOL && bRepliedRows.at(-1)?.points === replyRule?.points && bRepliedRows.at(-1)?.task_id === null,
+        `HTTP ${reply.status} ${JSON.stringify(reply.json)}, before ${JSON.stringify(c1)}, after ${JSON.stringify(c2)}, B's last ${JSON.stringify(bRepliedRows.at(-1))}`);
+
+      const blankReply = await post(b, { thread_id: threadId, body: '   ', tool: REPLY_TOOL });
+      const goneThread = await post(b, { thread_id: randomUUID(), body: 'nowhere', tool: REPLY_TOOL });
+      const forgedReply = await post(b, { thread_id: threadId, body: 'in A’s name', created_by: a.id });
+      const blankThread = await start(b, '  ', 'words', topicIds[0]);
+      const noTopic = await start(b, 'Nowhere', 'words', randomUUID());
+      const anonStart = await start(null, 'Signed out', 'words', topicIds[0]);
+      const anonReply = await post(null, { thread_id: threadId, body: 'Signed out' });
+      const edited = await call(`/rest/v1/forum_posts?id=eq.${replyId}`, { method: 'PATCH', token: b.token, prefer: 'return=representation', body: { body: 'A scored reply, edited', tool: REPLY_TOOL } });
+      const deleted = await call(`/rest/v1/forum_posts?id=eq.${replyId}`, { method: 'DELETE', token: b.token, prefer: 'return=representation' });
+      const c3 = await counts();
+      check('a refused thread or reply, an edit and a delete record nothing',
+        blankReply.status >= 400 && goneThread.status >= 400 && forgedReply.status >= 400 && blankThread.status >= 400 && noTopic.status >= 400
+          && anonStart.status >= 400 && anonReply.status >= 400 && edited.status === 200 && edited.json?.length === 1 && deleted.status === 200 && deleted.json?.length === 1
+          && same(c3, c2),
+        `blank reply ${blankReply.status}, gone thread ${goneThread.status}, forged ${forgedReply.status}, blank thread ${blankThread.status}, no topic ${noTopic.status}, signed out ${anonStart.status}/${anonReply.status}, edit ${edited.status}, delete ${deleted.status}, before ${JSON.stringify(c2)}, after ${JSON.stringify(c3)}`);
+
+      const svcThread = await admin('/rest/v1/forum_threads', { method: 'POST', prefer: 'return=representation', body: { topic_id: topicIds[0], title: 'By service key', created_by: b.id, tool: TOOL } });
+      const svcThreadId = svcThread.json?.[0]?.id;
+      const svcOpening = await admin('/rest/v1/forum_posts', { method: 'POST', prefer: 'return=representation', body: { thread_id: svcThreadId, body: 'Opening by service key', created_by: b.id, tool: TOOL } });
+      const svcReply = await admin('/rest/v1/forum_posts', { method: 'POST', prefer: 'return=representation', body: { thread_id: threadId, body: 'Reply by service key', created_by: b.id, tool: TOOL } });
+      const c4 = await counts();
+      check('a thread or reply saved with the service key (no signed-in member) is saved and scores nothing',
+        svcThread.status === 201 && svcOpening.status === 201 && svcReply.status === 201 && svcReply.json?.[0]?.opening === false && same(c4, c3),
+        `thread ${svcThread.status} ${JSON.stringify(svcThread.json)}, opening ${svcOpening.status}, reply ${svcReply.status} ${JSON.stringify(svcReply.json)}, before ${JSON.stringify(c3)}, after ${JSON.stringify(c4)}`);
+
+      const forgeLedger = await call('/rest/v1/engagements', { method: 'POST', token: b.token, body: { member_id: b.id, kind: FORUM_KINDS[1], points: 1, tool: TOOL } });
+      const forgeRecordStart = await call('/rest/v1/rpc/record_engagement', { method: 'POST', token: b.token, body: { p_member: b.id, p_kind: FORUM_KINDS[0], p_tool: TOOL, p_task: null } });
+      const forgeRecordReply = await call('/rest/v1/rpc/record_engagement', { method: 'POST', token: b.token, body: { p_member: b.id, p_kind: FORUM_KINDS[1], p_tool: TOOL, p_task: null } });
+      const forgeThreadTrigger = await call('/rest/v1/rpc/forum_threads_score', { method: 'POST', token: b.token, body: {} });
+      const forgePostTrigger = await call('/rest/v1/rpc/forum_posts_score', { method: 'POST', token: b.token, body: {} });
+      const c5 = await counts();
+      check('a member cannot forge a "Started a forum thread" or "Replied in a forum thread" engagement: not in the ledger, not through the ledger’s function, not through the trigger functions',
+        forgeLedger.status >= 400 && forgeRecordStart.status >= 400 && forgeRecordReply.status >= 400 && forgeThreadTrigger.status >= 400 && forgePostTrigger.status >= 400 && same(c5, c4),
+        `ledger HTTP ${forgeLedger.status}, record_engagement HTTP ${forgeRecordStart.status}/${forgeRecordReply.status}, triggers HTTP ${forgeThreadTrigger.status}/${forgePostTrigger.status}, before ${JSON.stringify(c4)}, after ${JSON.stringify(c5)}`);
+    } finally {
+      if (topicIds.length) await admin(`/rest/v1/forum_topics?id=in.(${topicIds.join(',')})`, { method: 'DELETE' });
+    }
+    forumPostPointsA = ((await admin(`/rest/v1/engagements?member_id=eq.${a.id}&kind=in.(${FORUM_KINDS.join(',')})&select=points`)).json ?? []).reduce((sum, e) => sum + e.points, 0);
   }
 
   // Making a proposal earns its point
@@ -3485,8 +3592,8 @@ try {
   const cascaded = await admin(`/rest/v1/task_comments?id=eq.${onParent.id}&select=id`);
   check('deleting a task deletes its comments', Array.isArray(cascaded.json) && cascaded.json.length === 0, JSON.stringify(cascaded.json));
 
-  // Messages, chat messages, started chats, added forum topics, added forum tags, made proposals, changed proposals, deleted proposals, Home box changes, stars, added token sizes, changed token sizes, deleted token sizes, and made and published pages were checked above, so this reads every other kind.
-  const ledgerA = await call(`/rest/v1/engagements?kind=not.in.(${MESSAGE_KIND},${CHAT_KIND},started_a_chat,added_a_forum_topic,added_a_forum_tag,made_a_proposal,changed_a_proposal,deleted_a_proposal,changed_a_home_box,starred_a_message,${TOKEN_SIZE_KIND},${TOKEN_CHANGE_KIND},${TOKEN_DELETE_KIND},${PAGE_KINDS.join(',')})&select=member_id,kind,points,tool,task_id&order=created_at`, { token: a.token });
+  // Messages, chat messages, started chats, added forum topics, added forum tags, made proposals, changed proposals, deleted proposals, Home box changes, stars, added token sizes, changed token sizes, deleted token sizes, made and published pages, and started forum threads and replies were checked above, so this reads every other kind.
+  const ledgerA = await call(`/rest/v1/engagements?kind=not.in.(${MESSAGE_KIND},${CHAT_KIND},started_a_chat,added_a_forum_topic,added_a_forum_tag,made_a_proposal,changed_a_proposal,deleted_a_proposal,changed_a_home_box,starred_a_message,${TOKEN_SIZE_KIND},${TOKEN_CHANGE_KIND},${TOKEN_DELETE_KIND},${PAGE_KINDS.join(',')},${FORUM_KINDS.join(',')})&select=member_id,kind,points,tool,task_id&order=created_at`, { token: a.token });
   const kindsA = Array.isArray(ledgerA.json) ? ledgerA.json.map((e) => e.kind) : ledgerA.json;
   console.log(`\nA's engagements, oldest first: ${JSON.stringify(kindsA)}`);
   const expected = [
@@ -3510,7 +3617,7 @@ try {
 
   const pagePointsA = ((await admin(`/rest/v1/engagements?member_id=eq.${a.id}&kind=in.(${PAGE_KINDS.join(',')})&select=points`)).json ?? []).reduce((sum, e) => sum + e.points, 0);
   const totalA = await call(`/rest/v1/engagement_totals?member_id=eq.${a.id}&select=points`, { token: a.token });
-  check('A’s points total adds up A’s engagements', totalA.json?.[0]?.points === 34 + pagePointsA + aScored.length * messagePoints + chatA.length * chatRule?.points + startedChatPointsA + forumTopicPointsA + forumTagPointsA + madeProposalPointsA + changedProposalPointsA + deletedProposalPointsA + homeBoxPointsA + starredPointsA + tokenSizePointsA + tokenChangePointsA + tokenDeletePointsA, `total ${JSON.stringify(totalA.json)}`);
+  check('A’s points total adds up A’s engagements', totalA.json?.[0]?.points === 34 + pagePointsA + aScored.length * messagePoints + chatA.length * chatRule?.points + startedChatPointsA + forumTopicPointsA + forumTagPointsA + madeProposalPointsA + changedProposalPointsA + deletedProposalPointsA + homeBoxPointsA + starredPointsA + tokenSizePointsA + tokenChangePointsA + tokenDeletePointsA + forumPostPointsA, `total ${JSON.stringify(totalA.json)}`);
 
   // The first anti-farming step: a task earns "Finished a task" once, and a
   // save that changes nothing records nothing (task, profile, agents switch).

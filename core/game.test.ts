@@ -41,7 +41,14 @@ const SWEEP_SQL = readFileSync(new URL('../supabase/migrations/20261102120000_sc
 const LATER_ACTION_MIGRATIONS = ['20261112120000_chats.sql'];
 
 /** Actions added after both sweeps, each listed at 1 point with its factors left for an admin to score, by the migration that wires it. */
-const NEW_ACTION_MIGRATIONS = ['20261124150000_score_made_a_page.sql'];
+const NEW_ACTION_MIGRATIONS = ['20261124150000_score_made_a_page.sql', '20261201190000_score_forum_threads_and_replies.sql'];
+
+/**
+ * The new-action migrations that also store each action's factors and
+ * reasons, as the document gives them (the forum's two, WC-318); its points
+ * stay at 1 until an admin puts the formula's value live.
+ */
+const NEW_ACTION_FACTOR_MIGRATIONS = ['20261201190000_score_forum_threads_and_replies.sql'];
 
 const SWEEP_2_SQL = readFileSync(new URL('../supabase/migrations/20261122140000_scoring_actions_sweep_2.sql', import.meta.url), 'utf8');
 
@@ -84,12 +91,27 @@ const KEEPS_ADMIN_REASONS_MIGRATIONS = ['20261123160000_score_made_a_proposal.sq
 
 /** Each wired second-sweep action's factors and reasons, as its migration stores them. */
 function sweep2FactorRows() {
+  return factorRowsOf(SWEEP_2_WIRING_MIGRATIONS);
+}
+
+/** Each new action's factors and reasons, as its migration stores them. */
+function newActionFactorRows() {
+  return factorRowsOf(NEW_ACTION_FACTOR_MIGRATIONS);
+}
+
+/** Every action scored by an update that fills its factors and reasons after it was listed at 1 point. */
+function wiredFactorRows() {
+  return [...sweep2FactorRows(), ...newActionFactorRows()];
+}
+
+/** The factors and reasons `files` store, one update per action. */
+function factorRowsOf(files: readonly string[]) {
   const quoted = String.raw`'((?:[^']|'')*)'`;
   // A reason is set as a plain string, or through coalesce so an admin's own reason is kept.
   const reason = (col: string) => String.raw`${col} = (?:coalesce\(${col}, )?${quoted}\)?`;
   const row = new RegExp(String.raw`set effort = (\d), value = (\d), rarity = (\d), farm_risk = (\d),\s*${reason('effort_reason')},\s*${reason('value_reason')},\s*${reason('rarity_reason')},\s*${reason('farm_risk_reason')}\s*where kind = '([a-z_]+)'`, 'g');
   const text = (t: string) => t.replaceAll("''", "'");
-  return SWEEP_2_WIRING_MIGRATIONS.flatMap((file) => [...readFileSync(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8').matchAll(row)].map((m) => ({
+  return files.flatMap((file) => [...readFileSync(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8').matchAll(row)].map((m) => ({
     kind: m[9],
     factors: { effort: Number(m[1]), value: Number(m[2]), rarity: Number(m[3]), farmRisk: Number(m[4]) } as ScoringFactors,
     reasons: { effort: text(m[5]), value: text(m[6]), rarity: text(m[7]), farmRisk: text(m[8]) } as FactorReasons,
@@ -148,7 +170,12 @@ test('the migrations seed exactly the starting rules core knows', () => {
   assert.ok(swept2.length >= 1);
   // Actions added after both sweeps go after everything listed before them.
   const afterSweep2 = Math.max(afterLater, ...swept2.map((r) => r.position));
-  const added = rowsOf(NEW_ACTION_MIGRATIONS.map(read).join('\n')).map((r) => ({ ...r, position: afterSweep2 + r.position }));
+  // Each migration's rows go after everything listed before it, so its own order counts from there.
+  const added: ReturnType<typeof rowsOf> = [];
+  for (const file of NEW_ACTION_MIGRATIONS) {
+    const before = Math.max(afterSweep2, ...added.map((r) => r.position));
+    added.push(...rowsOf(read(file)).map((r) => ({ ...r, position: before + r.position })));
+  }
   assert.ok(added.length >= 1);
   assert.deepEqual([...seeded, ...swept, ...later, ...swept2, ...added], STARTING_SCORING_RULES);
 });
@@ -612,7 +639,7 @@ function documentRows() {
 
 test('the formula gives the Proposed column of every row in the document', () => {
   const rows = documentRows();
-  assert.equal(rows.length, 24 + laterRows().length + sweep2FactorRows().length);
+  assert.equal(rows.length, 24 + laterRows().length + wiredFactorRows().length);
   for (const r of rows) assert.equal(granularPoints(r.factors), r.proposed, r.name);
 });
 
@@ -676,7 +703,7 @@ test('the migration fills every action the document scores, with the same factor
   const filled = [...sql.matchAll(/^\s*\('([a-z_]+)',\s*(\d), (\d), (\d), (\d)\)/gm)].map((m) => ({
     kind: m[1], factors: { effort: Number(m[2]), value: Number(m[3]), rarity: Number(m[4]), farmRisk: Number(m[5]) },
   }));
-  const later = new Set([...laterRows(), ...sweep2FactorRows()].map((r) => r.kind));
+  const later = new Set([...laterRows(), ...wiredFactorRows()].map((r) => r.kind));
   assert.deepEqual(filled, documentRows().filter((r) => !later.has(r.kind)).map((r) => ({ kind: r.kind, factors: r.factors })));
 });
 
@@ -712,7 +739,7 @@ test('the reasons migration stores the document\'s 96 reasons word for word, and
   const filled = [...sql.matchAll(new RegExp(String.raw`^\s*\('([a-z_]+)',\s*${quoted},\s*${quoted},\s*${quoted},\s*${quoted}\)`, 'gm'))].map((m) => [
     m[1], m.slice(2, 6).map((t) => t.replaceAll("''", "'")),
   ]);
-  const reasons = [...documentReasons()].filter(([kind]) => ![...laterRows(), ...sweep2FactorRows()].some((r) => r.kind === kind));
+  const reasons = [...documentReasons()].filter(([kind]) => ![...laterRows(), ...wiredFactorRows()].some((r) => r.kind === kind));
   assert.equal(reasons.length * 4, 96);
   assert.deepEqual(filled, reasons.map(([kind, r]) => [kind, (['effort', 'value', 'rarity', 'farmRisk'] as const).map((k) => r.reasons[k])]));
   const code = sql.replace(/--.*$/gm, '');
@@ -741,6 +768,28 @@ test('each wired second-sweep action\'s migration stores the factors and reasons
         assert.match(code, new RegExp(String.raw`\b${col} = coalesce\(${col}, '`), `${file} never overwrites a ${col} an admin wrote`);
         assert.doesNotMatch(code, new RegExp(String.raw`\b${col} = '`), `${file} sets ${col} only through coalesce`);
       }
+    }
+  }
+});
+
+test('each new action\'s migration stores the factors and reasons the document gives it, keeps its points, and never overwrites an admin\'s', () => {
+  const rows = documentRows();
+  const reasons = documentReasons();
+  const filled = newActionFactorRows();
+  assert.deepEqual(filled.map((r) => r.kind), ['started_a_forum_thread', 'replied_in_a_forum_thread']);
+  for (const r of filled) {
+    const doc = rows.find((d) => d.kind === r.kind);
+    assert.deepEqual(doc?.factors, r.factors, `${r.kind}: the document's table`);
+    assert.equal(doc?.now, 1, `${r.kind}: worth 1 until an admin puts the formula live`);
+    assert.equal(STARTING_SCORING_RULES.find((s) => s.kind === r.kind)?.points, 1, r.kind);
+    assert.deepEqual(reasons.get(r.kind)?.reasons, r.reasons, `${r.kind}: the document's reasons, word for word`);
+  }
+  for (const file of NEW_ACTION_FACTOR_MIGRATIONS) {
+    const code = readFileSync(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8').replace(/--.*$/gm, '');
+    assert.doesNotMatch(code, /\bset\b[^;]*\bpoints\s*=/i, `${file} changes no points`);
+    assert.equal(code.match(/and effort is null and value is null and rarity is null and farm_risk is null;/g)?.length, 2, `${file} never overwrites an admin's scores`);
+    for (const col of ['effort_reason', 'value_reason', 'rarity_reason', 'farm_risk_reason']) {
+      assert.doesNotMatch(code, new RegExp(String.raw`\b${col} = '`), `${file} sets ${col} only through coalesce`);
     }
   }
 });
