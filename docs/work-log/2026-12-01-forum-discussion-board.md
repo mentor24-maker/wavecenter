@@ -19,3 +19,10 @@ The rules live in WaveCenter's core with their own tests, and the database
 repeats every one, proved by ten new checks on the private test database.
 Points for starting a thread and replying, which Dane asked for, come next
 as their own ticket (WC-318), so they can be checked on their own.
+
+After review: a member could have made a thread with no opening message by
+writing to the database directly, which would have left an empty thread only
+an admin could clear. Now the one "start a thread" step is the only way in,
+and a new database check proves a direct write is refused. Three small screen
+fixes rode along: an empty thread offers its delete button, deleting a thread
+goes straight back to the board, and even a quick edit is marked "edited".
