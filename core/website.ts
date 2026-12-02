@@ -350,9 +350,20 @@ export interface SiteSection {
    * in place; false, it is a plain copy. Only ever set beside `savedSectionId`.
    */
   linked?: boolean;
+  /**
+   * Each column's (cell's) own box (WC-319), by cell name: the same Style
+   * group a module has (WC-313). Stored only for a cell whose style differs
+   * from SITE_MODULE_STYLE_DEFAULT, and absent when no cell has one, so a
+   * section saved before WC-319, or never styled, draws exactly as it did.
+   * Read a cell's through `siteCellStyleOf`; change it through `withSiteCellStyle`.
+   */
+  cellStyles?: SiteCellStyles;
   /** What fills the section's cells (WC-209), in order; each names its cell. Always well formed: read through `normalizeSiteModules`. */
   modules: SiteModule[];
 }
+
+/** Styles for a section's columns, by cell name (WC-319). */
+export type SiteCellStyles = { [cell: string]: SiteModuleStyle };
 
 /** The cells a layout has, left to right. */
 export function siteSectionCells(layout: SiteSectionLayout): readonly string[] {
@@ -439,6 +450,8 @@ export function normalizeSiteSections(value: unknown): SiteSection[] {
       stackOnPhone: s.stackOnPhone !== false,
       modules: normalizeSiteModules(s.modules, isLayout(s.layout) ? s.layout : 'single', moduleIds),
     };
+    const cellStyles = normalizeSiteCellStyles(s.cellStyles, section.layout);
+    if (cellStyles) section.cellStyles = cellStyles;
     // A link names its original by id (WC-212); a malformed id is no link at all.
     const origin = typeof s.savedSectionId === 'string' ? s.savedSectionId.trim().toLowerCase() : '';
     if (UUID.test(origin)) {
@@ -506,6 +519,13 @@ export function siteSectionChanges(saved: readonly SiteSection[], now: readonly 
   const styleBefore = new Map(saved.flatMap((s) => s.modules.map((m) => [m.id, JSON.stringify(m.style ?? null)] as const)));
   const restyled = now.flatMap((s) => s.modules).filter((m) => styleBefore.has(m.id) && styleBefore.get(m.id) !== JSON.stringify(m.style ?? null)).length;
   if (restyled) out.push(`the style of ${plural(restyled, 'module')} changed`);
+  // So is a column's (WC-319): every cell, of a section on screen and saved, whose style is not what was saved.
+  const cellsRestyled = now.filter((s) => before.has(s.id)).reduce((n, s) => {
+    const was = before.get(s.id)?.cellStyles ?? {};
+    const is = s.cellStyles ?? {};
+    return n + [...new Set([...Object.keys(was), ...Object.keys(is)])].filter((c) => JSON.stringify(was[c] ?? null) !== JSON.stringify(is[c] ?? null)).length;
+  }, 0);
+  if (cellsRestyled) out.push(`the style of ${plural(cellsRestyled, 'column')} changed`);
   return out;
 }
 
@@ -693,7 +713,7 @@ function cleanSavedName(raw: string | undefined, saved: readonly SiteSavedSectio
 function cleanContent(section: unknown): SiteSection {
   if (!section || typeof section !== 'object' || Array.isArray(section)) throw new CoreError('Only a section can be saved as a reusable section. Nothing was saved.');
   // A module the tidy-up would silently clear is refused in words, as a page's save does (WC-209).
-  const problem = siteModulesProblem([section])?.replace(/^Section 1, /, '');
+  const problem = siteModulesProblem([section])?.replace(/^Section 1(, |: )/, '');
   if (problem) throw new CoreError(`${problem.charAt(0).toUpperCase()}${problem.slice(1)} Nothing was saved.`);
   const content = normalizeSavedSectionContent(section);
   if (new TextEncoder().encode(jsonbText(content)).length > SITE_SAVED_SECTION_BYTES_MAX) {
@@ -1179,6 +1199,85 @@ export function siteModuleStyle(module: { style?: unknown }): {
   };
 }
 
+// ── A column's style (WC-319) ──────────────────────────────────────────────
+//
+// Dane, 2026-12-02: "Style controls were added to the modules within the
+// pods. Now add them to the containers around them." The pod is a section's
+// column (cell), his answer on WC-319. A cell takes exactly a module's Style
+// group, so its values pass the same tidy-up and the same checks.
+//
+// The rule when a section's layout changes: a style for a cell the new
+// layout does not have is dropped (modules move to the first cell instead,
+// but a style belongs to its column's box, and moving it would overwrite the
+// first column's own). "Undo unsaved changes" brings it back before a save.
+
+/**
+ * Whatever is stored as a section's cell styles, tidied for `layout`: never
+ * throws. Each cell's style goes through `normalizeSiteModuleStyle`; a cell
+ * the layout does not have, or a style at the default, is dropped. Keys come
+ * out in the layout's order. Undefined when nothing is left.
+ */
+export function normalizeSiteCellStyles(value: unknown, layout: SiteSectionLayout): SiteCellStyles | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const raw = value as Record<string, unknown>;
+  const out: SiteCellStyles = {};
+  for (const cell of siteSectionCells(layout)) {
+    if (!Object.prototype.hasOwnProperty.call(raw, cell)) continue;
+    const style = normalizeSiteModuleStyle(raw[cell]);
+    if (style) out[cell] = style;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** A cell's whole style, the defaults filled in where it has none. */
+export function siteCellStyleOf(section: Pick<SiteSection, 'cellStyles'>, cell: string): SiteModuleStyle {
+  return siteModuleStyleOf({ style: section.cellStyles?.[cell] });
+}
+
+/** `section` with `change` made to cell `cell`'s style, tidied; a style back at the default is dropped, and so is an empty `cellStyles`. */
+export function withSiteCellStyle<S extends SiteSection>(section: S, cell: string, change: Partial<SiteModuleStyle>): S {
+  const { cellStyles: old, ...rest } = section;
+  const style = normalizeSiteModuleStyle({ ...siteCellStyleOf(section, cell), ...change });
+  const cellStyles = normalizeSiteCellStyles({ ...old, [cell]: style }, section.layout);
+  return (cellStyles ? { ...rest, cellStyles } : rest) as S;
+}
+
+/** A section's cell styles for its new `layout` (the rule above): returns the section with any style for a missing cell dropped. */
+export function siteCellStylesInLayout<S extends SiteSection>(section: S, layout: SiteSectionLayout): S {
+  const { cellStyles: old, ...rest } = section;
+  const cellStyles = normalizeSiteCellStyles(old, layout);
+  return (cellStyles ? { ...rest, cellStyles } : rest) as S;
+}
+
+/**
+ * What is wrong with a section's cell styles as sent, in words for a person,
+ * or null when they may be saved: anything the tidy-up would otherwise
+ * silently change. `layout` is the section's as sent (any value; an unknown
+ * one is read as one column, as on read-back).
+ */
+export function siteCellStylesProblem(value: unknown, layout: unknown): string | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'object' || Array.isArray(value)) return 'Its column styles were not readable.';
+  const cells = siteSectionCells(isLayout(layout) ? layout : 'single');
+  for (const [cell, style] of Object.entries(value as Record<string, unknown>)) {
+    if (!cells.includes(cell)) {
+      return `It has a style for a column called "${shown(cell)}", which its layout does not have. Its columns are ${cells.map((c) => `"${c}"`).join(', ').replace(/, ([^,]*)$/, ' and $1')}.`;
+    }
+    const problem = siteModuleStyleProblem(style);
+    if (problem) return `The ${cell === 'main' ? 'only' : cell === 'center' ? 'middle' : cell} column: ${problem}`;
+  }
+  return null;
+}
+
+/**
+ * A cell's style as CSS property names (beside `siteSectionStyle` and
+ * `siteModuleStyle`), for every screen that draws a cell: the editor, the
+ * device preview and the public page. Empty when the cell has no style.
+ */
+export function siteCellStyle(section: Pick<SiteSection, 'cellStyles'>, cell: string): ReturnType<typeof siteModuleStyle> {
+  return siteModuleStyle({ style: section.cellStyles?.[cell] });
+}
+
 /** One module in a section's cell, in core's own names. */
 export type SiteModule =
   | (SiteModuleBase & { type: 'heading'; settings: SiteHeadingSettings })
@@ -1435,7 +1534,10 @@ export function siteModuleProblem(module: unknown): string | null {
 export function siteModulesProblem(sections: unknown): string | null {
   if (!Array.isArray(sections)) return null;
   for (const [i, s] of sections.entries()) {
-    if (!isEntry(s) || s.modules === undefined) continue;
+    if (!isEntry(s)) continue;
+    const cellProblem = siteCellStylesProblem(s.cellStyles, s.layout);
+    if (cellProblem) return `Section ${i + 1}: ${cellProblem}`;
+    if (s.modules === undefined) continue;
     if (!Array.isArray(s.modules)) return `Section ${i + 1}'s modules must be a list.`;
     for (const [j, m] of s.modules.entries()) {
       const problem = siteModuleProblem(m);

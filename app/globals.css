@@ -1246,6 +1246,11 @@ dialog.meeting-dialog .task-facts { margin-bottom: 0.25rem; }
 .section-preview-frame { border: 1px dashed var(--muted); border-radius: var(--radius); padding: 0 0.5rem; overflow: hidden; }
 .section-preview { display: grid; gap: 0.5rem; padding: 0.5rem; border-radius: var(--radius); }
 .section-cell { display: grid; gap: 0.2rem; min-height: 4.5rem; padding: 0.6rem; border: 2px dashed var(--muted); border-radius: var(--radius); background: var(--field); color: var(--fg); }
+/* A column's own box in the editor (WC-319): its style comes from core's siteCellStyle, as on the public page. */
+.section-cell-box { display: grid; gap: 0.2rem; align-content: start; min-width: 0; box-sizing: border-box; }
+.cell-styles { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0.5rem 0; }
+.cell-style > summary { cursor: pointer; }
+.cell-style[open] { flex-basis: 100%; }
 .section-add, .section-save { margin: 0 0 var(--space); }
 .section-save p { margin: 0.4rem 0 0; }
 
@@ -1294,7 +1299,7 @@ h4.site-heading { font-size: 1.1rem; }
    exactly the rules a visitor's phone gets. !important beats the section's own inline grid columns. */
 .site-page { container: site / inline-size; }
 .site-section { display: grid; gap: var(--space); padding: 0.75rem; border-radius: var(--radius); }
-.site-cell { display: grid; gap: 0.5rem; align-content: start; min-width: 0; }
+.site-cell { display: grid; gap: 0.5rem; align-content: start; min-width: 0; box-sizing: border-box; }
 /* A module's own box (WC-313): its background, border, padding, margin and alignment come from core's siteModuleStyle. */
 .site-module-box { min-width: 0; box-sizing: border-box; }
 .module-style { margin: 0.75rem 0 0; padding: 0.5rem 0 0; border: 0; border-top: 1px solid var(--line); }

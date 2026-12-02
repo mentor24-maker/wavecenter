@@ -20,6 +20,7 @@ import {
   SITE_COMPLETED_TASKS_HEADING, SITE_WORKING_TASKS_HEADING, SITE_LATEST_MEMBERS_HEADING, SITE_LEADERBOARD_HEADING, SITE_MODULE_TYPES, latestMembersAccess,
   SITE_MODULE_ALIGNMENTS, SITE_MODULE_BORDER_MAX, SITE_MODULE_RADIUS_MAX, SITE_MODULE_SPACE_MAX, SITE_MODULE_STYLE_DEFAULT,
   normalizeSiteModuleStyle, siteModuleStyle, siteModuleStyleOf, siteModuleStyleProblem, withSiteModuleStyle,
+  normalizeSiteCellStyles, siteCellStyle, siteCellStyleOf, siteCellStylesInLayout, siteCellStylesProblem, withSiteCellStyle,
   SITE_TIMELINE_HEADING, SITE_TIMELINE_TIMEFRAMES, siteTimelineKeeps, siteTimelineSince, siteTimelineTimeframeLabel, type SiteModule, type SitePage, type SitePageDeps, type SiteSection,
 } from './website.ts';
 
@@ -1426,5 +1427,103 @@ test('a style change is named among the unsaved changes', () => {
   const before: SiteSection = { ...newSiteSection('single'), id: 's1', modules: [m] };
   const after: SiteSection = { ...before, modules: [withSiteModuleStyle(m, { background: '#eeeeee' })] };
   assert.deepEqual(siteSectionChanges([before], [after]), ['1 section changed', 'the style of 1 module changed']);
+  assert.deepEqual(siteSectionChanges([after], [after]), []);
+});
+
+// ── A column's style (WC-319) ───────────────────────────────────────────────
+
+test('a section saved before WC-319 has no column styles and reads back exactly as stored', () => {
+  const stored = [{ id: 's1', layout: 'two-column', modules: [] }];
+  const [section] = normalizeSiteSections(stored);
+  assert.equal('cellStyles' in section, false);
+  assert.deepEqual(siteCellStyle(section, 'left'), {});
+  assert.deepEqual(siteCellStyleOf(section, 'left'), SITE_MODULE_STYLE_DEFAULT);
+  // Styles that are all defaults, or an empty map, are not stored either.
+  for (const cellStyles of [{}, { left: { ...SITE_MODULE_STYLE_DEFAULT } }, null, 'red', []]) {
+    assert.equal('cellStyles' in normalizeSiteSections([{ ...stored[0], cellStyles }])[0], false, JSON.stringify(cellStyles));
+  }
+  assert.equal('cellStyles' in newSiteSection('two-column'), false);
+});
+
+test('column styles are tidied on load like a module style, in the layout order, for cells the layout has', () => {
+  const [section] = normalizeSiteSections([{
+    id: 's1', layout: 'three-column',
+    cellStyles: { right: { borderWidth: 99, background: 'red' }, gone: { paddingTop: 8 }, left: { background: '#ABC', paddingTop: '12' } },
+  }]);
+  assert.deepEqual(Object.keys(section.cellStyles ?? {}), ['left', 'right']);
+  assert.deepEqual(section.cellStyles?.left, { ...SITE_MODULE_STYLE_DEFAULT, background: '#aabbcc', paddingTop: 12 });
+  assert.deepEqual(section.cellStyles?.right, { ...SITE_MODULE_STYLE_DEFAULT, borderWidth: SITE_MODULE_BORDER_MAX });
+  assert.deepEqual(normalizeSiteSections([section]), [section], 'a tidy section reads back as it is');
+  assert.equal(normalizeSiteCellStyles({ main: { paddingTop: 4 } }, 'two-column'), undefined);
+});
+
+test('withSiteCellStyle styles one column and drops a style put back to the default', () => {
+  const plain: SiteSection = { ...newSiteSection('two-column'), id: 's1' };
+  const styled = withSiteCellStyle(plain, 'left', { background: '#eeeeee', borderWidth: 2, borderRadius: 12, paddingTop: 24, paddingRight: 24, paddingBottom: 24, paddingLeft: 24 });
+  assert.deepEqual(Object.keys(styled.cellStyles ?? {}), ['left']);
+  assert.deepEqual(siteCellStyle(styled, 'left'), {
+    background: '#eeeeee', borderStyle: 'solid', borderWidth: 2, borderColor: SITE_MODULE_STYLE_DEFAULT.borderColor, borderRadius: 12,
+    paddingTop: 24, paddingRight: 24, paddingBottom: 24, paddingLeft: 24, marginTop: 0, marginBottom: 0,
+  });
+  assert.deepEqual(siteCellStyle(styled, 'right'), {}, 'the other column is unchanged');
+  assert.deepEqual(siteCellStyle(withSiteCellStyle(styled, 'right', { alignment: 'center' }), 'right').textAlign, 'center');
+  // A bad value typed is tidied, never stored as typed.
+  assert.equal(withSiteCellStyle(plain, 'left', { background: 'red; x: y' }).cellStyles, undefined);
+  const back = withSiteCellStyle(styled, 'left', { ...SITE_MODULE_STYLE_DEFAULT });
+  assert.equal('cellStyles' in back, false);
+  assert.deepEqual(back, plain);
+});
+
+test('changing the layout drops a style for a column the new layout lacks, and keeps the rest', () => {
+  let s: SiteSection = { ...newSiteSection('three-column'), id: 's1' };
+  s = withSiteCellStyle(s, 'left', { background: '#111111' });
+  s = withSiteCellStyle(s, 'center', { background: '#222222' });
+  const two = siteCellStylesInLayout({ ...s, layout: 'two-column' }, 'two-column');
+  assert.deepEqual(Object.keys(two.cellStyles ?? {}), ['left']);
+  const one = siteCellStylesInLayout({ ...s, layout: 'single' }, 'single');
+  assert.equal('cellStyles' in one, false);
+  assert.deepEqual(siteCellStylesInLayout(s, 'three-column'), s);
+  // On read-back the same rule holds, so a stored page never breaks.
+  assert.deepEqual(Object.keys(normalizeSiteSections([{ ...s, layout: 'two-four' }])[0].cellStyles ?? {}), ['left']);
+});
+
+test('a malformed column style is refused in plain words, and a page with one is not saved', async () => {
+  assert.equal(siteCellStylesProblem(undefined, 'single'), null);
+  assert.equal(siteCellStylesProblem({ left: { background: '#a1b2c3' } }, 'two-column'), null);
+  assert.match(siteCellStylesProblem('big', 'single') ?? '', /column styles were not readable/);
+  assert.match(siteCellStylesProblem({ right: { paddingTop: 999 } }, 'single') ?? '', /column called "right", which its layout does not have\. Its columns are "main"\./);
+  assert.match(siteCellStylesProblem({ center: { borderColor: 'url(x)' } }, 'three-column') ?? '', /^The middle column: The border colour "url\(x\)" cannot be used/);
+  assert.match(siteModulesProblem([{ id: 's', layout: 'two-column', cellStyles: { left: { borderWidth: 21 } } }]) ?? '', /^Section 1: The left column: The border width "21"/);
+
+  const deps = setup();
+  const page = await addSitePage(deps, { actorId: 'dane', name: 'Columns' }, TOOL);
+  await assert.rejects(
+    saveSitePageSections(deps, { actorId: 'dane', id: page.id, sections: [{ id: 's1', layout: 'two-column', cellStyles: { left: { paddingTop: 999 } }, modules: [] }] }, TOOL),
+    /Section 1: The left column: The padding at the top "999" cannot be used\. .* Nothing was saved\./,
+  );
+  const good = { left: { background: '#fafafa', borderWidth: 2, borderRadius: 12, paddingTop: 24 } };
+  const saved = await saveSitePageSections(deps, { actorId: 'dane', id: page.id, sections: [{ id: 's1', layout: 'two-column', cellStyles: good, modules: [] }] }, TOOL);
+  assert.deepEqual(saved.sections[0].cellStyles, { left: { ...SITE_MODULE_STYLE_DEFAULT, ...good.left } });
+  // Saving a page without touching a style stores none.
+  const plain = await saveSitePageSections(deps, { actorId: 'dane', id: page.id, sections: [{ id: 's1', layout: 'two-column', modules: [] }] }, TOOL);
+  assert.equal('cellStyles' in plain.sections[0], false);
+});
+
+test('a column style travels with a saved section, and a bad one is refused there too', async () => {
+  const styled = withSiteCellStyle({ ...newSiteSection('two-column'), id: 's1' }, 'right', { background: '#123456' });
+  assert.deepEqual(normalizeSavedSectionContent(styled).cellStyles, styled.cellStyles);
+  await assert.rejects(
+    saveReusableSection(savedSetup(), { actorId: 'dane', name: 'Bad', section: { layout: 'two-column', cellStyles: { left: { marginTop: -1 } } } }, TOOL),
+    /The left column: The margin above "-1" cannot be used\. .* Nothing was saved\./,
+  );
+});
+
+test('a column style change is named among the unsaved changes', () => {
+  const before: SiteSection = { ...newSiteSection('two-column'), id: 's1' };
+  const after = withSiteCellStyle(before, 'left', { background: '#eeeeee' });
+  assert.deepEqual(siteSectionChanges([before], [after]), ['1 section changed', 'the style of 1 column changed']);
+  const both = withSiteCellStyle(after, 'right', { paddingTop: 4 });
+  assert.deepEqual(siteSectionChanges([before], [both]), ['1 section changed', 'the style of 2 columns changed']);
+  assert.deepEqual(siteSectionChanges([both], [before]), ['1 section changed', 'the style of 2 columns changed']);
   assert.deepEqual(siteSectionChanges([after], [after]), []);
 });
