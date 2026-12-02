@@ -1,0 +1,64 @@
+"use client";
+
+/**
+ * The "Start a thread" box on a topic's discussion board (WC-317): a title
+ * and the opening message, in the same rich-text box task comments use. On a
+ * confirmed save it opens the new thread; a save that fails says why and
+ * keeps everything typed (engineering rule 6).
+ */
+import { useRouter } from "next/navigation";
+import { useState, useTransition, type FormEvent } from "react";
+import { THREAD_TITLE_MAX } from "../../../../../core/forumThreads.ts";
+import CommentEditor from "../../../../tasks/CommentEditor";
+import { startThread } from "../../../actions";
+import { attempt } from "../../../forumClient";
+
+export default function StartThread({ topicId, topicName }: { topicId: string; topicName: string }) {
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const router = useRouter();
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!title.trim() || !body.trim()) return;
+    setError(null);
+    startTransition(async () => {
+      const result = await attempt(() => startThread(topicId, title, body));
+      if (!result.ok) return setError(`Not saved. ${result.error}`);
+      setTitle("");
+      setBody("");
+      router.push(result.id ? `/forum/topics/${topicId}/discussion/${result.id}` : `/forum/topics/${topicId}/discussion`);
+      router.refresh();
+    });
+  }
+
+  return (
+    <form className="start-thread" onSubmit={submit} aria-label={`Start a thread on "${topicName}"`}>
+      <h2>Start a thread</h2>
+      <label>
+        Title
+        <input
+          type="text"
+          value={title}
+          maxLength={THREAD_TITLE_MAX}
+          placeholder="What do you want to discuss?"
+          disabled={pending}
+          onChange={(e) => setTitle(e.target.value)}
+        />
+      </label>
+      <CommentEditor
+        label="Opening message"
+        placeholder="Write the opening message. Select words, then use the buttons above for bold, italic, lists or a link."
+        value={body}
+        onChange={setBody}
+        disabled={pending}
+      />
+      <p>
+        <button type="submit" disabled={pending || !title.trim() || !body.trim()}>{pending ? "Starting…" : "Start the thread"}</button>
+      </p>
+      {error && <p className="error" role="alert">{error}</p>}
+    </form>
+  );
+}

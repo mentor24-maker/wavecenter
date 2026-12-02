@@ -1,12 +1,15 @@
 /**
  * The six pods on a topic's own page (WC-205), in Dane's order: what each one
- * is for, and why it is empty today. Nothing in WaveCenter links to a topic
- * yet (Forum threads and posts are not built; tasks and proposals have no
- * topic field), so every pod says why it is empty rather than showing a blank
- * (engineering rule 7). Dane chose "page first" on WC-205: the links that fill
+ * is for, and why it is empty today. The Discussion pod opens the topic's
+ * discussion board and says how many threads it has (WC-317,
+ * `discussionPodLine`). The other five are not linked to topics yet (tasks
+ * and proposals have no topic field), so each says why it is empty rather
+ * than showing a blank (engineering rule 7). Dane chose "page first" on WC-205: the links that fill
  * these pods come as their own tickets. A plain module with its own test
  * (topicPods.test.ts), so the order and the wording are checked.
  */
+
+import { threadCountWords } from "../../core/forumThreads.ts";
 
 export interface TopicPod {
   /** A short key, used for the pod's id on the page. */
@@ -23,7 +26,7 @@ export const TOPIC_PODS: readonly TopicPod[] = [
     key: "discussion",
     title: "Discussion",
     purpose: "Every Forum thread about this topic.",
-    emptyBecause: "No threads yet: Forum threads have not been built.",
+    emptyBecause: "No threads yet: start the first one.",
   },
   {
     key: "featured",
@@ -56,3 +59,13 @@ export const TOPIC_PODS: readonly TopicPod[] = [
     emptyBecause: "No proposals are linked to topics yet: a proposal has no topic field.",
   },
 ];
+
+/** Where the Discussion pod leads: the topic's discussion board (WC-317). */
+export function discussionBoardHref(topicId: string): string {
+  return `/forum/topics/${topicId}/discussion`;
+}
+
+/** What the Discussion pod says: how many threads the topic has, or that it has none yet. */
+export function discussionPodLine(threadCount: number): string {
+  return threadCount === 0 ? TOPIC_PODS[0].emptyBecause : `${threadCountWords(threadCount)} so far.`;
+}

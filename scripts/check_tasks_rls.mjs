@@ -58,7 +58,12 @@
  * two tags and gone when either tag is (`public.forum_tags`,
  * `public.forum_tag_relations`); and that only a topic's adder or an admin
  * attaches or removes its tags, once each, gone with the topic or the tag
- * (`public.forum_topic_tags`); and that only a role with Manage website adds
+ * (`public.forum_topic_tags`); and that every member reads a topic's
+ * discussion board and starts threads and replies in their own name, edits
+ * only their own posts, deletes a reply only as its writer or an admin, never
+ * deletes an opening post on its own, and deletes a thread only as an admin
+ * or as its starter while every post is theirs, all gone with the topic
+ * (`public.forum_threads`, `public.forum_posts`); and that only a role with Manage website adds
  * a page of the website, as an empty draft only it sees, a published page is
  * seen by anyone, and only such a role renames, readdresses, publishes or
  * deletes one, or saves its sections (at most 50, at most 200000 bytes),
@@ -2252,6 +2257,127 @@ try {
     } finally {
       if (topicIds.length) await admin(`/rest/v1/forum_topics?id=in.(${topicIds.join(',')})`, { method: 'DELETE' });
       if (tagIds.length) await admin(`/rest/v1/forum_tags?id=in.(${tagIds.join(',')})`, { method: 'DELETE' });
+    }
+  }
+
+  // A topic's discussion board (20261201120000_forum_threads_posts.sql,
+  // WC-317): every member reads every thread and post and may start a thread
+  // (with its opening post, in one save) or reply, in their own name; a
+  // member edits only their own posts; a reply is deleted by its writer or an
+  // admin (A); the opening post goes only with its thread; a thread is
+  // deleted by an admin, or by its starter (B) while every post is theirs;
+  // signed-out visitors read and write nothing; deleting a topic deletes its
+  // threads and posts. The topic is added with the service key, so nothing is
+  // scored and the point totals other checks keep are untouched.
+  {
+    const word = randomUUID().slice(0, 8);
+    const topicIds = [];
+    const start = (who, title, body, topicId = topicIds[0]) => call('/rest/v1/rpc/forum_thread_start', {
+      method: 'POST', token: who?.token, body: { p_topic: topicId, p_title: title, p_body: body, p_tool: TOOL },
+    });
+    const threadsOf = async () => (topicIds.length
+      ? (await admin(`/rest/v1/forum_threads?topic_id=in.(${topicIds.join(',')})&select=id,title,created_by,tool`)).json ?? []
+      : []);
+    const postsOf = async (threadId) => (await admin(`/rest/v1/forum_posts?thread_id=eq.${threadId}&select=id,body,created_by,opening,tool&order=created_at`)).json ?? [];
+    const allPosts = async () => {
+      const ids = (await threadsOf()).map((t) => t.id);
+      return ids.length ? (await admin(`/rest/v1/forum_posts?thread_id=in.(${ids.join(',')})&select=id`)).json ?? [] : [];
+    };
+    const post = (who, body) => call('/rest/v1/forum_posts', { method: 'POST', token: who?.token, prefer: 'return=representation', body });
+    const patchPost = (who, id, body) => call(`/rest/v1/forum_posts?id=eq.${id}`, { method: 'PATCH', token: who?.token, prefer: 'return=representation', body });
+    const delPost = (who, id) => call(`/rest/v1/forum_posts?id=eq.${id}`, { method: 'DELETE', token: who?.token, prefer: 'return=representation' });
+    const delThread = (who, id) => call(`/rest/v1/forum_threads?id=eq.${id}`, { method: 'DELETE', token: who?.token, prefer: 'return=representation' });
+    try {
+      const made = await admin('/rest/v1/forum_topics', { method: 'POST', prefer: 'return=representation', body: { name: `RLS board topic ${word}`, created_by: b.id } });
+      if (made.json?.[0]?.id) topicIds.push(made.json[0].id);
+
+      const started = await start(b, 'Board thread', 'Opening **words**');
+      const threadId = typeof started.json === 'string' ? started.json : null;
+      const opening = threadId ? await postsOf(threadId) : [];
+      const threadRow = (await threadsOf()).find((t) => t.id === threadId);
+      check('a member starts a thread and its opening post in one save, both in their own name',
+        started.status === 200 && threadRow?.created_by === b.id && threadRow?.tool === TOOL
+          && opening.length === 1 && opening[0].opening === true && opening[0].created_by === b.id && opening[0].body === 'Opening **words**',
+        `HTTP ${started.status} ${JSON.stringify(started.json)}, thread ${JSON.stringify(threadRow)}, posts ${JSON.stringify(opening)}`);
+
+      const blankBody = await start(b, 'No words', '   ');
+      const longTitle = await start(b, 'x'.repeat(121), 'words');
+      const forgedThread = await call('/rest/v1/forum_threads', { method: 'POST', token: b.token, body: { topic_id: topicIds[0], title: 'Forged', created_by: a.id } });
+      const noTopic = await start(b, 'Nowhere', 'words', randomUUID());
+      check('a refused opening message saves no thread; a title over 120 characters, a thread in someone else’s name and a missing topic are refused',
+        blankBody.status >= 400 && longTitle.status >= 400 && forgedThread.status >= 400 && noTopic.status >= 400 && (await threadsOf()).length === 1,
+        `blank body ${blankBody.status}, long title ${longTitle.status}, forged ${forgedThread.status}, no topic ${noTopic.status}, threads ${JSON.stringify(await threadsOf())}`);
+
+      const seen = await call(`/rest/v1/forum_posts?thread_id=eq.${threadId}&select=id`, { token: a.token });
+      const aReply = await post(a, { thread_id: threadId, body: 'Admin reply', tool: TOOL });
+      const aReplyId = aReply.json?.[0]?.id;
+      const forgedPost = await post(a, { thread_id: threadId, body: 'Forged', created_by: b.id });
+      const forgedOpening = await post(a, { thread_id: threadId, body: 'Second opening', opening: true });
+      check('every member reads every post and replies in their own name; nobody posts in someone else’s name or marks their post the opening one',
+        seen.status === 200 && seen.json?.length === 1 && aReply.status === 201 && aReply.json?.[0]?.created_by === a.id && aReply.json?.[0]?.opening === false
+          && forgedPost.status >= 400 && forgedOpening.status >= 400 && (await postsOf(threadId)).length === 2,
+        `read ${seen.status} ${JSON.stringify(seen.json)}, reply ${aReply.status} ${JSON.stringify(aReply.json)}, forged ${forgedPost.status}, forged opening ${forgedOpening.status}`);
+
+      const anonThreads = await call(`/rest/v1/forum_threads?topic_id=eq.${topicIds[0]}&select=id`);
+      const anonPosts = await call(`/rest/v1/forum_posts?thread_id=eq.${threadId}&select=id`);
+      const anonStart = await start(null, 'Anon thread', 'words');
+      const anonReply = await post(null, { thread_id: threadId, body: 'Anon reply' });
+      check('a signed-out visitor reads no thread or post, and starts or replies to none',
+        (anonThreads.status >= 400 || (anonThreads.json?.length ?? 0) === 0) && (anonPosts.status >= 400 || (anonPosts.json?.length ?? 0) === 0)
+          && anonStart.status >= 400 && anonReply.status >= 400 && (await threadsOf()).length === 1 && (await postsOf(threadId)).length === 2,
+        `threads ${anonThreads.status} ${JSON.stringify(anonThreads.json)}, posts ${anonPosts.status} ${JSON.stringify(anonPosts.json)}, start ${anonStart.status}, reply ${anonReply.status}`);
+
+      const bEditsA = await patchPost(b, aReplyId, { body: 'Hijacked' });
+      const aEditsB = await patchPost(a, opening[0]?.id, { body: 'Admin rewrote this' });
+      const aEditsOwn = await patchPost(a, aReplyId, { body: 'Admin reply, edited', tool: TOOL });
+      const flipOpening = await patchPost(a, aReplyId, { opening: true });
+      const moveAuthor = await patchPost(a, aReplyId, { created_by: b.id });
+      const nowPosts = await postsOf(threadId);
+      check('a member edits only their own post’s words (an admin cannot edit someone else’s); nobody changes the writer or the opening mark',
+        (bEditsA.json?.length ?? 0) === 0 && (aEditsB.json?.length ?? 0) === 0 && aEditsOwn.status === 200 && aEditsOwn.json?.length === 1
+          && flipOpening.status >= 400 && moveAuthor.status >= 400
+          && nowPosts.find((p) => p.id === aReplyId)?.body === 'Admin reply, edited' && nowPosts.find((p) => p.opening)?.body === 'Opening **words**',
+        `B edits A ${bEditsA.status} ${JSON.stringify(bEditsA.json)}, A edits B ${aEditsB.status} ${JSON.stringify(aEditsB.json)}, own ${aEditsOwn.status}, opening flag ${flipOpening.status}, writer ${moveAuthor.status}`);
+
+      const bDelA = await delPost(b, aReplyId);
+      const bDelOpening = await delPost(b, opening[0]?.id);
+      const aDelOpening = await delPost(a, opening[0]?.id);
+      const bDelThread = await delThread(b, threadId);
+      check('nobody else deletes a reply; the opening post never goes on its own, not even for an admin; the starter cannot delete a thread someone else replied to',
+        (bDelA.json?.length ?? 0) === 0 && (bDelOpening.json?.length ?? 0) === 0 && (aDelOpening.json?.length ?? 0) === 0 && (bDelThread.json?.length ?? 0) === 0
+          && (await postsOf(threadId)).length === 2 && (await threadsOf()).length === 1,
+        `B deletes A's reply ${bDelA.status} ${JSON.stringify(bDelA.json)}, B opening ${bDelOpening.status}, A opening ${aDelOpening.status}, B thread ${bDelThread.status} ${JSON.stringify(bDelThread.json)}`);
+
+      const bReply = await post(b, { thread_id: threadId, body: 'B follows up', tool: TOOL });
+      const aDelB = await delPost(a, bReply.json?.[0]?.id);
+      const aDelOwn = await delPost(a, aReplyId);
+      check('an admin deletes anyone’s reply, and a writer deletes their own',
+        aDelB.status === 200 && aDelB.json?.length === 1 && aDelOwn.status === 200 && aDelOwn.json?.length === 1 && (await postsOf(threadId)).length === 1,
+        `admin ${aDelB.status} ${JSON.stringify(aDelB.json)}, own ${aDelOwn.status} ${JSON.stringify(aDelOwn.json)}`);
+
+      const bDelThread2 = await delThread(b, threadId);
+      check('the starter deletes their thread while every post in it is theirs, and its posts go with it',
+        bDelThread2.status === 200 && bDelThread2.json?.length === 1 && (await threadsOf()).length === 0 && (await postsOf(threadId)).length === 0,
+        `HTTP ${bDelThread2.status} ${JSON.stringify(bDelThread2.json)}`);
+
+      const busy = await start(b, 'Busy thread', 'Opening');
+      await post(a, { thread_id: busy.json, body: 'A reply', tool: TOOL });
+      const aDelBusy = await delThread(a, busy.json);
+      check('an admin deletes a thread someone else started, replies and all',
+        aDelBusy.status === 200 && aDelBusy.json?.length === 1 && (await postsOf(busy.json)).length === 0,
+        `HTTP ${aDelBusy.status} ${JSON.stringify(aDelBusy.json)}`);
+
+      const kept = await start(b, 'Goes with its topic', 'Opening');
+      await post(a, { thread_id: kept.json, body: 'A reply', tool: TOOL });
+      const before = (await allPosts()).length;
+      await admin(`/rest/v1/forum_topics?id=eq.${topicIds[0]}`, { method: 'DELETE' });
+      const after = await admin(`/rest/v1/forum_threads?id=eq.${kept.json}&select=id`);
+      const afterPosts = await postsOf(kept.json);
+      check('deleting a topic deletes its threads and their posts',
+        kept.status === 200 && before === 2 && (after.json?.length ?? 0) === 0 && afterPosts.length === 0,
+        `start ${kept.status}, posts before ${before}, thread after ${JSON.stringify(after.json)}, posts after ${afterPosts.length}`);
+    } finally {
+      if (topicIds.length) await admin(`/rest/v1/forum_topics?id=in.(${topicIds.join(',')})`, { method: 'DELETE' });
     }
   }
 

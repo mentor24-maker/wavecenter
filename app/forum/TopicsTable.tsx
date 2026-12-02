@@ -54,7 +54,7 @@ export default function TopicsTable({ topics }: { topics: ViewTopic[] }) {
   };
 
   function remove(topic: ViewTopic) {
-    if (!window.confirm(`Delete topic "${topic.name}"? Its sub-topics will have no parent.`)) return;
+    if (!window.confirm(`Delete topic "${topic.name}"? Its discussion threads and their posts are deleted with it, and its sub-topics will have no parent.`)) return;
     setError(null);
     setNotice(null);
     startTransition(async () => {

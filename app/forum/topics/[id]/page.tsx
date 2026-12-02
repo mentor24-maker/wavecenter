@@ -4,7 +4,7 @@ import { mayChangeTopic, possibleParents, possibleSubTopics, subTopicsOf } from 
 import RichText from "../../../tasks/RichText";
 import { DATE } from "../../forumClient";
 import { loadTopic, TopicShell } from "../loadTopic";
-import { TOPIC_PODS } from "../../topicPods";
+import { discussionBoardHref, discussionPodLine, TOPIC_PODS } from "../../topicPods";
 import TopicFamily from "./TopicFamily";
 
 /**
@@ -14,8 +14,10 @@ import TopicFamily from "./TopicFamily";
  * and when, and when it last changed. Its adder or an admin sees an Edit
  * link. Its sub-topics are listed, and a "Parent topic" and an "Adopt a
  * sub-topic" dropdown set where it sits among the others (WC-185). Below
- * them, six dashboard pods in Dane's order (WC-205), each saying why it is
- * empty until threads, tasks and proposals link to topics. Anything missing
+ * them, six dashboard pods in Dane's order (WC-205). The Discussion pod opens
+ * the topic's discussion board and says how many threads it has (WC-317);
+ * the others say why they are empty until tasks and proposals link to
+ * topics. Anything missing
  * says so rather than leaving a blank (rule 7).
  */
 export default async function TopicPage({ params }: { params: Promise<{ id: string }> }) {
@@ -30,7 +32,7 @@ export default async function TopicPage({ params }: { params: Promise<{ id: stri
     );
   }
 
-  const { topic, topics, tags, mayChange, namer, actor } = load;
+  const { topic, topics, tags, threads, mayChange, namer, actor } = load;
   const subTopics = subTopicsOf(topics, topic.id);
   const choice = (t: { id: string; name: string }) => ({ id: t.id, name: t.name });
   const parents = possibleParents(topics, topic.id).map(choice);
@@ -98,13 +100,32 @@ export default async function TopicPage({ params }: { params: Promise<{ id: stri
         <p className="note">Only the member who added this topic, or an admin, can change it.</p>
       )}
       <section className="pods topic-pods" aria-label="About this topic">
-        {TOPIC_PODS.map((pod) => (
-          <section key={pod.key} id={`pod-${pod.key}`} className="pod" aria-labelledby={`pod-${pod.key}-title`}>
-            <h2 id={`pod-${pod.key}-title`}>{pod.title}</h2>
-            <p className="note">{pod.purpose}</p>
-            <p>{pod.emptyBecause}</p>
-          </section>
-        ))}
+        {TOPIC_PODS.map((pod) =>
+          pod.key === "discussion" ? (
+            <section key={pod.key} id={`pod-${pod.key}`} className="pod pod-link" aria-labelledby={`pod-${pod.key}-title`}>
+              <h2 id={`pod-${pod.key}-title`}>
+                <Link href={discussionBoardHref(topic.id)}>{pod.title} →</Link>
+              </h2>
+              <p className="note">{pod.purpose}</p>
+              {threads.ok ? (
+                <p>
+                  {discussionPodLine(threads.count)}{" "}
+                  <Link href={discussionBoardHref(topic.id)}>{threads.count === 0 ? "Start one" : "Open the board"}</Link>
+                </p>
+              ) : (
+                <p className="error" role="alert">
+                  {threads.problem} <Link href={discussionBoardHref(topic.id)}>Open the board</Link>
+                </p>
+              )}
+            </section>
+          ) : (
+            <section key={pod.key} id={`pod-${pod.key}`} className="pod" aria-labelledby={`pod-${pod.key}-title`}>
+              <h2 id={`pod-${pod.key}-title`}>{pod.title}</h2>
+              <p className="note">{pod.purpose}</p>
+              <p>{pod.emptyBecause}</p>
+            </section>
+          ),
+        )}
       </section>
     </TopicShell>
   );
