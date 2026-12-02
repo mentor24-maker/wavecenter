@@ -17,7 +17,8 @@
 -- Who may do what (core/forumThreads.ts holds the same rules; the database
 -- repeats them so a client that went around core still cannot break them):
 --   - every signed-in member reads every thread and post, and may start a
---     thread or reply, in their own name; signed-out visitors nothing;
+--     thread (only through forum_thread_start) or reply, in their own name;
+--     signed-out visitors nothing;
 --   - a member edits only their own post's words;
 --   - a reply is deleted by its writer or an admin; the opening post only
 --     goes with its thread;
@@ -26,9 +27,11 @@
 -- Nothing here is scored yet: points for threads and replies are their own
 -- ticket.
 --
--- forum_thread_start() saves a thread and its opening post in one call, so a
--- thread is never left without its opening message. It runs as the caller
--- (security invoker), so row-level security still decides.
+-- forum_thread_start() is the only way to start a thread: it saves the thread
+-- and its opening post in one call, so a thread is never left without its
+-- opening message. Members have no insert right on forum_threads at all; the
+-- function runs with its owner's rights (security definer), refuses a
+-- signed-out caller, and writes the caller as the starter and the writer.
 --
 -- Additive and safe to re-run: every create checks first.
 
@@ -70,10 +73,11 @@ create unique index if not exists forum_posts_one_opening on public.forum_posts 
 -- truncate) and grant only what is used. A member names only the columns
 -- that are theirs to choose: never the writer, the times or `opening`. An
 -- edit changes only a post's words and the tool that changed them; a thread
--- is never changed (its title is fixed for now).
+-- is never changed (its title is fixed for now). A thread is started only
+-- through forum_thread_start() below, never by a direct insert, so a member
+-- cannot make a thread with no opening message (WC-317 review).
 revoke all on public.forum_threads, public.forum_posts from anon, authenticated;
 grant select, delete on public.forum_threads, public.forum_posts to authenticated;
-grant insert (topic_id, title, tool) on public.forum_threads to authenticated;
 grant insert (thread_id, body, tool) on public.forum_posts to authenticated;
 grant update (body, tool) on public.forum_posts to authenticated;
 
@@ -87,10 +91,6 @@ drop policy if exists "forum_posts: its writer or an admin deletes a reply" on p
 
 create policy "forum_threads: every member can read" on public.forum_threads
   for select to authenticated using (true);
-
-create policy "forum_threads: a member starts one in their own name" on public.forum_threads
-  for insert to authenticated
-  with check ((select auth.uid()) = created_by);
 
 create policy "forum_threads: an admin, or its starter while every post is theirs, deletes it" on public.forum_threads
   for delete to authenticated
@@ -174,22 +174,31 @@ create trigger forum_posts_stamp
 revoke execute on function public.forum_threads_stamp() from public, anon, authenticated;
 revoke execute on function public.forum_posts_stamp() from public, anon, authenticated;
 
--- Start a thread and its opening post in one save. Runs as the caller, so
--- the policies above decide; any refusal undoes both rows.
+-- Start a thread and its opening post in one save: the only way a thread is
+-- made. It runs with its owner's rights (members have no insert right on
+-- forum_threads), so it does its own checks: a signed-in caller, and the
+-- caller written as the starter and the writer. The tables' own checks still
+-- hold (a title of 1-120 characters, a body that is not blank and at most
+-- 10,000 characters, a topic that exists: its foreign key, error 23503), and
+-- any refusal undoes both rows.
 create or replace function public.forum_thread_start(p_topic uuid, p_title text, p_body text, p_tool text)
 returns uuid
 language plpgsql
-security invoker
+security definer
 set search_path = ''
 as $$
 declare
+  v_me     uuid := auth.uid();
   v_thread uuid;
 begin
-  insert into public.forum_threads (topic_id, title, tool)
-  values (p_topic, p_title, p_tool)
+  if v_me is null then
+    raise exception 'Sign in to start a thread.' using errcode = '42501';
+  end if;
+  insert into public.forum_threads (topic_id, title, tool, created_by)
+  values (p_topic, p_title, coalesce(p_tool, 'wavecenter'), v_me)
   returning id into v_thread;
-  insert into public.forum_posts (thread_id, body, tool)
-  values (v_thread, p_body, p_tool);
+  insert into public.forum_posts (thread_id, body, tool, created_by)
+  values (v_thread, p_body, coalesce(p_tool, 'wavecenter'), v_me);
   return v_thread;
 end;
 $$;

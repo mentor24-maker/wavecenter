@@ -1253,8 +1253,9 @@ has.
 
 Every signed-in member reads every thread and post, and may start a thread
 or reply, in their own name; a signed-out visitor reads nothing. A thread
-and its opening post are saved together by `forum_thread_start()`, so a
-thread is never left without its opening message. A member edits only their
+and its opening post are saved together by `forum_thread_start()`, the only
+way a thread is made (members have no right to insert a thread directly), so
+a thread is never left without its opening message. A member edits only their
 own posts (only the words). A reply is deleted by its writer or an admin.
 The opening post is never deleted on its own: deleting it is deleting the
 thread, which an admin may do any time and its starter may do while every

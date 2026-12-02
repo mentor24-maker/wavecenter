@@ -2263,6 +2263,7 @@ try {
   // A topic's discussion board (20261201120000_forum_threads_posts.sql,
   // WC-317): every member reads every thread and post and may start a thread
   // (with its opening post, in one save) or reply, in their own name; a
+  // thread is made only through forum_thread_start, never a direct insert; a
   // member edits only their own posts; a reply is deleted by its writer or an
   // admin (A); the opening post goes only with its thread; a thread is
   // deleted by an admin, or by its starter (B) while every post is theirs;
@@ -2307,6 +2308,14 @@ try {
       check('a refused opening message saves no thread; a title over 120 characters, a thread in someone else’s name and a missing topic are refused',
         blankBody.status >= 400 && longTitle.status >= 400 && forgedThread.status >= 400 && noTopic.status >= 400 && (await threadsOf()).length === 1,
         `blank body ${blankBody.status}, long title ${longTitle.status}, forged ${forgedThread.status}, no topic ${noTopic.status}, threads ${JSON.stringify(await threadsOf())}`);
+
+      // A thread is started only through forum_thread_start, so none is ever
+      // left without its opening message (WC-317 review): a direct insert,
+      // even in the member's own name, is refused.
+      const directThread = await call('/rest/v1/forum_threads', { method: 'POST', token: b.token, prefer: 'return=representation', body: { topic_id: topicIds[0], title: 'No opening message', tool: TOOL } });
+      check('a member cannot start a thread by a direct insert, even in their own name: only forum_thread_start makes one, with its opening post',
+        directThread.status >= 400 && (await threadsOf()).length === 1,
+        `HTTP ${directThread.status} ${JSON.stringify(directThread.json)}, threads ${JSON.stringify(await threadsOf())}`);
 
       const seen = await call(`/rest/v1/forum_posts?thread_id=eq.${threadId}&select=id`, { token: a.token });
       const aReply = await post(a, { thread_id: threadId, body: 'Admin reply', tool: TOOL });

@@ -51,14 +51,18 @@ export default function ThreadPosts({
   const [pending, startTransition] = useTransition();
   const router = useRouter();
 
-  /** Run one save; on success do `then` and redraw, on failure say why where it happened. */
-  function save(where: string, action: () => Promise<ForumSaveResult>, then: () => void) {
+  /**
+   * Run one save; on success do `then` and redraw, on failure say why where it
+   * happened. Deleting the thread leaves the page instead (`redraw` false): a
+   * redraw there would draw the deleted thread's page and flash "No such thread".
+   */
+  function save(where: string, action: () => Promise<ForumSaveResult>, then: () => void, redraw = true) {
     setError(null);
     startTransition(async () => {
       const result = await attempt(action);
       if (!result.ok) return setError({ where, text: `Not saved. ${result.error}` });
       then();
-      router.refresh();
+      if (redraw) router.refresh();
     });
   }
 
@@ -82,7 +86,7 @@ export default function ThreadPosts({
   function removeThread() {
     const others = posts.length > 1 ? ` and all ${posts.length} of its posts` : "";
     if (!window.confirm(`Delete the thread "${threadTitle}"${others}? This cannot be undone.`)) return;
-    save("thread", () => deleteForumThread(threadId), () => router.push(board));
+    save("thread", () => deleteForumThread(threadId), () => router.replace(board), false);
   }
 
   const problem = (where: string) => error?.where === where && <p className="error" role="alert">{error.text}</p>;
@@ -90,7 +94,17 @@ export default function ThreadPosts({
   return (
     <section className="discussion forum-thread" aria-label={`Posts in "${threadTitle}"`}>
       {posts.length === 0 ? (
-        <p className="note">This thread has no posts: its opening message may have been removed. Reload the page; if it is still empty, an admin can delete the thread.</p>
+        <p className="note">
+          This thread has no posts: its opening message may have been removed. Reload the page;{" "}
+          {mayDeleteThread ? (
+            <>
+              if it is still empty, you can{" "}
+              <button type="button" className="link" disabled={pending} onClick={removeThread}>delete the thread</button>.
+            </>
+          ) : (
+            "if it is still empty, ask an admin to delete it."
+          )}
+        </p>
       ) : (
         <ol className="comments">
           {posts.map((p) => (

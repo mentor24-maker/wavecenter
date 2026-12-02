@@ -51,7 +51,8 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
     author: namer(p.createdBy),
     createdAt: p.createdAt,
     when: fullDate(p.createdAt),
-    edited: new Date(p.updatedAt).getTime() - new Date(p.createdAt).getTime() > 5000 ? fullDate(p.updatedAt) : null,
+    // The database sets both times to the same moment on insert, so any difference is an edit.
+    edited: new Date(p.updatedAt).getTime() !== new Date(p.createdAt).getTime() ? fullDate(p.updatedAt) : null,
     mayEdit: mayEditPost(p, actor),
     mayDelete: mayDeletePost(p, actor),
   }));
