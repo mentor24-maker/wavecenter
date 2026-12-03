@@ -34,8 +34,27 @@ into a terminal or pasted into a chat.
    "Application security", depending on the menu), then **Add widget**
    (older screens: **Add site**).
 3. Widget name: `WaveCenter`.
-4. Hostnames: add `app.wavecenter.com` and `app-wavecenter.vercel.app`.
-   (`localhost` needs no entry: local copies use Cloudflare's test keys.)
+4. Hostnames: add `wavecenter.com` and `vercel.app`. A hostname here
+   covers every address under it, so `wavecenter.com` covers
+   `app.wavecenter.com`, and `vercel.app` covers the pull request previews
+   (`app-wavecenter-git-<branch>-dane-of-earth.vercel.app`). Previews use the
+   live Supabase accounts, so without `vercel.app` here, password log-in,
+   register and password reset would all fail on every preview once step 3
+   is done.
+   If Cloudflare refuses `vercel.app`, leave it out and say so on the
+   WC-321 ticket: the live site still works, but password log-in will not
+   work on previews (Continue with Google still will).
+
+   **What stops working on a local copy once step 3 is done.** Cloudflare's
+   test keys work only against a *local* Supabase (see the end of this
+   guide). A local copy run with Doppler's `dev` settings talks to the
+   **live** Supabase, which refuses a test token, so password log-in,
+   register and reset fail there; use Continue with Google, or a local
+   Supabase. The same goes for `npm run check:tasks-rls`: it logs test
+   members in to the live Supabase by password with no token
+   (`scripts/check_tasks_rls.mjs`), so it stops working while the check is
+   on. `npm run db:test` is not affected: it uses the private test
+   database, where the check is off.
 5. Widget mode: **Managed** (Cloudflare's recommended choice; it only asks a
    visitor to click when it is unsure).
 6. "Would you like to opt for pre-clearance": **No**.
@@ -81,6 +100,10 @@ into a terminal or pasted into a chat.
    [app.wavecenter.com/forgot-password](https://app.wavecenter.com/forgot-password)
    ask for a reset link for your own address: the page says the link is on its
    way, and the email arrives.
+
+Then open a pull request preview (any open pull request's Vercel link) and
+log in there with your password too: it should work the same. If it is
+refused, `vercel.app` is missing from step 1's hostnames.
 
 If log-in says **"The bot check did not pass, so you are not logged in"**
 every time, the secret does not match the site key: copy the Secret Key from

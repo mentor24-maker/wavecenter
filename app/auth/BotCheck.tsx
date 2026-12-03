@@ -10,7 +10,9 @@
  * A token works once and expires after a few minutes. Turnstile renews an
  * expired one by itself; after every submit this asks for a new one too, so
  * a refused attempt (a wrong password, say) can be tried again without
- * reloading the page.
+ * reloading the page. A submit made before the token is there is held until
+ * it arrives, or for HOLD_MS at most (then it goes anyway, and Supabase
+ * decides), so a quick Enter is not refused.
  */
 import { useEffect, useRef, useState } from "react";
 import { TURNSTILE_SCRIPT } from "./turnstile";
@@ -54,24 +56,66 @@ const COULD_NOT_LOAD =
 const COULD_NOT_FINISH =
   "The bot check could not finish. Wait a moment for it to try again, or reload the page.";
 
+/**
+ * How long a submit waits for the check's token before it goes anyway. Long
+ * enough for the quiet check to finish; short enough that, while Supabase's
+ * check is off, log-in never waits long on Cloudflare (WC-320 review).
+ */
+const HOLD_MS = 5000;
+
 export default function BotCheck({ siteKey }: { siteKey: string }) {
   const box = useRef<HTMLDivElement>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [waiting, setWaiting] = useState(false);
 
   useEffect(() => {
     const el = box.current;
     if (!el) return;
+    const form = el.closest("form");
     let gone = false;
     let widget: string | undefined;
     let turnstile: Turnstile | undefined;
+    // A fresh token is in the form, or the script could not load (then there
+    // will never be one, and Supabase decides).
+    let ready = false;
+    let failed = false;
+    // A submit held until the token arrives, and the one we send ourselves.
+    let held: { submitter: HTMLElement | null; timer: ReturnType<typeof setTimeout> } | null = null;
+    let releasing = false;
 
-    // Read the form's data first, then ask for a new token: the submit event
-    // finishes (and the form's data is taken) before this timer runs.
-    const form = el.closest("form");
-    const renew = () => setTimeout(() => {
-      if (!gone && turnstile && widget) turnstile.reset(widget);
-    }, 0);
-    form?.addEventListener("submit", renew);
+    const release = () => {
+      if (!held || gone || !form) return;
+      const { submitter, timer } = held;
+      clearTimeout(timer);
+      held = null;
+      setWaiting(false);
+      releasing = true;
+      try {
+        form.requestSubmit(submitter instanceof HTMLButtonElement || submitter instanceof HTMLInputElement ? submitter : undefined);
+      } finally {
+        releasing = false;
+      }
+    };
+
+    // A token works once. Hold a submit made before it arrives (a password
+    // manager plus Enter, or a second try while a new one is fetched); let
+    // the rest through, then ask for a new token. The reset waits a tick:
+    // the form's data is read during the submit event, before this timer runs.
+    const onSubmit = (event: SubmitEvent) => {
+      if (!releasing && !ready && !failed) {
+        event.preventDefault();
+        if (!held) {
+          held = { submitter: event.submitter, timer: setTimeout(release, HOLD_MS) };
+          setWaiting(true);
+        }
+        return;
+      }
+      ready = false;
+      setTimeout(() => {
+        if (!gone && turnstile && widget) turnstile.reset(widget);
+      }, 0);
+    };
+    form?.addEventListener("submit", onSubmit);
 
     loadTurnstile().then(
       (t) => {
@@ -79,18 +123,32 @@ export default function BotCheck({ siteKey }: { siteKey: string }) {
         turnstile = t;
         widget = t.render(el, {
           sitekey: siteKey,
-          callback: () => setProblem(null),
-          "error-callback": () => setProblem(COULD_NOT_FINISH),
+          callback: () => {
+            ready = true;
+            setProblem(null);
+            release();
+          },
+          "expired-callback": () => {
+            ready = false;
+          },
+          "error-callback": () => {
+            ready = false;
+            setProblem(COULD_NOT_FINISH);
+          },
         });
       },
       () => {
-        if (!gone) setProblem(COULD_NOT_LOAD);
+        if (gone) return;
+        failed = true;
+        setProblem(COULD_NOT_LOAD);
+        release();
       },
     );
 
     return () => {
       gone = true;
-      form?.removeEventListener("submit", renew);
+      if (held) clearTimeout(held.timer);
+      form?.removeEventListener("submit", onSubmit);
       if (turnstile && widget) turnstile.remove(widget);
     };
   }, [siteKey]);
@@ -98,6 +156,7 @@ export default function BotCheck({ siteKey }: { siteKey: string }) {
   return (
     <>
       <div ref={box} className="bot-check" />
+      {waiting && <p className="note" role="status">Finishing the bot check, then sending…</p>}
       {problem && <p className="error" role="alert">{problem}</p>}
     </>
   );
