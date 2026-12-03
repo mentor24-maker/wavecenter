@@ -4,6 +4,11 @@
  * Register, log in (email and password, or Google), reset a password and
  * sign out, run on the server. The browser only submits a form; it never
  * holds a Supabase key.
+ *
+ * The four signed-out forms (register, log in, resend the confirmation
+ * email, forgot password) pass on the bot check's token, when the page
+ * showed one, as `captchaToken` (WC-320). Supabase decides whether it is
+ * good; with its check switched off it ignores the token.
  */
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -16,6 +21,7 @@ import {
   RETURN_COOKIE, googleButtonPage, googleSwitchedOn, looksLikeEmail, newPasswordFailure, passwordProblem, registerFailure, resendFailure, resetFailure, signInFailure,
   type AuthFailure,
 } from "./authErrors";
+import { captchaToken } from "./turnstile";
 
 const field = (formData: FormData, name: string) => String(formData.get(name) ?? "");
 
@@ -43,7 +49,11 @@ export async function register(formData: FormData) {
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
-    options: { emailRedirectTo: `${await requestOrigin()}/auth/confirm`, data: newAccountData(WAVECENTER_TOOL) },
+    options: {
+      emailRedirectTo: `${await requestOrigin()}/auth/confirm`,
+      data: newAccountData(WAVECENTER_TOOL),
+      captchaToken: captchaToken(formData),
+    },
   });
   if (error) {
     logFailure("register", error);
@@ -85,7 +95,7 @@ export async function signIn(formData: FormData) {
   const supabase = await supabaseForRequest();
   if (!supabase) redirect(`${back}error=setup`);
 
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  const { error } = await supabase.auth.signInWithPassword({ email, password, options: { captchaToken: captchaToken(formData) } });
   if (error) {
     logFailure("log in", error);
     redirect(`${back}error=${signInFailure(error)}`);
@@ -170,7 +180,7 @@ export async function resendConfirmation(formData: FormData) {
   const { error } = await supabase.auth.resend({
     type: "signup",
     email,
-    options: { emailRedirectTo: `${await requestOrigin()}/auth/confirm` },
+    options: { emailRedirectTo: `${await requestOrigin()}/auth/confirm`, captchaToken: captchaToken(formData) },
   });
   if (error) {
     logFailure("resend confirmation email", error);
@@ -193,6 +203,7 @@ export async function sendPasswordReset(formData: FormData) {
   // `next=reset` tells /auth/confirm to go on to the set-a-new-password page.
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: `${await requestOrigin()}/auth/confirm?next=reset`,
+    captchaToken: captchaToken(formData),
   });
   if (error) {
     logFailure("password reset email", error);

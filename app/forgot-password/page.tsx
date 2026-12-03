@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { sendPasswordReset } from "../auth/actions";
+import BotCheck from "../auth/BotCheck";
+import { turnstileSiteKey } from "../auth/turnstile";
 import SiteHeader from "../SiteHeader";
 import { supabaseSettings } from "../lib/supabase";
 
@@ -7,6 +9,7 @@ import { supabaseSettings } from "../lib/supabase";
 // address bar is ever echoed onto the page.
 const ERRORS: Record<string, string> = {
   email: "That does not look like an email address. Check it and try again.",
+  captcha: "The bot check did not pass, so no email was sent. Try again.",
   rate: "Too many emails were sent in a short time. Wait a few minutes, then try again.",
   send: "The reset email could not be sent. Try again in a minute; if it keeps failing, the email service needs a look.",
   setup: "Password reset is not switched on for this copy of WaveCenter yet: its Supabase settings are missing.",
@@ -20,6 +23,7 @@ export default async function ForgotPassword({ searchParams }: { searchParams: P
   const { sent, error } = await searchParams;
   const settings = supabaseSettings();
   const missing = "missing" in settings ? settings.missing : [];
+  const siteKey = turnstileSiteKey();
 
   return (
     <>
@@ -45,6 +49,7 @@ export default async function ForgotPassword({ searchParams }: { searchParams: P
           <form action={sendPasswordReset} className="stack panel">
             <label htmlFor="email">Email</label>
             <input id="email" name="email" type="email" autoComplete="email" required />
+            {siteKey && <BotCheck siteKey={siteKey} />}
             <button type="submit">{sent ? "Send another link" : "Email me a reset link"}</button>
           </form>
         )}

@@ -2,7 +2,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { register, resendConfirmation } from "../auth/actions";
 import { MIN_PASSWORD_LENGTH, resendFormOpen } from "../auth/authErrors";
+import BotCheck from "../auth/BotCheck";
 import GoogleButton, { GOOGLE_ERRORS } from "../auth/GoogleButton";
+import { turnstileSiteKey } from "../auth/turnstile";
 import SiteHeader from "../SiteHeader";
 import { currentUser, SIGN_IN_CHECK_FAILED, supabaseForRequest, supabaseSettings } from "../lib/supabase";
 
@@ -14,6 +16,8 @@ const ERRORS: Record<string, string> = {
   email: "That does not look like an email address. Check it and try again.",
   short: `That password is too short. Use at least ${MIN_PASSWORD_LENGTH} characters.`,
   mismatch: "The two passwords do not match. Type the same password in both boxes.",
+  captcha: "The bot check did not pass, so no account was made and no email was sent. Try again.",
+  "resend-captcha": "The bot check did not pass, so no email was sent. Try again.",
   taken: "That email is already registered. Log in instead, or use \"Forgot your password?\" to set a new one.",
   rate: "Too many emails were sent in a short time. Wait a few minutes, then try again.",
   send: "Your account could not be created, or the confirmation email could not be sent. Try again in a minute; if it keeps failing, the email service needs a look.",
@@ -34,6 +38,7 @@ export default async function Register({ searchParams }: { searchParams: Promise
   if (user) redirect("/");
   const settings = supabaseSettings();
   const missing = "missing" in settings ? settings.missing : [];
+  const siteKey = turnstileSiteKey();
 
   return (
     <>
@@ -65,6 +70,7 @@ export default async function Register({ searchParams }: { searchParams: Promise
               <form action={resendConfirmation} className="stack">
                 <label htmlFor="resend-email">Email you registered with</label>
                 <input id="resend-email" name="email" type="email" autoComplete="email" required />
+                {siteKey && <BotCheck siteKey={siteKey} />}
                 <button type="submit">Send</button>
               </form>
             </details>
@@ -78,6 +84,7 @@ export default async function Register({ searchParams }: { searchParams: Promise
                 <input id="password" name="password" type="password" autoComplete="new-password" required />
                 <label htmlFor="confirm">Confirm password</label>
                 <input id="confirm" name="confirm" type="password" autoComplete="new-password" required />
+                {siteKey && <BotCheck siteKey={siteKey} />}
                 <button type="submit">Register</button>
               </form>
             </>

@@ -162,3 +162,14 @@ test("an email-change marker survives being signed out or in, and nothing else d
   assert.equal(signedInSignInPage("expired"), "/");
   assert.equal(signedInSignInPage(undefined), "/");
 });
+
+test("a refused bot check has its own message on every signed-out form", () => {
+  const refused = { status: 400, code: "captcha_failed", message: "captcha protection: request disallowed" };
+  assert.equal(registerFailure(refused), "captcha");
+  assert.equal(signInFailure(refused), "captcha");
+  assert.equal(resendFailure(refused), "resend-captcha");
+  assert.equal(resetFailure(refused), "captcha");
+  // Any other 400 is not mistaken for the bot check.
+  assert.equal(signInFailure({ status: 400, code: "invalid_credentials" }), "mismatch");
+  assert.equal(resetFailure({ status: 400, code: "validation_failed" }), "send");
+});

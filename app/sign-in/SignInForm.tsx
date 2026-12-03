@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { signIn } from "../auth/actions";
 import { RESEND_CONFIRMATION_PAGE } from "../auth/authErrors";
+import BotCheck from "../auth/BotCheck";
+import { turnstileSiteKey } from "../auth/turnstile";
 import GoogleButton, { GOOGLE_ERRORS } from "../auth/GoogleButton";
 import { SIGN_IN_CHECK_FAILED, supabaseSettings } from "../lib/supabase";
 
@@ -10,6 +12,7 @@ const ERRORS: Record<string, string> = {
   email: "That does not look like an email address. Check it and try again.",
   mismatch: "That email and password do not match. Check them and try again, or reset your password below.",
   unconfirmed: "You have not confirmed your email address yet. Open the link in the email we sent when you registered, then log in.",
+  captcha: "The bot check did not pass, so you are not logged in. Try again.",
   rate: "Too many log-in attempts in a short time. Wait a few minutes, then try again.",
   failed: "Logging in did not work just now. Try again in a minute; if it keeps failing, the log-in service needs a look.",
   expired: "That email link has expired or was already used. Log in below, or ask for a new link with \"Forgot your password?\".",
@@ -41,6 +44,7 @@ export default function SignInForm({
 }) {
   const settings = supabaseSettings();
   const missing = "missing" in settings ? settings.missing : [];
+  const siteKey = turnstileSiteKey();
 
   return (
     <>
@@ -71,6 +75,7 @@ export default function SignInForm({
             <input id="email" name="email" type="email" autoComplete="email" required />
             <label htmlFor="password">Password</label>
             <input id="password" name="password" type="password" autoComplete="current-password" required />
+            {siteKey && <BotCheck siteKey={siteKey} />}
             <button type="submit">Log in</button>
           </form>
         </>
