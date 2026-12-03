@@ -8,8 +8,9 @@
  * the pre-merge step from the exact commit about to merge, the squash
  * merge through `gh`, the ticket moved on, How It Ended `done`, and the
  * merge recorded on the ticket, every write read back. `--dry-run` still
- * writes nothing. `scripts/run_relay.sh` keeps calling the old relay until
- * the switch ticket, so this runs only by hand or in tests.
+ * writes nothing. Since WC-294 the relay schedule (`scripts/run_relay.sh`)
+ * runs this lane, not the old relay; switching back is that script's one
+ * word, `wavecenter` back to `clickup`.
  *
  * For every `Ready to launch` and `Needs your input` ticket it prints one
  * line, tab separated, the shape the old relay's log has:

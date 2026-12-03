@@ -264,6 +264,29 @@ order.
   says the tasks could not be loaded and to try again in a minute.
 - Stored in `layout_sections` like every module: no new table, no migration.
 
+## Built in WC-307: a Currently working tasks module
+
+- A new module, **Currently working tasks**, in the Add module picker, set
+  up the same way as Recently completed tasks (WC-265). It shows the same
+  list as the box of that name on signed-in Home: every task with status
+  "doing", in the task list's own order, each a link to its task.
+- Its one setting is the heading above the list, starting as "Currently
+  working tasks"; an empty heading draws none. No count or filter settings:
+  Home shows every task in "doing", so the module does too.
+- One read, so the two can never disagree: `readCurrentlyWorking` in
+  `app/lib/taskReads.ts` (status `doing`, ordered by `position` then
+  `created_at`). Home's box now uses it too and looks exactly as before.
+- Who sees it follows the same rule as the Leaderboard and Recently completed
+  tasks modules: a visitor who is not signed in sees no task titles, only
+  "Sign in to see the tasks being worked on"; a sign-in check that failed
+  says WaveCenter could not check, never "Sign in". The rule is core's
+  `currentlyWorkingAccess` (`core/currentlyWorking.ts`), with tests. The
+  public page reads the tasks on the server, only when the page has one of
+  these modules, with the visitor's own session.
+- No task in "doing" says "No task is being worked on right now."; a failed
+  read says the tasks could not be loaded and to try again in a minute.
+- Stored in `layout_sections` like every module: no new table, no migration.
+
 ## Built in WC-264: a Timeline slider module
 
 - A new module, **Timeline slider**, in the Add module picker. It draws the
@@ -337,3 +360,71 @@ comes up, first check whether a page is marked: read `site_pages` for
 `is_home` (how: [INFRASTRUCTURE.md](INFRASTRUCTURE.md), "Reading live data
 from a session"), and remember a signed-out visitor always gets the landing
 page (Dane's "C").
+
+## Built in WC-313: style settings for every module
+
+Dane, 2026-12-01: "We need a basic set of style settings for every module,
+similar to how Starcaster does it. We can start with just the basics:
+Background, borders, padding, margin, alignment."
+
+- Every module's panel has a **Style** group, the same for every type:
+  background (a colour, or none), border (width 0 to 20 pixels, 0 for none;
+  its colour; corner rounding 0 to 40), padding on all four sides and margin
+  above and below (each 0 to 160 pixels, the same ceiling as a section's
+  spacing), and alignment (follow the section, left, centre or right).
+- A styled module is drawn inside its own box carrying that style
+  (`siteModuleStyle` in `core/website.ts`, drawn by
+  `app/admin/website/SiteModuleView.tsx`), so the editor, the phone, tablet
+  and desktop preview and the public page look the same.
+- A module keeps a `style` only when something differs from no style at
+  all. A module made before this change has none, gets no box, and draws
+  exactly as it did. Putting every field back to nothing drops the style.
+- Colours are only `#rrggbb` and every size is a whole number of pixels in
+  range, so nothing typed into a style can carry CSS onto a visitor's page.
+  A stored value out of range is tidied when the page loads
+  (`normalizeSiteModuleStyle`); one sent to Save is refused in plain words
+  (`siteModuleStyleProblem`), and nothing is saved.
+- The unsaved-changes list names a style change ("the style of 1 module
+  changed").
+- No migration: the sections are stored as JSON and the database checks
+  only their count and size, which stay as they were.
+- Not yet: per-screen styles, shadows, background pictures, gradients, and
+  a style for a whole layout column rather than the modules in it (that
+  came next, in WC-319).
+
+## Built in WC-319: style settings for every column
+
+Dane, 2026-12-02: "Style controls were added to the modules within the
+pods. Now add them to the containers around them." Asked which box the
+"pod" is, he answered **A**: each column (cell) inside a section.
+
+- Under each section's settings, every column has its own **Style**
+  (for example "Left column style"), with exactly the fields a module's
+  Style group has (WC-313): background, border width, colour and rounding,
+  padding on four sides, margin above and below, and alignment. The fields
+  are one shared component (`app/admin/website/[id]/edit/StyleFields.tsx`),
+  so a module and a column can never drift apart. A section that follows a
+  saved original cannot be styled here, like its other settings.
+- A section keeps `cellStyles`, by cell name, only for a column whose style
+  differs from no style. A section saved before this change has none and
+  draws exactly as it did. `siteCellStyle` in `core/website.ts` turns a
+  column's style into CSS; the public page and the phone, tablet and
+  desktop preview put it on the `site-cell` box, and the editor draws each
+  column's modules inside a box with the same style. A module inside keeps
+  its own style. A module's "Follow the section" alignment now follows its
+  column's alignment when the column has one.
+- **When the layout changes**, a style for a column the new layout does not
+  have is **dropped** (`siteCellStylesInLayout`), and the read-back does the
+  same. Modules move to the first column instead, but a style belongs to its
+  column's box, and moving it would overwrite the first column's own.
+  "Undo unsaved changes" brings it back before a save.
+- A value sent to Save that the tidy-up would change (a colour not
+  `#rrggbb`, a size out of range, a column the layout lacks) is refused in
+  plain words ("Section 1: The left column: The padding at the top "999"
+  cannot be used. ..."), and nothing is saved; a saved section is checked
+  the same way.
+- The unsaved-changes list names a column style change ("the style of 1
+  column changed").
+- No migration: the database checks only the sections' count and size.
+- Not yet: per-screen styles, shadows, background pictures, gradients, and
+  border or padding for a whole section.

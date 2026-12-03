@@ -245,6 +245,21 @@ formula's value live from the Admin page, as for the first sweep's.
 | Rescored past points | 1 | 1 | 2 | 2 | 2 | **8** | Brings every member's past points in line with what each action is worth today; admin only, and only while scoring is provisional. A rescore that changes nothing earns nothing, so repeating it needs a rule changed first. (`supabase/migrations/20261124030000_score_rescored_past_points.sql`) |
 | Made points final | 1 | 1 | 2 | 2 | 0 | **8** | Ends the provisional phase for good, so every member can rely on the points they have earned; admin only, typed FINAL to confirm, and only once in a DEO's life, so it can never be farmed. (`supabase/migrations/20261124040000_score_made_points_final.sql`) |
 
+### A Forum topic's discussion board
+
+Starting a thread and replying on a topic's discussion board (WC-318, Dane
+on WC-317, 2026-12-01: "Game layer is fundamental.") were listed at 1 point
+each, with their factors and reasons stored on their rows by the migration
+that wires them. Like the second sweep's, their points stay at 1 ("Now")
+until an admin puts the formula's value live from the Admin page. The
+opening message is part of starting the thread, so a new thread scores
+once, not twice.
+
+| Action | Now | E | V | R | F | Proposed | Why |
+|---|---|---|---|---|---|---|---|
+| Started a forum thread | 1 | 1 | 2 | 1 | 3 | **7** | Opens a discussion the other members read and reply to; a few times a week, and its starter can delete it while nobody else has replied, so it loops. Same as adding a forum topic. (`supabase/migrations/20261201190000_score_forum_threads_and_replies.sql`) |
+| Replied in a forum thread | 1 | 1 | 2 | 0 | 3 | **6** | Others read it in the thread; paired with deleting it, so it loops. Same as posting a comment. (`supabase/migrations/20261201190000_score_forum_threads_and_replies.sql`) |
+
 ### Why each factor got its score
 
 The "Why" lines above cover all four factors at once. Below, each action's
@@ -418,6 +433,14 @@ action's by the migration that wires it; a test keeps the two in step). On the A
 | Made points final | Value | 2 | From then on every member can rely on the points they have earned staying earned. |
 | Made points final | Rarity | 2 | It can happen only once in a DEO's life, and only an admin can do it. |
 | Made points final | Farm risk | 0 | It cannot be repeated or undone, so it can never be farmed. |
+| Started a forum thread | Effort | 1 | A title and an opening message: a short form, under a minute. |
+| Started a forum thread | Value | 2 | Opens a discussion the other members read and reply to on the topic's board. |
+| Started a forum thread | Rarity | 1 | New threads are started a few times a week, not many times a day. |
+| Started a forum thread | Farm risk | 3 | Its starter can delete it while nobody else has replied, so start-and-delete loops. |
+| Replied in a forum thread | Effort | 1 | A few words: under a minute. |
+| Replied in a forum thread | Value | 2 | The other members read it in the thread. |
+| Replied in a forum thread | Rarity | 0 | Members can reply many times a day. |
+| Replied in a forum thread | Farm risk | 3 | Its writer can delete it, so reply-and-delete loops. |
 
 ## Scoring an action added later
 

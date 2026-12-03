@@ -1,8 +1,9 @@
 #!/bin/bash
 #
 # What the relay schedule actually runs: bring the main checkout up to date,
-# then one `relay` pass of the door (`npm run clickup`, which talks to the
-# tracker the project config names), then one pass of the project's
+# then one `relay` pass of WaveCenter's own merge lane (`npm run wavecenter`,
+# scripts/door/relay.mjs, since WC-294; the old copy it replaced was retired
+# in WC-289), then one pass of the project's
 # application checks (`npm run app-checks`, SP-274).
 #
 #   ./scripts/run_relay.sh            # one pass, output to stdout
@@ -202,7 +203,7 @@ CHECKS_LISTED="$(relay_app_checks_listed "$REPO")"
 if [ "$CHECKS_LISTED" = "none" ]; then RELAY_LIMIT="$PASS_LIMIT"; else RELAY_LIMIT=$((PASS_LIMIT - CHECKS_SHARE)); fi
 PASS_START=$(date +%s)
 "$REPO/scripts/run_with_time_limit.sh" "$RELAY_LIMIT" -- \
-  npm run --silent clickup -- relay "$@"
+  npm run --silent wavecenter -- relay "$@"
 status=$?
 
 # The wake time for the next tick to go by, read from the tracker after a

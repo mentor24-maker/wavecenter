@@ -315,9 +315,9 @@ opens the page is told so.
 ### Messages to members: `messages`
 
 An admin writes to a member from the Members page (Dane, 2026-10-30). Each
-message is saved, then emailed to the member through Resend (his choice,
-2026-10-30); the email comes from a WaveCenter address and replies go to
-Dane's Gmail.
+message is saved, then emailed to the member through Brevo (his choice,
+2026-11-30, WC-315, replacing Resend, chosen 2026-10-30); the email comes
+from a WaveCenter address with no reply-to address.
 
 | Column | What it holds |
 |---|---|
@@ -1194,7 +1194,7 @@ description, details and parent are changed, and the topic deleted, only by
 the member who added it or an admin (Dane's choice "A" on WC-183); a tag's
 name, slug, description and details the same way (WC-186). Nothing else
 about either can be changed. A relation is added or removed only by a member
-who may change one of its two tags. Threads are a later ticket.
+who may change one of its two tags. Threads are below.
 `check:tasks-rls` proves each rule.
 
 **`forum_topic_tags`**: a topic carrying a tag (WC-249, 2026-11-26).
@@ -1221,6 +1221,47 @@ another topic under it. Both write `parent_id` alone, through
 `setTopicParent` in `core/forum.ts`, and both follow the rule above: the
 moved topic's adder or an admin. The dropdowns never offer a choice that
 would make a loop, and the page lists the topic's sub-topics.
+
+### A topic's discussion board: `forum_threads` and `forum_posts`
+
+Each topic has its own discussion board (WC-317, 2026-12-01). The
+Discussion pod on the topic's page opens it and says how many threads it
+has.
+
+**`forum_threads`**: one thread under one topic.
+
+| Column | What it holds |
+|---|---|
+| `id` | The thread's id. |
+| `topic_id` | The topic it is under. Deleting the topic deletes its threads. |
+| `title` | Its title, 1 to 120 characters. Fixed once started. |
+| `created_by` | The member who started it; set by the database to whoever is signed in. Empty once their account is deleted. |
+| `tool` | The tool that started it (`wavecenter` for the app). |
+| `created_at`, `updated_at` | When it was started and last changed; the database stamps both. |
+
+**`forum_posts`**: one post in one thread.
+
+| Column | What it holds |
+|---|---|
+| `id` | The post's id. |
+| `thread_id` | The thread it is in. Deleting the thread deletes its posts. |
+| `body` | The words, in the rich-text format task comments use (`core/richText.ts`): plain words, never HTML. At most 10,000 characters. |
+| `created_by` | The member who wrote it; set by the database. Empty once their account is deleted. |
+| `tool` | The tool that wrote it, or last edited it. |
+| `opening` | True for the thread's first post, its opening message; set by the database, never by the member. |
+| `created_at`, `updated_at` | When it was posted and last changed; the database stamps both. |
+
+Every signed-in member reads every thread and post, and may start a thread
+or reply, in their own name; a signed-out visitor reads nothing. A thread
+and its opening post are saved together by `forum_thread_start()`, the only
+way a thread is made (members have no right to insert a thread directly), so
+a thread is never left without its opening message. A member edits only their
+own posts (only the words). A reply is deleted by its writer or an admin.
+The opening post is never deleted on its own: deleting it is deleting the
+thread, which an admin may do any time and its starter may do while every
+post in it is theirs. The rules are in `core/forumThreads.ts`; row-level
+security repeats each one, and `check:tasks-rls` proves them. Nothing here
+is scored yet: points for threads and replies are their own ticket.
 
 ## Why the four fields are there from day one
 

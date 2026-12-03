@@ -3,6 +3,10 @@
  * each one must be in. A ticket that adds a key adds a line here, so
  * `npm run doctor` starts reporting it the moment the code depends on it.
  * Names only: no value ever appears in this repository (it is public).
+ *
+ * A key with `configs: []` is one Dane has put off: the doctor still lists it,
+ * as `not needed` everywhere, and `notYet` says whose word and why. Put the
+ * configs back when he switches it on.
  */
 export const DOPPLER_PROJECT = 'wavecenter';
 export const CONFIGS = ['dev', 'prd'];
@@ -14,8 +18,48 @@ export const EXPECTED_SECRETS = [
   { name: 'DATABASE_URL', configs: ['dev', 'prd'], what: 'the Postgres connection string' },
   { name: 'CLICKUP_API_TOKEN', configs: ['dev'], what: 'the ClickUp token, for scripts only' },
   { name: 'SUPABASE_ACCESS_TOKEN', configs: ['dev'], what: 'a Supabase personal access token; the relay pushes the account emails with it (WC-271)' },
-  { name: 'RESEND_API_KEY', configs: ['dev', 'prd'], what: 'the Resend key that sends email (server only)' },
+  { name: 'BREVO_API_KEY', configs: ['dev', 'prd'], what: "the Brevo key that sends members' messages (server only; WC-315)" },
 ];
+
+/**
+ * The tracker sign-ins WaveCenter's lanes use (WC-295), each in the config
+ * the lanes run under (`dopplerConfig` in spirality.project.json, `dev`).
+ * A lane's runner names its own seat (scripts/loop_runner.sh,
+ * scripts/run_relay.sh); a session started by hand signs in as the hand-run
+ * seat (scripts/door/tracker.mjs, tokenSecretName). Dane's own page sign-in
+ * is never one of these: no WaveCenter script borrows it. WaveCenter's
+ * website files nothing on the tracker, so it has no seat here either.
+ */
+export const TRACKER_SEATS = [
+  { name: 'TRACKER_TOKEN_LOOP_BUILD', what: "the build lane's tracker sign-in" },
+  { name: 'TRACKER_TOKEN_LOOP_REVIEW', what: "the review lane's tracker sign-in" },
+  { name: 'TRACKER_TOKEN_LOOP_INTAKE', what: "the intake lane's tracker sign-in" },
+  { name: 'TRACKER_TOKEN_RELAY', what: "the merge lane's (relay's) tracker sign-in" },
+  { name: 'TRACKER_TOKEN_HAND_RUN', what: "a session started by hand's tracker sign-in" },
+];
+
+/** The secret a lane's runner reads its seat from: loop-handoff -> TRACKER_TOKEN_LOOP_HANDOFF. */
+export const laneSecret = (lane) => `TRACKER_TOKEN_${String(lane).toUpperCase().replaceAll('-', '_')}`;
+
+/**
+ * Every name `npm run doctor` looks for: the website's and scripts' keys
+ * above, then one tracker sign-in per seat and per lane the settings'
+ * `projectLanes` names, each in the settings' `dopplerConfig`.
+ */
+export function expectedFor({ dopplerConfig = 'dev', projectLanes = [] } = {}, secrets = EXPECTED_SECRETS) {
+  const seats = [
+    ...TRACKER_SEATS,
+    ...projectLanes.map((lane) => ({ name: laneSecret(lane), what: `the ${lane} lane's tracker sign-in (named in projectLanes)` })),
+  ];
+  const seen = new Set(secrets.map((s) => s.name));
+  const out = [...secrets];
+  for (const seat of seats) {
+    if (seen.has(seat.name)) continue;
+    seen.add(seat.name);
+    out.push({ ...seat, configs: [dopplerConfig] });
+  }
+  return out;
+}
 
 /**
  * Compare what Doppler holds against the list. `present` maps a config name

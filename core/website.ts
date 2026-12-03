@@ -350,9 +350,20 @@ export interface SiteSection {
    * in place; false, it is a plain copy. Only ever set beside `savedSectionId`.
    */
   linked?: boolean;
+  /**
+   * Each column's (cell's) own box (WC-319), by cell name: the same Style
+   * group a module has (WC-313). Stored only for a cell whose style differs
+   * from SITE_MODULE_STYLE_DEFAULT, and absent when no cell has one, so a
+   * section saved before WC-319, or never styled, draws exactly as it did.
+   * Read a cell's through `siteCellStyleOf`; change it through `withSiteCellStyle`.
+   */
+  cellStyles?: SiteCellStyles;
   /** What fills the section's cells (WC-209), in order; each names its cell. Always well formed: read through `normalizeSiteModules`. */
   modules: SiteModule[];
 }
+
+/** Styles for a section's columns, by cell name (WC-319). */
+export type SiteCellStyles = { [cell: string]: SiteModuleStyle };
 
 /** The cells a layout has, left to right. */
 export function siteSectionCells(layout: SiteSectionLayout): readonly string[] {
@@ -439,6 +450,8 @@ export function normalizeSiteSections(value: unknown): SiteSection[] {
       stackOnPhone: s.stackOnPhone !== false,
       modules: normalizeSiteModules(s.modules, isLayout(s.layout) ? s.layout : 'single', moduleIds),
     };
+    const cellStyles = normalizeSiteCellStyles(s.cellStyles, section.layout);
+    if (cellStyles) section.cellStyles = cellStyles;
     // A link names its original by id (WC-212); a malformed id is no link at all.
     const origin = typeof s.savedSectionId === 'string' ? s.savedSectionId.trim().toLowerCase() : '';
     if (UUID.test(origin)) {
@@ -502,6 +515,17 @@ export function siteSectionChanges(saved: readonly SiteSection[], now: readonly 
   if (removed) out.push(`${plural(removed, 'section')} removed`);
   if (changed) out.push(`${plural(changed, 'section')} changed`);
   if (stayedBefore.join('\n') !== stayedNow.join('\n')) out.push('the order changed');
+  // A module's style (WC-313) is named on its own, so Dane sees it among the unsaved changes.
+  const styleBefore = new Map(saved.flatMap((s) => s.modules.map((m) => [m.id, JSON.stringify(m.style ?? null)] as const)));
+  const restyled = now.flatMap((s) => s.modules).filter((m) => styleBefore.has(m.id) && styleBefore.get(m.id) !== JSON.stringify(m.style ?? null)).length;
+  if (restyled) out.push(`the style of ${plural(restyled, 'module')} changed`);
+  // So is a column's (WC-319): every cell, of a section on screen and saved, whose style is not what was saved.
+  const cellsRestyled = now.filter((s) => before.has(s.id)).reduce((n, s) => {
+    const was = before.get(s.id)?.cellStyles ?? {};
+    const is = s.cellStyles ?? {};
+    return n + [...new Set([...Object.keys(was), ...Object.keys(is)])].filter((c) => JSON.stringify(was[c] ?? null) !== JSON.stringify(is[c] ?? null)).length;
+  }, 0);
+  if (cellsRestyled) out.push(`the style of ${plural(cellsRestyled, 'column')} changed`);
   return out;
 }
 
@@ -689,7 +713,7 @@ function cleanSavedName(raw: string | undefined, saved: readonly SiteSavedSectio
 function cleanContent(section: unknown): SiteSection {
   if (!section || typeof section !== 'object' || Array.isArray(section)) throw new CoreError('Only a section can be saved as a reusable section. Nothing was saved.');
   // A module the tidy-up would silently clear is refused in words, as a page's save does (WC-209).
-  const problem = siteModulesProblem([section])?.replace(/^Section 1, /, '');
+  const problem = siteModulesProblem([section])?.replace(/^Section 1(, |: )/, '');
   if (problem) throw new CoreError(`${problem.charAt(0).toUpperCase()}${problem.slice(1)} Nothing was saved.`);
   const content = normalizeSavedSectionContent(section);
   if (new TextEncoder().encode(jsonbText(content)).length > SITE_SAVED_SECTION_BYTES_MAX) {
@@ -857,6 +881,7 @@ export const SITE_MODULE_TYPES = [
   { key: 'button', label: 'Button' },
   { key: 'leaderboard', label: 'Leaderboard' },
   { key: 'completed_tasks', label: 'Recently completed tasks' },
+  { key: 'working_tasks', label: 'Currently working tasks' },
   { key: 'latestMembers', label: 'Latest members' },
   { key: 'timeline', label: 'Timeline slider' },
 ] as const;
@@ -904,6 +929,16 @@ export interface SiteCompletedTasksSettings { /** Plain words; "" draws no headi
 
 /** The heading a new Recently completed tasks module starts with. */
 export const SITE_COMPLETED_TASKS_HEADING = 'Recently completed tasks';
+
+/**
+ * The Currently working tasks module (WC-307): the same tasks, in the same
+ * order, as Home's box of that name (core/currentlyWorking.ts).
+ * Its one setting is the heading above the list.
+ */
+export interface SiteWorkingTasksSettings { /** Plain words; "" draws no heading. */ heading: string }
+
+/** The heading a new Currently working tasks module starts with. */
+export const SITE_WORKING_TASKS_HEADING = 'Currently working tasks';
 
 /**
  * The Latest members module (WC-263): the newest members, newest first, the
@@ -976,7 +1011,272 @@ export interface SiteButtonSettings {
   newTab: boolean;
 }
 
-interface SiteModuleBase { id: string; /** One of its section's layout cells. */ cell: string }
+interface SiteModuleBase {
+  id: string;
+  /** One of its section's layout cells. */
+  cell: string;
+  /**
+   * The module's own box (WC-313): background, border, padding, margin and
+   * alignment, the same for every type. Stored only when something differs
+   * from SITE_MODULE_STYLE_DEFAULT, so a module saved before WC-313, or never
+   * styled, has none and draws exactly as it did. Read it through
+   * `siteModuleStyleOf`; change it through `withSiteModuleStyle`.
+   */
+  style?: SiteModuleStyle;
+}
+
+// ── A module's style (WC-313) ───────────────────────────────────────────────
+//
+// Dane, 2026-12-01: "We need a basic set of style settings for every module,
+// similar to how Starcaster does it. We can start with just the basics:
+// Background, borders, padding, margin, alignment." Every value is a
+// "#rrggbb" colour, a whole number of pixels in range, or one of four
+// alignments, so nothing typed into a style can carry CSS of its own onto a
+// visitor's page.
+
+/** A module's alignment: its section's (the default), or its own. */
+export const SITE_MODULE_ALIGNMENTS = [
+  { key: 'section', label: 'Follow the section' },
+  { key: 'left', label: 'Left' },
+  { key: 'center', label: 'Centre' },
+  { key: 'right', label: 'Right' },
+] as const;
+
+export type SiteModuleAlignment = (typeof SITE_MODULE_ALIGNMENTS)[number]['key'];
+
+/** The widest border, in pixels. */
+export const SITE_MODULE_BORDER_MAX = 20;
+/** The most corner rounding, in pixels. */
+export const SITE_MODULE_RADIUS_MAX = 40;
+/** The most padding or margin on one side, in pixels: the same ceiling as a section's spacing. */
+export const SITE_MODULE_SPACE_MAX = SITE_SECTION_SPACING_MAX;
+
+export interface SiteModuleStyle {
+  /** "#rrggbb", or "" for none. */
+  background: string;
+  /** Whole pixels, 0 (no border) to SITE_MODULE_BORDER_MAX. */
+  borderWidth: number;
+  /** "#rrggbb"; drawn only when borderWidth is more than 0. */
+  borderColor: string;
+  /** Whole pixels, 0 to SITE_MODULE_RADIUS_MAX. */
+  borderRadius: number;
+  /** Space inside the border, whole pixels, 0 to SITE_MODULE_SPACE_MAX. */
+  paddingTop: number;
+  paddingRight: number;
+  paddingBottom: number;
+  paddingLeft: number;
+  /** Space outside the module, above and below, whole pixels, 0 to SITE_MODULE_SPACE_MAX. */
+  marginTop: number;
+  marginBottom: number;
+  alignment: SiteModuleAlignment;
+}
+
+/** No style at all: no background, no border, no space, the section's alignment. */
+export const SITE_MODULE_STYLE_DEFAULT: Readonly<SiteModuleStyle> = Object.freeze({
+  background: '',
+  borderWidth: 0,
+  borderColor: '#18324a',
+  borderRadius: 0,
+  paddingTop: 0,
+  paddingRight: 0,
+  paddingBottom: 0,
+  paddingLeft: 0,
+  marginTop: 0,
+  marginBottom: 0,
+  alignment: 'section',
+});
+
+const STYLE_PIXELS: readonly { key: keyof SiteModuleStyle; max: number; words: string }[] = [
+  { key: 'borderWidth', max: SITE_MODULE_BORDER_MAX, words: 'border width' },
+  { key: 'borderRadius', max: SITE_MODULE_RADIUS_MAX, words: 'corner rounding' },
+  { key: 'paddingTop', max: SITE_MODULE_SPACE_MAX, words: 'padding at the top' },
+  { key: 'paddingRight', max: SITE_MODULE_SPACE_MAX, words: 'padding on the right' },
+  { key: 'paddingBottom', max: SITE_MODULE_SPACE_MAX, words: 'padding at the bottom' },
+  { key: 'paddingLeft', max: SITE_MODULE_SPACE_MAX, words: 'padding on the left' },
+  { key: 'marginTop', max: SITE_MODULE_SPACE_MAX, words: 'margin above' },
+  { key: 'marginBottom', max: SITE_MODULE_SPACE_MAX, words: 'margin below' },
+];
+
+function isModuleAlignment(value: unknown): value is SiteModuleAlignment {
+  return SITE_MODULE_ALIGNMENTS.some((a) => a.key === value);
+}
+
+/** Whole pixels from 0 to `max`; a number or a numeric string; anything else is 0. */
+function pixels(value: unknown, max: number): number {
+  return Math.min(spacing(value), max);
+}
+
+/**
+ * Whatever is stored as a module's style, tidied: never throws. Anything but
+ * an object is no style; a colour that is not "#rrggbb" (or "#rgb") is none
+ * (the border's, its default); a number is clamped to whole pixels in range;
+ * an alignment not allowed follows the section. Returns undefined when the
+ * result is the default, so an unstyled module stores no style at all.
+ */
+export function normalizeSiteModuleStyle(value: unknown): SiteModuleStyle | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const s = value as Record<string, unknown>;
+  const style: SiteModuleStyle = {
+    background: colour(s.background),
+    borderWidth: pixels(s.borderWidth, SITE_MODULE_BORDER_MAX),
+    borderColor: colour(s.borderColor) || SITE_MODULE_STYLE_DEFAULT.borderColor,
+    borderRadius: pixels(s.borderRadius, SITE_MODULE_RADIUS_MAX),
+    paddingTop: pixels(s.paddingTop, SITE_MODULE_SPACE_MAX),
+    paddingRight: pixels(s.paddingRight, SITE_MODULE_SPACE_MAX),
+    paddingBottom: pixels(s.paddingBottom, SITE_MODULE_SPACE_MAX),
+    paddingLeft: pixels(s.paddingLeft, SITE_MODULE_SPACE_MAX),
+    marginTop: pixels(s.marginTop, SITE_MODULE_SPACE_MAX),
+    marginBottom: pixels(s.marginBottom, SITE_MODULE_SPACE_MAX),
+    alignment: isModuleAlignment(s.alignment) ? s.alignment : 'section',
+  };
+  const isDefault = (Object.keys(SITE_MODULE_STYLE_DEFAULT) as (keyof SiteModuleStyle)[]).every((k) => style[k] === SITE_MODULE_STYLE_DEFAULT[k]);
+  return isDefault ? undefined : style;
+}
+
+/** A module's whole style, the defaults filled in where it has none. */
+export function siteModuleStyleOf(module: { style?: unknown }): SiteModuleStyle {
+  return normalizeSiteModuleStyle(module.style) ?? { ...SITE_MODULE_STYLE_DEFAULT };
+}
+
+/** `module` with `change` made to its style, tidied; a style back at the default is dropped altogether. */
+export function withSiteModuleStyle<M extends SiteModule>(module: M, change: Partial<SiteModuleStyle>): M {
+  const { style: _old, ...rest } = module;
+  const style = normalizeSiteModuleStyle({ ...siteModuleStyleOf(module), ...change });
+  return (style ? { ...rest, style } : rest) as M;
+}
+
+/**
+ * What is wrong with a module's style as sent, in words for a person, or null
+ * when it may be saved: what the tidy-up would otherwise silently change. A
+ * colour must be "#rrggbb"; every size whole pixels in range.
+ */
+export function siteModuleStyleProblem(value: unknown): string | null {
+  if (value === undefined) return null;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return "Its style was not readable.";
+  const s = value as Record<string, unknown>;
+  for (const [key, words] of [['background', 'background colour'], ['borderColor', 'border colour']] as const) {
+    if (s[key] === undefined || (key === 'background' && s[key] === '')) continue;
+    if (typeof s[key] !== 'string' || !HEX_COLOUR.test(s[key].trim().toLowerCase())) {
+      return `The ${words} "${shown(String(s[key]))}" cannot be used. A colour is written as # and six digits or letters a to f, such as #1a2b3c.`;
+    }
+  }
+  for (const { key, max, words } of STYLE_PIXELS) {
+    const v = s[key];
+    if (v === undefined) continue;
+    if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > max) {
+      return `The ${words} "${shown(String(v))}" cannot be used. It must be a whole number of pixels from 0 to ${max}.`;
+    }
+  }
+  if (s.alignment !== undefined && !isModuleAlignment(s.alignment)) {
+    return `"${shown(String(s.alignment))}" is not an alignment a module has. Choose ${SITE_MODULE_ALIGNMENTS.map((a) => a.label.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' or $1')}.`;
+  }
+  return null;
+}
+
+/**
+ * A module's style as CSS property names (beside `siteSectionStyle`), for
+ * every screen that draws a module: the editor, the device preview and the
+ * public page. Empty when the module has no style, so it draws as before.
+ */
+export function siteModuleStyle(module: { style?: unknown }): {
+  background?: string; borderStyle?: 'solid'; borderWidth?: number; borderColor?: string; borderRadius?: number;
+  paddingTop?: number; paddingRight?: number; paddingBottom?: number; paddingLeft?: number;
+  marginTop?: number; marginBottom?: number; textAlign?: SiteSectionAlignment;
+} {
+  const style = normalizeSiteModuleStyle(module.style);
+  if (!style) return {};
+  return {
+    ...(style.background ? { background: style.background } : {}),
+    ...(style.borderWidth > 0 ? { borderStyle: 'solid' as const, borderWidth: style.borderWidth, borderColor: style.borderColor } : {}),
+    ...(style.borderRadius > 0 ? { borderRadius: style.borderRadius } : {}),
+    paddingTop: style.paddingTop,
+    paddingRight: style.paddingRight,
+    paddingBottom: style.paddingBottom,
+    paddingLeft: style.paddingLeft,
+    marginTop: style.marginTop,
+    marginBottom: style.marginBottom,
+    ...(style.alignment !== 'section' ? { textAlign: style.alignment } : {}),
+  };
+}
+
+// ── A column's style (WC-319) ──────────────────────────────────────────────
+//
+// Dane, 2026-12-02: "Style controls were added to the modules within the
+// pods. Now add them to the containers around them." The pod is a section's
+// column (cell), his answer on WC-319. A cell takes exactly a module's Style
+// group, so its values pass the same tidy-up and the same checks.
+//
+// The rule when a section's layout changes: a style for a cell the new
+// layout does not have is dropped (modules move to the first cell instead,
+// but a style belongs to its column's box, and moving it would overwrite the
+// first column's own). "Undo unsaved changes" brings it back before a save.
+
+/**
+ * Whatever is stored as a section's cell styles, tidied for `layout`: never
+ * throws. Each cell's style goes through `normalizeSiteModuleStyle`; a cell
+ * the layout does not have, or a style at the default, is dropped. Keys come
+ * out in the layout's order. Undefined when nothing is left.
+ */
+export function normalizeSiteCellStyles(value: unknown, layout: SiteSectionLayout): SiteCellStyles | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const raw = value as Record<string, unknown>;
+  const out: SiteCellStyles = {};
+  for (const cell of siteSectionCells(layout)) {
+    if (!Object.prototype.hasOwnProperty.call(raw, cell)) continue;
+    const style = normalizeSiteModuleStyle(raw[cell]);
+    if (style) out[cell] = style;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** A cell's whole style, the defaults filled in where it has none. */
+export function siteCellStyleOf(section: Pick<SiteSection, 'cellStyles'>, cell: string): SiteModuleStyle {
+  return siteModuleStyleOf({ style: section.cellStyles?.[cell] });
+}
+
+/** `section` with `change` made to cell `cell`'s style, tidied; a style back at the default is dropped, and so is an empty `cellStyles`. */
+export function withSiteCellStyle<S extends SiteSection>(section: S, cell: string, change: Partial<SiteModuleStyle>): S {
+  const { cellStyles: old, ...rest } = section;
+  const style = normalizeSiteModuleStyle({ ...siteCellStyleOf(section, cell), ...change });
+  const cellStyles = normalizeSiteCellStyles({ ...old, [cell]: style }, section.layout);
+  return (cellStyles ? { ...rest, cellStyles } : rest) as S;
+}
+
+/** A section's cell styles for its new `layout` (the rule above): returns the section with any style for a missing cell dropped. */
+export function siteCellStylesInLayout<S extends SiteSection>(section: S, layout: SiteSectionLayout): S {
+  const { cellStyles: old, ...rest } = section;
+  const cellStyles = normalizeSiteCellStyles(old, layout);
+  return (cellStyles ? { ...rest, cellStyles } : rest) as S;
+}
+
+/**
+ * What is wrong with a section's cell styles as sent, in words for a person,
+ * or null when they may be saved: anything the tidy-up would otherwise
+ * silently change. `layout` is the section's as sent (any value; an unknown
+ * one is read as one column, as on read-back).
+ */
+export function siteCellStylesProblem(value: unknown, layout: unknown): string | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'object' || Array.isArray(value)) return 'Its column styles were not readable.';
+  const cells = siteSectionCells(isLayout(layout) ? layout : 'single');
+  for (const [cell, style] of Object.entries(value as Record<string, unknown>)) {
+    if (!cells.includes(cell)) {
+      return `It has a style for a column called "${shown(cell)}", which its layout does not have. Its columns are ${cells.map((c) => `"${c}"`).join(', ').replace(/, ([^,]*)$/, ' and $1')}.`;
+    }
+    const problem = siteModuleStyleProblem(style);
+    if (problem) return `The ${cell === 'main' ? 'only' : cell === 'center' ? 'middle' : cell} column: ${problem}`;
+  }
+  return null;
+}
+
+/**
+ * A cell's style as CSS property names (beside `siteSectionStyle` and
+ * `siteModuleStyle`), for every screen that draws a cell: the editor, the
+ * device preview and the public page. Empty when the cell has no style.
+ */
+export function siteCellStyle(section: Pick<SiteSection, 'cellStyles'>, cell: string): ReturnType<typeof siteModuleStyle> {
+  return siteModuleStyle({ style: section.cellStyles?.[cell] });
+}
 
 /** One module in a section's cell, in core's own names. */
 export type SiteModule =
@@ -986,6 +1286,7 @@ export type SiteModule =
   | (SiteModuleBase & { type: 'button'; settings: SiteButtonSettings })
   | (SiteModuleBase & { type: 'leaderboard'; settings: SiteLeaderboardSettings })
   | (SiteModuleBase & { type: 'completed_tasks'; settings: SiteCompletedTasksSettings })
+  | (SiteModuleBase & { type: 'working_tasks'; settings: SiteWorkingTasksSettings })
   | (SiteModuleBase & { type: 'latestMembers'; settings: SiteLatestMembersSettings })
   | (SiteModuleBase & { type: 'timeline'; settings: SiteTimelineSettings });
 
@@ -1147,6 +1448,8 @@ function settingsOf(type: SiteModuleType, value: unknown): SiteModule['settings'
       return { heading: s.heading === undefined ? SITE_LEADERBOARD_HEADING : text(s.heading, SITE_HEADING_MAX) };
     case 'completed_tasks':
       return { heading: s.heading === undefined ? SITE_COMPLETED_TASKS_HEADING : text(s.heading, SITE_HEADING_MAX) };
+    case 'working_tasks':
+      return { heading: s.heading === undefined ? SITE_WORKING_TASKS_HEADING : text(s.heading, SITE_HEADING_MAX) };
     case 'latestMembers':
       return { heading: s.heading === undefined ? SITE_LATEST_MEMBERS_HEADING : text(s.heading, SITE_HEADING_MAX) };
     case 'timeline':
@@ -1156,6 +1459,8 @@ function settingsOf(type: SiteModuleType, value: unknown): SiteModule['settings'
       };
   }
 }
+
+const shown = (value: string) => (value.length > 60 ? `${value.slice(0, 57)}…` : value);
 
 const isEntry = (m: unknown): m is Record<string, unknown> => Boolean(m) && typeof m === 'object' && !Array.isArray(m);
 
@@ -1183,7 +1488,8 @@ export function normalizeSiteModules(value: unknown, layout: SiteSectionLayout, 
     }
     const type = m.type as SiteModuleType;
     const cell = typeof m.cell === 'string' && cells.includes(m.cell) ? m.cell : cells[0];
-    return { id, type, cell, settings: settingsOf(type, m.settings) } as SiteModule;
+    const style = normalizeSiteModuleStyle(m.style);
+    return { id, type, cell, settings: settingsOf(type, m.settings), ...(style ? { style } : {}) } as SiteModule;
   });
 }
 
@@ -1199,7 +1505,6 @@ export function siteModulesInLayout(modules: readonly SiteModule[], layout: Site
   return modules.map((m) => (cells.includes(m.cell) ? m : { ...m, cell: cells[0] }));
 }
 
-const shown = (value: string) => (value.length > 60 ? `${value.slice(0, 57)}…` : value);
 
 /**
  * What is wrong with one module as typed, in words for a person, or null when
@@ -1217,6 +1522,8 @@ export function siteModuleProblem(module: unknown): string | null {
   if (module.type === 'button' && s.href !== undefined && siteButtonHref(s.href) === null) {
     return `The button link "${shown(String(s.href))}" cannot be used. A button may link to a web address starting with https:// or http://, or to a WaveCenter page such as /about.`;
   }
+  const styleProblem = siteModuleStyleProblem(module.style);
+  if (styleProblem) return styleProblem;
   if (module.type === 'timeline' && s.timeframe !== undefined && !isTimelineTimeframe(s.timeframe)) {
     return `"${shown(String(s.timeframe))}" is not a timeframe the timeline slider has. Choose ${SITE_TIMELINE_TIMEFRAMES.map((t) => t.label).join(', ').replace(/, ([^,]*)$/, ' or $1')}.`;
   }
@@ -1227,7 +1534,10 @@ export function siteModuleProblem(module: unknown): string | null {
 export function siteModulesProblem(sections: unknown): string | null {
   if (!Array.isArray(sections)) return null;
   for (const [i, s] of sections.entries()) {
-    if (!isEntry(s) || s.modules === undefined) continue;
+    if (!isEntry(s)) continue;
+    const cellProblem = siteCellStylesProblem(s.cellStyles, s.layout);
+    if (cellProblem) return `Section ${i + 1}: ${cellProblem}`;
+    if (s.modules === undefined) continue;
     if (!Array.isArray(s.modules)) return `Section ${i + 1}'s modules must be a list.`;
     for (const [j, m] of s.modules.entries()) {
       const problem = siteModuleProblem(m);
@@ -1262,6 +1572,8 @@ export function newSiteModule(type: SiteModuleType, cell: string, sections: read
       return { id, cell, type, settings: { heading: SITE_LEADERBOARD_HEADING } };
     case 'completed_tasks':
       return { id, cell, type, settings: { heading: SITE_COMPLETED_TASKS_HEADING } };
+    case 'working_tasks':
+      return { id, cell, type, settings: { heading: SITE_WORKING_TASKS_HEADING } };
     case 'latestMembers':
       return { id, cell, type, settings: { heading: SITE_LATEST_MEMBERS_HEADING } };
     case 'timeline':
@@ -1381,6 +1693,7 @@ export function siteModuleDrawsLive(module: SiteModule): boolean {
     case 'button':
     case 'leaderboard':
     case 'completed_tasks':
+    case 'working_tasks':
     case 'latestMembers':
     case 'timeline':
       return true;

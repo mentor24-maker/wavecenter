@@ -3,7 +3,7 @@ import {
   STARTING_ROLE_PERMISSIONS, mayDo, mayOpenAdmin, maySeeMemberEmails, memberActions, ROLES, signInMethodLabel,
 } from "../../core/members.ts";
 import { messageEnvelopeNote } from "../../core/messages.ts";
-import { resendMailer } from "../lib/mailer";
+import { brevoMailer } from "../lib/mailer";
 import { serviceAddressBook } from "../lib/messageAddressBook";
 import { headerPoints } from "../lib/engagementStore";
 import { headerName } from "../lib/memberProfileStore";
@@ -105,7 +105,7 @@ export default async function Members() {
         <p className="lede">
           Everyone in WaveCenter and their role.{" "}
           {actions.includes("change-role") ? "A role change saves as soon as you pick it." : "Only an admin can change a role."}
-          {actions.includes("message") && ` ${messageEnvelopeNote(resendMailer() !== null && serviceAddressBook() !== null)}`}
+          {actions.includes("message") && ` ${messageEnvelopeNote(brevoMailer() !== null && serviceAddressBook() !== null)}`}
         </p>
         <p className="note">
           Task permissions decide what each role may do on tasks: Read task to see them, Create task to add one, Edit

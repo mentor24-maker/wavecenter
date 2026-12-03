@@ -94,10 +94,9 @@ tasks handed off before the move.
   `.claude/skills/`.
 - Every ticket touch goes through `npm run wavecenter -- <command>`,
   WaveCenter's one door to the tracker (Doppler supplies each lane's
-  sign-in). Only the relay (the merge lane, `npm run clickup -- relay`),
-  `whoami` and a few commands no skill uses still run through the old door,
-  Spirality's copy in `loop/`, until the merge-lane ticket moves them.
-  Never the claude.ai ClickUp connector, and never a ClickUp write for new
+  sign-in), the relay (the merge lane, `npm run wavecenter -- relay`)
+  included since WC-294. The old door, Spirality's copy, was removed in
+  WC-289. Never the claude.ai ClickUp connector, and never a ClickUp write for new
   work.
 - When a plan produces more than one shippable unit, file each as a ticket in
   the shape `loop-spec` prescribes **before** building, even when Dane only

@@ -8,7 +8,7 @@
  *
  * Written for WaveCenter, talking to the tracker only through its API
  * (scripts/door/tracker.mjs). The lines printed are the ones today's
- * `npm run clickup -- <command>` prints, because the skills read them:
+ * the old door's `<command>` prints, because the skills read them:
  * the later switch (WC-278's plan) is then a change of one word.
  *
  * What the `pr:`, `rounds:` and `main:` lines read, from the ticket's
@@ -193,7 +193,7 @@ export async function runReadCommand(cmd, { id, to, tracker, door, out, err, cwd
   if (!files.ok || !Array.isArray(files.body?.attachments)) {
     const why = files.ok ? 'the tracker answered without an attachment list' : files.problem;
     out(`attachments: COULD NOT BE READ (${why}); this ticket's files are unknown`);
-    // Worded as today's `npm run clickup -- get` words it, so a reader of either sees the same line.
+    // Worded as the old door's `get` words it, so a reader of either sees the same line.
     err(`\nread the attachments FAILED — ${String(why).replace(/\.$/, '')}. The ticket may have files this pass cannot see; say so before speccing or building from it.`);
   } else if (!files.body.attachments.length) out('attachments: (none)');
   else for (const a of files.body.attachments) out(`attachments: ${attachmentLine(a)}`);

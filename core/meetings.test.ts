@@ -285,7 +285,7 @@ test('an email that does not go says who and why; the inbox message still lands'
   const noMail = sendSetup();
   const unsent = await sendMeetingInvitations(noMail.deps, null, { ...SEND, memberIds: ['zoe'] }, TOOL);
   assert.deepEqual(unsent, [{ memberId: 'zoe', delivered: true, emailed: false, reason: 'WaveCenter has no email service set up yet' }]);
-  assert.equal(noMail.delivered.length, 1, 'without RESEND_API_KEY the inbox message still lands');
+  assert.equal(noMail.delivered.length, 1, 'without BREVO_API_KEY the inbox message still lands');
   const noBook = sendSetup();
   const unlooked = await sendMeetingInvitations({ ...noBook.deps, addresses: null }, noBook.mailer, { ...SEND, memberIds: ['zoe'] }, TOOL);
   assert.equal(unlooked[0].emailed, false);

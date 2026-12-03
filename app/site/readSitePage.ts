@@ -11,7 +11,7 @@ import { readTimelineModule } from "../lib/evolutionReads";
 import { readLatestMembers } from "../lib/memberRoleStore";
 import { readSavedSectionsByIds } from "../lib/sitePageStore";
 import type { supabaseForRequest } from "../lib/supabase";
-import { readRecentlyCompletedModule } from "../lib/taskReads";
+import { readCurrentlyWorkingModule, readRecentlyCompletedModule } from "../lib/taskReads";
 
 type Client = NonNullable<Awaited<ReturnType<typeof supabaseForRequest>>>;
 
@@ -27,7 +27,8 @@ export async function withSavedSections(supabase: Client, page: SitePage): Promi
 
 /**
  * What the page's live modules show, read on the server: the Leaderboard
- * (WC-237), Recently completed tasks (WC-265), Latest members (WC-263) and
+ * (WC-237), Recently completed tasks (WC-265), Currently working tasks
+ * (WC-307), Latest members (WC-263) and
  * the Timeline slider (WC-264). Only the modules the page holds are read. A
  * visitor who is not signed in is never read for: each module shows them a
  * note to sign in instead.
@@ -39,11 +40,12 @@ export async function readSiteModules(
 ) {
   const has = (type: string) => Boolean(page?.sections.some((s) => s.modules.some((m) => m.type === type)));
   const who = { signedIn: Boolean(visitor.memberId), checkFailed: visitor.checkFailed };
-  const [leaderboard, completed, latestMembers, timeline] = await Promise.all([
+  const [leaderboard, completed, working, latestMembers, timeline] = await Promise.all([
     has("leaderboard") ? readLeaderboardTop(supabase, who) : undefined,
     has("completed_tasks") ? readRecentlyCompletedModule(supabase, who) : undefined,
+    has("working_tasks") ? readCurrentlyWorkingModule(supabase, who) : undefined,
     has("latestMembers") ? readLatestMembers(supabase, visitor) : undefined,
     has("timeline") ? readTimelineModule(supabase, who) : undefined,
   ]);
-  return { leaderboard, completed, latestMembers, timeline };
+  return { leaderboard, completed, working, latestMembers, timeline };
 }

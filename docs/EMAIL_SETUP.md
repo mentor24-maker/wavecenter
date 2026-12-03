@@ -1,12 +1,19 @@
-# Switching on WaveCenter email (Resend)
+# Switching on WaveCenter email (Brevo)
 
 A click-by-click guide for Dane. When it is done:
 
 - **Members-page messages arrive by email.** Today they are saved but never
-  sent, because WaveCenter has no Resend key.
+  sent, because WaveCenter has no Brevo key.
 - **Sign-in links reach everyone.** Today they go through Supabase's built-in
   sender, which only delivers to members of the Supabase organisation, a few
   an hour.
+
+**Why Brevo.** Resend, the first choice (2026-10-30), would not add
+`wavecenter.com` on its free plan, and the paid plan is not affordable now.
+On 2026-11-30 Dane chose **Brevo's free plan** instead (WC-315: "Let's roll
+with the Brevo option"). It sends about 300 emails a day, lets WaveCenter
+send from its own domain, and offers both an HTTPS sending address (for
+members' messages) and SMTP (for Supabase's sign-in emails).
 
 **Why this matters now.** Until Step 4 is done, every new member who is not
 in the Supabase organisation signs up and is stuck unconfirmed: Supabase
@@ -21,18 +28,25 @@ sender and says to answer on Your profile in WaveCenter, so a reply reaches
 nobody's inbox and shows nobody's address (Dane's "A", 2026-11-01).
 
 Five steps, in order. Allow about 30 minutes, most of it waiting for DNS.
-Only Dane does these steps: three of them involve the secret key, and the key
-is never typed into a terminal or pasted into a chat.
+Only Dane does steps 1 to 3: they involve a browser login and the secret
+keys, and a key is never typed into a terminal or pasted into a chat.
 
 **Words used here.** *DNS* is the internet's address book: records that say
-which server handles each name. *Verifying a domain* proves to Resend that
-WaveCenter owns `wavecenter.com`, so mail from it is trusted rather than
-treated as spam. *SMTP* is the standard way one mail system hands an email to
-another. Supabase uses it to hand sign-in emails to Resend.
+which server handles each name. *Authenticating a domain* proves to Brevo
+(and to every inbox) that WaveCenter owns `wavecenter.com`, so mail from it
+is trusted rather than treated as spam. *SMTP* is the standard way one mail
+system hands an email to another. Supabase uses it to hand sign-in emails to
+Brevo. Brevo gives two different keys: an **API key** (starts `xkeysib-`)
+that WaveCenter's server uses to send members' messages, and an **SMTP key**
+(starts `xsmtpsib-`) that Supabase uses as its password.
+
+Brevo changes its menus from time to time. If a button below has a slightly
+different name, use the one that means the same thing; if a whole page is
+missing, stop and ask an agent session to update this guide.
 
 ---
 
-## Step 1. Verify `wavecenter.com` in Resend
+## Step 1. Authenticate `wavecenter.com` in Brevo
 
 The domain's DNS is at **GoDaddy** since 2026-11-06 (name servers
 `ns43.domaincontrol.com` and `ns44.domaincontrol.com`; `domaincontrol.com`
@@ -56,18 +70,29 @@ ns44.domaincontrol.com.
 If it prints anything else, the DNS has moved again: stop and ask an agent
 session to update this guide before adding any record.
 
-**1a. In Resend.**
+**1a. In Brevo.**
 
-1. Open [resend.com/domains](https://resend.com/domains) and sign in.
-2. Click **Add Domain**. Type `wavecenter.com`. Leave the region as offered
-   (North Virginia, `us-east-1`). Click **Add**.
-3. You should see a page listing **DNS records**: usually an `MX` record and a
-   `TXT` record named `send`, a `TXT` record named `resend._domainkey`, and
-   sometimes an optional `_dmarc` record. Leave this tab open.
+1. Sign up at [brevo.com](https://www.brevo.com) on the **Free** plan (or sign
+   in), and finish any account questions it asks.
+2. Open [app.brevo.com/senders/domain/list](https://app.brevo.com/senders/domain/list)
+   (account menu, top right → **Senders, Domains & Dedicated IPs** →
+   **Domains**).
+3. Click **Add a domain**. Type `wavecenter.com`. Click **Add a domain** (or
+   **Save**).
+4. When Brevo offers to authenticate it **automatically** by signing in to
+   GoDaddy, choose the option to **authenticate the domain yourself**
+   instead. The automatic route edits GoDaddy's records without showing you
+   which, and the SPF rule below matters.
+5. You should see a list of **DNS records**, usually:
+   - a `TXT` record on `@` whose value starts `brevo-code:` (proves you own
+     the domain),
+   - one or two **DKIM** records (a signature that proves an email really
+     came from WaveCenter), named like `brevo1._domainkey` and
+     `brevo2._domainkey` (`CNAME`), or `mail._domainkey` (`TXT`),
+   - a `TXT` record named `_dmarc`,
+   - sometimes an **SPF** value containing `include:spf.brevo.com`.
 
-Resend puts its records on `send.wavecenter.com` and `resend._domainkey`, not
-on the bare domain, so they sit beside the records already at GoDaddy
-without changing any of them.
+   Leave this tab open.
 
 **Already at GoDaddy: do not touch these.**
 
@@ -85,81 +110,124 @@ There are also two `MX` records on `@` (`mx1.hostinger.com`,
 `mx2.hostinger.com`) and an SPF `TXT` record on `@`
 (`v=spf1 include:_spf.mail.hostinger.com ~all`), copied over from Hostinger.
 They point at the Hostinger mailbox, which went down with its plan on
-2026-11-05, so no mail reaches `@wavecenter.com` addresses today. Resend does
-not need them and they do not get in its way: leave them for this guide.
-Whether to delete them is a separate decision.
+2026-11-05, so no mail reaches `@wavecenter.com` addresses today. Brevo does
+not need the `MX` records and they do not get in its way: leave them for
+this guide. Whether to delete them is a separate decision.
 
-**1b. In GoDaddy, add each record Resend shows.**
+**The SPF rule: never a second `v=spf1` record on `@`.** A domain may have
+only one SPF record (a `TXT` value starting `v=spf1`); with two, inboxes
+treat both as broken and mail lands in spam. So if Brevo asks for SPF, do
+**not** add a new record. **Edit** the existing one on `@` and put Brevo's
+part inside it, before `~all`:
+
+```
+v=spf1 include:_spf.mail.hostinger.com include:spf.brevo.com ~all
+```
+
+The `brevo-code:` record is also a `TXT` on `@`, but it is not SPF (it does
+not start `v=spf1`), so adding it as a new record is right.
+
+**1b. In GoDaddy, add each record Brevo shows.**
 
 1. Open [dcc.godaddy.com/control/portfolio](https://dcc.godaddy.com/control/portfolio)
    and sign in. This is GoDaddy's **Domain Portfolio**.
 2. Click `wavecenter.com`. That opens its **Domain Settings** page.
 3. Click **DNS**. You should see the record list, including the `app`
    CNAME and the `www` CNAME from the table above.
-4. For each record on the Resend page:
+4. For each record on the Brevo page (except SPF, done by editing as above):
    - Click **Add New Record**.
-   - **Type**: choose the type Resend shows (`MX` or `TXT`).
+   - **Type**: choose the type Brevo shows (`TXT` or `CNAME`).
    - **Name**: GoDaddy wants the name "without the domain name". Type only
-     the part Resend shows **before** `.wavecenter.com`, such as `send` or
-     `resend._domainkey`. GoDaddy adds `.wavecenter.com` itself, so typing
-     `send.wavecenter.com` here would create
-     `send.wavecenter.com.wavecenter.com`, and Resend would never find it.
-   - **Value**: use the copy button on the Resend page and paste. A DKIM
-     value (the long `resend._domainkey` one, a signature that proves an
-     email really came from WaveCenter) must be pasted whole.
-   - **Priority** (only for `MX`): the number Resend shows, usually `10`.
-     GoDaddy may warn that changing MX records can interrupt email. That
-     warning is about mail *to* the domain; this `MX` record is on `send`
-     only, for Resend, and touches nothing else.
+     the part Brevo shows **before** `.wavecenter.com`, such as
+     `brevo1._domainkey` or `_dmarc`, or `@` for the `brevo-code` record.
+     GoDaddy adds `.wavecenter.com` itself, so typing
+     `brevo1._domainkey.wavecenter.com` here would create
+     `brevo1._domainkey.wavecenter.com.wavecenter.com`, and Brevo would never
+     find it.
+   - **Value**: use the copy button on the Brevo page and paste. A DKIM
+     value must be pasted whole.
    - **TTL** (how long other computers may remember the record): leave
      GoDaddy's default, 1 hour.
    - Click **Save**. (If you used **Add More Records** to fill in several at
      once, the button is **Save All Records**.) The record should appear in
      the list.
-5. The `_dmarc` record is optional. Add it only if GoDaddy's list has no
-   `_dmarc` record already. If one exists, leave it alone.
+5. The `_dmarc` record: add it only if GoDaddy's list has no `_dmarc` record
+   already. If one exists, leave it alone.
 
-**1c. Back in Resend.**
+**1c. Back in Brevo.**
 
-1. Click **Verify DNS Records** (or **Restart verification**).
-2. Each record turns **Verified** (green), usually within 5–30 minutes,
-   sometimes a few hours. The domain then shows **Verified**.
+1. Click **Authenticate this email domain** (or **Verify**).
+2. Each record turns green, usually within 5–30 minutes, sometimes a few
+   hours. The domain then shows **Authenticated**.
 
-If a record stays **Failed** after an hour, the usual cause is the Name field:
-open that record in GoDaddy's DNS list and check it holds only `send` or
-`resend._domainkey`, with no `.wavecenter.com` on the end.
+If a record stays red after an hour, the usual cause is the Name field: open
+that record in GoDaddy's DNS list and check it holds only the short name,
+with no `.wavecenter.com` on the end. An agent session can check what the
+world sees with `dig +short TXT wavecenter.com` and
+`dig +short CNAME brevo1._domainkey.wavecenter.com`.
 
----
-
-## Step 2. Create a Resend API key with sending access only
-
-1. Open [resend.com/api-keys](https://resend.com/api-keys).
-2. Click **Create API Key**.
-   - **Name**: `WaveCenter`
-   - **Permission**: **Sending access**. Not Full access: this key can only
-     send email, so if it ever leaked, nobody could use it to change the
-     account.
-   - **Domain**: `wavecenter.com`
-3. Click **Add**. Resend shows the key **once**, starting `re_`. Click the copy
-   button. Keep the tab open until steps 3 and 4 are done. If you lose it,
-   delete the key and make a new one.
+**1d. Add the sender.** Open
+[app.brevo.com/senders/list](https://app.brevo.com/senders/list)
+(**Senders, Domains & Dedicated IPs** → **Senders**), click **Add sender**,
+name `WaveCenter`, email `noreply@wavecenter.com`, and save. Because the
+domain is authenticated, Brevo accepts it without a confirmation email (none
+could arrive: `noreply@wavecenter.com` has no mailbox). WaveCenter sets the
+display name on each email itself, so this one sender covers both
+`WaveCenter` and `WaveCenter Admin`.
 
 ---
 
-## Step 3. Put the key into Doppler and Vercel, then redeploy
+## Step 2. Create the Brevo API key and the SMTP key
+
+Both are on [app.brevo.com/settings/keys/api](https://app.brevo.com/settings/keys/api)
+(account menu → **SMTP & API**).
+
+**2a. The API key** (for members' messages).
+
+1. On the **API Keys** tab, click **Generate a new API key**.
+2. Name: `WaveCenter`. Click **Generate**.
+3. Brevo shows the key **once**, starting `xkeysib-`. Click the copy
+   button. Keep the tab open until step 3 is done. If you lose it, delete
+   the key and make a new one.
+
+Brevo's API keys cannot be limited to sending only: this key can change the
+whole Brevo account. That is why it lives only in Doppler and Vercel, on the
+server, and never in a browser, a chat or a terminal.
+
+**2b. The SMTP key** (for Supabase's sign-in emails, step 4).
+
+1. On the **SMTP** tab, note the **SMTP server** (`smtp-relay.brevo.com`),
+   the **Port** (`587`) and the **Login**. Use the Login exactly as Brevo
+   shows it: on older accounts it is the account's own email, on newer ones
+   an address ending `@smtp-brevo.com`. Both are normal.
+2. Click **Generate a new SMTP key**, name it `Supabase`, and copy the key
+   (starts `xsmtpsib-`). It too is shown once; it goes straight into step 4.
+
+**2c. Let Vercel's servers use the key.** Brevo can block API calls from
+internet addresses it has not seen before (**Security** → **Authorised
+IPs**). Vercel's servers change address all the time, so if that blocking
+is on, members' messages would be refused. Open
+[app.brevo.com/security/authorised_ips](https://app.brevo.com/security/authorised_ips)
+and, if blocking is on, turn it **off** (Brevo calls it deactivating the
+blocking of unknown IP addresses).
+
+---
+
+## Step 3. Put the API key into Doppler and Vercel, then redeploy
 
 **3a. Doppler** holds WaveCenter's keys for scripts and the Mac Mini.
 
 1. Open [dashboard.doppler.com](https://dashboard.doppler.com), then project
    **wavecenter**, then config **dev**.
-2. Click **Add Secret**. Name: `RESEND_API_KEY`. Value: paste the key.
+2. Click **Add Secret**. Name: `BREVO_API_KEY`. Value: paste the API key
+   (`xkeysib-…`), not the SMTP key.
 3. Click the purple **Save** in the upper right.
 4. Go back to **wavecenter**, open config **prd**, and do the same.
 
 **3b. Vercel** holds the copy the live app uses.
 
 1. Open [vercel.com/dane-of-earth/app-wavecenter/settings/environment-variables](https://vercel.com/dane-of-earth/app-wavecenter/settings/environment-variables).
-2. Key: `RESEND_API_KEY`. Value: paste the key. Environments: tick
+2. Key: `BREVO_API_KEY`. Value: paste the key. Environments: tick
    **Production** and **Preview** (not Development). Mark it **Sensitive** if
    the option is there.
 3. Click **Save**.
@@ -186,15 +254,20 @@ npm run doctor
 npm run email:test -- --to daneofearth@gmail.com
 ```
 
-`doctor` should show `RESEND_API_KEY  present  present`. `email:test` should
-print `sent: Resend accepted the test email … (id …)`, and the email should
-arrive at `daneofearth@gmail.com` within a minute. If it prints
-`Resend refused the email (HTTP 403): … not verified`, step 1 is not finished
-yet.
+`doctor` should show `BREVO_API_KEY  present  present`. `email:test` should
+print `sent: Brevo accepted the test email … (id …)`, and the email should
+arrive at `daneofearth@gmail.com` within a minute, from
+`WaveCenter <noreply@wavecenter.com>`. If it prints
+`Brevo refused the email (HTTP 400): … sender … not valid`, step 1d (or 1c)
+is not finished yet. `HTTP 401` with "unrecognised IP address" means step 2c;
+`HTTP 401` "Key not found" means the key was pasted wrong. If Brevo says the
+account is not yet activated for sending, that is Brevo's own check on new
+accounts: write to Brevo support from the Brevo page and ask them to
+activate transactional email.
 
 ---
 
-## Step 4. Send sign-in links through Resend (Supabase custom SMTP)
+## Step 4. Send sign-in links through Brevo (Supabase custom SMTP)
 
 1. Open [supabase.com/dashboard/project/dewzjgnydxwwblfuvyhb/auth/smtp](https://supabase.com/dashboard/project/dewzjgnydxwwblfuvyhb/auth/smtp)
    (Authentication → Emails → **SMTP Settings**).
@@ -204,10 +277,10 @@ yet.
    |---|---|
    | Sender email address | `noreply@wavecenter.com` |
    | Sender name | `WaveCenter Admin` |
-   | Host | `smtp.resend.com` |
-   | Port number | `465` |
-   | Username | `resend` |
-   | Password | paste the Resend key from step 2 |
+   | Host | `smtp-relay.brevo.com` |
+   | Port number | `587` |
+   | Username | the SMTP **Login** from step 2b, exactly as Brevo shows it |
+   | Password | the SMTP key from step 2b (`xsmtpsib-…`) |
 
    Leave the minimum interval as it is.
 3. Click **Save changes**.
@@ -215,7 +288,8 @@ yet.
    [supabase.com/dashboard/project/dewzjgnydxwwblfuvyhb/auth/rate-limits](https://supabase.com/dashboard/project/dewzjgnydxwwblfuvyhb/auth/rate-limits)
    (Authentication → **Rate Limits**). Set **Rate limit for sending emails**
    to `100` per hour. Click **Save changes**. Supabase allows a higher limit
-   only once custom SMTP is on.
+   only once custom SMTP is on. Brevo's free plan allows about 300 a day
+   across both kinds of email, members' messages included.
 
 **Check it.** In a private browser window, open
 [app.wavecenter.com](https://app.wavecenter.com), ask for a sign-in link to
@@ -226,7 +300,8 @@ you in.
 **If sign-in emails stop arriving**, switch it back: open the SMTP Settings
 page again, turn **Enable custom SMTP** off, and click **Save changes**.
 Supabase's built-in sender takes over again at once. Then check the six
-fields above, most often the password or the port.
+fields above, most often the password (the SMTP key, not the API key), the
+login or the port.
 
 Supabase has one sender name for every account email it sends. It is
 **`WaveCenter Admin`** for all of them, the reset-password email included
@@ -299,8 +374,24 @@ should open WaveCenter's set-a-new-password page.
 3. The form should say it was sent (not "saved but not emailed"), and the
    email should arrive at your inbox from `noreply@wavecenter.com`.
 
-## Changing the key later
+## Changing a key later
 
-Make a new key in Resend (step 2), then replace the value in all four places:
-Doppler `dev` and `prd`, Vercel, and Supabase SMTP. Redeploy Vercel. Then
-delete the old key in Resend.
+**The API key:** make a new one in Brevo (step 2a), replace `BREVO_API_KEY`
+in Doppler `dev` and `prd` and in Vercel, redeploy Vercel (3c), run
+`npm run email:test`, then delete the old key in Brevo.
+
+**The SMTP key:** make a new one (step 2b), paste it as the password on
+Supabase's SMTP Settings page (step 4), send yourself a sign-in link, then
+delete the old key in Brevo.
+
+## Switching back
+
+- **Sign-in emails, at once:** turn **Enable custom SMTP** off (step 4).
+  Supabase's built-in sender takes over; only members of the Supabase
+  organisation receive them.
+- **Members' messages:** delete `BREVO_API_KEY` from Vercel and redeploy.
+  Messages are still saved, and the form says plainly they were not emailed.
+- **Back to Resend, if its paid plan is chosen later:** that is a code change
+  (`app/lib/mailer.ts` sends through Brevo's address), so file it as a ticket.
+  Resend's DNS records and key were never added, so nothing of Resend's needs
+  removing first.

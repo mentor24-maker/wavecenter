@@ -1,7 +1,8 @@
 /**
  * What a topic's own page and its edit page both need: the signed-in member,
  * the header, every topic (for the parent's name and the Parent dropdown),
- * the one asked for, and its tags with every tag it could carry (WC-249). Read through the member's own session, so row-level
+ * the one asked for, its tags with every tag it could carry (WC-249), and
+ * how many discussion threads it has (WC-317). Read through the member's own session, so row-level
  * security decides what comes back. Every way it can fail comes back as a
  * plain-words reason for the page to show, never an empty screen (rule 7).
  */
@@ -11,6 +12,7 @@ import { redirect } from "next/navigation";
 import { entriesByName, mayChangeTopic, type ForumActor, type ForumTopic } from "../../../core/forum.ts";
 import { headerPoints, type HeaderPoints } from "../../lib/engagementStore";
 import { listTags, listTopics, listTopicTags } from "../../lib/forumStore";
+import { countThreads } from "../../lib/forumThreadStore";
 import { headerName } from "../../lib/memberProfileStore";
 import { headerIsAdmin } from "../../lib/memberRoleStore";
 import { currentUser, SIGN_IN_CHECK_FAILED, supabaseForRequest } from "../../lib/supabase";
@@ -36,6 +38,9 @@ export type TagChoice = { id: string; name: string };
  */
 export type TopicTagsLoad = { ok: true; carried: TagChoice[]; all: TagChoice[] } | { ok: false; problem: string };
 
+/** How many discussion threads the topic has (WC-317), or why that could not be read (rule 7). */
+export type ThreadCountLoad = { ok: true; count: number } | { ok: false; problem: string };
+
 export type TopicLoad =
   | { ok: false; header: Header; problem: string; notFound?: true }
   | {
@@ -44,6 +49,7 @@ export type TopicLoad =
       topic: ForumTopic;
       topics: ForumTopic[];
       tags: TopicTagsLoad;
+      threads: ThreadCountLoad;
       mayChange: boolean;
       actor: ForumActor;
       namer: (id: string | null) => string;
@@ -62,7 +68,7 @@ export async function loadTopic(id: string): Promise<TopicLoad> {
   }
 
   const isTopicId = TOPIC_ID.test(id);
-  const [name, isAdmin, points, namer, read, tagRead] = await Promise.all([
+  const [name, isAdmin, points, namer, read, tagRead, threads] = await Promise.all([
     headerName(supabase, user),
     headerIsAdmin(supabase, user.id),
     headerPoints(supabase, user.id),
@@ -83,13 +89,22 @@ export async function loadTopic(id: string): Promise<TopicLoad> {
           }),
         )
       : Promise.resolve<TopicTagsLoad>({ ok: true, all: [], carried: [] }),
+    isTopicId
+      ? countThreads(supabase, id).then(
+          (count): ThreadCountLoad => ({ ok: true, count }),
+          (err: unknown): ThreadCountLoad => ({
+            ok: false,
+            problem: `This topic's threads could not be counted: ${err instanceof Error ? err.message : String(err)}.`,
+          }),
+        )
+      : Promise.resolve<ThreadCountLoad>({ ok: true, count: 0 }),
   ]);
   const header = { name, isAdmin, points };
   if ("error" in read) return { ok: false, header, problem: `This topic could not be loaded: ${read.error}. Nothing has been lost; try reloading the page.` };
   const topic = isTopicId ? read.topics.find((t) => t.id === id) : undefined;
   if (!topic) return { ok: false, header, notFound: true, problem: "This topic was not found. It may have been deleted, or the link may be wrong." };
   const actor = { memberId: user.id, isAdmin: Boolean(isAdmin) };
-  return { ok: true, header, topic, topics: read.topics, tags: tagRead, mayChange: mayChangeTopic(topic, actor), actor, namer };
+  return { ok: true, header, topic, topics: read.topics, tags: tagRead, threads, mayChange: mayChangeTopic(topic, actor), actor, namer };
 }
 
 /** The page around a topic: the header, a way back to the Forum, and the content. */

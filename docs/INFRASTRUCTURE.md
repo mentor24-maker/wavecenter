@@ -163,7 +163,7 @@ were checked 2026-10-12 and 2026-11-02).**
 |---|---|
 | Registrar (who the name is rented from) | GoDaddy; renews by 2027-02-05; Dane is moving it, and no transfer is in progress yet |
 | DNS (the address book that says which server answers each name) | **GoDaddy since 2026-11-06** (name servers `ns43.domaincontrol.com`, `ns44.domaincontrol.com`). Until then: Hostinger (`ns1.dns-parking.com`, `ns2.dns-parking.com`) |
-| Email on the domain | **None since 2026-11-05**: Hostinger email went down with its plan. The old records were copied to GoDaddy and still point at it (`MX 5 mx1.hostinger.com`, `MX 10 mx2.hostinger.com`, SPF `v=spf1 include:_spf.mail.hostinger.com ~all`), so mail to `@wavecenter.com` goes nowhere. Sending as `noreply@wavecenter.com` through Resend does not need them ([EMAIL_SETUP.md](EMAIL_SETUP.md)) |
+| Email on the domain | **None since 2026-11-05**: Hostinger email went down with its plan. The old records were copied to GoDaddy and still point at it (`MX 5 mx1.hostinger.com`, `MX 10 mx2.hostinger.com`, SPF `v=spf1 include:_spf.mail.hostinger.com ~all`), so mail to `@wavecenter.com` goes nowhere. Sending as `noreply@wavecenter.com` through Brevo does not need them ([EMAIL_SETUP.md](EMAIL_SETUP.md)) |
 
 **DNS stayed at Hostinger (Dane chose option A, 2026-10-12) until it moved
 to GoDaddy on 2026-11-06.** The records below were copied across and are at
@@ -231,10 +231,10 @@ yet", not a DNS fault.
 **Never move the name servers while email depends on them.** (Written
 2026-11-02. The name servers did move, to GoDaddy, on 2026-11-06, after
 Hostinger email had already ended on 2026-11-05. The rule still holds for
-any later move once Resend's records exist.) Moving DNS to
+any later move once Brevo's records exist.) Moving DNS to
 Vercel (as `starcaster.pro` does) would mean copying both MX records and the
-SPF record across first, and now Resend's `send` and `resend._domainkey`
-records too; a missed record silently stops email. Supabase's sign-in links follow the app to its new name: Dane made
+SPF record across first, and now Brevo's `brevo-code`, DKIM (`brevo1._domainkey`,
+`brevo2._domainkey`) and `_dmarc` records too; a missed record silently stops email. Supabase's sign-in links follow the app to its new name: Dane made
 `https://app.wavecenter.com` the Site URL and added it to the Redirect URLs on
 2026-10-12, 7:48 pm MT (see the table below).
 
@@ -304,7 +304,7 @@ asking on a laptop shows "That sign-in link did not work".
 
 **Email limits.** Supabase's built-in sender only delivers to members of the
 Supabase organisation, a few emails an hour. That is enough for Dane; it must
-change before anyone else is invited. The fix is custom SMTP through Resend,
+change before anyone else is invited. The fix is custom SMTP through Brevo,
 step 4 of [EMAIL_SETUP.md](EMAIL_SETUP.md), which also raises the hourly limit.
 Until Dane has done that step, sign-in links still use the built-in sender.
 Account emails (confirm your email, confirm a new address, reset your
@@ -312,15 +312,18 @@ password) come from `WaveCenter Admin <noreply@wavecenter.com>` in one
 branded look, from the three files in `supabase/templates/` (WC-257).
 
 **Email to members.** An admin's message from the Members page is emailed
-through **Resend** (Dane's choice, 2026-10-30), by its plain HTTPS API, so it
+through **Brevo** (Dane's choice, 2026-11-30, WC-315, after Resend's free plan
+would not add `wavecenter.com`), by its plain HTTPS API, so it
 works on any host (`app/lib/mailer.ts`). Gmail does not let another service
 send as a gmail.com address, so the email comes from
 `WaveCenter <noreply@wavecenter.com>` (Dane's choice, 2026-11-01) on
-`wavecenter.com`, verified in Resend, and replies go to Dane's Gmail. Without
-`RESEND_API_KEY` the message is still saved, and the form says plainly that
+`wavecenter.com`, authenticated in Brevo, with no reply-to address (Dane's "A",
+2026-11-01). Without
+`BREVO_API_KEY` the message is still saved, and the form says plainly that
 it was not emailed. **How to switch it on, click by click:
-[EMAIL_SETUP.md](EMAIL_SETUP.md)** (verify the domain in GoDaddy's DNS, make a
-sending-only key, put it in Doppler `dev` and `prd` and in Vercel, redeploy).
+[EMAIL_SETUP.md](EMAIL_SETUP.md)** (authenticate the domain in GoDaddy's DNS,
+make an API key and an SMTP key, put the API key in Doppler `dev` and `prd`
+and in Vercel, redeploy).
 `npm run email:test -- --to <address>` sends one test email and says plainly
 whether it went; `npm run doctor` shows whether the key is in Doppler.
 
@@ -391,14 +394,19 @@ ends:
 doppler run --project wavecenter --config dev -- <command>
 ```
 
-`npm run clickup` already does this for the ClickUp script.
+`npm run wavecenter` already does this for the ticket commands.
 
 **Checking the setup: `npm run doctor`.** It asks Doppler which key NAMES each
 config holds (never the values) and prints a table of every expected name
 against `dev` and `prd`: `present`, `MISSING`, or `not needed` for a key that
-config does not use. It exits 0 when everything is there and 1 otherwise. The
-expected names live in one place, `scripts/lib/expectedSecrets.mjs`; a ticket
-that adds a key adds its line there.
+config does not use. Each lane's tracker sign-in is on the list too, in `dev`
+(one per built-in lane, plus one per lane `projectLanes` names in
+`spirality.project.json`). Then it asks the door's `repo-check` whether the
+tracker project's GitHub repository agrees with `githubRepo`. It exits 0 when
+everything is there and agrees, and 1 otherwise. The expected names live in
+one place, `scripts/lib/expectedSecrets.mjs`; a ticket that adds a key adds
+its line there. It is WaveCenter's own code (`scripts/doctor.mjs`,
+`scripts/door/doctor.mjs`, WC-295), not the old loop copy's.
 
 **Catching a leaked key: `check:secrets`.** Part of `npm run verify`, so it
 runs locally and in CI on every pull request. It fails if any file in the
@@ -415,7 +423,7 @@ dashboard.
 | `DATABASE_URL` | the Postgres connection string, with the database password | **server only** |
 | `CLICKUP_API_TOKEN` | the ClickUp token, a reference to StarCaster's `dev` config | scripts only |
 | `SUPABASE_ACCESS_TOKEN` | a Supabase **personal access token**, made at supabase.com/dashboard/account/tokens. It can change the settings of **every Supabase project on Dane's account**, not just WaveCenter's, so it lives only in Doppler `dev`. WaveCenter uses it for one thing: the relay's pre-merge step and `npm run emails:push` / `emails:check` send and read the three account-email designs, subjects and sender name (WC-271, [EMAIL_SETUP.md](EMAIL_SETUP.md) step 5). Never printed or logged | **Mac Mini scripts only, never the browser or Vercel** |
-| `RESEND_API_KEY` | the Resend key (sending access only) that sends members' messages, and, as the SMTP password in Supabase, sign-in links. In `dev` and `prd`; setup in [EMAIL_SETUP.md](EMAIL_SETUP.md) | **server only** |
+| `BREVO_API_KEY` | the Brevo **API key** (`xkeysib-…`) that sends members' messages (WC-315). Brevo's keys cannot be limited to sending, so it can change the whole Brevo account. In `dev` and `prd`, and in Vercel; setup in [EMAIL_SETUP.md](EMAIL_SETUP.md). Sign-in emails use a separate Brevo **SMTP key**, kept only in Supabase's SMTP settings, never in Doppler | **server only** |
 | `MESSAGE_FROM` | optional; the address messages come from. Default `WaveCenter <noreply@wavecenter.com>` | server |
 
 `stg` and `prd` hold the three Supabase names as **references** to `dev`

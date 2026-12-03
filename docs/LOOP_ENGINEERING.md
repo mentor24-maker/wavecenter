@@ -37,10 +37,10 @@ from `spirality.project.json` and runs inside Doppler (project `wavecenter`),
 so the token is supplied without any agent or human handling it; on the Mini
 each lane's runner names that lane's own sign-in (`TRACKER_TOKEN_NAME`).
 
-A few commands still run through the old door, `npm run clickup` (Spirality's
-ticket door, copied into `loop/`, which is never edited here): `relay` (the
-merge lane), `whoami`, and a handful no skill uses. They move to WaveCenter's own door with the
-merge-lane ticket; until then `loop/` stays as the fallback.
+It is the only door. The old copy of Spirality's ticket door that WaveCenter
+ran before it (the `clickup` npm script) was removed in WC-289, and
+`npm run check:door-names` (part of `npm run verify`) fails any skill,
+`CLAUDE.md` or this file that names it again.
 
 On the Mini the door reaches the tracker at `127.0.0.1`. Anywhere else, put
 `TRACKER_API_URL=http://mac-mini.local:4180` in front of each command.
@@ -48,7 +48,7 @@ On the Mini the door reaches the tracker at `127.0.0.1`. Anywhere else, put
 The everyday commands (`npm run wavecenter` bare prints the full list):
 
 ```bash
-npm run clickup -- whoami                                       # proves the token works; says who it acts as
+npm run wavecenter -- settings                                     # read-only; proves the sign-in works (prints the Settings page)
 npm run wavecenter -- queue --claimable                            # first line = the task loop-build should claim
 npm run wavecenter -- queue --status "In review"                   # first line = the task loop-review should take
 npm run wavecenter -- get --task <id>                              # header + body, recorded PR, send-back count
@@ -63,7 +63,7 @@ npm run wavecenter -- verdict --task <id> --pass|--fail --if-status "In review" 
 npm run wavecenter -- describe --task <id> --body-file -           # REPLACE the description (left column)
 npm run wavecenter -- comment --task <id> --body-file -            # a plain note
 npm run wavecenter -- tag --task <id> --add wont-do                # kill or park (see below)
-npm run clickup -- relay [--dry-run]                            # act on Dane's merge phrase and his answers
+npm run wavecenter -- relay [--dry-run]                         # the merge lane: act on Dane's merge phrase and his answers
 npm run doctor                                                  # every expected key in Doppler; tracker and repo agree
 ```
 
@@ -280,12 +280,19 @@ three reasons listed and named options (respec / split / drop).
 | `com.wavecenter.loop-build` | a Claude pass of `loop-build` | every 30 minutes |
 | `com.wavecenter.loop-review` | a Claude pass of `loop-review` | every 30 minutes |
 | `com.wavecenter.loop-intake` | a Claude pass of `loop-intake` | every 30 minutes |
-| `com.wavecenter.relay` | `npm run clickup -- relay`, no Claude | every 10 minutes |
+| `com.wavecenter.relay` | `npm run wavecenter -- relay`, no Claude | every 10 minutes |
 
 Each lane pulls a clean `main` before every pass and signs in to the tracker
 as itself (`loop-build`, `loop-review`, `loop-intake`, `relay`). The scripts
 are in `scripts/` (`install_loop_runner.sh`, `loop_runner.sh`, `run_relay.sh`
-and their helpers), copied from Spirality (`loop/README.md`).
+and their helpers), first copied from Spirality.
+
+**Which relay runs WaveCenter's merges (WC-294).** WaveCenter's own merge
+lane, `npm run wavecenter -- relay` (`scripts/door/relay.mjs`, written for
+WaveCenter and talking to the tracker only through its API). The relay job
+runs it through `scripts/run_relay.sh`. The old copy's relay it replaced was
+removed with the rest of that copy in WC-289, so there is no switching back:
+a misbehaving relay is fixed in `scripts/door/relay.mjs`.
 
 **Where the lanes' Claude sign-in comes from (WC-181).** Every pass signs in
 to Claude with `CLAUDE_CODE_OAUTH_TOKEN` from Doppler `wavecenter/dev` (the
@@ -326,7 +333,7 @@ Your day:
 
 ### What the `verify` gate is
 
-`npm run verify` is the definition of done. It is WaveCenter's own `verify` script (`npm run check:syntax && npm run check:secrets && npm run check:core-boundary && npm test && npm run test:loop && npm run typecheck && npm run build && npm run check:browser-secrets`), and it includes the copied loop's own tests (`npm run test:loop`: the relay, the ticket door). CI's `verify` check runs `npm run verify` on
+`npm run verify` is the definition of done. It is WaveCenter's own `verify` script (`npm run check:syntax && npm run check:door-names && npm run check:secrets && npm run check:core-boundary && npm test && npm run typecheck && npm run build && npm run check:browser-secrets`). WaveCenter's own door, merge lane and health check are tested by `npm test` (`scripts/door/*.test.mjs`); the old copy's own tests (`test:loop`) went with WC-295. CI's `verify` check runs `npm run verify` on
 every pull request, and `main` cannot merge without it green. The build loop
 runs it before opening a PR; the review loop runs it again.
 

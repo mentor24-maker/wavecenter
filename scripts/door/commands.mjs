@@ -13,7 +13,7 @@
  *       (WC-277). A dry run unless --apply; see typeBackfill.mjs.
  *   get | task-name | comments --task WC-<n>
  *   attachments --task WC-<n> --to <folder>
- *       read-only (WC-279), printing the lines today's `npm run clickup --`
+ *       read-only (WC-279), printing the lines the old door's
  *       commands of the same names print; see read.mjs.
  *   queue [--claimable | --status S]
  *   waiting [--task WC-<n>]
@@ -26,7 +26,7 @@
  *       codes of today's commands of the same names; see write.mjs.
  *   task --name "..." --body-file <f|-> [--status S] [--priority p] [--tags a,b] [--id-out <file>]
  *       files a new ticket in WaveCenter's queue and reads it back (WC-282),
- *       with the lines and exit codes of today's `npm run clickup -- task`;
+ *       with the lines and exit codes of the old door's `task`;
  *       see file.mjs.
  *   status --task WC-<n> --status S [--if-status S]
  *   ask --task WC-<n> [--status S] --body-file <f|-> [--no-move]
@@ -86,11 +86,12 @@ import { CLAIM_COMMANDS, CLAIM_USAGE, gitCommonDir, lockDirFor, markerFileIn, re
 import { LANE_COMMANDS, LANE_NAME, LANE_USAGE, pauseVerdict, runPassTimeout, runPauseCheck, runSettings, runWipCheck, unknownWip } from './lanes.mjs';
 import { RELAY_COMMANDS, RELAY_USAGE, runGh, runRelay } from './relay.mjs';
 import { MAIN_MOVED_COMMANDS, MAIN_MOVED_USAGE, runGit, runMainMoved } from './mainMoved.mjs';
+import { DOCTOR_COMMANDS, DOCTOR_USAGE, runRepoCheck } from './doctor.mjs';
 import { NEEDS_YOUR_INPUT, isDanes } from './statuses.mjs';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-export const DOOR_COMMANDS = Object.freeze(['ticket-type', 'set-type', 'type-backfill', ...READ_COMMANDS, ...QUEUE_COMMANDS, ...WRITE_COMMANDS, ...FILE_COMMANDS, ...MOVE_COMMANDS, ...RECORD_COMMANDS, ...CLAIM_COMMANDS, ...LANE_COMMANDS, ...MAIN_MOVED_COMMANDS]);
+export const DOOR_COMMANDS = Object.freeze(['ticket-type', 'set-type', 'type-backfill', ...READ_COMMANDS, ...QUEUE_COMMANDS, ...WRITE_COMMANDS, ...FILE_COMMANDS, ...MOVE_COMMANDS, ...RECORD_COMMANDS, ...CLAIM_COMMANDS, ...LANE_COMMANDS, ...MAIN_MOVED_COMMANDS, ...DOCTOR_COMMANDS, ...RELAY_COMMANDS]);
 
 export const DOOR_USAGE = `  ticket-type --ticket WC-<n>
   set-type --ticket WC-<n> [--type <v>] [--started-by <v>] [--ended <v>]
@@ -104,14 +105,14 @@ ${RECORD_USAGE}
 ${CLAIM_USAGE}
 ${LANE_USAGE}
 ${MAIN_MOVED_USAGE}
+${DOCTOR_USAGE}
 ${RELAY_USAGE}`;
 
 /**
- * WaveCenter's own merge lane (WC-290), kept OFF the DOOR_COMMANDS list on
- * purpose: check:door-names fails on any skill or doc line that sends a
- * DOOR_COMMANDS command through the old door, and the relay schedule and
- * CLAUDE.md still truly run the merges through `npm run clickup -- relay`
- * until the switch ticket. runDoorCommand runs it all the same.
+ * WaveCenter's own merge lane (WC-290). Since WC-294 the relay schedule
+ * (`scripts/run_relay.sh`) runs it, so it is on DOOR_COMMANDS and
+ * check:door-names fails on a skill or doc line that still sends `relay`
+ * through the old door. Exported on its own too, for wavecenter_tasks.mjs.
  */
 export { RELAY_COMMANDS };
 
@@ -161,8 +162,20 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
   // and `ask` touch it.
   const markerAt = () => ({ file: markerFile ?? markerFileIn(gitCommonDir(cwd ?? process.cwd())) });
 
+  if (DOCTOR_COMMANDS.includes(cmd)) {
+    // `repo-check` (WC-295), read-only, asked by `npm run doctor`.
+    let tracker;
+    try {
+      tracker = createTracker({ baseUrl: door.apiUrl, token: env[tokenSecretName(env)], timeoutMs: env.TRACKER_HTTP_TIMEOUT_MS, fetchImpl });
+    } catch (e) {
+      err(`${cmd}: could not sign in to the tracker: ${e.message}`);
+      return 1;
+    }
+    return runRepoCheck({ tracker, door, out, err });
+  }
+
   if (LANE_COMMANDS.includes(cmd)) {
-    // The same options as today's `npm run clickup -- <command>`; pass-timeout is new.
+    // The same options as the old door's `<command>`; pass-timeout is new.
     let lane;
     let pass;
     let limit;
@@ -208,7 +221,7 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
   }
 
   if (CLAIM_COMMANDS.includes(cmd)) {
-    // The same options as today's `npm run clickup -- claim` and `pass-reconcile`.
+    // The same options as the old door's `claim` and `pass-reconcile`.
     let id;
     if (cmd === 'claim') {
       const taskArg = option(argv, 'task');
@@ -233,7 +246,7 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
 
   if (RELAY_COMMANDS.includes(cmd)) {
     // A dry run writes nothing (WC-290); without it the lane merges on
-    // Dane's word (WC-291). Only by hand or in tests until the switch ticket.
+    // Dane's word (WC-291). The relay schedule runs it since WC-294.
     // Anything but `--dry-run` is refused before the tracker is touched: a
     // mistyped `--dryrun` must never run a real pass that merges.
     const extra = argv.slice(1).filter((a) => a !== '--dry-run');
@@ -246,7 +259,11 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
       err(`${cmd}: could not sign in to the tracker: ${e.message}`);
       return 1;
     }
-    return runRelay({ dryRun, tracker, door, out, err, ...(gh ? { gh } : {}), ...(git ? { git } : {}), ...(runStep ? { runStep } : {}), ...(nowIso ? { now: nowIso } : {}) });
+    const code = await runRelay({ dryRun, tracker, door, out, err, ...(gh ? { gh } : {}), ...(git ? { git } : {}), ...(runStep ? { runStep } : {}), ...(nowIso ? { now: nowIso } : {}) });
+    // The last line of the old relay's pass, kept so the log reads the same (WC-294).
+    const requests = tracker.requestCount?.() ?? 0;
+    if (requests) err(`  tracker: ${requests} request(s) this run`);
+    return code;
   }
 
   if (MAIN_MOVED_COMMANDS.includes(cmd)) {
@@ -269,7 +286,7 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
   }
 
   if (QUEUE_COMMANDS.includes(cmd)) {
-    // The same options as today's `npm run clickup -- queue` and `waiting`.
+    // The same options as the old door's `queue` and `waiting`.
     let id;
     let status;
     const claimable = argv.includes('--claimable');
@@ -301,7 +318,7 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
   }
 
   if (FILE_COMMANDS.includes(cmd)) {
-    // The same options as today's `npm run clickup -- task`, less --list:
+    // The same options as the old door's `task`, less --list:
     // WaveCenter files only in its own queue. Everything is checked, and the
     // body read, before the tracker is asked anything.
     const values = {};
@@ -337,7 +354,7 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
   }
 
   if (RECORD_COMMANDS.includes(cmd)) {
-    // The same options as today's `npm run clickup -- pr-opened` and
+    // The same options as the old door's `pr-opened` and
     // `verdict`. Everything is checked, and the body read, before the
     // tracker or GitHub is asked anything.
     const taskArg = option(argv, 'task');
@@ -408,7 +425,7 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
   }
 
   if (MOVE_COMMANDS.includes(cmd)) {
-    // The same options as today's `npm run clickup -- status` and `ask`.
+    // The same options as the old door's `status` and `ask`.
     // Everything is checked, the card read and checked too, before the
     // tracker is asked anything.
     const taskArg = option(argv, 'task');
@@ -462,7 +479,7 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
   }
 
   if (WRITE_COMMANDS.includes(cmd)) {
-    // The same options as today's `npm run clickup -- <command>`. Everything
+    // The same options as the old door's `<command>`. Everything
     // is checked, and the body read, before the tracker is asked anything.
     const taskArg = option(argv, 'task');
     if (taskArg === undefined || taskArg === true) return usage('name the ticket with --task WC-<n>.');
@@ -502,7 +519,7 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
   }
 
   if (READ_COMMANDS.includes(cmd)) {
-    // The same option as today's `npm run clickup -- <command>`: --task.
+    // The same option as the old door's `<command>`: --task.
     const taskArg = option(argv, 'task');
     if (taskArg === undefined || taskArg === true) return usage('name the ticket with --task WC-<n>.');
     const read = readTicketId(taskArg, door.prefix);

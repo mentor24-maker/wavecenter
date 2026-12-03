@@ -35,6 +35,10 @@
  * the public renderer at that device's width (DevicePreview). Each section
  * can be hidden on a phone or on a desktop, and its columns can stack on a
  * phone or stay side by side.
+ *
+ * Column styles (WC-319): each column (cell) of a section has the same Style
+ * group a module has, under the section's settings. The editor draws each
+ * column's modules inside a box with that style, as the public page does.
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -43,16 +47,19 @@ import {
   SITE_MODULE_TYPES, SITE_SECTION_ALIGNMENTS, SITE_SECTION_LAYOUTS, SITE_SECTION_SPACING_MAX, SITE_SECTION_TITLE_MAX, SITE_SECTIONS_MAX,
   SITE_SAVED_SECTION_NAME_MAX, SITE_DEVICES,
   copyFollowersOf, insertSavedSection, isLinkedSiteSection, newSiteModule, newSiteSection, pagesFollowing, resolveSiteSections, siteModuleLabel,
+  siteCellStyle, siteCellStyleOf, siteCellStylesInLayout, withSiteCellStyle,
   siteModuleProblem, siteModulesInLayout, siteSectionCells, siteSectionChanges, siteSectionGrid, sortSavedSections, unlinkSiteSection, withSiteImageUrl,
   type SiteDevice, type SiteLatestMembers, type SiteModule, type SiteModuleType, type SitePage, type SiteSavedSection, type SiteSection, type SiteSectionLayout,
 } from "../../../../../core/website.ts";
 import { changeReusable, deleteReusable, renameReusable, saveReusable, saveSections, type SavedSectionDeleteResult, type SavedSectionResult } from "../../actions";
 import type { LeaderboardTop } from "../../../../../core/leaderboard.ts";
+import type { CurrentlyWorking } from "../../../../../core/currentlyWorking.ts";
 import type { RecentlyCompleted } from "../../../../../core/recentlyCompleted.ts";
 import type { SiteTimeline } from "../../../../tasks/evolutionView";
 import SiteModuleView from "../../SiteModuleView";
 import DevicePreview from "./DevicePreview";
 import ModulePanel from "./ModulePanel";
+import StyleFields from "./StyleFields";
 
 const UNREACHABLE = "Could not reach WaveCenter, so nothing was saved. Check your connection and try again.";
 const CELL_NAMES: Record<string, string> = { main: "Main", left: "Left", center: "Middle", right: "Right" };
@@ -64,7 +71,7 @@ function layoutLabel(layout: SiteSectionLayout): string {
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
-export default function SectionEditor({ page: initial, pages, saved: initialSaved, savedProblem, leaderboard, completed, latestMembers, timeline }: {
+export default function SectionEditor({ page: initial, pages, saved: initialSaved, savedProblem, leaderboard, completed, working, latestMembers, timeline }: {
   page: SitePage;
   /** Every page the member sees, to say how many follow a saved section. */
   pages: SitePage[];
@@ -75,6 +82,8 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
   leaderboard?: LeaderboardTop;
   /** The most recently completed tasks, read on the server, for any Recently completed tasks module (WC-265). */
   completed?: RecentlyCompleted;
+  /** The tasks being worked on, read on the server, for any Currently working tasks module (WC-307). */
+  working?: CurrentlyWorking;
   /** The newest members, read on the server, for any Latest members module (WC-263). */
   latestMembers?: SiteLatestMembers;
   /** The changes behind Home's Evolution scroller, read on the server, for any Timeline slider (WC-264). */
@@ -139,10 +148,12 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
   /**
    * A new layout for section `i`. A module in a cell the new layout does not
    * have moves to its first cell in the same change, so it never drops off
-   * the screen (and an open panel's Cell list still holds its cell).
+   * the screen (and an open panel's Cell list still holds its cell). A
+   * column style for a cell the new layout does not have is dropped (WC-319,
+   * core's siteCellStylesInLayout); Undo unsaved changes brings it back.
    */
   function changeLayout(i: number, layout: SiteSectionLayout) {
-    update(i, { layout, modules: siteModulesInLayout(sections[i].modules, layout) });
+    edited(sections.map((s, j) => (j === i ? siteCellStylesInLayout({ ...s, layout, modules: siteModulesInLayout(s.modules, layout) }, layout) : s)));
   }
 
   /** Change module `mid` in section `i` (its settings, or its cell). */
@@ -359,7 +370,7 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
         ))}
         {device && <button type="button" onClick={() => setDevice(null)}>Close preview</button>}
       </div>
-      {device && <DevicePreview sections={sections} device={device} leaderboard={leaderboard} completed={completed} latestMembers={latestMembers} timeline={timeline} />}
+      {device && <DevicePreview sections={sections} device={device} leaderboard={leaderboard} completed={completed} working={working} latestMembers={latestMembers} timeline={timeline} />}
 
       {sections.length === 0 && (
         <p className="note" role="status">This page has no sections yet. Pick a layout below and click Add section.</p>
@@ -447,6 +458,21 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
                 </span>
               </div>
 
+              <div className="cell-styles">
+                {siteSectionCells(s.layout).map((cell) => {
+                  const styled = Boolean(s.cellStyles?.[cell]);
+                  const column = siteSectionCells(s.layout).length > 1 ? `${cellName(cell)} column` : "Column";
+                  return (
+                    <details key={cell} className="cell-style">
+                      <summary>{column} style{styled ? " (styled)" : ""}</summary>
+                      <StyleFields style={siteCellStyleOf(s, cell)} disabled={locked} legend={`${column} style`}
+                        label={`Section ${i + 1}, ${cellName(cell).toLowerCase()} column`}
+                        onSet={(change) => edited(sections.map((x, j) => (j === i ? withSiteCellStyle(x, cell, change) : x)))} />
+                    </details>
+                  );
+                })}
+              </div>
+
               <div className="section-reuse">
                 {linked ? (
                   <>
@@ -486,6 +512,7 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
                     return (
                       <div key={cell} className="section-cell" aria-label={`Section ${i + 1}, ${cellName(cell)} cell`}>
                         <strong>{cellName(cell)}</strong>
+                        <div className="section-cell-box" style={siteCellStyle(s, cell)}>
                         {here.length === 0 && <span className="note">Empty: add a module below.</span>}
                         {here.map((m, k) => {
                           const name = `${siteModuleLabel(m.type)} ${k + 1} in ${where}`;
@@ -500,10 +527,11 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
                                   <button type="button" disabled={locked} onClick={() => removeModule(i, m.id)} aria-label={`Remove ${name}`}>Remove</button>
                                 </span>
                               </div>
-                              <SiteModuleView module={m} leaderboard={leaderboard} completed={completed} latestMembers={latestMembers} timeline={timeline} />
+                              <SiteModuleView module={m} leaderboard={leaderboard} completed={completed} working={working} latestMembers={latestMembers} timeline={timeline} />
                             </div>
                           );
                         })}
+                        </div>
                         <span className="module-add">
                           <select value={newType[key] ?? "heading"} disabled={locked} aria-label={`New module for ${where}`}
                             onChange={(e) => setNewType({ ...newType, [key]: e.target.value as SiteModuleType })}>

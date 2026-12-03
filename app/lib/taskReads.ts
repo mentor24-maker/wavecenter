@@ -4,12 +4,16 @@
  * so row-level security decides what comes back. Pass a task id to read only
  * that task's; leave it out to read every one the member may see.
  *
- * Also each task's scoring breakdown for a list of tasks (WC-300), and the
- * most recently completed tasks (WC-265), the one read behind
- * Home's "Recently completed tasks" box and the website manager's module of
- * the same name, so the two can never disagree.
+ * Also each task's scoring breakdown for a list of tasks (WC-300), the
+ * most recently completed tasks (WC-265) and the tasks being worked on
+ * (WC-307): the one read behind each of Home's "Recently completed tasks" and
+ * "Currently working tasks" boxes and the website manager's module of the
+ * same name, so the two can never disagree.
  */
 import type { TaskComment } from "../../core/comments.ts";
+import {
+  currentlyWorkingAccess, workingTaskFromRow, type CurrentlyWorking, type WorkingTask,
+} from "../../core/currentlyWorking.ts";
 import { isImage } from "../../core/files.ts";
 import {
   completedTaskFromRow, RECENTLY_COMPLETED, recentlyCompletedAccess, type CompletedTask, type RecentlyCompleted,
@@ -106,6 +110,41 @@ export async function readRecentlyCompletedModule(supabase: Client | null, visit
   } catch (err) {
     console.error("The recently completed tasks module could not read the tasks:", err);
     return { kind: "failed", problem: "The recently completed tasks could not be loaded just now. Try reloading in a minute." };
+  }
+}
+
+/**
+ * Every task being worked on that the member may see: status `doing`, in the
+ * task list's own order (`position`, then oldest first). Through the member's
+ * own session, so row-level security decides what comes back. A failed read
+ * throws the database's own words; it never becomes an empty list.
+ */
+export async function readCurrentlyWorking(supabase: Client): Promise<WorkingTask[]> {
+  const { data, error } = await supabase.from("tasks").select("id, title").eq("status", "doing")
+    .order("position").order("created_at");
+  if (error) throw new Error(error.message);
+  return (data ?? []).map(workingTaskFromRow).filter((t): t is WorkingTask => t !== null);
+}
+
+/**
+ * What a website page's Currently working tasks module draws (WC-307), read
+ * on the server with the visitor's own session (never the service key, rule
+ * 3), by the same rule as the Recently completed tasks module: a visitor who
+ * is not signed in gets `signed-out` and nothing is read; a sign-in check
+ * that errored is `failed` with SIGN_IN_CHECK_FAILED; a failed read is
+ * `failed` in plain words, never an empty list (rule 7), with the database's
+ * own words in the server's log.
+ */
+export async function readCurrentlyWorkingModule(supabase: Client | null, visitor: LeaderboardVisitor): Promise<CurrentlyWorking> {
+  const access = currentlyWorkingAccess(visitor, Boolean(supabase));
+  if (access === "no-database") return { kind: "failed", problem: "This copy of WaveCenter has no database settings, so there are no tasks to show." };
+  if (access === "check-failed") return { kind: "failed", problem: SIGN_IN_CHECK_FAILED };
+  if (access === "signed-out" || !supabase) return { kind: "signed-out" };
+  try {
+    return { kind: "rows", rows: await readCurrentlyWorking(supabase) };
+  } catch (err) {
+    console.error("The currently working tasks module could not read the tasks:", err);
+    return { kind: "failed", problem: "The tasks being worked on could not be loaded just now. Try reloading in a minute." };
   }
 }
 

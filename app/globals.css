@@ -551,6 +551,8 @@ table.game .block { display: block; font-size: 0.9rem; }
 .pod-rules { background: linear-gradient(160deg, var(--level-2), var(--level-1) 55%, var(--level-3)); }
 .pod-engagements { background: linear-gradient(110deg, var(--level-1), var(--level-2) 45%, var(--level-3)); }
 .pod h2 { margin: 0; font-size: 1.15rem; }
+.pod-link h2 a { color: var(--accent); text-decoration: none; }
+.pod-link h2 a:hover { text-decoration: underline; }
 .pod p { margin: 0; }
 .pod-big { font-size: 1.1rem; }
 .pod-big b { font-size: 2.5rem; line-height: 1.1; color: var(--accent); }
@@ -881,7 +883,11 @@ main > .tasks-heading { margin: 0 0 0.35rem; }
 .evolution:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* The row between its two arrow buttons: big round buttons in the link
    colour, so stepping through the changes is obvious; greyed out at an end. */
-.evolution-rail { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 var(--space); }
+/* The rail never asks for more width than its box gives it (WC-312): without
+   `contain: inline-size` a grid or flex box around it (a website page's
+   column) grew to fit every card side by side and the whole page scrolled
+   sideways. Contained, only the card row scrolls, between the arrows. */
+.evolution-rail { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 var(--space); min-width: 0; contain: inline-size; }
 .evolution-rail .evolution { flex: 1; min-width: 0; margin: 0; }
 button.evolution-arrow {
   flex: none; display: grid; place-items: center; width: 3rem; height: 3rem; padding: 0; border-radius: 50%;
@@ -1240,6 +1246,11 @@ dialog.meeting-dialog .task-facts { margin-bottom: 0.25rem; }
 .section-preview-frame { border: 1px dashed var(--muted); border-radius: var(--radius); padding: 0 0.5rem; overflow: hidden; }
 .section-preview { display: grid; gap: 0.5rem; padding: 0.5rem; border-radius: var(--radius); }
 .section-cell { display: grid; gap: 0.2rem; min-height: 4.5rem; padding: 0.6rem; border: 2px dashed var(--muted); border-radius: var(--radius); background: var(--field); color: var(--fg); }
+/* A column's own box in the editor (WC-319): its style comes from core's siteCellStyle, as on the public page. */
+.section-cell-box { display: grid; gap: 0.2rem; align-content: start; min-width: 0; box-sizing: border-box; }
+.cell-styles { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0.5rem 0; }
+.cell-style > summary { cursor: pointer; }
+.cell-style[open] { flex-basis: 100%; }
 .section-add, .section-save { margin: 0 0 var(--space); }
 .section-save p { margin: 0.4rem 0 0; }
 
@@ -1288,7 +1299,11 @@ h4.site-heading { font-size: 1.1rem; }
    exactly the rules a visitor's phone gets. !important beats the section's own inline grid columns. */
 .site-page { container: site / inline-size; }
 .site-section { display: grid; gap: var(--space); padding: 0.75rem; border-radius: var(--radius); }
-.site-cell { display: grid; gap: 0.5rem; align-content: start; min-width: 0; }
+.site-cell { display: grid; gap: 0.5rem; align-content: start; min-width: 0; box-sizing: border-box; }
+/* A module's own box (WC-313): its background, border, padding, margin and alignment come from core's siteModuleStyle. */
+.site-module-box { min-width: 0; box-sizing: border-box; }
+.module-style { margin: 0.75rem 0 0; padding: 0.5rem 0 0; border: 0; border-top: 1px solid var(--line); }
+.module-style legend { font-weight: 700; padding: 0; }
 @container site (max-width: 639px) {
   .site-stack-phone { grid-template-columns: 1fr !important; }
   .site-hide-phone { display: none; }
@@ -1323,3 +1338,15 @@ table.game.leaderboard td:last-child, table.game.leaderboard th:last-child { pad
 .resend form { margin-top: 0.75rem; }
 
 .meeting-answer button { margin: 0 0.4rem 0.4rem 0; }
+
+/* A topic's discussion board (WC-317). */
+.start-thread { margin: 0 0 var(--space); padding: 0.6rem 0.85rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.start-thread h2 { margin: 0 0 0.4rem; font-size: 1.05rem; }
+.start-thread label { display: block; margin-bottom: 0.4rem; }
+.start-thread input[type="text"] { display: block; width: 100%; margin-top: 0.2rem; }
+.start-thread p { margin: 0.4rem 0 0; }
+.forum-threads { list-style: none; padding: 0; margin: 0; }
+.forum-thread-row { padding: 0.55rem 0; border-bottom: 1px solid var(--line); }
+.forum-thread-row .note { margin: 0.15rem 0 0; }
+.forum-thread-title { font-weight: 600; }
+.discussion.forum-thread { margin: 0.5rem 0 0; }

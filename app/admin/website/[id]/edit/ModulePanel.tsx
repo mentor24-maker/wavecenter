@@ -6,7 +6,8 @@
  * chosen. Each type has its own fields; the module's cell can be changed here
  * too. A picture address or link that cannot be saved is named in plain words
  * as it is typed (core/website.ts, siteModuleProblem), and Save refuses it the
- * same way.
+ * same way. Every type also has a Style group (WC-313): background, border,
+ * padding, margin and alignment, the same fields for every module.
  */
 import { useId, useRef, useState } from "react";
 import {
@@ -14,9 +15,11 @@ import {
   SITE_ADDRESS_MAX, SITE_BUTTON_LABEL_MAX, SITE_HEADING_LEVELS, SITE_HEADING_MAX, SITE_IMAGE_ALT_MAX, SITE_IMAGE_WIDTH_MIN, SITE_TEXT_MAX,
   SITE_TIMELINE_TIMEFRAMES, type SiteTimelineTimeframe,
   siteImageWidth, siteModuleLabel, siteModuleProblem, type SiteModule,
+  siteModuleStyleOf, withSiteModuleStyle,
 } from "../../../../../core/website.ts";
 import CommentEditor from "../../../../tasks/CommentEditor";
 import { startSiteImageUpload } from "../../actions";
+import StyleFields from "./StyleFields";
 
 const UNREACHABLE = "Could not reach WaveCenter, so the picture was not uploaded. Check your connection and try again; the picture is as it was.";
 
@@ -127,6 +130,16 @@ export default function ModulePanel({
           </>
         )}
 
+        {m.type === "working_tasks" && (
+          <>
+            <label htmlFor={`${id}-heading`}>Heading</label>
+            <input id={`${id}-heading`} type="text" maxLength={SITE_HEADING_MAX} value={m.settings.heading} disabled={disabled} autoFocus
+              placeholder="No heading" onChange={(e) => set({ heading: e.target.value })} />
+            <span />
+            <span className="note">Shows every task being worked on right now (status &ldquo;doing&rdquo;), in the task list&apos;s order: the same list as Home&apos;s Currently working tasks box. Visitors who are not signed in see only a note to sign in.</span>
+          </>
+        )}
+
         {m.type === "latestMembers" && (
           <>
             <label htmlFor={`${id}-heading`}>Heading</label>
@@ -215,7 +228,14 @@ export default function ModulePanel({
           onChange={(body) => set({ body })} />
       )}
 
+      <StyleGroup module={m} disabled={disabled} onChange={onChange} />
+
       {problem && <p className="error" role="alert">{problem} Fix it before you save.</p>}
     </aside>
   );
+}
+
+/** The Style group (WC-313) for a module: the shared fields (StyleFields), tidied by core's withSiteModuleStyle. */
+function StyleGroup({ module: m, disabled, onChange }: { module: SiteModule; disabled: boolean; onChange: (next: SiteModule) => void }) {
+  return <StyleFields style={siteModuleStyleOf(m)} disabled={disabled} onSet={(change) => onChange(withSiteModuleStyle(m, change))} />;
 }

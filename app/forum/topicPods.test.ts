@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { TOPIC_PODS } from "./topicPods.ts";
+import { discussionBoardHref, discussionPodLine, TOPIC_PODS } from "./topicPods.ts";
 
 test("a topic page has Dane's six pods, in his order", () => {
   assert.deepEqual(
@@ -18,4 +18,11 @@ test("every pod says what it is for and why it is empty, in a sentence", () => {
 
 test("pod keys are unique, so each pod's id on the page is too", () => {
   assert.equal(new Set(TOPIC_PODS.map((p) => p.key)).size, TOPIC_PODS.length);
+});
+
+test("the Discussion pod leads to the topic's board and counts its threads", () => {
+  assert.equal(discussionBoardHref("abc"), "/forum/topics/abc/discussion");
+  assert.equal(discussionPodLine(0), "No threads yet: start the first one.");
+  assert.equal(discussionPodLine(1), "1 thread so far.");
+  assert.equal(discussionPodLine(4), "4 threads so far.");
 });

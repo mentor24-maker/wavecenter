@@ -17,7 +17,10 @@ import {
   publicSitePage, sitePageHasContent, sitePagePath, siteModuleDrawsLive, siteSectionStyle,
   SITE_DESKTOP_MIN_WIDTH, SITE_DEVICES, SITE_PHONE_MAX_WIDTH, sitePageHasContentOn, siteSectionClasses, siteSectionShowsOn,
   SITE_IMAGES_BUCKET, SITE_IMAGE_UPLOAD_MAX_BYTES, SITE_IMAGE_UPLOAD_TYPES, planSiteImageUpload, siteImagePath, siteImageUploadProblem, withSiteImageUrl,
-  SITE_COMPLETED_TASKS_HEADING, SITE_LATEST_MEMBERS_HEADING, SITE_LEADERBOARD_HEADING, SITE_MODULE_TYPES, latestMembersAccess,
+  SITE_COMPLETED_TASKS_HEADING, SITE_WORKING_TASKS_HEADING, SITE_LATEST_MEMBERS_HEADING, SITE_LEADERBOARD_HEADING, SITE_MODULE_TYPES, latestMembersAccess,
+  SITE_MODULE_ALIGNMENTS, SITE_MODULE_BORDER_MAX, SITE_MODULE_RADIUS_MAX, SITE_MODULE_SPACE_MAX, SITE_MODULE_STYLE_DEFAULT,
+  normalizeSiteModuleStyle, siteModuleStyle, siteModuleStyleOf, siteModuleStyleProblem, withSiteModuleStyle,
+  normalizeSiteCellStyles, siteCellStyle, siteCellStyleOf, siteCellStylesInLayout, siteCellStylesProblem, withSiteCellStyle,
   SITE_TIMELINE_HEADING, SITE_TIMELINE_TIMEFRAMES, siteTimelineKeeps, siteTimelineSince, siteTimelineTimeframeLabel, type SiteModule, type SitePage, type SitePageDeps, type SiteSection,
 } from './website.ts';
 
@@ -478,7 +481,7 @@ test('each of the four modules is added, saved and read back', async () => {
   const reread = (await deps.pages.list()).find((p) => p.id === page.id);
   assert.deepEqual(normalizeSiteSections(reread?.sections), [section]);
   // Each new module starts plain and is already tidy.
-  for (const type of ['heading', 'text', 'image', 'button', 'leaderboard', 'completed_tasks', 'latestMembers', 'timeline'] as const) {
+  for (const type of ['heading', 'text', 'image', 'button', 'leaderboard', 'completed_tasks', 'working_tasks', 'latestMembers', 'timeline'] as const) {
     const m = newSiteModule(type, 'main');
     assert.deepEqual(normalizeSiteModules([m], 'single'), [m], type);
   }
@@ -815,7 +818,7 @@ test('a page saved before the Leaderboard module reads exactly as it did', () =>
 
 // WC-265: the Recently completed tasks module.
 test('a Recently completed tasks module can be added beside the others, and starts with its plain heading', () => {
-  assert.deepEqual(SITE_MODULE_TYPES.map((t) => t.label), ['Heading', 'Text', 'Picture', 'Button', 'Leaderboard', 'Recently completed tasks', 'Latest members', 'Timeline slider']);
+  assert.deepEqual(SITE_MODULE_TYPES.map((t) => t.label), ['Heading', 'Text', 'Picture', 'Button', 'Leaderboard', 'Recently completed tasks', 'Currently working tasks', 'Latest members', 'Timeline slider']);
   const m = newSiteModule('completed_tasks', 'main');
   assert.equal(m.type, 'completed_tasks');
   assert.deepEqual(m.settings, { heading: SITE_COMPLETED_TASKS_HEADING });
@@ -826,9 +829,54 @@ test('a Recently completed tasks module can be added beside the others, and star
   assert.equal(sitePageHasContent([{ ...newSiteSection(), modules: [m] }]), true);
 });
 
+// WC-307: the Currently working tasks module.
+test('a Currently working tasks module can be added beside the others, and starts with its plain heading', () => {
+  assert.deepEqual(SITE_MODULE_TYPES.map((t) => t.label), ['Heading', 'Text', 'Picture', 'Button', 'Leaderboard', 'Recently completed tasks', 'Currently working tasks', 'Latest members', 'Timeline slider']);
+  const m = newSiteModule('working_tasks', 'main');
+  assert.equal(m.type, 'working_tasks');
+  assert.deepEqual(m.settings, { heading: SITE_WORKING_TASKS_HEADING });
+  assert.equal(SITE_WORKING_TASKS_HEADING, 'Currently working tasks');
+  assert.equal(siteModuleProblem(m), null);
+  assert.equal(siteModulesProblem([m]), null);
+  // It always draws on a live page: it says in words when no task is being worked on.
+  assert.equal(siteModuleDrawsLive(m), true);
+  assert.equal(sitePageHasContent([{ ...newSiteSection(), modules: [m] }]), true);
+});
+
+test("a Currently working tasks module's bad settings are tidied on read, never breaking the page", () => {
+  const read = normalizeSiteModules([
+    { id: 'a', type: 'working_tasks', cell: 'main', settings: { heading: '  On the go  ' } },
+    { id: 'b', type: 'working_tasks', cell: 'main', settings: { heading: 'x'.repeat(SITE_HEADING_MAX + 50) } },
+    { id: 'c', type: 'working_tasks', cell: 'main', settings: { heading: '' } },
+    { id: 'd', type: 'working_tasks', cell: 'main' },
+    { id: 'e', type: 'working_tasks', cell: 'main', settings: { heading: 42, count: 50 } },
+    { id: 'f', type: 'working_tasks', cell: 'nowhere', settings: 'not settings' },
+  ], 'single');
+  assert.deepEqual(read.map((m) => m.settings), [
+    { heading: 'On the go' },
+    { heading: 'x'.repeat(SITE_HEADING_MAX) },
+    { heading: '' },
+    { heading: SITE_WORKING_TASKS_HEADING },
+    { heading: '' },
+    { heading: SITE_WORKING_TASKS_HEADING },
+  ]);
+  assert.equal(read[5].cell, 'main');
+});
+
+test('a Currently working tasks module saves, reads back and moves between cells like any other', async () => {
+  const deps = setup();
+  const page = await addSitePage(deps, { actorId: 'dane', name: 'Home' }, TOOL);
+  const m: SiteModule = { id: 'doing', type: 'working_tasks', cell: 'main', settings: { heading: 'In progress' } };
+  const saved = await saveSitePageSections(deps, { actorId: 'dane', id: page.id, sections: [{ ...newSiteSection(), modules: [m] }] }, TOOL);
+  assert.deepEqual(saved.sections[0].modules, [m]);
+  const [two] = normalizeSiteSections([{ id: 's', layout: 'two-column', modules: [{ ...m, cell: 'right' }] }]);
+  assert.deepEqual(two.modules.map((x) => [x.type, x.cell]), [['working_tasks', 'right']]);
+  assert.deepEqual(siteModulesInLayout(two.modules, 'single').map((x) => [x.type, x.cell, x.settings]), [['working_tasks', 'main', { heading: 'In progress' }]]);
+});
+
 // WC-263: the Latest members module.
 test('a Latest members module can be added beside the others, and starts with its plain heading', () => {
-  assert.deepEqual(SITE_MODULE_TYPES.map((t) => t.label), ['Heading', 'Text', 'Picture', 'Button', 'Leaderboard', 'Recently completed tasks', 'Latest members', 'Timeline slider']);
+  assert.deepEqual(SITE_MODULE_TYPES.map((t) => t.label), ['Heading', 'Text', 'Picture', 'Button', 'Leaderboard', 'Recently completed tasks', 'Currently working tasks', 'Latest members', 'Timeline slider']);
   const m = newSiteModule('latestMembers', 'main');
   assert.equal(m.type, 'latestMembers');
   assert.deepEqual(m.settings, { heading: SITE_LATEST_MEMBERS_HEADING });
@@ -1293,4 +1341,189 @@ test('the home-page migration keeps one home page, never a draft, chosen by a we
   assert.match(sql, /security invoker/);
   assert.match(sql, /private\.may\('site\.edit'\)/);
   assert.match(sql, /revoke execute on function public\.set_site_home_page\(uuid\) from public, anon/);
+});
+
+// ── A module's style (WC-313) ───────────────────────────────────────────────
+
+test('a module saved before WC-313 has no style and reads back exactly as stored', () => {
+  const stored = [{ id: 's1', layout: 'single', modules: [{ id: 'm1', type: 'heading', cell: 'main', settings: { text: 'Hi', level: 'h2', color: '' } }] }];
+  const [section] = normalizeSiteSections(stored);
+  assert.deepEqual(section.modules[0], { id: 'm1', type: 'heading', cell: 'main', settings: { text: 'Hi', level: 'h2', color: '' } });
+  assert.equal('style' in section.modules[0], false);
+  assert.deepEqual(siteModuleStyle(section.modules[0]), {});
+  assert.deepEqual(siteModuleStyleOf(section.modules[0]), SITE_MODULE_STYLE_DEFAULT);
+  // A style that is all defaults is not stored either.
+  const [again] = normalizeSiteSections([{ ...stored[0], modules: [{ ...stored[0].modules[0], style: { ...SITE_MODULE_STYLE_DEFAULT } }] }]);
+  assert.equal('style' in again.modules[0], false);
+});
+
+test('a module style is tidied on load: bad colours none, sizes clamped to whole pixels, odd alignment follows the section', () => {
+  assert.equal(normalizeSiteModuleStyle(null), undefined);
+  assert.equal(normalizeSiteModuleStyle('red'), undefined);
+  assert.equal(normalizeSiteModuleStyle([]), undefined);
+  const style = normalizeSiteModuleStyle({
+    background: 'red; position: fixed', borderWidth: 99, borderColor: 'url(x)', borderRadius: -4, paddingTop: '12.6',
+    paddingRight: 'lots', paddingBottom: 1e9, paddingLeft: 8, marginTop: 7, marginBottom: null, alignment: 'justify',
+  });
+  assert.deepEqual(style, {
+    background: '', borderWidth: SITE_MODULE_BORDER_MAX, borderColor: SITE_MODULE_STYLE_DEFAULT.borderColor, borderRadius: 0,
+    paddingTop: 13, paddingRight: 0, paddingBottom: SITE_MODULE_SPACE_MAX, paddingLeft: 8, marginTop: 7, marginBottom: 0, alignment: 'section',
+  });
+  assert.equal(normalizeSiteModuleStyle({ background: '#ABC', borderRadius: 500 })?.background, '#aabbcc');
+  assert.equal(normalizeSiteModuleStyle({ borderRadius: 500 })?.borderRadius, SITE_MODULE_RADIUS_MAX);
+  assert.deepEqual(SITE_MODULE_ALIGNMENTS.map((a) => a.key), ['section', 'left', 'center', 'right']);
+});
+
+test('a module style turns into CSS property names, only what is set', () => {
+  const m = withSiteModuleStyle(newSiteModule('heading', 'main'), {
+    background: '#f0f4f8', borderWidth: 2, borderColor: '#102030', paddingTop: 24, paddingRight: 24, paddingBottom: 24, paddingLeft: 24, alignment: 'center',
+  });
+  assert.deepEqual(siteModuleStyle(m), {
+    background: '#f0f4f8', borderStyle: 'solid', borderWidth: 2, borderColor: '#102030',
+    paddingTop: 24, paddingRight: 24, paddingBottom: 24, paddingLeft: 24, marginTop: 0, marginBottom: 0, textAlign: 'center',
+  });
+  // A border colour with no width draws no border; rounding alone draws rounding.
+  const rounded = withSiteModuleStyle(newSiteModule('text', 'main'), { borderColor: '#ff0000', borderRadius: 12 });
+  assert.deepEqual(siteModuleStyle(rounded), { borderRadius: 12, paddingTop: 0, paddingRight: 0, paddingBottom: 0, paddingLeft: 0, marginTop: 0, marginBottom: 0 });
+});
+
+test('withSiteModuleStyle tidies a change and drops a style put back to the default', () => {
+  const plain = newSiteModule('button', 'main');
+  const styled = withSiteModuleStyle(plain, { marginTop: 300, background: 'nope' });
+  assert.deepEqual(styled.style, { ...SITE_MODULE_STYLE_DEFAULT, marginTop: SITE_MODULE_SPACE_MAX });
+  assert.deepEqual(styled.settings, plain.settings);
+  const back = withSiteModuleStyle(styled, { marginTop: 0 });
+  assert.equal('style' in back, false);
+  assert.deepEqual(back, plain);
+});
+
+test('an out-of-range or malformed module style is refused in plain words, and a page with one is not saved', async () => {
+  assert.equal(siteModuleStyleProblem(undefined), null);
+  assert.equal(siteModuleStyleProblem({ ...SITE_MODULE_STYLE_DEFAULT, background: '#a1b2c3', borderWidth: 3 }), null);
+  assert.match(siteModuleStyleProblem('big') ?? '', /style was not readable/);
+  assert.match(siteModuleStyleProblem({ background: 'red;x:y' }) ?? '', /background colour "red;x:y" cannot be used/);
+  assert.match(siteModuleStyleProblem({ borderColor: '#abc' }) ?? '', /border colour "#abc" cannot be used/);
+  assert.match(siteModuleStyleProblem({ borderWidth: SITE_MODULE_BORDER_MAX + 1 }) ?? '', /border width "21" .* from 0 to 20/);
+  assert.match(siteModuleStyleProblem({ paddingLeft: 2.5 }) ?? '', /padding on the left "2.5"/);
+  assert.match(siteModuleStyleProblem({ marginTop: '10' }) ?? '', /margin above "10"/);
+  assert.match(siteModuleStyleProblem({ borderRadius: -1 }) ?? '', /corner rounding/);
+  assert.match(siteModuleStyleProblem({ alignment: 'justify' }) ?? '', /"justify" is not an alignment .* follow the section, left, centre or right/);
+  const heading = { id: 'm1', type: 'heading', cell: 'main', settings: { text: 'Hi' }, style: { paddingTop: 999 } };
+  assert.match(siteModuleProblem(heading) ?? '', /padding at the top "999"/);
+
+  const deps = setup();
+  const page = await addSitePage(deps, { actorId: 'dane', name: 'Styled' }, TOOL);
+  await assert.rejects(
+    saveSitePageSections(deps, { actorId: 'dane', id: page.id, sections: [{ id: 's1', layout: 'single', modules: [heading] }] }, TOOL),
+    /Section 1, module 1: The padding at the top "999" cannot be used\. .* Nothing was saved\./,
+  );
+  const good = { ...heading, style: { background: '#fafafa', paddingTop: 16, alignment: 'right' } };
+  const saved = await saveSitePageSections(deps, { actorId: 'dane', id: page.id, sections: [{ id: 's1', layout: 'single', modules: [good] }] }, TOOL);
+  assert.deepEqual(saved.sections[0].modules[0].style, { ...SITE_MODULE_STYLE_DEFAULT, background: '#fafafa', paddingTop: 16, alignment: 'right' });
+});
+
+test('a style change is named among the unsaved changes', () => {
+  const m = newSiteModule('heading', 'main');
+  const before: SiteSection = { ...newSiteSection('single'), id: 's1', modules: [m] };
+  const after: SiteSection = { ...before, modules: [withSiteModuleStyle(m, { background: '#eeeeee' })] };
+  assert.deepEqual(siteSectionChanges([before], [after]), ['1 section changed', 'the style of 1 module changed']);
+  assert.deepEqual(siteSectionChanges([after], [after]), []);
+});
+
+// ── A column's style (WC-319) ───────────────────────────────────────────────
+
+test('a section saved before WC-319 has no column styles and reads back exactly as stored', () => {
+  const stored = [{ id: 's1', layout: 'two-column', modules: [] }];
+  const [section] = normalizeSiteSections(stored);
+  assert.equal('cellStyles' in section, false);
+  assert.deepEqual(siteCellStyle(section, 'left'), {});
+  assert.deepEqual(siteCellStyleOf(section, 'left'), SITE_MODULE_STYLE_DEFAULT);
+  // Styles that are all defaults, or an empty map, are not stored either.
+  for (const cellStyles of [{}, { left: { ...SITE_MODULE_STYLE_DEFAULT } }, null, 'red', []]) {
+    assert.equal('cellStyles' in normalizeSiteSections([{ ...stored[0], cellStyles }])[0], false, JSON.stringify(cellStyles));
+  }
+  assert.equal('cellStyles' in newSiteSection('two-column'), false);
+});
+
+test('column styles are tidied on load like a module style, in the layout order, for cells the layout has', () => {
+  const [section] = normalizeSiteSections([{
+    id: 's1', layout: 'three-column',
+    cellStyles: { right: { borderWidth: 99, background: 'red' }, gone: { paddingTop: 8 }, left: { background: '#ABC', paddingTop: '12' } },
+  }]);
+  assert.deepEqual(Object.keys(section.cellStyles ?? {}), ['left', 'right']);
+  assert.deepEqual(section.cellStyles?.left, { ...SITE_MODULE_STYLE_DEFAULT, background: '#aabbcc', paddingTop: 12 });
+  assert.deepEqual(section.cellStyles?.right, { ...SITE_MODULE_STYLE_DEFAULT, borderWidth: SITE_MODULE_BORDER_MAX });
+  assert.deepEqual(normalizeSiteSections([section]), [section], 'a tidy section reads back as it is');
+  assert.equal(normalizeSiteCellStyles({ main: { paddingTop: 4 } }, 'two-column'), undefined);
+});
+
+test('withSiteCellStyle styles one column and drops a style put back to the default', () => {
+  const plain: SiteSection = { ...newSiteSection('two-column'), id: 's1' };
+  const styled = withSiteCellStyle(plain, 'left', { background: '#eeeeee', borderWidth: 2, borderRadius: 12, paddingTop: 24, paddingRight: 24, paddingBottom: 24, paddingLeft: 24 });
+  assert.deepEqual(Object.keys(styled.cellStyles ?? {}), ['left']);
+  assert.deepEqual(siteCellStyle(styled, 'left'), {
+    background: '#eeeeee', borderStyle: 'solid', borderWidth: 2, borderColor: SITE_MODULE_STYLE_DEFAULT.borderColor, borderRadius: 12,
+    paddingTop: 24, paddingRight: 24, paddingBottom: 24, paddingLeft: 24, marginTop: 0, marginBottom: 0,
+  });
+  assert.deepEqual(siteCellStyle(styled, 'right'), {}, 'the other column is unchanged');
+  assert.deepEqual(siteCellStyle(withSiteCellStyle(styled, 'right', { alignment: 'center' }), 'right').textAlign, 'center');
+  // A bad value typed is tidied, never stored as typed.
+  assert.equal(withSiteCellStyle(plain, 'left', { background: 'red; x: y' }).cellStyles, undefined);
+  const back = withSiteCellStyle(styled, 'left', { ...SITE_MODULE_STYLE_DEFAULT });
+  assert.equal('cellStyles' in back, false);
+  assert.deepEqual(back, plain);
+});
+
+test('changing the layout drops a style for a column the new layout lacks, and keeps the rest', () => {
+  let s: SiteSection = { ...newSiteSection('three-column'), id: 's1' };
+  s = withSiteCellStyle(s, 'left', { background: '#111111' });
+  s = withSiteCellStyle(s, 'center', { background: '#222222' });
+  const two = siteCellStylesInLayout({ ...s, layout: 'two-column' }, 'two-column');
+  assert.deepEqual(Object.keys(two.cellStyles ?? {}), ['left']);
+  const one = siteCellStylesInLayout({ ...s, layout: 'single' }, 'single');
+  assert.equal('cellStyles' in one, false);
+  assert.deepEqual(siteCellStylesInLayout(s, 'three-column'), s);
+  // On read-back the same rule holds, so a stored page never breaks.
+  assert.deepEqual(Object.keys(normalizeSiteSections([{ ...s, layout: 'two-four' }])[0].cellStyles ?? {}), ['left']);
+});
+
+test('a malformed column style is refused in plain words, and a page with one is not saved', async () => {
+  assert.equal(siteCellStylesProblem(undefined, 'single'), null);
+  assert.equal(siteCellStylesProblem({ left: { background: '#a1b2c3' } }, 'two-column'), null);
+  assert.match(siteCellStylesProblem('big', 'single') ?? '', /column styles were not readable/);
+  assert.match(siteCellStylesProblem({ right: { paddingTop: 999 } }, 'single') ?? '', /column called "right", which its layout does not have\. Its columns are "main"\./);
+  assert.match(siteCellStylesProblem({ center: { borderColor: 'url(x)' } }, 'three-column') ?? '', /^The middle column: The border colour "url\(x\)" cannot be used/);
+  assert.match(siteModulesProblem([{ id: 's', layout: 'two-column', cellStyles: { left: { borderWidth: 21 } } }]) ?? '', /^Section 1: The left column: The border width "21"/);
+
+  const deps = setup();
+  const page = await addSitePage(deps, { actorId: 'dane', name: 'Columns' }, TOOL);
+  await assert.rejects(
+    saveSitePageSections(deps, { actorId: 'dane', id: page.id, sections: [{ id: 's1', layout: 'two-column', cellStyles: { left: { paddingTop: 999 } }, modules: [] }] }, TOOL),
+    /Section 1: The left column: The padding at the top "999" cannot be used\. .* Nothing was saved\./,
+  );
+  const good = { left: { background: '#fafafa', borderWidth: 2, borderRadius: 12, paddingTop: 24 } };
+  const saved = await saveSitePageSections(deps, { actorId: 'dane', id: page.id, sections: [{ id: 's1', layout: 'two-column', cellStyles: good, modules: [] }] }, TOOL);
+  assert.deepEqual(saved.sections[0].cellStyles, { left: { ...SITE_MODULE_STYLE_DEFAULT, ...good.left } });
+  // Saving a page without touching a style stores none.
+  const plain = await saveSitePageSections(deps, { actorId: 'dane', id: page.id, sections: [{ id: 's1', layout: 'two-column', modules: [] }] }, TOOL);
+  assert.equal('cellStyles' in plain.sections[0], false);
+});
+
+test('a column style travels with a saved section, and a bad one is refused there too', async () => {
+  const styled = withSiteCellStyle({ ...newSiteSection('two-column'), id: 's1' }, 'right', { background: '#123456' });
+  assert.deepEqual(normalizeSavedSectionContent(styled).cellStyles, styled.cellStyles);
+  await assert.rejects(
+    saveReusableSection(savedSetup(), { actorId: 'dane', name: 'Bad', section: { layout: 'two-column', cellStyles: { left: { marginTop: -1 } } } }, TOOL),
+    /The left column: The margin above "-1" cannot be used\. .* Nothing was saved\./,
+  );
+});
+
+test('a column style change is named among the unsaved changes', () => {
+  const before: SiteSection = { ...newSiteSection('two-column'), id: 's1' };
+  const after = withSiteCellStyle(before, 'left', { background: '#eeeeee' });
+  assert.deepEqual(siteSectionChanges([before], [after]), ['1 section changed', 'the style of 1 column changed']);
+  const both = withSiteCellStyle(after, 'right', { paddingTop: 4 });
+  assert.deepEqual(siteSectionChanges([before], [both]), ['1 section changed', 'the style of 2 columns changed']);
+  assert.deepEqual(siteSectionChanges([both], [before]), ['1 section changed', 'the style of 2 columns changed']);
+  assert.deepEqual(siteSectionChanges([after], [after]), []);
 });

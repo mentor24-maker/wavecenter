@@ -26,7 +26,7 @@ import {
 } from "../../core/meetings.ts";
 import { senderName } from "../../core/messages.ts";
 import { CoreError, WAVECENTER_TOOL } from "../../core/tool.ts";
-import { resendMailer } from "../lib/mailer";
+import { brevoMailer } from "../lib/mailer";
 import { supabaseMemberProfileStore } from "../lib/memberProfileStore";
 import { supabaseInvitationInbox, supabaseMeetingStore } from "../lib/meetingStore";
 import { serviceAddressBook } from "../lib/messageAddressBook";
@@ -115,7 +115,7 @@ export async function saveMeetingAction(
     const inviterName = senderName(await supabaseMemberProfileStore(supabase, actorId).get().catch(() => null));
     const outcomes = await sendMeetingInvitations(
       { inbox: supabaseInvitationInbox(supabase), messages: supabaseMessageStore(supabase), addresses: serviceAddressBook() },
-      resendMailer(),
+      brevoMailer(),
       { actorId, meeting: saved, teamName: team?.name ?? "a WaveCenter team", inviterName, memberIds: added, siteUrl: await requestOrigin() },
       WAVECENTER_TOOL,
     );

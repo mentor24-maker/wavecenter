@@ -28,9 +28,9 @@
  *
  * WHERE THE MARKER LIVES. `loop-pass-claim.json` beside the checkout's
  * shared git folder (`git rev-parse --git-common-dir`), the same file, with
- * the same four fields (`task`, `skill`, `at`, `pid`), that today's
- * `npm run clickup -- claim` writes and reads. So a switch from one door to
- * the other mid-day strands nothing: either one reads the other's marker.
+ * the same four fields (`task`, `skill`, `at`, `pid`), that the old door's
+ * `claim` wrote and read (that door, Spirality's copy, was retired in
+ * WC-289), so the switch between them stranded nothing.
  * (The runner's lock is the part in `<logDir>`; the marker never was.)
  * Asked of git because the claim runs in the main checkout and the hand-off
  * inside the pass's worktree, where `.git` is a file pointing elsewhere.
