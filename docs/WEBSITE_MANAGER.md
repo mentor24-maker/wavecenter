@@ -348,6 +348,19 @@ on the ticket: only members who are signed in see it.
   does the database.
 - Migration: `20261129160000_site_pages_home.sql` adds `site_pages.is_home`.
 
+**A page named "Home" is not the home page until it is marked.** The name
+and the address do nothing; only **Make this the home page**, on the page's
+details screen (click its name in Admin → Website, not its section editor),
+marks it. On 2026-11-30 Dane built and published a page "Home" at `/home`,
+never marked it, and `/` kept showing the dashboard, so the feature looked
+broken. Nothing on the Website screens says that no page is marked, and a
+failed home-page read is only logged on the server; Dane chose to leave
+both as they are for now (2026-11-30). When "my home page isn't showing"
+comes up, first check whether a page is marked: read `site_pages` for
+`is_home` (how: [INFRASTRUCTURE.md](INFRASTRUCTURE.md), "Reading live data
+from a session"), and remember a signed-out visitor always gets the landing
+page (Dane's "C").
+
 ## Built in WC-313: style settings for every module
 
 Dane, 2026-12-01: "We need a basic set of style settings for every module,
