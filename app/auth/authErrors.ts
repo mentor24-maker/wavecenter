@@ -24,11 +24,19 @@ export function passwordProblem(password: string, confirm: string): "short" | "m
   return null;
 }
 
+/**
+ * Supabase refused the bot check (Cloudflare Turnstile, WC-320): the token
+ * was missing, already used, expired or wrong. Supabase checks it before it
+ * does anything else, so nothing was sent and nobody was logged in.
+ */
+export const captchaRefused = (e: AuthFailure) => e.code === "captcha_failed";
+
 const rateLimited = (e: AuthFailure) =>
   e.status === 429 || e.code === "over_email_send_rate_limit" || e.code === "over_request_rate_limit";
 
 /** Registering failed. */
-export function registerFailure(e: AuthFailure): "taken" | "short" | "rate" | "send" {
+export function registerFailure(e: AuthFailure): "captcha" | "taken" | "short" | "rate" | "send" {
+  if (captchaRefused(e)) return "captcha";
   if (e.code === "user_already_exists" || e.code === "email_exists") return "taken";
   if (e.code === "weak_password") return "short";
   if (rateLimited(e)) return "rate";
@@ -36,7 +44,8 @@ export function registerFailure(e: AuthFailure): "taken" | "short" | "rate" | "s
 }
 
 /** Logging in with email and password failed. */
-export function signInFailure(e: AuthFailure): "mismatch" | "unconfirmed" | "rate" | "failed" {
+export function signInFailure(e: AuthFailure): "captcha" | "mismatch" | "unconfirmed" | "rate" | "failed" {
+  if (captchaRefused(e)) return "captcha";
   if (e.code === "invalid_credentials") return "mismatch";
   if (e.code === "email_not_confirmed") return "unconfirmed";
   if (rateLimited(e)) return "rate";
@@ -44,7 +53,8 @@ export function signInFailure(e: AuthFailure): "mismatch" | "unconfirmed" | "rat
 }
 
 /** Sending the "set a new password" email failed. */
-export function resetFailure(e: AuthFailure): "rate" | "send" {
+export function resetFailure(e: AuthFailure): "captcha" | "rate" | "send" {
+  if (captchaRefused(e)) return "captcha";
   return rateLimited(e) ? "rate" : "send";
 }
 
@@ -66,7 +76,9 @@ export function resendFormOpen(params: { resend?: string; resent?: string; error
 }
 
 /** Sending the confirmation email again (from the register page's "Check your email" screen) failed. */
-export function resendFailure(e: AuthFailure): "rate" | "resend" {
+export function resendFailure(e: AuthFailure): "resend-captcha" | "rate" | "resend" {
+  // Its own code: the register page shows both forms' messages.
+  if (captchaRefused(e)) return "resend-captcha";
   return rateLimited(e) ? "rate" : "resend";
 }
 
