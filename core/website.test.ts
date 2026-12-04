@@ -417,7 +417,7 @@ test("a picture's address must be https:, and a button links only to http:, http
   }
   assert.equal(siteButtonHref(''), '');
   assert.equal(siteButtonHref('/about'), '/about');
-  assert.equal(siteButtonHref('/forum?tag=1#top'), '/forum?tag=1#top');
+  assert.equal(siteButtonHref('/projects?tag=1#top'), '/projects?tag=1#top');
   assert.equal(siteButtonHref('https://Example.com'), 'https://example.com/');
   assert.equal(siteButtonHref('http://example.com/x'), 'http://example.com/x');
   for (const bad of ['javascript:alert(1)', 'JavaScript:alert(1)', ' javascript:alert(1)', 'data:text/html,hi', 'mailto:a@b.c', '//evil.com', '/\\evil.com', 'about', '/a b', 'java\nscript:x', 3]) {

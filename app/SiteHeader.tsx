@@ -13,8 +13,8 @@ import TokenAnimation from "./TokenAnimation";
  * profile, or their email until they set one), as a link to their Profile
  * page, with Log out beside it (`Name | Log out`), or the two ways in: Log in and Register. The page passes what it already knows about the visitor, so the
  * header never asks Supabase a second time. A signed-in member also gets a
- * menu: Home first (the dashboard, at `/`), then Forum (where members
- * discuss ideas on the way to proposals, at `/forum`), then Proposals (ideas
+ * menu: Home first (the dashboard, at `/`), then Projects (where members
+ * discuss ideas on the way to proposals, at `/projects`), then Proposals (ideas
  * for a change that could become a task, at `/proposals`), then Tasks (the list, at
  * `/tasks`), then the Game page, where their
  * points are, then Teams (`/teams`, the Team Manager: the groups members
@@ -90,7 +90,7 @@ export default function SiteHeader({
             <AlertsPod />
             <nav className="menu" aria-label="Main menu">
               <Link href="/" className="quiet">Home</Link>
-              <Link href="/forum" className="quiet">Forum</Link>
+              <Link href="/projects" className="quiet">Projects</Link>
               <Link href="/proposals" className="quiet">Proposals</Link>
               <Link href="/tasks" className="quiet">Tasks</Link>
               <Link href="/game" className="quiet">Game</Link>

@@ -50,7 +50,7 @@ export default function WebsitePages({ pages }: { pages: SitePage[] | string }) 
   return (
     <section aria-label="Pages">
       <h2>Pages</h2>
-      <details className="forum-add">
+      <details className="project-add">
         <summary>New page</summary>
         <form className="site-page-form" onSubmit={submit} aria-label="New page" noValidate>
           <label htmlFor={`${id}-name`}>Name</label>

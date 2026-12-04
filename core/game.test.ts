@@ -45,7 +45,7 @@ const NEW_ACTION_MIGRATIONS = ['20261124150000_score_made_a_page.sql', '20261201
 
 /**
  * The new-action migrations that also store each action's factors and
- * reasons, as the document gives them (the forum's two, WC-318); its points
+ * reasons, as the document gives them (the projects' two, WC-318); its points
  * stay at 1 until an admin puts the formula's value live.
  */
 const NEW_ACTION_FACTOR_MIGRATIONS = ['20261201190000_score_forum_threads_and_replies.sql'];
