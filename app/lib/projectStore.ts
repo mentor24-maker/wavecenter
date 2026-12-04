@@ -6,8 +6,8 @@
  *
  * It only translates between core's names and the tables' columns, and turns
  * a failed database call into a thrown error. Every value it writes was
- * decided and checked in core. A topic also reads and writes its details
- * (WC-183), and so does a tag, with its related tags (WC-186), and a topic
+ * decided and checked in core. A project also reads and writes its details
+ * (WC-183), and so does a tag, with its related tags (WC-186), and a project
  * carries tags through `forum_topic_tags` (WC-249); a change or
  * delete that row-level security quietly skipped
  * comes back as zero rows, and that is thrown too, never taken as done
@@ -20,18 +20,18 @@ import {
   type ProjectKind,
   type ProjectStore,
   type ProjectTag,
-  type ProjectTopic,
+  type Project,
   type TagStore,
-  type TopicStore,
-  type TopicTagPair,
-  type TopicTagStore,
+  type ProjectListStore,
+  type ProjectTagPair,
+  type ProjectTagStore,
 } from "../../core/projects.ts";
 import type { supabaseForRequest } from "./supabase";
 
 type Client = NonNullable<Awaited<ReturnType<typeof supabaseForRequest>>>;
 
-const TABLE: Record<ProjectKind, string> = { topic: "forum_topics", tag: "forum_tags" };
-const PLURAL: Record<ProjectKind, string> = { topic: "topics", tag: "tags" };
+const TABLE: Record<ProjectKind, string> = { project: "forum_topics", tag: "forum_tags" };
+const PLURAL: Record<ProjectKind, string> = { project: "projects", tag: "tags" };
 
 function fromRow(kind: ProjectKind, row: any): ProjectEntry {
   return { id: row.id, kind, name: row.name, createdBy: row.created_by, tool: row.tool, createdAt: row.created_at };
@@ -41,7 +41,7 @@ function failed(what: string, error: { message: string }): never {
   throw new Error(`The database refused to ${what}: ${error.message}`);
 }
 
-/** Every topic or every tag, A to Z. A failed read throws, so a page never mistakes it for "none". */
+/** Every project or every tag, A to Z. A failed read throws, so a page never mistakes it for "none". */
 export async function listProjectEntries(supabase: Client, kind: ProjectKind): Promise<ProjectEntry[]> {
   const { data, error } = await supabase.from(TABLE[kind]).select("id, name, created_by, tool, created_at").order("name");
   if (error) failed(`read the ${PLURAL[kind]}`, error);
@@ -66,12 +66,12 @@ export function supabaseProjectStore(supabase: Client): ProjectStore {
   };
 }
 
-const TOPIC_COLUMNS = "id, name, slug, description, details, parent_id, created_by, tool, created_at, updated_at";
+const PROJECT_COLUMNS = "id, name, slug, description, details, parent_id, created_by, tool, created_at, updated_at";
 
-function topicFromRow(row: any): ProjectTopic {
+function projectFromRow(row: any): Project {
   return {
-    ...fromRow("topic", row),
-    kind: "topic",
+    ...fromRow("project", row),
+    kind: "project",
     slug: row.slug,
     description: row.description ?? "",
     details: row.details ?? "",
@@ -80,46 +80,46 @@ function topicFromRow(row: any): ProjectTopic {
   };
 }
 
-/** Every topic with its details, A to Z. A failed read throws. */
-export async function listTopics(supabase: Client): Promise<ProjectTopic[]> {
-  const { data, error } = await supabase.from("forum_topics").select(TOPIC_COLUMNS).order("name");
-  if (error) failed("read the topics", error);
-  return (data ?? []).map(topicFromRow);
+/** Every project with its details, A to Z. A failed read throws. */
+export async function listProjects(supabase: Client): Promise<Project[]> {
+  const { data, error } = await supabase.from("forum_topics").select(PROJECT_COLUMNS).order("name");
+  if (error) failed("read the projects", error);
+  return (data ?? []).map(projectFromRow);
 }
 
-export function supabaseTopicStore(supabase: Client): TopicStore {
+export function supabaseProjectListStore(supabase: Client): ProjectListStore {
   return {
-    listTopics: () => listTopics(supabase),
-    async updateTopic(id, row) {
+    listProjects: () => listProjects(supabase),
+    async updateProject(id, row) {
       const { data, error } = await supabase
         .from("forum_topics")
         .update({ name: row.name, slug: row.slug, description: row.description, details: row.details, parent_id: row.parentId })
         .eq("id", id)
-        .select(TOPIC_COLUMNS);
+        .select(PROJECT_COLUMNS);
       if (error?.code === "23505") {
-        throw new CoreError(/slug/.test(error.message) ? `The slug "${row.slug}" is already used by another topic.` : `There is already a topic called "${row.name}".`);
+        throw new CoreError(/slug/.test(error.message) ? `The slug "${row.slug}" is already used by another project.` : `There is already a project called "${row.name}".`);
       }
-      if (error?.code === "23514" && /sub-topics|own_parent/.test(error.message)) {
-        throw new CoreError("A topic cannot sit under itself or under one of its own sub-topics.");
+      if (error?.code === "23514" && /sub-projects|own_parent/.test(error.message)) {
+        throw new CoreError("A project cannot sit under itself or under one of its own sub-projects.");
       }
-      if (error) failed("save the topic", error);
-      if (!data?.length) throw new CoreError("The topic was not saved: it may have been deleted, or you may not be allowed to change it.");
-      return topicFromRow(data[0]);
+      if (error) failed("save the project", error);
+      if (!data?.length) throw new CoreError("The project was not saved: it may have been deleted, or you may not be allowed to change it.");
+      return projectFromRow(data[0]);
     },
-    async setTopicParent(id, parentId) {
-      const { data, error } = await supabase.from("forum_topics").update({ parent_id: parentId }).eq("id", id).select(TOPIC_COLUMNS);
-      if (error?.code === "23514" && /sub-topics|own_parent/.test(error.message)) {
-        throw new CoreError("A topic cannot sit under itself or under one of its own sub-topics.");
+    async setProjectParent(id, parentId) {
+      const { data, error } = await supabase.from("forum_topics").update({ parent_id: parentId }).eq("id", id).select(PROJECT_COLUMNS);
+      if (error?.code === "23514" && /sub-projects|own_parent/.test(error.message)) {
+        throw new CoreError("A project cannot sit under itself or under one of its own sub-projects.");
       }
-      if (error?.code === "23503") throw new CoreError("The chosen parent topic was not found. It may have been deleted; choose another.");
-      if (error) failed("save the parent topic", error);
-      if (!data?.length) throw new CoreError("The parent topic was not saved: the topic may have been deleted, or you may not be allowed to change it.");
-      return topicFromRow(data[0]);
+      if (error?.code === "23503") throw new CoreError("The chosen parent project was not found. It may have been deleted; choose another.");
+      if (error) failed("save the parent project", error);
+      if (!data?.length) throw new CoreError("The parent project was not saved: the project may have been deleted, or you may not be allowed to change it.");
+      return projectFromRow(data[0]);
     },
-    async deleteTopic(id) {
+    async deleteProject(id) {
       const { data, error } = await supabase.from("forum_topics").delete().eq("id", id).select("id");
-      if (error) failed("delete the topic", error);
-      if (!data?.length) throw new CoreError("The topic was not deleted: it may already be gone, or you may not be allowed to delete it.");
+      if (error) failed("delete the project", error);
+      if (!data?.length) throw new CoreError("The project was not deleted: it may already be gone, or you may not be allowed to delete it.");
     },
   };
 }
@@ -188,40 +188,40 @@ export function supabaseTagStore(supabase: Client): TagStore {
 }
 
 /**
- * The topic-and-tag pairs (WC-249): every pair, or only one topic's, or only
+ * The project-and-tag pairs (WC-249): every pair, or only one project's, or only
  * one tag's. A failed read throws, so a page never shows "no tags" when it
  * simply could not tell (rule 7).
  */
-export async function listTopicTags(supabase: Client, only: { topicId?: string; tagId?: string } = {}): Promise<TopicTagPair[]> {
+export async function listProjectTags(supabase: Client, only: { projectId?: string; tagId?: string } = {}): Promise<ProjectTagPair[]> {
   let query = supabase.from("forum_topic_tags").select("topic_id, tag_id");
-  if (only.topicId) query = query.eq("topic_id", only.topicId);
+  if (only.projectId) query = query.eq("topic_id", only.projectId);
   if (only.tagId) query = query.eq("tag_id", only.tagId);
   const { data, error } = await query;
-  if (error) failed("read the topics' tags", error);
-  return (data ?? []).map((r: any) => ({ topicId: r.topic_id, tagId: r.tag_id }));
+  if (error) failed("read the project's tags", error);
+  return (data ?? []).map((r: any) => ({ projectId: r.topic_id, tagId: r.tag_id }));
 }
 
-export function supabaseTopicTagStore(supabase: Client): TopicTagStore {
+export function supabaseProjectTagStore(supabase: Client): ProjectTagStore {
   return {
-    listTopics: () => listTopics(supabase),
+    listProjects: () => listProjects(supabase),
     listTags: () => listTags(supabase),
-    async topicTagIds(topicId) {
-      return (await listTopicTags(supabase, { topicId })).map((p) => p.tagId);
+    async projectTagIds(projectId) {
+      return (await listProjectTags(supabase, { projectId })).map((p) => p.tagId);
     },
-    async attachTopicTag(topicId, tagId) {
-      const { data, error } = await supabase.from("forum_topic_tags").insert({ topic_id: topicId, tag_id: tagId }).select("topic_id");
-      // 23505: the same pair, attached a moment ago in another window. It is on the topic, as asked.
+    async attachProjectTag(projectId, tagId) {
+      const { data, error } = await supabase.from("forum_topic_tags").insert({ topic_id: projectId, tag_id: tagId }).select("topic_id");
+      // 23505: the same pair, attached a moment ago in another window. It is on the project, as asked.
       if (error?.code === "23505") return;
-      if (error?.code === "23503") throw new CoreError("The topic or the tag was not found. It may have been deleted; reload and try again.");
+      if (error?.code === "23503") throw new CoreError("The project or the tag was not found. It may have been deleted; reload and try again.");
       // 42501: row-level security refused the insert.
-      if (error?.code === "42501") throw new CoreError("The tag was not attached: only the member who added the topic, or an admin, can change its tags.");
+      if (error?.code === "42501") throw new CoreError("The tag was not attached: only the member who added the project, or an admin, can change its tags.");
       if (error) failed("attach the tag", error);
       if (!data?.length) throw new CoreError("The tag was not attached: the database saved nothing. Reload and try again.");
     },
-    async detachTopicTag(topicId, tagId) {
-      const { data, error } = await supabase.from("forum_topic_tags").delete().eq("topic_id", topicId).eq("tag_id", tagId).select("topic_id");
+    async detachProjectTag(projectId, tagId) {
+      const { data, error } = await supabase.from("forum_topic_tags").delete().eq("topic_id", projectId).eq("tag_id", tagId).select("topic_id");
       if (error) failed("remove the tag", error);
-      if (!data?.length) throw new CoreError("The tag was not removed: it may already be gone, or you may not be allowed to change this topic's tags.");
+      if (!data?.length) throw new CoreError("The tag was not removed: it may already be gone, or you may not be allowed to change this project's tags.");
     },
   };
 }

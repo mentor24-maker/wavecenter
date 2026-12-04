@@ -1,27 +1,27 @@
 /**
- * The Projects' topics and tags, and the only path for adding one.
+ * The Projects section's projects and tags, and the only path for adding one.
  *
- * The Projects is where members collaboratively curate topics, tags and threads
+ * The Projects is where members collaboratively curate projects, tags and threads
  * to discuss and exchange ideas, aiming at proposals (Dane, 2026-11-04). Its
- * first section (WC-178, 2026-11-15) is two lists side by side: topics on the
- * left, tags on the right, each with its own Add box over a table. A topic
+ * first section (WC-178, 2026-11-15) is two lists side by side: projects on the
+ * left, tags on the right, each with its own Add box over a table. A project
  * and a tag have the same shape: a name, who added it, the tool, and when.
  *
- * Every member reads every topic and tag and may add one. Names are unique
- * without regard to capitals or surrounding spaces. A topic can be opened,
- * changed and deleted, and can have a parent topic (WC-183, below); a tag
+ * Every member reads every project and tag and may add one. Names are unique
+ * without regard to capitals or surrounding spaces. A project can be opened,
+ * changed and deleted, and can have a parent project (WC-183, below); a tag
  * can too, and has related tags in place of a parent (WC-186, below).
- * A topic can carry tags (WC-249, at the end). Threads come later. Core does not know about Supabase: it talks to a
+ * A project can carry tags (WC-249, at the end). Threads come later. Core does not know about Supabase: it talks to a
  * `ProjectStore`, a thin adapter a client supplies. The plain-words description
  * of the tables is docs/DATA_MODEL.md.
  */
 import { CoreError, requireTool } from './tool.ts';
 
 /** The two kinds of Projects entry, and their table words. */
-export const PROJECT_KINDS = ['topic', 'tag'] as const;
+export const PROJECT_KINDS = ['project', 'tag'] as const;
 export type ProjectKind = (typeof PROJECT_KINDS)[number];
 
-/** The longest name a topic or tag may have, in characters. */
+/** The longest name a project or tag may have, in characters. */
 export const PROJECT_NAME_MAX = 80;
 
 /** One row of `forum_topics` or `forum_tags`, in core's own names. */
@@ -82,7 +82,7 @@ export function requireProjectName(kind: ProjectKind, name: unknown): string {
   return trimmed;
 }
 
-/** Add a topic or a tag on behalf of `tool`. Any member may add one; a name already on the list is refused. */
+/** Add a project or a tag on behalf of `tool`. Any member may add one; a name already on the list is refused. */
 export async function addProjectEntry(store: ProjectStore, kind: ProjectKind, name: unknown, tool: string): Promise<ProjectEntry> {
   const k = requireKind(kind);
   const row: NewProjectEntryRow = { tool: requireTool(tool), name: requireProjectName(k, name) };
@@ -92,23 +92,23 @@ export async function addProjectEntry(store: ProjectStore, kind: ProjectKind, na
 }
 
 // ---------------------------------------------------------------------------
-// A topic's details, changing it and deleting it (WC-183, 2026-11-22).
+// A project's details, changing it and deleting it (WC-183, 2026-11-22).
 //
-// A topic also has a slug (its short web-address name), a one-line
+// A project also has a slug (its short web-address name), a one-line
 // description, rich-text details (core/richText.ts, stored as plain words)
-// and a parent topic. Who may change or delete a topic: the member who added
-// it, and admins (Dane, 2026-11-22, "A"). Deleting a topic leaves its
-// sub-topics in place with no parent. Tags stay as they are.
+// and a parent project. Who may change or delete a project: the member who added
+// it, and admins (Dane, 2026-11-22, "A"). Deleting a project leaves its
+// sub-projects in place with no parent. Tags stay as they are.
 // ---------------------------------------------------------------------------
 
 /** The longest slug, description and details, in characters. */
-export const TOPIC_SLUG_MAX = 80;
-export const TOPIC_DESCRIPTION_MAX = 500;
-export const TOPIC_DETAILS_MAX = 10000;
+export const PROJECT_SLUG_MAX = 80;
+export const PROJECT_DESCRIPTION_MAX = 500;
+export const PROJECT_DETAILS_MAX = 10000;
 
-/** A topic with everything its details page shows. */
-export interface ProjectTopic extends ProjectEntry {
-  kind: 'topic';
+/** A project with everything its details page shows. */
+export interface Project extends ProjectEntry {
+  kind: 'project';
   slug: string;
   description: string;
   /** Rich text in the core/richText.ts format: plain words, never HTML. */
@@ -118,7 +118,7 @@ export interface ProjectTopic extends ProjectEntry {
 }
 
 /** The columns an edit writes, every one decided here. */
-export interface TopicChangeRow {
+export interface ProjectChangeRow {
   name: string;
   slug: string;
   description: string;
@@ -127,7 +127,7 @@ export interface TopicChangeRow {
 }
 
 /** What a member types on the edit page. A blank slug means "make one from the name". */
-export interface TopicEdit {
+export interface ProjectEdit {
   name: unknown;
   slug?: unknown;
   description?: unknown;
@@ -141,15 +141,15 @@ export interface ProjectActor {
   isAdmin: boolean;
 }
 
-/** What core needs from storage to change and delete topics. */
-export interface TopicStore {
-  listTopics(): Promise<ProjectTopic[]>;
-  /** Write the change and return the topic as saved. Throws if nothing was saved. */
-  updateTopic(id: string, row: TopicChangeRow): Promise<ProjectTopic>;
-  /** Write only the topic's parent (null for none) and return the topic as saved. Throws if nothing was saved. */
-  setTopicParent(id: string, parentId: string | null): Promise<ProjectTopic>;
-  /** Delete the topic; its sub-topics keep going with no parent. Throws if nothing was deleted. */
-  deleteTopic(id: string): Promise<void>;
+/** What core needs from storage to change and delete projects. */
+export interface ProjectListStore {
+  listProjects(): Promise<Project[]>;
+  /** Write the change and return the project as saved. Throws if nothing was saved. */
+  updateProject(id: string, row: ProjectChangeRow): Promise<Project>;
+  /** Write only the project's parent (null for none) and return the project as saved. Throws if nothing was saved. */
+  setProjectParent(id: string, parentId: string | null): Promise<Project>;
+  /** Delete the project; its sub-projects keep going with no parent. Throws if nothing was deleted. */
+  deleteProject(id: string): Promise<void>;
 }
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -157,40 +157,40 @@ const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 /**
  * The slug a name suggests: lower case, every run of anything but a-z and
  * 0-9 turned into one hyphen, no hyphen at either end, at most 80
- * characters; `fallback` ("topic", or "tag" for a tag) if nothing is left.
+ * characters; `fallback` ("project", or "tag" for a tag) if nothing is left.
  * The database's forum_topic_slug_from() and forum_tag_slug_from() make the
  * same one.
  */
-export function topicSlug(name: string, fallback = 'topic'): string {
+export function projectSlug(name: string, fallback = 'project'): string {
   const slug = name
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, TOPIC_SLUG_MAX)
+    .slice(0, PROJECT_SLUG_MAX)
     .replace(/-+$/, '');
   return slug || fallback;
 }
 
 /** `base`, or `base-2`, `base-3`… whichever no slug in `taken` already is. */
-export function uniqueTopicSlug(base: string, taken: Iterable<string>): string {
+export function uniqueProjectSlug(base: string, taken: Iterable<string>): string {
   const used = new Set(taken);
   if (!used.has(base)) return base;
   for (let n = 2; ; n++) {
     const suffix = `-${n}`;
-    const slug = `${base.slice(0, TOPIC_SLUG_MAX - suffix.length).replace(/-+$/, '')}${suffix}`;
+    const slug = `${base.slice(0, PROJECT_SLUG_MAX - suffix.length).replace(/-+$/, '')}${suffix}`;
     if (!used.has(slug)) return slug;
   }
 }
 
-/** May this member change or delete this topic or tag? Its adder, or an admin. */
-export function mayChangeTopic(topic: Pick<ProjectEntry, 'createdBy'>, actor: ProjectActor): boolean {
-  return actor.isAdmin || (topic.createdBy !== null && topic.createdBy === actor.memberId);
+/** May this member change or delete this project or tag? Its adder, or an admin. */
+export function mayChangeProject(project: Pick<ProjectEntry, 'createdBy'>, actor: ProjectActor): boolean {
+  return actor.isAdmin || (project.createdBy !== null && project.createdBy === actor.memberId);
 }
 
-/** The ids of every topic under `id`, at any depth (not `id` itself). */
-export function topicDescendants(topics: readonly Pick<ProjectTopic, 'id' | 'parentId'>[], id: string): Set<string> {
+/** The ids of every project under `id`, at any depth (not `id` itself). */
+export function projectDescendants(projects: readonly Pick<Project, 'id' | 'parentId'>[], id: string): Set<string> {
   const children = new Map<string, string[]>();
-  for (const t of topics) {
+  for (const t of projects) {
     if (t.parentId) children.set(t.parentId, [...(children.get(t.parentId) ?? []), t.id]);
   }
   const found = new Set<string>();
@@ -204,24 +204,24 @@ export function topicDescendants(topics: readonly Pick<ProjectTopic, 'id' | 'par
   return found;
 }
 
-/** The topics `id` may have as its parent: every other topic that is not under it. */
-export function possibleParents<T extends Pick<ProjectTopic, 'id' | 'parentId'>>(topics: readonly T[], id: string): T[] {
-  const below = topicDescendants(topics, id);
-  return topics.filter((t) => t.id !== id && !below.has(t.id));
+/** The projects `id` may have as its parent: every other project that is not under it. */
+export function possibleParents<T extends Pick<Project, 'id' | 'parentId'>>(projects: readonly T[], id: string): T[] {
+  const below = projectDescendants(projects, id);
+  return projects.filter((t) => t.id !== id && !below.has(t.id));
 }
 
 /**
- * The topics this one may adopt as a sub-topic (WC-185): every other topic
+ * The projects this one may adopt as a sub-project (WC-185): every other project
  * that is not already directly under it and that it does not itself sit
  * under, at any depth (adopting one of those would make a loop).
  */
-export function possibleSubTopics<T extends Pick<ProjectTopic, 'id' | 'parentId'>>(topics: readonly T[], id: string): T[] {
-  return topics.filter((t) => t.id !== id && t.parentId !== id && !topicDescendants(topics, t.id).has(id));
+export function possibleSubProjects<T extends Pick<Project, 'id' | 'parentId'>>(projects: readonly T[], id: string): T[] {
+  return projects.filter((t) => t.id !== id && t.parentId !== id && !projectDescendants(projects, t.id).has(id));
 }
 
-/** The topics directly under `id`, in the order given. */
-export function subTopicsOf<T extends Pick<ProjectTopic, 'parentId'>>(topics: readonly T[], id: string): T[] {
-  return topics.filter((t) => t.parentId === id);
+/** The projects directly under `id`, in the order given. */
+export function subProjectsOf<T extends Pick<Project, 'parentId'>>(projects: readonly T[], id: string): T[] {
+  return projects.filter((t) => t.parentId === id);
 }
 
 function optionalText(kind: ProjectKind, value: unknown, what: string, max: number): string {
@@ -234,12 +234,12 @@ function optionalText(kind: ProjectKind, value: unknown, what: string, max: numb
   return trimmed;
 }
 
-function requireTopicSlug(value: unknown): string | null {
+function requireProjectSlug(value: unknown): string | null {
   if (value === undefined || value === null) return null;
   if (typeof value !== 'string') throw new CoreError('A slug must be words.');
   const slug = value.trim();
   if (slug === '') return null;
-  if (slug.length > TOPIC_SLUG_MAX) throw new CoreError(`A slug can be at most ${TOPIC_SLUG_MAX} characters; this one has ${slug.length}.`);
+  if (slug.length > PROJECT_SLUG_MAX) throw new CoreError(`A slug can be at most ${PROJECT_SLUG_MAX} characters; this one has ${slug.length}.`);
   if (!SLUG.test(slug)) {
     throw new CoreError(`"${slug}" cannot be a slug. Use lower-case letters, digits and single hyphens between them, such as "voting-rules".`);
   }
@@ -256,99 +256,99 @@ function requireEntryFields(
   const twin = findProjectEntryByName(others, name);
   if (twin) throw new CoreError(`There is already a ${kind} called "${twin.name}".`);
 
-  const typedSlug = requireTopicSlug(edit.slug);
+  const typedSlug = requireProjectSlug(edit.slug);
   let slug: string;
   if (typedSlug === null) {
-    slug = uniqueTopicSlug(topicSlug(name, kind), others.map((t) => t.slug));
+    slug = uniqueProjectSlug(projectSlug(name, kind), others.map((t) => t.slug));
   } else {
     const holder = others.find((t) => t.slug === typedSlug);
     if (holder) throw new CoreError(`The slug "${typedSlug}" is already used by the ${kind} "${holder.name}".`);
     slug = typedSlug;
   }
 
-  const description = optionalText(kind, edit.description, 'description', TOPIC_DESCRIPTION_MAX);
+  const description = optionalText(kind, edit.description, 'description', PROJECT_DESCRIPTION_MAX);
   if (/[\r\n]/.test(description)) throw new CoreError(`A ${kind}'s description is one line; put longer words in its details.`);
-  const details = optionalText(kind, edit.details, 'details', TOPIC_DETAILS_MAX);
+  const details = optionalText(kind, edit.details, 'details', PROJECT_DETAILS_MAX);
   return { name, slug, description, details };
 }
 
-function findTopic(topics: readonly ProjectTopic[], id: unknown): ProjectTopic {
-  const topic = typeof id === 'string' ? topics.find((t) => t.id === id) : undefined;
-  if (!topic) throw new CoreError('That topic was not found. It may have been deleted.');
-  return topic;
+function findProject(projects: readonly Project[], id: unknown): Project {
+  const project = typeof id === 'string' ? projects.find((t) => t.id === id) : undefined;
+  if (!project) throw new CoreError('That project was not found. It may have been deleted.');
+  return project;
 }
 
-function requireMay(topic: ProjectTopic, actor: ProjectActor, verb: string): void {
-  if (!mayChangeTopic(topic, actor)) {
-    throw new CoreError(`Only the member who added "${topic.name}", or an admin, can ${verb} it.`);
+function requireMay(project: Project, actor: ProjectActor, verb: string): void {
+  if (!mayChangeProject(project, actor)) {
+    throw new CoreError(`Only the member who added "${project.name}", or an admin, can ${verb} it.`);
   }
 }
 
 /**
- * Change a topic's name, slug, description, details and parent on behalf of
+ * Change a project's name, slug, description, details and parent on behalf of
  * `tool`. Refuses, in plain words: someone who may not, a name or slug
- * another topic has, a badly formed slug, over-long words, a parent that is
- * not there, and a parent that would make a loop (the topic itself, or one
- * of its own sub-topics at any depth).
+ * another project has, a badly formed slug, over-long words, a parent that is
+ * not there, and a parent that would make a loop (the project itself, or one
+ * of its own sub-projects at any depth).
  */
-export async function editTopic(store: TopicStore, id: string, edit: TopicEdit, actor: ProjectActor, tool: string): Promise<ProjectTopic> {
+export async function editProject(store: ProjectListStore, id: string, edit: ProjectEdit, actor: ProjectActor, tool: string): Promise<Project> {
   requireTool(tool);
-  const topics = await store.listTopics();
-  const topic = findTopic(topics, id);
-  requireMay(topic, actor, 'change');
-  const others = topics.filter((t) => t.id !== topic.id);
+  const projects = await store.listProjects();
+  const project = findProject(projects, id);
+  requireMay(project, actor, 'change');
+  const others = projects.filter((t) => t.id !== project.id);
 
-  const fields = requireEntryFields('topic', edit, others);
+  const fields = requireEntryFields('project', edit, others);
 
-  const parentId = requireParent(topics, topic, edit.parentId);
-  return store.updateTopic(topic.id, { ...fields, parentId });
+  const parentId = requireParent(projects, project, edit.parentId);
+  return store.updateProject(project.id, { ...fields, parentId });
 }
 
 /** The parent id to write (null for none), or a plain-words refusal: not there, itself, or a loop. */
-function requireParent(topics: readonly ProjectTopic[], topic: ProjectTopic, parentId: unknown): string | null {
+function requireParent(projects: readonly Project[], project: Project, parentId: unknown): string | null {
   if (parentId === undefined || parentId === null || parentId === '') return null;
-  if (parentId === topic.id) throw new CoreError('A topic cannot be its own parent.');
-  const parent = topics.find((t) => t.id === parentId);
-  if (!parent) throw new CoreError('The chosen parent topic was not found. It may have been deleted; choose another.');
-  if (topicDescendants(topics, topic.id).has(parent.id)) {
-    throw new CoreError(`"${parent.name}" is already under "${topic.name}", so it cannot also be its parent.`);
+  if (parentId === project.id) throw new CoreError('A project cannot be its own parent.');
+  const parent = projects.find((t) => t.id === parentId);
+  if (!parent) throw new CoreError('The chosen parent project was not found. It may have been deleted; choose another.');
+  if (projectDescendants(projects, project.id).has(parent.id)) {
+    throw new CoreError(`"${parent.name}" is already under "${project.name}", so it cannot also be its parent.`);
   }
   return parent.id;
 }
 
 /**
- * Set or clear one topic's parent and nothing else, on behalf of `tool`
- * (WC-185): the "Parent topic" dropdown on a topic's details page, and its
- * "Adopt a sub-topic" dropdown, which is this same call with the chosen
- * topic as `topicId` and the page's topic as `parentId`. Only the moved
- * topic's adder or an admin may. Refuses, in plain words: a topic that is
+ * Set or clear one project's parent and nothing else, on behalf of `tool`
+ * (WC-185): the "Parent project" dropdown on a project's details page, and its
+ * "Adopt a sub-project" dropdown, which is this same call with the chosen
+ * project as `projectId` and the page's project as `parentId`. Only the moved
+ * project's adder or an admin may. Refuses, in plain words: a project that is
  * not there, itself as parent, and a loop at any depth.
  */
-export async function setTopicParent(store: TopicStore, topicId: unknown, parentId: unknown, actor: ProjectActor, tool: string): Promise<ProjectTopic> {
+export async function setProjectParent(store: ProjectListStore, projectId: unknown, parentId: unknown, actor: ProjectActor, tool: string): Promise<Project> {
   requireTool(tool);
-  const topics = await store.listTopics();
-  const topic = findTopic(topics, topicId);
-  requireMay(topic, actor, 'move');
-  return store.setTopicParent(topic.id, requireParent(topics, topic, parentId));
+  const projects = await store.listProjects();
+  const project = findProject(projects, projectId);
+  requireMay(project, actor, 'move');
+  return store.setProjectParent(project.id, requireParent(projects, project, parentId));
 }
 
-/** Delete a topic on behalf of `tool`. Its sub-topics stay, with no parent. Only its adder or an admin may. */
-export async function deleteTopic(store: TopicStore, id: string, actor: ProjectActor, tool: string): Promise<void> {
+/** Delete a project on behalf of `tool`. Its sub-projects stay, with no parent. Only its adder or an admin may. */
+export async function deleteProject(store: ProjectListStore, id: string, actor: ProjectActor, tool: string): Promise<void> {
   requireTool(tool);
-  const topic = findTopic(await store.listTopics(), id);
-  requireMay(topic, actor, 'delete');
-  await store.deleteTopic(topic.id);
+  const project = findProject(await store.listProjects(), id);
+  requireMay(project, actor, 'delete');
+  await store.deleteProject(project.id);
 }
 
 // ---------------------------------------------------------------------------
 // A tag's details, its related tags, changing it and deleting it (WC-186,
 // 2026-11-22).
 //
-// A tag has the same fields as a topic (Dane chose "B" on the ticket): a
+// A tag has the same fields as a project (Dane chose "B" on the ticket): a
 // slug, a one-line description and rich-text details. In place of a parent
 // it has related tags: a two-way list, so relating Voting to Budget shows
 // Voting on Budget too. Who may change or delete a tag is the same as for a
-// topic: its adder, and admins. Deleting a tag takes it off every other
+// project: its adder, and admins. Deleting a tag takes it off every other
 // tag's related tags.
 // ---------------------------------------------------------------------------
 
@@ -392,8 +392,8 @@ export interface TagStore {
   deleteTag(id: string): Promise<void>;
 }
 
-/** May this member change or delete this tag? Its adder, or an admin: the same rule as a topic. */
-export const mayChangeTag = mayChangeTopic;
+/** May this member change or delete this tag? Its adder, or an admin: the same rule as a project. */
+export const mayChangeTag = mayChangeProject;
 
 function findTag(tags: readonly ProjectTag[], id: unknown): ProjectTag {
   const tag = typeof id === 'string' ? tags.find((t) => t.id === id) : undefined;
@@ -447,70 +447,70 @@ export async function deleteTag(store: TagStore, id: string, actor: ProjectActor
 }
 
 // ---------------------------------------------------------------------------
-// Tags on a topic (WC-249, 2026-11-26).
+// Tags on a project (WC-249, 2026-11-26).
 //
-// A topic can carry tags: one pair per topic and tag, never twice. Tagging a
-// topic is changing it, so only the topic's adder or an admin attaches or
-// removes a tag (mayChangeTopic). Only an existing tag can be attached; a
-// new one is made on the Projects' Tags list first. Deleting the topic or the
+// A project can carry tags: one pair per project and tag, never twice. Tagging a
+// project is changing it, so only the project's adder or an admin attaches or
+// removes a tag (mayChangeProject). Only an existing tag can be attached; a
+// new one is made on the Projects' Tags list first. Deleting the project or the
 // tag removes its pairs.
 // ---------------------------------------------------------------------------
 
-/** One topic carrying one tag. */
-export interface TopicTagPair {
-  topicId: string;
+/** One project carrying one tag. */
+export interface ProjectTagPair {
+  projectId: string;
   tagId: string;
 }
 
-/** What core needs from storage to attach and remove a topic's tags. */
-export interface TopicTagStore {
-  listTopics(): Promise<ProjectTopic[]>;
+/** What core needs from storage to attach and remove a project's tags. */
+export interface ProjectTagStore {
+  listProjects(): Promise<Project[]>;
   listTags(): Promise<ProjectTag[]>;
-  /** The ids of the tags this topic carries now. */
-  topicTagIds(topicId: string): Promise<string[]>;
+  /** The ids of the tags this project carries now. */
+  projectTagIds(projectId: string): Promise<string[]>;
   /** Store the pair. Throws if it was not saved. */
-  attachTopicTag(topicId: string, tagId: string): Promise<void>;
+  attachProjectTag(projectId: string, tagId: string): Promise<void>;
   /** Remove the pair. Throws if it could not be removed. */
-  detachTopicTag(topicId: string, tagId: string): Promise<void>;
+  detachProjectTag(projectId: string, tagId: string): Promise<void>;
 }
 
-/** The topic and tag asked for, both there, and the actor allowed to tag the topic; or a plain-words refusal. */
-async function requireTopicAndTag(store: TopicTagStore, topicId: unknown, tagId: unknown, actor: ProjectActor): Promise<{ topic: ProjectTopic; tag: ProjectTag }> {
-  const topic = findTopic(await store.listTopics(), topicId);
-  if (!mayChangeTopic(topic, actor)) {
-    throw new CoreError(`Only the member who added "${topic.name}", or an admin, can change its tags.`);
+/** The project and tag asked for, both there, and the actor allowed to tag the project; or a plain-words refusal. */
+async function requireProjectAndTag(store: ProjectTagStore, projectId: unknown, tagId: unknown, actor: ProjectActor): Promise<{ project: Project; tag: ProjectTag }> {
+  const project = findProject(await store.listProjects(), projectId);
+  if (!mayChangeProject(project, actor)) {
+    throw new CoreError(`Only the member who added "${project.name}", or an admin, can change its tags.`);
   }
   const tag = findTag(await store.listTags(), tagId);
-  return { topic, tag };
+  return { project, tag };
 }
 
 /**
- * Attach an existing tag to a topic on behalf of `tool`, and return the ids
+ * Attach an existing tag to a project on behalf of `tool`, and return the ids
  * of the tags it carries afterwards. Attaching a tag it already carries
  * changes nothing. Refuses, in plain words: someone who is neither the
- * topic's adder nor an admin, and a topic or tag that is not there.
+ * project's adder nor an admin, and a project or tag that is not there.
  */
-export async function attachTopicTag(store: TopicTagStore, topicId: unknown, tagId: unknown, actor: ProjectActor, tool: string): Promise<string[]> {
+export async function attachProjectTag(store: ProjectTagStore, projectId: unknown, tagId: unknown, actor: ProjectActor, tool: string): Promise<string[]> {
   requireTool(tool);
-  const { topic, tag } = await requireTopicAndTag(store, topicId, tagId, actor);
-  const now = await store.topicTagIds(topic.id);
+  const { project, tag } = await requireProjectAndTag(store, projectId, tagId, actor);
+  const now = await store.projectTagIds(project.id);
   if (now.includes(tag.id)) return now;
-  await store.attachTopicTag(topic.id, tag.id);
-  return store.topicTagIds(topic.id);
+  await store.attachProjectTag(project.id, tag.id);
+  return store.projectTagIds(project.id);
 }
 
 /**
- * Remove a tag from a topic on behalf of `tool`, and return the ids of the
+ * Remove a tag from a project on behalf of `tool`, and return the ids of the
  * tags it carries afterwards. Removing a tag it does not carry changes
- * nothing. Refuses the same as attachTopicTag.
+ * nothing. Refuses the same as attachProjectTag.
  */
-export async function detachTopicTag(store: TopicTagStore, topicId: unknown, tagId: unknown, actor: ProjectActor, tool: string): Promise<string[]> {
+export async function detachProjectTag(store: ProjectTagStore, projectId: unknown, tagId: unknown, actor: ProjectActor, tool: string): Promise<string[]> {
   requireTool(tool);
-  const { topic, tag } = await requireTopicAndTag(store, topicId, tagId, actor);
-  const now = await store.topicTagIds(topic.id);
+  const { project, tag } = await requireProjectAndTag(store, projectId, tagId, actor);
+  const now = await store.projectTagIds(project.id);
   if (!now.includes(tag.id)) return now;
-  await store.detachTopicTag(topic.id, tag.id);
-  return store.topicTagIds(topic.id);
+  await store.detachProjectTag(project.id, tag.id);
+  return store.projectTagIds(project.id);
 }
 
 /** The entries among `entries` whose ids are in `ids`, A to Z by name. */

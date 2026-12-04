@@ -1,13 +1,13 @@
 "use client";
 
 /**
- * The Projects' first section (WC-178): Topics on the left, Tags on the right,
+ * The Projects section's first section (WC-178): Projects on the left, Tags on the right,
  * each a fold-out Add box over a table, lined up in columns and rows (Dane,
- * 2026-11-15). On a narrow screen the two stack, Topics first.
+ * 2026-11-15). On a narrow screen the two stack, Projects first.
  *
- * The Topics table (WC-183) has headings that sort when clicked, a Parent
- * column, a filter bar (text and parent topic) and View / Edit / Delete on
- * each row (TopicsTable.tsx). The Tags table (WC-186) is its twin, with a
+ * The Projects table (WC-183) has headings that sort when clicked, a Parent
+ * column, a filter bar (text and parent project) and View / Edit / Delete on
+ * each row (ProjectsTable.tsx). The Tags table (WC-186) is its twin, with a
  * Related Tags column in place of Parent (TagsTable.tsx).
  *
  * A save shows its error and keeps what was typed (engineering rule 6); an
@@ -18,26 +18,26 @@ import type { ProjectKind } from "../../core/projects.ts";
 import { addProject } from "./actions";
 import { attempt } from "./projectClient";
 import TagsTable from "./TagsTable";
-import TopicsTable from "./TopicsTable";
+import ProjectsTable from "./ProjectsTable";
 import type { ViewTag } from "./tagView";
-import type { ViewTopic } from "./topicView";
+import type { ViewProject } from "./projectView";
 
 const WORDS: Record<ProjectKind, { title: string; one: string; add: string }> = {
-  topic: { title: "Topics", one: "topic", add: "Add Topic" },
+  project: { title: "Projects", one: "project", add: "Add Project" },
   tag: { title: "Tags", one: "tag", add: "Add Tag" },
 };
 
-export default function ProjectLists({ topics, tags }: { topics: ViewTopic[] | string; tags: ViewTag[] | string }) {
+export default function ProjectLists({ projects, tags }: { projects: ViewProject[] | string; tags: ViewTag[] | string }) {
   return (
-    <section className="project-lists" aria-label="Topics and tags">
-      <Column kind="topic" entries={topics} />
+    <section className="project-lists" aria-label="Projects and tags">
+      <Column kind="project" entries={projects} />
       <Column kind="tag" entries={tags} />
     </section>
   );
 }
 
 /** One side. `entries` is the list, or the reason it could not be read. */
-function Column({ kind, entries }: { kind: ProjectKind; entries: ViewTopic[] | ViewTag[] | string }) {
+function Column({ kind, entries }: { kind: ProjectKind; entries: ViewProject[] | ViewTag[] | string }) {
   const words = WORDS[kind];
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -78,8 +78,8 @@ function Column({ kind, entries }: { kind: ProjectKind; entries: ViewTopic[] | V
           <p className="error" role="alert">
             The {words.title.toLowerCase()} could not be loaded: {entries}. Nothing has been lost; try reloading the page.
           </p>
-        ) : kind === "topic" ? (
-          <TopicsTable topics={entries as ViewTopic[]} />
+        ) : kind === "project" ? (
+          <ProjectsTable projects={entries as ViewProject[]} />
         ) : (
           <TagsTable tags={entries as ViewTag[]} />
         )}

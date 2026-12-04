@@ -24,7 +24,7 @@ const OTHER = { memberId: 'other', isAdmin: false };
 const ADMIN = { memberId: 'admin', isAdmin: true };
 
 function projects() {
-  const data = projectThreadData(['topic-1', 'topic-2']);
+  const data = projectThreadData(['project-1', 'project-2']);
   return {
     data,
     dane: new MemoryProjectThreadStore(data, 'dane'),
@@ -35,33 +35,33 @@ function projects() {
 
 test('startThread saves the thread and its opening post together, trimmed, in the member’s name, naming the tool', async () => {
   const { data, dane } = projects();
-  const { thread, post } = await startThread(dane, 'topic-1', '  How should votes count? ', '  **Bold** start ', 'wavecenter');
-  assert.deepEqual([thread.topicId, thread.title, thread.createdBy, thread.tool], ['topic-1', 'How should votes count?', 'dane', 'wavecenter']);
+  const { thread, post } = await startThread(dane, 'project-1', '  How should votes count? ', '  **Bold** start ', 'wavecenter');
+  assert.deepEqual([thread.projectId, thread.title, thread.createdBy, thread.tool], ['project-1', 'How should votes count?', 'dane', 'wavecenter']);
   assert.deepEqual([post.threadId, post.body, post.createdBy, post.opening], [thread.id, '**Bold** start', 'dane', true]);
   assert.equal(data.threads.length, 1);
   assert.equal(data.posts.length, 1);
 });
 
-test('startThread refuses a blank or over-long title, a blank or over-long message, a missing tool and an unknown topic', async () => {
+test('startThread refuses a blank or over-long title, a blank or over-long message, a missing tool and an unknown project', async () => {
   const { data, dane } = projects();
-  await assert.rejects(startThread(dane, 'topic-1', '  ', 'words', 'wavecenter'), /A thread needs a title/);
-  await assert.rejects(startThread(dane, 'topic-1', 'x'.repeat(THREAD_TITLE_MAX + 1), 'words', 'wavecenter'), /at most 120 characters; this one has 121/);
-  await assert.rejects(startThread(dane, 'topic-1', 'Title', '   ', 'wavecenter'), /The opening message needs some words/);
-  await assert.rejects(startThread(dane, 'topic-1', 'Title', 'x'.repeat(POST_BODY_MAX + 1), 'wavecenter'), /can be at most 10,000/);
-  await assert.rejects(startThread(dane, 'topic-1', 'Title', 'words', ''), /must name the tool/);
-  await assert.rejects(startThread(dane, 'gone', 'Title', 'words', 'wavecenter'), /topic was not found/);
-  await assert.rejects(startThread(dane, undefined, 'Title', 'words', 'wavecenter'), /topic was not found/);
+  await assert.rejects(startThread(dane, 'project-1', '  ', 'words', 'wavecenter'), /A thread needs a title/);
+  await assert.rejects(startThread(dane, 'project-1', 'x'.repeat(THREAD_TITLE_MAX + 1), 'words', 'wavecenter'), /at most 120 characters; this one has 121/);
+  await assert.rejects(startThread(dane, 'project-1', 'Title', '   ', 'wavecenter'), /The opening message needs some words/);
+  await assert.rejects(startThread(dane, 'project-1', 'Title', 'x'.repeat(POST_BODY_MAX + 1), 'wavecenter'), /can be at most 10,000/);
+  await assert.rejects(startThread(dane, 'project-1', 'Title', 'words', ''), /must name the tool/);
+  await assert.rejects(startThread(dane, 'gone', 'Title', 'words', 'wavecenter'), /project was not found/);
+  await assert.rejects(startThread(dane, undefined, 'Title', 'words', 'wavecenter'), /project was not found/);
   assert.equal(data.threads.length, 0);
-  const longest = await startThread(dane, 'topic-1', 'x'.repeat(THREAD_TITLE_MAX), 'x'.repeat(POST_BODY_MAX), 'wavecenter');
+  const longest = await startThread(dane, 'project-1', 'x'.repeat(THREAD_TITLE_MAX), 'x'.repeat(POST_BODY_MAX), 'wavecenter');
   assert.equal(longest.thread.title.length, THREAD_TITLE_MAX);
 });
 
 test('a failed save throws, so the screen can say so and keep what was typed', async () => {
   const { data, dane } = projects();
   dane.failNext = true;
-  await assert.rejects(startThread(dane, 'topic-1', 'Title', 'words', 'wavecenter'), /database refused/);
+  await assert.rejects(startThread(dane, 'project-1', 'Title', 'words', 'wavecenter'), /database refused/);
   assert.equal(data.threads.length, 0);
-  const { thread } = await startThread(dane, 'topic-1', 'Title', 'words', 'wavecenter');
+  const { thread } = await startThread(dane, 'project-1', 'Title', 'words', 'wavecenter');
   dane.failNext = true;
   await assert.rejects(replyToThread(dane, thread.id, 'a reply', 'wavecenter'), /database refused/);
   assert.equal(data.posts.length, 1);
@@ -69,7 +69,7 @@ test('a failed save throws, so the screen can say so and keep what was typed', a
 
 test('any member replies to any thread, in their own name; replies are read oldest first', async () => {
   const { dane, other } = projects();
-  const { thread } = await startThread(dane, 'topic-1', 'Title', 'opening', 'wavecenter');
+  const { thread } = await startThread(dane, 'project-1', 'Title', 'opening', 'wavecenter');
   const r1 = await replyToThread(other, thread.id, ' first reply ', 'wavecenter');
   const r2 = await replyToThread(dane, thread.id, 'second reply', 'wavecenter');
   assert.deepEqual([r1.body, r1.createdBy, r1.opening], ['first reply', 'other', false]);
@@ -81,7 +81,7 @@ test('any member replies to any thread, in their own name; replies are read olde
 
 test('a member edits only their own posts, the opening one included; an admin cannot edit someone else’s', async () => {
   const { dane, other, admin } = projects();
-  const { thread, post } = await startThread(dane, 'topic-1', 'Title', 'opening', 'wavecenter');
+  const { thread, post } = await startThread(dane, 'project-1', 'Title', 'opening', 'wavecenter');
   const reply = await replyToThread(other, thread.id, 'reply', 'wavecenter');
   const edited = await editPost(dane, post.id, ' opening, edited ', DANE, 'wavecenter');
   assert.equal(edited.body, 'opening, edited');
@@ -94,7 +94,7 @@ test('a member edits only their own posts, the opening one included; an admin ca
 
 test('an edit the database quietly skipped is a refusal, never taken as saved', async () => {
   const { data, dane } = projects();
-  const { post } = await startThread(dane, 'topic-1', 'Title', 'opening', 'wavecenter');
+  const { post } = await startThread(dane, 'project-1', 'Title', 'opening', 'wavecenter');
   // A store acting as someone else, while core believes it is Dane: the database's own rule refuses.
   const wrongSession = new MemoryProjectThreadStore(data, 'other');
   await assert.rejects(editPost(wrongSession, post.id, 'words', DANE, 'wavecenter'), /was not saved/);
@@ -103,7 +103,7 @@ test('an edit the database quietly skipped is a refusal, never taken as saved', 
 
 test('a reply is deleted by its writer or an admin, and by nobody else', async () => {
   const { data, dane, other, admin } = projects();
-  const { thread } = await startThread(dane, 'topic-1', 'Title', 'opening', 'wavecenter');
+  const { thread } = await startThread(dane, 'project-1', 'Title', 'opening', 'wavecenter');
   const r1 = await replyToThread(other, thread.id, 'one', 'wavecenter');
   const r2 = await replyToThread(other, thread.id, 'two', 'wavecenter');
   await assert.rejects(deletePost(dane, r1.id, DANE, 'wavecenter'), /Only the member who wrote a reply, or an admin/);
@@ -115,7 +115,7 @@ test('a reply is deleted by its writer or an admin, and by nobody else', async (
 
 test('the opening post is never deleted on its own: deleting it is deleting the thread', async () => {
   const { dane, admin } = projects();
-  const { post } = await startThread(dane, 'topic-1', 'Title', 'opening', 'wavecenter');
+  const { post } = await startThread(dane, 'project-1', 'Title', 'opening', 'wavecenter');
   await assert.rejects(deletePost(dane, post.id, DANE, 'wavecenter'), /goes only with its thread/);
   await assert.rejects(deletePost(admin, post.id, ADMIN, 'wavecenter'), /goes only with its thread/);
   assert.equal(mayDeletePost(post, ADMIN), false);
@@ -123,14 +123,14 @@ test('the opening post is never deleted on its own: deleting it is deleting the 
 
 test('a thread is deleted, with its posts, by its starter while nobody else has replied, and by an admin any time', async () => {
   const { data, dane, other, admin } = projects();
-  const lonely = await startThread(dane, 'topic-1', 'Lonely', 'opening', 'wavecenter');
+  const lonely = await startThread(dane, 'project-1', 'Lonely', 'opening', 'wavecenter');
   await replyToThread(dane, lonely.thread.id, 'my own follow-up', 'wavecenter');
   await assert.rejects(deleteThread(other, lonely.thread.id, OTHER, 'wavecenter'), /Only the member who started a thread, or an admin/);
   await deleteThread(dane, lonely.thread.id, DANE, 'wavecenter');
   assert.equal(data.threads.length, 0);
   assert.equal(data.posts.length, 0);
 
-  const busy = await startThread(dane, 'topic-1', 'Busy', 'opening', 'wavecenter');
+  const busy = await startThread(dane, 'project-1', 'Busy', 'opening', 'wavecenter');
   await replyToThread(other, busy.thread.id, 'a reply', 'wavecenter');
   await assert.rejects(deleteThread(dane, busy.thread.id, DANE, 'wavecenter'), /Other members have replied, so only an admin/);
   await deleteThread(admin, busy.thread.id, ADMIN, 'wavecenter');
@@ -152,8 +152,8 @@ test('the may-rules: edit is the writer’s alone; a former member’s post is n
 
 test('the board lists threads newest activity first, with reply counts', async () => {
   const { data, dane, other } = projects();
-  const a = await startThread(dane, 'topic-1', 'A', 'opening', 'wavecenter');
-  const b = await startThread(other, 'topic-1', 'B', 'opening', 'wavecenter');
+  const a = await startThread(dane, 'project-1', 'A', 'opening', 'wavecenter');
+  const b = await startThread(other, 'project-1', 'B', 'opening', 'wavecenter');
   await replyToThread(other, a.thread.id, 'reply to A', 'wavecenter');
   const listed = summarizeThreads(data.threads, data.posts);
   assert.deepEqual(listed.map((t) => [t.title, t.replies]), [['A', 1], ['B', 0]]);
@@ -175,7 +175,7 @@ test('count words read naturally', () => {
 
 function scoredProject() {
   const ledger = new MemoryEngagementStore();
-  const data = projectThreadData(['topic-1']);
+  const data = projectThreadData(['project-1']);
   return {
     ledger,
     data,
@@ -194,29 +194,29 @@ test('starting a thread records one engagement for its starter, naming the tool,
   const worth = (await ledger.rules()).find((r) => r.kind === 'started_a_forum_thread')!.points;
   assert.equal(worth, 1);
 
-  await startThread(dane, 'topic-1', 'How should votes count?', 'The opening message.', 'forum-tool');
+  await startThread(dane, 'project-1', 'How should votes count?', 'The opening message.', 'forum-tool');
   assert.deepEqual(scored(ledger, 'started_a_forum_thread'), [['dane', worth, 'forum-tool', null]]);
   // The opening post is part of starting the thread: one point, not two.
   assert.deepEqual(scored(ledger, 'replied_in_a_forum_thread'), []);
   assert.equal(ledger.rows.length, 1);
 
   // Refused by core: nothing saved, nothing recorded.
-  await assert.rejects(startThread(dane, 'topic-1', '  ', 'words', 'wavecenter'), /needs a title/);
-  await assert.rejects(startThread(dane, 'gone', 'Title', 'words', 'wavecenter'), /topic was not found/);
+  await assert.rejects(startThread(dane, 'project-1', '  ', 'words', 'wavecenter'), /needs a title/);
+  await assert.rejects(startThread(dane, 'gone', 'Title', 'words', 'wavecenter'), /project was not found/);
   // Refused by the database.
   dane.failNext = true;
-  await assert.rejects(startThread(dane, 'topic-1', 'Title', 'words', 'wavecenter'), /database refused/);
+  await assert.rejects(startThread(dane, 'project-1', 'Title', 'words', 'wavecenter'), /database refused/);
   assert.equal(ledger.rows.length, 1);
 
   // If the engagement cannot be written, the thread is not saved either.
   ledger.failInsert = true;
-  await assert.rejects(startThread(dane, 'topic-1', 'Unscored', 'words', 'wavecenter'), /ledger is down/);
+  await assert.rejects(startThread(dane, 'project-1', 'Unscored', 'words', 'wavecenter'), /ledger is down/);
   ledger.failInsert = false;
   assert.deepEqual(data.threads.map((t) => t.title), ['How should votes count?']);
   assert.equal(data.posts.length, 1);
 
   // A service-key write (nobody signed in) saves the thread and scores nothing.
-  await startThread(service, 'topic-1', 'Imported', 'words', 'import-tool');
+  await startThread(service, 'project-1', 'Imported', 'words', 'import-tool');
   assert.equal(data.threads.length, 2);
   assert.equal(ledger.rows.length, 1);
 });
@@ -225,7 +225,7 @@ test('each reply records one engagement for its writer, naming the tool; a refus
   const { ledger, data, dane, other, admin, service } = scoredProject();
   const worth = (await ledger.rules()).find((r) => r.kind === 'replied_in_a_forum_thread')!.points;
   assert.equal(worth, 1);
-  const { thread } = await startThread(dane, 'topic-1', 'Title', 'opening', 'wavecenter');
+  const { thread } = await startThread(dane, 'project-1', 'Title', 'opening', 'wavecenter');
 
   const r1 = await replyToThread(other, thread.id, 'first reply', 'reply-tool');
   await replyToThread(dane, thread.id, 'my own follow-up', 'wavecenter');

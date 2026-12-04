@@ -1,16 +1,16 @@
 "use client";
 
 /**
- * A topic's place among the others, on its details page (WC-185): a
- * "Parent topic" dropdown to set or clear this topic's parent, and an
- * "Adopt a sub-topic" dropdown to move another topic under this one. The
+ * A project's place among the others, on its details page (WC-185): a
+ * "Parent project" dropdown to set or clear this project's parent, and an
+ * "Adopt a sub-project" dropdown to move another project under this one. The
  * server only offers choices that make no loop and that this member may
  * move; core and the database refuse the rest anyway. A save that fails says
  * why and keeps the choice (engineering rule 6).
  */
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition, type FormEvent } from "react";
-import { setTopicParent } from "../../actions";
+import { setProjectParent } from "../../actions";
 import { attempt } from "../../projectClient";
 
 type Choice = { id: string; name: string };
@@ -47,7 +47,7 @@ function Picker({ label, none, choices, initial, empty, save }: {
 
   if (none === undefined && choices.length === 0) {
     return (
-      <div className="topic-picker">
+      <div className="project-picker">
         <p className="label"><strong>{label}</strong></p>
         <p className="note">{empty}</p>
       </div>
@@ -55,11 +55,11 @@ function Picker({ label, none, choices, initial, empty, save }: {
   }
   const unchanged = none !== undefined ? chosen === initial : chosen === "";
   return (
-    <form className="topic-picker" onSubmit={submit} aria-label={label}>
+    <form className="project-picker" onSubmit={submit} aria-label={label}>
       <label htmlFor={id}><strong>{label}</strong></label>
-      <div className="topic-picker-row">
+      <div className="project-picker-row">
         <select id={id} value={chosen} disabled={pending} onChange={(e) => { setChosen(e.target.value); setDone(false); }}>
-          {none !== undefined ? <option value="">{none}</option> : <option value="">Choose a topic…</option>}
+          {none !== undefined ? <option value="">{none}</option> : <option value="">Choose a project…</option>}
           {choices.map((c) => (
             <option key={c.id} value={c.id}>{c.name}</option>
           ))}
@@ -73,34 +73,34 @@ function Picker({ label, none, choices, initial, empty, save }: {
   );
 }
 
-export default function TopicFamily({ topicId, parentId, mayMoveThis, parents, adoptable }: {
-  topicId: string;
+export default function ProjectFamily({ projectId, parentId, mayMoveThis, parents, adoptable }: {
+  projectId: string;
   parentId: string;
-  /** May this member move this topic itself (its adder, or an admin)? */
+  /** May this member move this project itself (its adder, or an admin)? */
   mayMoveThis: boolean;
   parents: Choice[];
   adoptable: Choice[];
 }) {
   return (
-    <div className="topic-family">
+    <div className="project-family">
       {mayMoveThis ? (
         <Picker
-        label="Parent topic"
-        none="None (a top-level topic)"
+        label="Parent project"
+        none="None (a top-level project)"
         choices={parents}
         initial={parentId}
-        empty="Every other topic already sits under this one, so only None can be chosen."
-        save={(chosen) => setTopicParent(topicId, chosen || null)}
+        empty="Every other project already sits under this one, so only None can be chosen."
+        save={(chosen) => setProjectParent(projectId, chosen || null)}
         />
       ) : (
-        <p className="note">Only the member who added this topic, or an admin, can set its parent.</p>
+        <p className="note">Only the member who added this project, or an admin, can set its parent.</p>
       )}
       <Picker
-        label="Adopt a sub-topic"
+        label="Adopt a sub-project"
         choices={adoptable}
         initial=""
-        empty="No topic can be adopted here: each one is already under this topic, sits above it, or was added by another member (only they or an admin can move it)."
-        save={(chosen) => setTopicParent(chosen, topicId)}
+        empty="No project can be adopted here: each one is already under this project, sits above it, or was added by another member (only they or an admin can move it)."
+        save={(chosen) => setProjectParent(chosen, projectId)}
       />
     </div>
   );

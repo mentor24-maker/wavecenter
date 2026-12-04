@@ -21,7 +21,7 @@ const POST_COLUMNS = "id, thread_id, body, created_by, tool, opening, created_at
 function threadFromRow(row: any): ProjectThread {
   return {
     id: row.id,
-    topicId: row.topic_id,
+    projectId: row.topic_id,
     title: row.title,
     createdBy: row.created_by ?? null,
     tool: row.tool,
@@ -48,17 +48,17 @@ function failed(what: string, error: { message: string }): never {
   throw new Error(`The database refused to ${what}: ${error.message?.trim() || "it gave no reason"}`);
 }
 
-/** How many threads a topic has. A failed read throws, so the pod never says "none" when it could not tell. */
-export async function countThreads(supabase: Client, topicId: string): Promise<number> {
-  const { count, error } = await supabase.from("forum_threads").select("id", { count: "exact", head: true }).eq("topic_id", topicId);
-  if (error) failed("count the topic's threads", error);
+/** How many threads a project has. A failed read throws, so the pod never says "none" when it could not tell. */
+export async function countThreads(supabase: Client, projectId: string): Promise<number> {
+  const { count, error } = await supabase.from("forum_threads").select("id", { count: "exact", head: true }).eq("topic_id", projectId);
+  if (error) failed("count the project's threads", error);
   return count ?? 0;
 }
 
-/** A topic's threads, newest activity first, with reply counts. A failed read throws. */
-export async function listThreadSummaries(supabase: Client, topicId: string): Promise<ThreadSummary[]> {
-  const { data, error } = await supabase.from("forum_threads").select(`${THREAD_COLUMNS}, forum_posts(created_at)`).eq("topic_id", topicId);
-  if (error) failed("read the topic's threads", error);
+/** A project's threads, newest activity first, with reply counts. A failed read throws. */
+export async function listThreadSummaries(supabase: Client, projectId: string): Promise<ThreadSummary[]> {
+  const { data, error } = await supabase.from("forum_threads").select(`${THREAD_COLUMNS}, forum_posts(created_at)`).eq("topic_id", projectId);
+  if (error) failed("read the project's threads", error);
   const rows = data ?? [];
   const posts = rows.flatMap((row: any) => (row.forum_posts ?? []).map((p: any) => ({ threadId: row.id as string, createdAt: p.created_at as string })));
   return summarizeThreads(rows.map(threadFromRow), posts);
@@ -66,14 +66,14 @@ export async function listThreadSummaries(supabase: Client, topicId: string): Pr
 
 export function supabaseProjectThreadStore(supabase: Client): ProjectThreadStore {
   const store: ProjectThreadStore = {
-    async topicExists(topicId) {
-      const { data, error } = await supabase.from("forum_topics").select("id").eq("id", topicId).maybeSingle();
-      if (error) failed("read the topic", error);
+    async projectExists(projectId) {
+      const { data, error } = await supabase.from("forum_topics").select("id").eq("id", projectId).maybeSingle();
+      if (error) failed("read the project", error);
       return Boolean(data);
     },
     async startThread(row) {
-      const { data: id, error } = await supabase.rpc("forum_thread_start", { p_topic: row.topicId, p_title: row.title, p_body: row.body, p_tool: row.tool });
-      if (error?.code === "23503") throw new CoreError("That topic was not found. It may have been deleted; go back to the Projects and choose another.");
+      const { data: id, error } = await supabase.rpc("forum_thread_start", { p_topic: row.projectId, p_title: row.title, p_body: row.body, p_tool: row.tool });
+      if (error?.code === "23503") throw new CoreError("That project was not found. It may have been deleted; go back to the Projects and choose another.");
       if (error) failed("start the thread", error);
       const thread = id ? await store.getThread(id as string) : null;
       const post = thread ? (await store.listPosts(thread.id))[0] : undefined;

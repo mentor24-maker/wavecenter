@@ -30,13 +30,13 @@ function now(): string {
 }
 
 export interface ProjectThreadData {
-  topicIds: Set<string>;
+  projectIds: Set<string>;
   threads: ProjectThread[];
   posts: ProjectPost[];
 }
 
-export function projectThreadData(topicIds: string[] = ['topic-1']): ProjectThreadData {
-  return { topicIds: new Set(topicIds), threads: [], posts: [] };
+export function projectThreadData(projectIds: string[] = ['project-1']): ProjectThreadData {
+  return { projectIds: new Set(projectIds), threads: [], posts: [] };
 }
 
 export class MemoryProjectThreadStore implements ProjectThreadStore {
@@ -66,8 +66,8 @@ export class MemoryProjectThreadStore implements ProjectThreadStore {
     }
   }
 
-  async topicExists(topicId: string) {
-    return this.data.topicIds.has(topicId);
+  async projectExists(projectId: string) {
+    return this.data.projectIds.has(projectId);
   }
 
   async startThread(row: NewThreadRow) {
@@ -75,7 +75,7 @@ export class MemoryProjectThreadStore implements ProjectThreadStore {
     const at = now();
     const thread: ProjectThread = {
       id: `thread-${next++}`,
-      topicId: row.topicId,
+      projectId: row.projectId,
       title: row.title,
       createdBy: this.memberId,
       tool: row.tool,

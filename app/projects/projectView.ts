@@ -1,12 +1,12 @@
 /**
- * How the Projects' Topics table is filtered and sorted in the browser, on the
- * topics the page already loaded: nothing here reads or writes the database.
- * Plain functions with their own tests (topicView.test.ts), modelled on the
+ * How the Projects section's Projects table is filtered and sorted in the browser, on the
+ * projects the page already loaded: nothing here reads or writes the database.
+ * Plain functions with their own tests (projectView.test.ts), modelled on the
  * member table's (app/members/memberView.ts).
  */
 
-/** One row of the Topics table. */
-export interface ViewTopic {
+/** One row of the Projects table. */
+export interface ViewProject {
   id: string;
   name: string;
   slug: string;
@@ -21,22 +21,22 @@ export interface ViewTopic {
   mayChange: boolean;
 }
 
-export type TopicSortKey = "name" | "parent" | "by" | "added";
+export type ProjectSortKey = "name" | "parent" | "by" | "added";
 /** No sort means the order the page read them in: A to Z. */
-export type TopicSort = { key: TopicSortKey; ascending: boolean } | null;
+export type ProjectSort = { key: ProjectSortKey; ascending: boolean } | null;
 
 /** The way each column sorts on its first click: A–Z, newest first for the date. */
-export const FIRST_CLICK_ASCENDING: Record<TopicSortKey, boolean> = { name: true, parent: true, by: true, added: false };
+export const FIRST_CLICK_ASCENDING: Record<ProjectSortKey, boolean> = { name: true, parent: true, by: true, added: false };
 
 /** One click on a column heading: sort by it, or reverse it if it is already the sort. */
-export function nextTopicSort(now: TopicSort, key: TopicSortKey): TopicSort {
+export function nextProjectSort(now: ProjectSort, key: ProjectSortKey): ProjectSort {
   if (now?.key === key) return { key, ascending: !now.ascending };
   return { key, ascending: FIRST_CLICK_ASCENDING[key] };
 }
 
 const words = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base", numeric: true });
 
-function compare(a: ViewTopic, b: ViewTopic, key: TopicSortKey): number {
+function compare(a: ViewProject, b: ViewProject, key: ProjectSortKey): number {
   switch (key) {
     case "name":
       return words(a.name, b.name);
@@ -49,33 +49,33 @@ function compare(a: ViewTopic, b: ViewTopic, key: TopicSortKey): number {
   }
 }
 
-/** The topics in the chosen order. Ties keep the order they came in. */
-export function sortTopics<T extends ViewTopic>(topics: T[], sort: TopicSort): T[] {
-  if (!sort) return topics;
+/** The projects in the chosen order. Ties keep the order they came in. */
+export function sortProjects<T extends ViewProject>(projects: T[], sort: ProjectSort): T[] {
+  if (!sort) return projects;
   const sign = sort.ascending ? 1 : -1;
-  return topics
+  return projects
     .map((t, i) => ({ t, i }))
     .sort((a, b) => sign * compare(a.t, b.t, sort.key) || a.i - b.i)
     .map(({ t }) => t);
 }
 
-/** "any": every topic. "none": only topics with no parent. Otherwise a parent's id: only its sub-topics. */
+/** "any": every project. "none": only projects with no parent. Otherwise a parent's id: only its sub-projects. */
 export type ParentFilter = "any" | "none" | string;
 
-export interface TopicFilter {
+export interface ProjectFilter {
   /** Matched against the name, slug and description, ignoring capitals; never a wildcard. */
   text: string;
   parent: ParentFilter;
 }
 
-export const NO_TOPIC_FILTER: TopicFilter = { text: "", parent: "any" };
+export const NO_PROJECT_FILTER: ProjectFilter = { text: "", parent: "any" };
 
-export function isFilteringTopics(f: TopicFilter): boolean {
+export function isFilteringProjects(f: ProjectFilter): boolean {
   return f.text.trim() !== "" || f.parent !== "any";
 }
 
-/** Does this one topic match every filter set? A plain string match: "*", "%" and "_" are matched as typed. */
-export function topicMatches(t: ViewTopic, f: TopicFilter): boolean {
+/** Does this one project match every filter set? A plain string match: "*", "%" and "_" are matched as typed. */
+export function projectMatches(t: ViewProject, f: ProjectFilter): boolean {
   const text = f.text.trim().toLowerCase();
   if (text && ![t.name, t.slug, t.description].some((field) => field.toLowerCase().includes(text))) return false;
   if (f.parent === "none" && t.parentId !== null) return false;
@@ -83,14 +83,14 @@ export function topicMatches(t: ViewTopic, f: TopicFilter): boolean {
   return true;
 }
 
-export function filterTopics<T extends ViewTopic>(topics: T[], f: TopicFilter): T[] {
-  return isFilteringTopics(f) ? topics.filter((t) => topicMatches(t, f)) : topics;
+export function filterProjects<T extends ViewProject>(projects: T[], f: ProjectFilter): T[] {
+  return isFilteringProjects(f) ? projects.filter((t) => projectMatches(t, f)) : projects;
 }
 
-/** The Parent topic dropdown's choices: every topic that has a sub-topic, A to Z. */
-export function parentChoices(topics: readonly ViewTopic[]): { id: string; name: string }[] {
-  const withChildren = new Set(topics.flatMap((t) => (t.parentId ? [t.parentId] : [])));
-  return topics
+/** The Parent project dropdown's choices: every project that has a sub-project, A to Z. */
+export function parentChoices(projects: readonly ViewProject[]): { id: string; name: string }[] {
+  const withChildren = new Set(projects.flatMap((t) => (t.parentId ? [t.parentId] : [])));
+  return projects
     .filter((t) => withChildren.has(t.id))
     .map((t) => ({ id: t.id, name: t.name }))
     .sort((a, b) => words(a.name, b.name));
