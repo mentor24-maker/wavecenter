@@ -1,4 +1,4 @@
-## 2026-12-04 — Call each Topic a Project on screen and in code (#PR)
+## 2026-12-04 — Call each Topic a Project on screen and in code (#286)
 
 Inside the Projects section, each "Topic" is now called a "Project", on every
 screen (headings, buttons, empty-state and error text) and in the code (file
