@@ -90,7 +90,7 @@ export default async function Projects() {
       <main>
         <h1>Projects</h1>
         <p>
-          The Projects is where members collaboratively curate projects, tags and threads to discuss and exchange ideas. The
+          Projects is where members collaboratively curate projects, tags and threads to discuss and exchange ideas. The
           aim of all the discussion is to produce proposals, which then appear on the{" "}
           <Link href="/proposals">Proposals</Link> page.
         </p>

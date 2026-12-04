@@ -1,7 +1,7 @@
 /**
  * The Projects section's projects and tags, and the only path for adding one.
  *
- * The Projects is where members collaboratively curate projects, tags and threads
+ * Projects is where members collaboratively curate projects, tags and threads
  * to discuss and exchange ideas, aiming at proposals (Dane, 2026-11-04). Its
  * first section (WC-178, 2026-11-15) is two lists side by side: projects on the
  * left, tags on the right, each with its own Add box over a table. A project

@@ -1139,12 +1139,12 @@ table.rule-table .col-factors .factor-reason.empty { opacity: 0.55; font-style: 
     grid-template-areas: "project-title tag-title" "project-add tag-add" "project-table tag-table";
   }
 }
-.project-project-title { grid-area: project-title; }
-.project-project-add { grid-area: project-add; }
-.project-project-table { grid-area: project-table; }
-.project-tag-title { grid-area: tag-title; }
-.project-tag-add { grid-area: tag-add; }
-.project-tag-table { grid-area: tag-table; }
+.projects-project-title { grid-area: project-title; }
+.projects-project-add { grid-area: project-add; }
+.projects-project-table { grid-area: project-table; }
+.projects-tag-title { grid-area: tag-title; }
+.projects-tag-add { grid-area: tag-add; }
+.projects-tag-table { grid-area: tag-table; }
 .project-lists h2 { margin: 0 0 0.5rem; }
 .project-add { margin: 0 0 var(--space); }
 .project-add summary { cursor: pointer; color: var(--accent); font-weight: 600; }
