@@ -1,4 +1,4 @@
-## 2026-12-04 — Rename Forum menu item to Projects (#PR)
+## 2026-12-04 — Rename Forum menu item to Projects (#285)
 
 The main section in the menu is now called **Projects**, not Forum, and its
 pages live under `/projects`. Old `/forum` links (bookmarks, website buttons)
