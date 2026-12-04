@@ -108,7 +108,7 @@ export default function SitePageDetails({ page: initial }: { page: SitePage }) {
   return (
     <section aria-label="Page details">
       <h1>{page.name}</h1>
-      <dl className="topic-facts">
+      <dl className="project-facts">
         <dt>Name</dt>
         <dd>{page.name}</dd>
         <dt>Address</dt>

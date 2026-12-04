@@ -1112,8 +1112,8 @@ table.rule-table .col-factors .factor-reason.empty { opacity: 0.55; font-style: 
 .task-chat-start .error { grid-column: 1 / -1; margin: 0; }
 .task-chat-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.25rem; }
 .task-chat-open { margin-top: 0.75rem; }
-.chat-project { font-size: 0.8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chat-project-line { margin-top: -0.5rem; }
+.chat-topic { font-size: 0.8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-topic-line { margin-top: -0.5rem; }
 .chat-add { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0 0 var(--space); }
 .chat-add > .error, .chat-add > .note { flex-basis: 100%; margin: 0; }
 @media (max-width: 48rem) {
