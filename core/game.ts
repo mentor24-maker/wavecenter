@@ -259,7 +259,7 @@ export const STARTING_SCORING_RULES: readonly (ScoringRule & { kind: EngagementK
   // both sweeps' 40 rows, worth 1 each until an admin scores their factors.
   { kind: 'made_a_page', name: 'Made a page', description: 'Made a new page of the website on the Admin page\'s website manager.', criteria: 'A new page is saved.', points: 1, position: 41 },
   { kind: 'published_a_page', name: 'Published a page', description: 'Made a draft page of the website public.', criteria: 'A draft page is published.', points: 1, position: 42 },
-  // A Forum topic's discussion board's two actions (WC-318,
+  // A Projects topic's discussion board's two actions (WC-318,
   // supabase/migrations/20261201190000_score_forum_threads_and_replies.sql),
   // listed after the website manager's, worth 1 each until an admin puts the
   // formula's value live; their factors and reasons are in the document.
@@ -464,12 +464,12 @@ export const SCORING_TRIGGERS: Record<EngagementKind, ScoringTrigger> = {
     test: 'starting a new chat records one engagement for the member who started it; opening one already there records none', testFile: 'core/chat.test.ts',
   },
   added_a_forum_topic: {
-    fn: 'addForumEntry', file: 'core/forum.ts', database: 'forum_topics_score',
-    test: 'adding a forum topic records one engagement for the member who added it, naming the tool; a tag or a refused topic records none', testFile: 'core/forum.test.ts',
+    fn: 'addProjectEntry', file: 'core/projects.ts', database: 'forum_topics_score',
+    test: 'adding a forum topic records one engagement for the member who added it, naming the tool; a tag or a refused topic records none', testFile: 'core/projects.test.ts',
   },
   added_a_forum_tag: {
-    fn: 'addForumEntry', file: 'core/forum.ts', database: 'forum_tags_score',
-    test: 'adding a forum tag records one engagement for the member who added it, naming the tool; a topic or a refused tag records none', testFile: 'core/forum.test.ts',
+    fn: 'addProjectEntry', file: 'core/projects.ts', database: 'forum_tags_score',
+    test: 'adding a forum tag records one engagement for the member who added it, naming the tool; a topic or a refused tag records none', testFile: 'core/projects.test.ts',
   },
   made_a_proposal: {
     fn: 'createProposal', file: 'core/proposals.ts', database: 'proposals_score',
@@ -528,12 +528,12 @@ export const SCORING_TRIGGERS: Record<EngagementKind, ScoringTrigger> = {
     test: 'publishing a draft page records one engagement for the member who published it, naming the tool; a rename, a refused or failed one, or a service-key one, records none', testFile: 'core/website.test.ts',
   },
   started_a_forum_thread: {
-    fn: 'startThread', file: 'core/forumThreads.ts', database: 'forum_threads_score',
-    test: 'starting a thread records one engagement for its starter, naming the tool, and its opening post none; a refused or failed one, or a service-key one, records none', testFile: 'core/forumThreads.test.ts',
+    fn: 'startThread', file: 'core/projectThreads.ts', database: 'forum_threads_score',
+    test: 'starting a thread records one engagement for its starter, naming the tool, and its opening post none; a refused or failed one, or a service-key one, records none', testFile: 'core/projectThreads.test.ts',
   },
   replied_in_a_forum_thread: {
-    fn: 'replyToThread', file: 'core/forumThreads.ts', database: 'forum_posts_score',
-    test: 'each reply records one engagement for its writer, naming the tool; a refused or failed one, an edit, a delete, or a service-key one, records none', testFile: 'core/forumThreads.test.ts',
+    fn: 'replyToThread', file: 'core/projectThreads.ts', database: 'forum_posts_score',
+    test: 'each reply records one engagement for its writer, naming the tool; a refused or failed one, an edit, a delete, or a service-key one, records none', testFile: 'core/projectThreads.test.ts',
   },
 };
 

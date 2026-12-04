@@ -1398,7 +1398,7 @@ export async function planSiteImageUpload(
 
 /**
  * A button's link as it may be saved: "" when blank; a WaveCenter address
- * ("/about", "/forum?x=1") as typed; a well-formed http: or https: address;
+ * ("/about", "/projects?x=1") as typed; a well-formed http: or https: address;
  * otherwise null (not allowed: `javascript:`, `data:`, `mailto:`, "//elsewhere").
  */
 export function siteButtonHref(raw: unknown): string | null {

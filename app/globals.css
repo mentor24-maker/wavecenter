@@ -483,7 +483,7 @@ label.attach:has(input:disabled) { opacity: 0.5; cursor: default; }
 .files li > :last-child { flex: none; overflow-wrap: normal; }
 .chip { display: inline-block; max-width: 100%; overflow-wrap: anywhere; margin-right: 0.5rem; }
 
-/* A task's Discussion: its comments in a plain forum layout, oldest first,
+/* A task's Discussion: its comments in a plain projects layout, oldest first,
    with the filter bar above and the box to post a new one below. */
 button.icon-button.discuss { position: relative; }
 button.icon-button .count {
@@ -1121,11 +1121,11 @@ table.rule-table .col-factors .factor-reason.empty { opacity: 0.55; font-style: 
   .task-chat-start { grid-template-columns: 1fr; }
 }
 
-/* The Forum's Topics and Tags (WC-178): two columns whose headings, Add
+/* The Projects' Topics and Tags (WC-178): two columns whose headings, Add
    boxes and tables share grid rows, so the two sides line up; table rows
    have one fixed height and long names cut off with an ellipsis, so row N on
    the left sits beside row N on the right. Narrow screens stack them. */
-.forum-lists {
+.project-lists {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas: "topic-title" "topic-add" "topic-table" "tag-title" "tag-add" "tag-table";
@@ -1134,44 +1134,44 @@ table.rule-table .col-factors .factor-reason.empty { opacity: 0.55; font-style: 
   margin-top: var(--space);
 }
 @media (min-width: 48rem) {
-  .forum-lists {
+  .project-lists {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas: "topic-title tag-title" "topic-add tag-add" "topic-table tag-table";
   }
 }
-.forum-topic-title { grid-area: topic-title; }
-.forum-topic-add { grid-area: topic-add; }
-.forum-topic-table { grid-area: topic-table; }
-.forum-tag-title { grid-area: tag-title; }
-.forum-tag-add { grid-area: tag-add; }
-.forum-tag-table { grid-area: tag-table; }
-.forum-lists h2 { margin: 0 0 0.5rem; }
-.forum-add { margin: 0 0 var(--space); }
-.forum-add summary { cursor: pointer; color: var(--accent); font-weight: 600; }
-.forum-add-form { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
-.forum-add-form input { flex: 1; min-width: 0; }
-table.forum-table { table-layout: fixed; }
-table.forum-table th:nth-child(2), table.forum-table td:nth-child(2) { width: 30%; }
-table.forum-table th:nth-child(3), table.forum-table td:nth-child(3) { width: 7.5rem; }
-table.forum-table tbody tr { height: 2.6rem; }
-table.forum-table td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
-table.forum-table th:last-child, table.forum-table td:last-child { padding-right: 0.5rem; }
+.project-topic-title { grid-area: topic-title; }
+.project-topic-add { grid-area: topic-add; }
+.project-topic-table { grid-area: topic-table; }
+.project-tag-title { grid-area: tag-title; }
+.project-tag-add { grid-area: tag-add; }
+.project-tag-table { grid-area: tag-table; }
+.project-lists h2 { margin: 0 0 0.5rem; }
+.project-add { margin: 0 0 var(--space); }
+.project-add summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+.project-add-form { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
+.project-add-form input { flex: 1; min-width: 0; }
+table.project-table { table-layout: fixed; }
+table.project-table th:nth-child(2), table.project-table td:nth-child(2) { width: 30%; }
+table.project-table th:nth-child(3), table.project-table td:nth-child(3) { width: 7.5rem; }
+table.project-table tbody tr { height: 2.6rem; }
+table.project-table td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+table.project-table th:last-child, table.project-table td:last-child { padding-right: 0.5rem; }
 /* The Topics table (WC-183): Topic, Parent, Added by, Added, Actions. */
-table.forum-topics th:nth-child(2), table.forum-topics td:nth-child(2) { width: 22%; }
-table.forum-topics th:nth-child(3), table.forum-topics td:nth-child(3) { width: 18%; }
-table.forum-topics th:nth-child(4), table.forum-topics td:nth-child(4) { width: 7.5rem; }
-table.forum-topics th:nth-child(5), table.forum-topics td:nth-child(5) { width: 10rem; padding-left: 1rem; }
-table.forum-topics th .sort { white-space: nowrap; }
+table.project-topics th:nth-child(2), table.project-topics td:nth-child(2) { width: 22%; }
+table.project-topics th:nth-child(3), table.project-topics td:nth-child(3) { width: 18%; }
+table.project-topics th:nth-child(4), table.project-topics td:nth-child(4) { width: 7.5rem; }
+table.project-topics th:nth-child(5), table.project-topics td:nth-child(5) { width: 10rem; padding-left: 1rem; }
+table.project-topics th .sort { white-space: nowrap; }
 /* The Tags table (WC-186): Tag, Related Tags, Added by, Added, Actions. */
-table.forum-tags th:nth-child(2), table.forum-tags td:nth-child(2) { width: 24%; }
-table.forum-tags th:nth-child(3), table.forum-tags td:nth-child(3) { width: 13%; }
-table.forum-tags th:nth-child(4), table.forum-tags td:nth-child(4) { width: 6.5rem; }
-table.forum-tags th:nth-child(5), table.forum-tags td:nth-child(5) { width: 9rem; padding-left: 0.5rem; }
-table.forum-tags th .sort { white-space: nowrap; }
-td.forum-actions > * + * { margin-left: 0.6rem; }
-td.forum-actions button.link.danger { color: var(--error); }
-td.forum-actions button.link:disabled { color: var(--muted); cursor: not-allowed; text-decoration: none; }
-.forum-filters { margin-top: 0; }
+table.project-tags th:nth-child(2), table.project-tags td:nth-child(2) { width: 24%; }
+table.project-tags th:nth-child(3), table.project-tags td:nth-child(3) { width: 13%; }
+table.project-tags th:nth-child(4), table.project-tags td:nth-child(4) { width: 6.5rem; }
+table.project-tags th:nth-child(5), table.project-tags td:nth-child(5) { width: 9rem; padding-left: 0.5rem; }
+table.project-tags th .sort { white-space: nowrap; }
+td.project-actions > * + * { margin-left: 0.6rem; }
+td.project-actions button.link.danger { color: var(--error); }
+td.project-actions button.link:disabled { color: var(--muted); cursor: not-allowed; text-decoration: none; }
+.project-filters { margin-top: 0; }
 /* One topic's page and its edit form. */
 .topic-facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1rem; margin: 0 0 var(--space); }
 .topic-facts dt { font-weight: 600; }
@@ -1345,8 +1345,8 @@ table.game.leaderboard td:last-child, table.game.leaderboard th:last-child { pad
 .start-thread label { display: block; margin-bottom: 0.4rem; }
 .start-thread input[type="text"] { display: block; width: 100%; margin-top: 0.2rem; }
 .start-thread p { margin: 0.4rem 0 0; }
-.forum-threads { list-style: none; padding: 0; margin: 0; }
-.forum-thread-row { padding: 0.55rem 0; border-bottom: 1px solid var(--line); }
-.forum-thread-row .note { margin: 0.15rem 0 0; }
-.forum-thread-title { font-weight: 600; }
-.discussion.forum-thread { margin: 0.5rem 0 0; }
+.project-threads { list-style: none; padding: 0; margin: 0; }
+.project-thread-row { padding: 0.55rem 0; border-bottom: 1px solid var(--line); }
+.project-thread-row .note { margin: 0.15rem 0 0; }
+.project-thread-title { font-weight: 600; }
+.discussion.project-thread { margin: 0.5rem 0 0; }
