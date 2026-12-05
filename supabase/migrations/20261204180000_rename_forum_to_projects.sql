@@ -454,20 +454,34 @@ alter table public.scoring_rule_votes drop constraint scoring_rule_votes_kind_fk
 alter table public.scoring_rule_votes
   add constraint scoring_rule_votes_kind_fkey foreign key (kind) references public.game_scoring_rules (kind) on update cascade on delete cascade;
 
+-- The cascade would stamp every vote on these four rules as changed today
+-- (the scoring_rule_votes_touch trigger), so it is switched off for the four
+-- updates and back on straight after. Votes per kind are counted before and
+-- after, like the engagements.
+create temporary table wc324_votes_before on commit drop as
+  select kind, count(*)::int as n, max(updated_at) as latest
+    from public.scoring_rule_votes
+   where kind in ('added_a_forum_topic', 'added_a_forum_tag', 'started_a_forum_thread', 'replied_in_a_forum_thread')
+   group by kind;
+
+alter table public.scoring_rule_votes disable trigger scoring_rule_votes_touch;
+
 -- The new key, and the new words only where an admin has not already
 -- changed them from what the migrations seeded.
 update public.game_scoring_rules set
   kind = 'added_a_project',
   name = case when name = 'Added a forum topic' then 'Added a project' else name end,
   description = case when description = 'Added a topic for members to discuss on the Forum.' then 'Added a project for members to discuss on Projects.' else description end,
-  criteria = case when criteria = 'A new topic is saved on the Forum.' then 'A new project is saved on Projects.' else criteria end
+  criteria = case when criteria = 'A new topic is saved on the Forum.' then 'A new project is saved on Projects.' else criteria end,
+  value_reason = case when value_reason = 'Adds a subject the other members read and discuss on the Forum.' then 'Adds a subject the other members read and discuss on Projects.' else value_reason end
 where kind = 'added_a_forum_topic';
 
 update public.game_scoring_rules set
   kind = 'added_a_project_tag',
   name = case when name = 'Added a forum tag' then 'Added a project tag' else name end,
   description = case when description = 'Added a tag for sorting the Forum''s discussions.' then 'Added a tag for sorting the discussions on Projects.' else description end,
-  criteria = case when criteria = 'A new tag is saved on the Forum.' then 'A new tag is saved on Projects.' else criteria end
+  criteria = case when criteria = 'A new tag is saved on the Forum.' then 'A new tag is saved on Projects.' else criteria end,
+  value_reason = case when value_reason = 'Adds a label for sorting the Forum, but tags are only listed for now, not yet attached to projects.' or value_reason = 'Adds a label for sorting the Forum, but tags are only listed for now, not yet attached to topics.' then 'Adds a label for sorting Projects, but tags are only listed for now, not yet attached to projects.' else value_reason end
 where kind = 'added_a_forum_tag';
 
 update public.game_scoring_rules set
@@ -481,6 +495,8 @@ update public.game_scoring_rules set
   name = case when name = 'Replied in a forum thread' then 'Replied in a project thread' else name end,
   description = case when description = 'Posted a reply in a thread on a Forum topic''s discussion board.' then 'Posted a reply in a thread on a project''s discussion board.' else description end
 where kind = 'replied_in_a_forum_thread';
+
+alter table public.scoring_rule_votes enable trigger scoring_rule_votes_touch;
 
 -- Put both foreign keys back exactly as they were.
 alter table public.engagements drop constraint engagements_kind_fkey;
@@ -507,8 +523,31 @@ begin
       raise exception 'Renaming the forum scoring actions changed the earned points for % (% before, % after). Nothing was changed.', r.kind, r.n, now_n;
     end if;
   end loop;
-  if exists (select 1 from public.engagements where kind like '%\_forum\_%')
-     or exists (select 1 from public.game_scoring_rules where kind like '%\_forum\_%') then
+  for r in select * from wc324_votes_before loop
+    select count(*) into now_n from public.scoring_rule_votes
+     where kind = case r.kind
+                    when 'added_a_forum_topic' then 'added_a_project'
+                    when 'added_a_forum_tag' then 'added_a_project_tag'
+                    when 'started_a_forum_thread' then 'started_a_project_thread'
+                    else 'replied_in_a_project_thread' end;
+    if now_n <> r.n then
+      raise exception 'Renaming the forum scoring actions changed the votes for % (% before, % after). Nothing was changed.', r.kind, r.n, now_n;
+    end if;
+    if exists (select 1 from public.scoring_rule_votes v
+                where v.kind = case r.kind
+                    when 'added_a_forum_topic' then 'added_a_project'
+                    when 'added_a_forum_tag' then 'added_a_project_tag'
+                    when 'started_a_forum_thread' then 'started_a_project_thread'
+                    else 'replied_in_a_project_thread' end
+                  and v.updated_at > r.latest) then
+      raise exception 'Renaming the forum scoring actions restamped votes for %. Nothing was changed.', r.kind;
+    end if;
+  end loop;
+  if exists (select 1 from public.engagements where kind in ('added_a_forum_topic', 'added_a_forum_tag', 'started_a_forum_thread', 'replied_in_a_forum_thread'))
+     or exists (select 1 from public.scoring_rule_votes where kind in ('added_a_forum_topic', 'added_a_forum_tag', 'started_a_forum_thread', 'replied_in_a_forum_thread'))
+     or exists (select 1 from public.game_scoring_rules where kind in ('added_a_forum_topic', 'added_a_forum_tag', 'started_a_forum_thread', 'replied_in_a_forum_thread')) then
     raise exception 'Some forum scoring actions were left under their old keys. Nothing was changed.';
   end if;
 end $$;
+
+notify pgrst, 'reload schema';

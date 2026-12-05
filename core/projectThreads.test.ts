@@ -257,5 +257,12 @@ test('the migration scores a new thread for its signed-in starter, and only a po
   const sql = readFileSync(new URL('../supabase/migrations/20261204180000_rename_forum_to_projects.sql', import.meta.url), 'utf8');
   assert.match(sql, /if new\.created_by is not null and new\.created_by = auth\.uid\(\) then\s+perform public\.record_engagement\(new\.created_by, 'started_a_project_thread', new\.tool, null\);/);
   assert.match(sql, /if not new\.opening and new\.created_by is not null and new\.created_by = auth\.uid\(\) then\s+perform public\.record_engagement\(new\.created_by, 'replied_in_a_project_thread', new\.tool, null\);/);
-  // The triggers and the nobody-calls-it-directly grants came with the original migration and moved with the rename (alter ... rename keeps both).
+  // The triggers and the nobody-calls-it-directly grants come from the original migration; the rename keeps both (alter ... rename), so they are proved there under the old names, and the rename must not drop or loosen them.
+  const original = readFileSync(new URL('../supabase/migrations/20261201190000_score_forum_threads_and_replies.sql', import.meta.url), 'utf8');
+  assert.match(original, /create trigger forum_threads_score\s+after insert on public\.forum_threads/);
+  assert.match(original, /create trigger forum_posts_score\s+after insert on public\.forum_posts/);
+  for (const fn of ['forum_threads_score', 'forum_posts_score']) {
+    assert.match(original, new RegExp(`revoke execute on function public\\.${fn}\\(\\) from public, anon, authenticated;`), `${fn}: nobody calls it directly`);
+  }
+  assert.doesNotMatch(sql, /drop (trigger|function)|grant execute/i);
 });

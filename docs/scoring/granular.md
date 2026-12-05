@@ -53,15 +53,15 @@ page back to a draft and publishing it again is a second publish; only a
 role with the Manage website permission (admins, to start) can do either.
 Changing a page's sections is not scored yet.
 
-### The Forum discussion board's actions
+### The Projects discussion board's actions
 
-A Forum topic's discussion board (WC-317) added two more on 2026-12-01
+A project's discussion board (WC-317) added two more on 2026-12-01
 (WC-318, `supabase/migrations/20261201190000_score_forum_threads_and_replies.sql`;
 Dane: "Game layer is fundamental."), each worth 1 point to start. Their
 four factors and a reason for each are stored on their rows, so the Admin
 page's batch proposes the formula's value
 ([GRANULAR_SCORING_ALGORITHM.md](../GRANULAR_SCORING_ALGORITHM.md), "A
-Forum topic's discussion board"):
+project's discussion board"):
 
 | Action | Counts when | Credited to | E | V | R | F | Formula |
 |---|---|---|---|---|---|---|---|

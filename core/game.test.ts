@@ -111,6 +111,11 @@ function sweep2FactorRows() {
   return factorRowsOf(SWEEP_2_WIRING_MIGRATIONS);
 }
 
+const RENAMED_VALUE_REASONS: Record<string, Record<string, string>> = {
+  added_a_forum_topic: { 'Adds a subject the other members read and discuss on the Forum.': 'Adds a subject the other members read and discuss on Projects.' },
+  added_a_forum_tag: { 'Adds a label for sorting the Forum, but tags are only listed for now, not yet attached to topics.': 'Adds a label for sorting Projects, but tags are only listed for now, not yet attached to projects.' },
+};
+
 /** Each new action's factors and reasons, as its migration stores them. */
 function newActionFactorRows() {
   return factorRowsOf(NEW_ACTION_FACTOR_MIGRATIONS);
@@ -128,10 +133,12 @@ function factorRowsOf(files: readonly string[]) {
   const reason = (col: string) => String.raw`${col} = (?:coalesce\(${col}, )?${quoted}\)?`;
   const row = new RegExp(String.raw`set effort = (\d), value = (\d), rarity = (\d), farm_risk = (\d),\s*${reason('effort_reason')},\s*${reason('value_reason')},\s*${reason('rarity_reason')},\s*${reason('farm_risk_reason')}\s*where kind = '([a-z_]+)'`, 'g');
   const text = (t: string) => t.replaceAll("''", "'");
+  // The rename migration (WC-324) rewords these two value reasons where an admin has not changed them; the older migrations stay as written.
+  const reworded = (kind: string, t: string) => RENAMED_VALUE_REASONS[kind]?.[t] ?? t;
   return files.flatMap((file) => [...readFileSync(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8').matchAll(row)].map((m) => ({
     kind: RENAMED_KINDS[m[9]] ?? m[9],
     factors: { effort: Number(m[1]), value: Number(m[2]), rarity: Number(m[3]), farmRisk: Number(m[4]) } as ScoringFactors,
-    reasons: { effort: text(m[5]), value: text(m[6]), rarity: text(m[7]), farmRisk: text(m[8]) } as FactorReasons,
+    reasons: { effort: text(m[5]), value: reworded(m[9], text(m[6])), rarity: text(m[7]), farmRisk: text(m[8]) } as FactorReasons,
   })));
 }
 
