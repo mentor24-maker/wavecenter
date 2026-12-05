@@ -50,20 +50,20 @@
  * task rating passes, only the service key saves one, whole, through
  * `record_ai_task_rating`, nobody changes or deletes one, and the save refuses
  * a pass off the scale or without its reasons (`public.ai_task_ratings`,
- * `public.ai_task_model_ratings`); and that every member reads and adds Forum
+ * `public.ai_task_model_ratings`); and that every member reads and adds Project
  * topics and tags, and only a topic's adder or an admin changes or deletes
  * a topic, with its slug, details and parent kept well formed and free of
- * loops (`public.forum_topics`); and the same for a tag, whose related tags
+ * loops (`public.projects`); and the same for a tag, whose related tags
  * are two-way, never itself, changed only by whoever may change one of the
- * two tags and gone when either tag is (`public.forum_tags`,
- * `public.forum_tag_relations`); and that only a topic's adder or an admin
+ * two tags and gone when either tag is (`public.project_tags`,
+ * `public.project_tag_relations`); and that only a topic's adder or an admin
  * attaches or removes its tags, once each, gone with the topic or the tag
- * (`public.forum_topic_tags`); and that every member reads a topic's
+ * (`public.project_tag_links`); and that every member reads a topic's
  * discussion board and starts threads and replies in their own name, edits
  * only their own posts, deletes a reply only as its writer or an admin, never
  * deletes an opening post on its own, and deletes a thread only as an admin
  * or as its starter while every post is theirs, all gone with the topic
- * (`public.forum_threads`, `public.forum_posts`), with each thread started and
+ * (`public.project_threads`, `public.project_posts`), with each thread started and
  * each reply (never the opening post) scored once for its member, and no
  * engagement a member can forge; and that only a role with Manage website adds
  * a page of the website, as an empty draft only it sees, a published page is
@@ -1852,28 +1852,28 @@ try {
     check('a signed-out visitor sees no proposals', anonProposals.status >= 400 || anonProposals.json?.length === 0, `HTTP ${anonProposals.status} ${JSON.stringify(anonProposals.json)}`);
   }
 
-  // Forum topics and tags (20261115210000_forum_topics_tags.sql): every
+  // Projects and tags (20261115210000_forum_topics_tags.sql): every
   // member reads and adds them, in their own name; only the adder or an
   // admin changes or deletes one (the next two blocks); a name
   // is unique ignoring capitals and spaces. The test rows are
   // removed at the end (created_by is set null, not cascaded, when an
   // account goes).
   {
-    const forumIds = { forum_topics: [], forum_tags: [] };
+    const projectIds = { projects: [], project_tags: [] };
     try {
-      for (const table of ['forum_topics', 'forum_tags']) {
+      for (const table of ['projects', 'project_tags']) {
         const word = `RLS check ${table} ${randomUUID().slice(0, 8)}`;
         const added = await call(`/rest/v1/${table}`, { method: 'POST', token: a.token, prefer: 'return=representation', body: { name: word } });
         const row = added.json?.[0];
-        if (row?.id) forumIds[table].push(row.id);
+        if (row?.id) projectIds[table].push(row.id);
         check(`a member adds to ${table} in their own name`, added.status === 201 && row?.created_by === a.id && row?.tool === 'wavecenter', `HTTP ${added.status} ${JSON.stringify(added.json)}`);
         const seen = await call(`/rest/v1/${table}?id=eq.${row?.id}&select=id`, { token: b.token });
         check(`every member reads ${table}`, seen.status === 200 && seen.json?.length === 1, `HTTP ${seen.status} ${JSON.stringify(seen.json)}`);
         const twin = await call(`/rest/v1/${table}`, { method: 'POST', token: b.token, prefer: 'return=representation', body: { name: `  ${word.toUpperCase()} ` } });
-        if (twin.json?.[0]?.id) forumIds[table].push(twin.json[0].id);
+        if (twin.json?.[0]?.id) projectIds[table].push(twin.json[0].id);
         check(`${table} refuses a name already there, whatever its capitals`, twin.status === 409, `HTTP ${twin.status} ${JSON.stringify(twin.json)}`);
         const forge = await call(`/rest/v1/${table}`, { method: 'POST', token: b.token, prefer: 'return=representation', body: { name: `${word} forged`, created_by: a.id } });
-        if (forge.json?.[0]?.id) forumIds[table].push(forge.json[0].id);
+        if (forge.json?.[0]?.id) projectIds[table].push(forge.json[0].id);
         const blank = await call(`/rest/v1/${table}`, { method: 'POST', token: a.token, body: { name: ' \n ' } });
         const long = await call(`/rest/v1/${table}`, { method: 'POST', token: a.token, body: { name: 'x'.repeat(81) } });
         check(`${table} refuses a forged adder, a blank name and one over 80 characters`, forge.status >= 400 && blank.status >= 400 && long.status >= 400,
@@ -1890,13 +1890,13 @@ try {
         check(`a signed-out visitor sees nothing in ${table}`, anon.status >= 400 || anon.json?.length === 0, `HTTP ${anon.status} ${JSON.stringify(anon.json)}`);
       }
     } finally {
-      for (const [table, ids] of Object.entries(forumIds)) {
+      for (const [table, ids] of Object.entries(projectIds)) {
         if (ids.length) await admin(`/rest/v1/${table}?id=in.(${ids.join(',')})`, { method: 'DELETE' });
       }
     }
   }
 
-  // A Forum topic's details, changing and deleting it
+  // A project's details, changing and deleting it
   // (20261122210000_forum_topic_details.sql, WC-183): a new topic gets a slug
   // from its name; only its adder (B here, a viewer) or an admin (A) changes
   // its name, slug, description, details and parent, or deletes it; nothing
@@ -1906,12 +1906,12 @@ try {
     const ids = [];
     const tag = randomUUID().slice(0, 8);
     const add = async (who, name) => {
-      const r = await call('/rest/v1/forum_topics', { method: 'POST', token: who.token, prefer: 'return=representation', body: { name } });
+      const r = await call('/rest/v1/projects', { method: 'POST', token: who.token, prefer: 'return=representation', body: { name } });
       if (r.json?.[0]?.id) ids.push(r.json[0].id);
       return r;
     };
-    const patch = (who, id, body) => call(`/rest/v1/forum_topics?id=eq.${id}`, { method: 'PATCH', token: who?.token, prefer: 'return=representation', body });
-    const row = async (id) => (await admin(`/rest/v1/forum_topics?id=eq.${id}&select=*`)).json?.[0];
+    const patch = (who, id, body) => call(`/rest/v1/projects?id=eq.${id}`, { method: 'PATCH', token: who?.token, prefer: 'return=representation', body });
+    const row = async (id) => (await admin(`/rest/v1/projects?id=eq.${id}&select=*`)).json?.[0];
     try {
       const madeB = await add(b, `RLS Topic B ${tag}!`);
       const topicB = madeB.json?.[0];
@@ -1928,7 +1928,7 @@ try {
       check('the database stamps when a topic last changed, never its adder or when it was added', stamped?.updated_at > stamped?.created_at && stamped?.created_by === b.id && stamped?.created_at === topicB?.created_at, JSON.stringify(stamped));
 
       const notYours = await patch(b, topicA?.id, { description: 'B was here' });
-      const notYoursDel = await call(`/rest/v1/forum_topics?id=eq.${topicA?.id}`, { method: 'DELETE', token: b.token, prefer: 'return=representation' });
+      const notYoursDel = await call(`/rest/v1/projects?id=eq.${topicA?.id}`, { method: 'DELETE', token: b.token, prefer: 'return=representation' });
       const keptA = await row(topicA?.id);
       check('a non-admin cannot change or delete a topic someone else added', (notYours.json?.length ?? 0) === 0 && (notYoursDel.json?.length ?? 0) === 0 && keptA?.description === '',
         `patch HTTP ${notYours.status} ${JSON.stringify(notYours.json)}, delete HTTP ${notYoursDel.status}, row ${JSON.stringify(keptA)}`);
@@ -1955,100 +1955,100 @@ try {
       const loop = await patch(b, topicB?.id, { parent_id: topicA?.id });
       const self = await patch(b, topicB?.id, { parent_id: topicB?.id });
       const selfId = randomUUID();
-      const selfInsert = await call('/rest/v1/forum_topics', { method: 'POST', token: b.token, body: { id: selfId, name: `RLS self ${tag}`, parent_id: selfId } });
+      const selfInsert = await call('/rest/v1/projects', { method: 'POST', token: b.token, body: { id: selfId, name: `RLS self ${tag}`, parent_id: selfId } });
       if (selfInsert.status < 300) ids.push(selfId);
       check('the database refuses a topic under its own sub-topic, or under itself, whether changed or added', loop.status >= 400 && self.status >= 400 && selfInsert.status >= 400 && (await row(topicB?.id))?.parent_id === null,
         `loop HTTP ${loop.status} ${JSON.stringify(loop.json)}, self HTTP ${self.status}, added as its own parent HTTP ${selfInsert.status}`);
 
       const anonPatch = await patch(null, topicB?.id, { description: 'anon' });
-      const anonDel = await call(`/rest/v1/forum_topics?id=eq.${topicB?.id}`, { method: 'DELETE', prefer: 'return=representation' });
+      const anonDel = await call(`/rest/v1/projects?id=eq.${topicB?.id}`, { method: 'DELETE', prefer: 'return=representation' });
       check('a signed-out visitor changes and deletes no topic', (anonPatch.status >= 400 || (anonPatch.json?.length ?? 0) === 0) && (anonDel.status >= 400 || (anonDel.json?.length ?? 0) === 0) && (await row(topicB?.id))?.description === 'An admin changed this',
         `patch HTTP ${anonPatch.status}, delete HTTP ${anonDel.status}`);
 
-      const gone = await call(`/rest/v1/forum_topics?id=eq.${topicB?.id}`, { method: 'DELETE', token: b.token, prefer: 'return=representation' });
+      const gone = await call(`/rest/v1/projects?id=eq.${topicB?.id}`, { method: 'DELETE', token: b.token, prefer: 'return=representation' });
       const orphan = await row(topicA?.id);
       check('the adder deletes their topic, and its sub-topic stays with no parent', gone.status === 200 && gone.json?.length === 1 && !(await row(topicB?.id)) && orphan && orphan.parent_id === null,
         `HTTP ${gone.status} ${JSON.stringify(gone.json)}, sub-topic ${JSON.stringify(orphan)}`);
-      const adminDel = await call(`/rest/v1/forum_topics?id=eq.${twin.json?.[0]?.id}`, { method: 'DELETE', token: a.token, prefer: 'return=representation' });
+      const adminDel = await call(`/rest/v1/projects?id=eq.${twin.json?.[0]?.id}`, { method: 'DELETE', token: a.token, prefer: 'return=representation' });
       check('an admin deletes a topic someone else added', adminDel.status === 200 && adminDel.json?.length === 1, `HTTP ${adminDel.status} ${JSON.stringify(adminDel.json)}`);
     } finally {
-      if (ids.length) await admin(`/rest/v1/forum_topics?id=in.(${ids.join(',')})`, { method: 'DELETE' });
+      if (ids.length) await admin(`/rest/v1/projects?id=in.(${ids.join(',')})`, { method: 'DELETE' });
     }
   }
 
-  // Adding a forum topic earns its point
+  // Adding a project earns its point
   // (20261123140000_score_added_a_forum_topic.sql, WC-190): a new topic is
   // scored once for the member who added it, naming the row's tool; a tag, a
   // refused topic and a service-key insert score nothing; nobody can write
   // the engagement themselves. The two blocks above added two topics each
   // for A and B, so each already has two.
-  let forumTopicPointsA = 0;
+  let projectPointsA = 0;
   {
-    const TOPIC_KIND = 'added_a_forum_topic';
+    const TOPIC_KIND = 'added_a_project';
     const topicRows = async (member) => (await admin(`/rest/v1/engagements?member_id=eq.${member.id}&kind=eq.${TOPIC_KIND}&select=points,tool,task_id&order=created_at`)).json ?? [];
     const topicRule = (await admin(`/rest/v1/game_scoring_rules?kind=eq.${TOPIC_KIND}&select=name,points,effort,value,rarity,farm_risk,effort_reason,value_reason,rarity_reason,farm_risk_reason`)).json?.[0];
     const ids = [];
     const tagIds = [];
     try {
       const [ta, tb] = [await topicRows(a), await topicRows(b)];
-      check('each forum topic a member added above recorded one engagement for them, worth what the rule says, naming its tool',
+      check('each project a member added above recorded one engagement for them, worth what the rule says, naming its tool',
         ta.length === 2 && tb.length === 2 && [...ta, ...tb].every((e) => e.points === topicRule?.points && e.tool === 'wavecenter' && e.task_id === null),
         `A ${JSON.stringify(ta)}, B ${JSON.stringify(tb)}, rule ${topicRule?.points}`);
       const word = `RLS scored topic ${randomUUID().slice(0, 8)}`;
-      const added = await call('/rest/v1/forum_topics', { method: 'POST', token: a.token, prefer: 'return=representation', body: { name: word, tool: 'rls-check-forum-tool' } });
+      const added = await call('/rest/v1/projects', { method: 'POST', token: a.token, prefer: 'return=representation', body: { name: word, tool: 'rls-check-project-tool' } });
       if (added.json?.[0]?.id) ids.push(added.json[0].id);
-      const twin = await call('/rest/v1/forum_topics', { method: 'POST', token: b.token, prefer: 'return=representation', body: { name: word.toUpperCase() } });
+      const twin = await call('/rest/v1/projects', { method: 'POST', token: b.token, prefer: 'return=representation', body: { name: word.toUpperCase() } });
       if (twin.json?.[0]?.id) ids.push(twin.json[0].id);
-      const tag = await call('/rest/v1/forum_tags', { method: 'POST', token: b.token, prefer: 'return=representation', body: { name: word } });
+      const tag = await call('/rest/v1/project_tags', { method: 'POST', token: b.token, prefer: 'return=representation', body: { name: word } });
       if (tag.json?.[0]?.id) tagIds.push(tag.json[0].id);
       const [ta2, tb2] = [await topicRows(a), await topicRows(b)];
-      check('adding a forum topic records exactly one engagement for the member who added it, naming the tool it sent; a refused topic or a tag records none',
-        added.status === 201 && twin.status === 409 && tag.status === 201 && ta2.length === 3 && ta2[2].tool === 'rls-check-forum-tool' && ta2[2].points === topicRule?.points && tb2.length === tb.length,
+      check('adding a project records exactly one engagement for the member who added it, naming the tool it sent; a refused topic or a tag records none',
+        added.status === 201 && twin.status === 409 && tag.status === 201 && ta2.length === 3 && ta2[2].tool === 'rls-check-project-tool' && ta2[2].points === topicRule?.points && tb2.length === tb.length,
         `added HTTP ${added.status}, twin HTTP ${twin.status}, tag HTTP ${tag.status}, A ${JSON.stringify(ta2)}, B had ${tb.length} now ${tb2.length}`);
-      check('"Added a forum topic" is active at 1 point with its four factors and a reason for each',
-        topicRule?.name === 'Added a forum topic' && topicRule.points === 1 && topicRule.effort === 1 && topicRule.value === 2 && topicRule.rarity === 1 && topicRule.farm_risk === 3
+      check('"Added a project" is active at 1 point with its four factors and a reason for each',
+        topicRule?.name === 'Added a project' && topicRule.points === 1 && topicRule.effort === 1 && topicRule.value === 2 && topicRule.rarity === 1 && topicRule.farm_risk === 3
           && ['effort_reason', 'value_reason', 'rarity_reason', 'farm_risk_reason'].every((k) => typeof topicRule[k] === 'string' && topicRule[k].length > 0),
         JSON.stringify(topicRule));
       const forgeLedger = await call('/rest/v1/engagements', { method: 'POST', token: b.token, body: { member_id: b.id, kind: TOPIC_KIND, points: 1, tool: TOOL } });
       const forgeRecord = await call('/rest/v1/rpc/record_engagement', { method: 'POST', token: b.token, body: { p_member: b.id, p_kind: TOPIC_KIND, p_tool: TOOL, p_task: null } });
-      const forgeTrigger = await call('/rest/v1/rpc/forum_topics_score', { method: 'POST', token: b.token, body: {} });
+      const forgeTrigger = await call('/rest/v1/rpc/projects_score', { method: 'POST', token: b.token, body: {} });
       const tb3 = await topicRows(b);
-      check('a member cannot forge an "Added a forum topic" engagement: not in the ledger, not through the ledger\u2019s function, not through the trigger',
+      check('a member cannot forge an "Added a project" engagement: not in the ledger, not through the ledger\u2019s function, not through the trigger',
         forgeLedger.status >= 400 && forgeRecord.status >= 400 && forgeTrigger.status >= 400 && tb3.length === tb.length,
-        `ledger HTTP ${forgeLedger.status}, record_engagement HTTP ${forgeRecord.status}, forum_topics_score HTTP ${forgeTrigger.status}, B now ${tb3.length}`);
-      const svc = await admin('/rest/v1/forum_topics', { method: 'POST', prefer: 'return=representation', body: { name: `${word} by service key`, created_by: a.id } });
+        `ledger HTTP ${forgeLedger.status}, record_engagement HTTP ${forgeRecord.status}, projects_score HTTP ${forgeTrigger.status}, B now ${tb3.length}`);
+      const svc = await admin('/rest/v1/projects', { method: 'POST', prefer: 'return=representation', body: { name: `${word} by service key`, created_by: a.id } });
       if (svc.json?.[0]?.id) ids.push(svc.json[0].id);
       const ta4 = await topicRows(a);
-      check('a forum topic added with the service key (no signed-in member) is saved and scores nothing',
+      check('a project added with the service key (no signed-in member) is saved and scores nothing',
         svc.status === 201 && Array.isArray(svc.json) && svc.json.length === 1 && ta4.length === ta2.length,
         `HTTP ${svc.status} ${JSON.stringify(svc.json)}, A had ${ta2.length} now ${ta4.length}`);
-      forumTopicPointsA = ta4.reduce((sum, e) => sum + e.points, 0);
+      projectPointsA = ta4.reduce((sum, e) => sum + e.points, 0);
     } finally {
-      if (ids.length) await admin(`/rest/v1/forum_topics?id=in.(${ids.join(',')})`, { method: 'DELETE' });
-      if (tagIds.length) await admin(`/rest/v1/forum_tags?id=in.(${tagIds.join(',')})`, { method: 'DELETE' });
+      if (ids.length) await admin(`/rest/v1/projects?id=in.(${ids.join(',')})`, { method: 'DELETE' });
+      if (tagIds.length) await admin(`/rest/v1/project_tags?id=in.(${tagIds.join(',')})`, { method: 'DELETE' });
     }
   }
 
-  // A Forum tag's details, related tags, changing and deleting it
+  // A project tag's details, related tags, changing and deleting it
   // (20261123010000_forum_tag_relations.sql, WC-186): a new tag gets a slug
   // from its name; only its adder (B here, a viewer) or an admin (A) changes
   // or deletes it, or sets its related tags; a relation is stored once and
-  // read both ways, never a tag with itself; forum_tag_save is all or
+  // read both ways, never a tag with itself; project_tag_save is all or
   // nothing; deleting a tag deletes its relations.
   {
     const ids = [];
     const tag = randomUUID().slice(0, 8);
     const add = async (who, name) => {
-      const r = await call('/rest/v1/forum_tags', { method: 'POST', token: who.token, prefer: 'return=representation', body: { name } });
+      const r = await call('/rest/v1/project_tags', { method: 'POST', token: who.token, prefer: 'return=representation', body: { name } });
       if (r.json?.[0]?.id) ids.push(r.json[0].id);
       return r.json?.[0];
     };
-    const save = (who, t, related, more = {}) => call('/rest/v1/rpc/forum_tag_save', {
+    const save = (who, t, related, more = {}) => call('/rest/v1/rpc/project_tag_save', {
       method: 'POST', token: who?.token,
       body: { p_id: t?.id, p_name: t?.name, p_slug: t?.slug, p_description: '', p_details: '', p_related: related, ...more },
     });
-    const pairs = async () => (await admin(`/rest/v1/forum_tag_relations?or=(tag_id.in.(${ids.join(',')}),related_tag_id.in.(${ids.join(',')}))&select=tag_id,related_tag_id,created_by`)).json ?? [];
-    const row = async (id) => (await admin(`/rest/v1/forum_tags?id=eq.${id}&select=*`)).json?.[0];
+    const pairs = async () => (await admin(`/rest/v1/project_tag_relations?or=(tag_id.in.(${ids.join(',')}),related_tag_id.in.(${ids.join(',')}))&select=tag_id,related_tag_id,created_by`)).json ?? [];
+    const row = async (id) => (await admin(`/rest/v1/project_tags?id=eq.${id}&select=*`)).json?.[0];
     try {
       const voting = await add(b, `RLS Voting ${tag}!`);
       const budget = await add(b, `RLS Budget ${tag}`);
@@ -2063,28 +2063,28 @@ try {
       check('the adder saves their tag’s words and related tags, each relation stored once, smaller id first, in their name',
         own.status < 300 && (await row(voting?.id))?.description === 'How we vote' && afterOwn.length === 2 && has(voting?.id, budget?.id) && has(voting?.id, roads?.id) && afterOwn.every((p) => p.created_by === b.id),
         `HTTP ${own.status} ${JSON.stringify(own.json)}, relations ${JSON.stringify(afterOwn)}`);
-      const seen = await call(`/rest/v1/forum_tag_relations?or=(tag_id.eq.${roads?.id},related_tag_id.eq.${roads?.id})&select=tag_id`, { token: a.token });
+      const seen = await call(`/rest/v1/project_tag_relations?or=(tag_id.eq.${roads?.id},related_tag_id.eq.${roads?.id})&select=tag_id`, { token: a.token });
       check('every member reads the related tags, from either side', seen.status === 200 && seen.json?.length === 1, `HTTP ${seen.status} ${JSON.stringify(seen.json)}`);
 
       const notYours = await save(b, roads, [voting?.id], { p_description: 'B was here' });
       check('a non-admin cannot save a tag someone else added, and nothing of it is saved', notYours.status >= 400 && (await row(roads?.id))?.description === '',
         `HTTP ${notYours.status} ${JSON.stringify(notYours.json)}`);
-      const patchNot = await call(`/rest/v1/forum_tags?id=eq.${roads?.id}`, { method: 'PATCH', token: b.token, prefer: 'return=representation', body: { description: 'B' } });
-      const delNot = await call(`/rest/v1/forum_tags?id=eq.${roads?.id}`, { method: 'DELETE', token: b.token, prefer: 'return=representation' });
+      const patchNot = await call(`/rest/v1/project_tags?id=eq.${roads?.id}`, { method: 'PATCH', token: b.token, prefer: 'return=representation', body: { description: 'B' } });
+      const delNot = await call(`/rest/v1/project_tags?id=eq.${roads?.id}`, { method: 'DELETE', token: b.token, prefer: 'return=representation' });
       check('a non-admin cannot change or delete a tag someone else added, going around the save', (patchNot.json?.length ?? 0) === 0 && (delNot.json?.length ?? 0) === 0 && !!(await row(roads?.id)),
         `patch HTTP ${patchNot.status}, delete HTTP ${delNot.status}`);
 
       // A stranger's relation between two tags B neither added: refused, either way round.
       const stranger = await add(a, `RLS Stranger ${tag}`);
       const [x, y] = lo(roads?.id, stranger?.id);
-      const forgeRel = await call('/rest/v1/forum_tag_relations', { method: 'POST', token: b.token, body: { tag_id: x, related_tag_id: y } });
-      const forgeBy = await call('/rest/v1/forum_tag_relations', { method: 'POST', token: b.token, body: { tag_id: lo(voting?.id, stranger?.id)[0], related_tag_id: lo(voting?.id, stranger?.id)[1], created_by: a.id } });
-      const unrelate = await call(`/rest/v1/forum_tag_relations?tag_id=eq.${lo(voting?.id, budget?.id)[0]}&related_tag_id=eq.${lo(voting?.id, budget?.id)[1]}`, { method: 'DELETE', token: a.token, prefer: 'return=representation' });
+      const forgeRel = await call('/rest/v1/project_tag_relations', { method: 'POST', token: b.token, body: { tag_id: x, related_tag_id: y } });
+      const forgeBy = await call('/rest/v1/project_tag_relations', { method: 'POST', token: b.token, body: { tag_id: lo(voting?.id, stranger?.id)[0], related_tag_id: lo(voting?.id, stranger?.id)[1], created_by: a.id } });
+      const unrelate = await call(`/rest/v1/project_tag_relations?tag_id=eq.${lo(voting?.id, budget?.id)[0]}&related_tag_id=eq.${lo(voting?.id, budget?.id)[1]}`, { method: 'DELETE', token: a.token, prefer: 'return=representation' });
       check('a member relates two tags only if they may change one of them, never in someone else’s name; an admin removes any relation',
         forgeRel.status >= 400 && forgeBy.status >= 400 && unrelate.status === 200 && unrelate.json?.length === 1,
         `stranger HTTP ${forgeRel.status}, forged adder HTTP ${forgeBy.status}, admin unrelate HTTP ${unrelate.status} ${JSON.stringify(unrelate.json)}`);
       // Voting is B's, Roads is A's: B may still remove the relation between them.
-      const bDelOther = await call(`/rest/v1/forum_tag_relations?tag_id=eq.${lo(voting?.id, roads?.id)[0]}&related_tag_id=eq.${lo(voting?.id, roads?.id)[1]}`, { method: 'DELETE', token: b.token, prefer: 'return=representation' });
+      const bDelOther = await call(`/rest/v1/project_tag_relations?tag_id=eq.${lo(voting?.id, roads?.id)[0]}&related_tag_id=eq.${lo(voting?.id, roads?.id)[1]}`, { method: 'DELETE', token: b.token, prefer: 'return=representation' });
       check('the adder of one of the two tags removes the relation between them', bDelOther.status === 200 && bDelOther.json?.length === 1, `HTTP ${bDelOther.status} ${JSON.stringify(bDelOther.json)}`);
 
       const self = await save(b, voting, [voting?.id]);
@@ -2094,14 +2094,14 @@ try {
       check('the save refuses a tag related to itself or to a tag that is not there, saving nothing; a repeat counts once',
         self.status >= 400 && missing.status >= 400 && (await row(voting?.id))?.description === '' && twice.status < 300 && afterTwice.length === 1,
         `self HTTP ${self.status} ${JSON.stringify(self.json)}, missing HTTP ${missing.status}, twice HTTP ${twice.status}, relations ${JSON.stringify(afterTwice)}`);
-      const rawSelf = await call('/rest/v1/forum_tag_relations', { method: 'POST', token: b.token, body: { tag_id: voting?.id, related_tag_id: voting?.id } });
+      const rawSelf = await call('/rest/v1/project_tag_relations', { method: 'POST', token: b.token, body: { tag_id: voting?.id, related_tag_id: voting?.id } });
       const [hi, low] = lo(voting?.id, budget?.id).reverse();
-      const rawBackwards = await call('/rest/v1/forum_tag_relations', { method: 'POST', token: b.token, body: { tag_id: hi, related_tag_id: low } });
+      const rawBackwards = await call('/rest/v1/project_tag_relations', { method: 'POST', token: b.token, body: { tag_id: hi, related_tag_id: low } });
       check('the table itself refuses a tag related to itself, and the same pair stored the other way round', rawSelf.status >= 400 && rawBackwards.status >= 400,
         `self HTTP ${rawSelf.status}, backwards HTTP ${rawBackwards.status}`);
 
-      const forged = await call(`/rest/v1/forum_tags?id=eq.${voting?.id}`, { method: 'PATCH', token: b.token, body: { created_by: a.id } });
-      const forgedTool = await call(`/rest/v1/forum_tags?id=eq.${voting?.id}`, { method: 'PATCH', token: b.token, body: { tool: 'forged' } });
+      const forged = await call(`/rest/v1/project_tags?id=eq.${voting?.id}`, { method: 'PATCH', token: b.token, body: { created_by: a.id } });
+      const forgedTool = await call(`/rest/v1/project_tags?id=eq.${voting?.id}`, { method: 'PATCH', token: b.token, body: { tool: 'forged' } });
       const badSlug = await save(b, voting, [], { p_slug: 'Not A Slug' });
       const dupSlug = await save(b, voting, [], { p_slug: budget?.slug });
       const twoLines = await save(b, voting, [], { p_description: 'one\ntwo' });
@@ -2114,70 +2114,70 @@ try {
       const anonSave = await save(null, voting, []);
       check('a signed-out visitor cannot save a tag', anonSave.status >= 400 && (await pairs()).length === 1, `HTTP ${anonSave.status}`);
 
-      const gone = await call(`/rest/v1/forum_tags?id=eq.${voting?.id}`, { method: 'DELETE', token: b.token, prefer: 'return=representation' });
+      const gone = await call(`/rest/v1/project_tags?id=eq.${voting?.id}`, { method: 'DELETE', token: b.token, prefer: 'return=representation' });
       check('the adder deletes their tag, and its relations go with it', gone.status === 200 && gone.json?.length === 1 && !(await row(voting?.id)) && (await pairs()).length === 0,
         `HTTP ${gone.status} ${JSON.stringify(gone.json)}, relations ${JSON.stringify(await pairs())}`);
-      const adminDel = await call(`/rest/v1/forum_tags?id=eq.${budget?.id}`, { method: 'DELETE', token: a.token, prefer: 'return=representation' });
+      const adminDel = await call(`/rest/v1/project_tags?id=eq.${budget?.id}`, { method: 'DELETE', token: a.token, prefer: 'return=representation' });
       check('an admin deletes a tag someone else added', adminDel.status === 200 && adminDel.json?.length === 1, `HTTP ${adminDel.status} ${JSON.stringify(adminDel.json)}`);
     } finally {
-      if (ids.length) await admin(`/rest/v1/forum_tags?id=in.(${ids.join(',')})`, { method: 'DELETE' });
+      if (ids.length) await admin(`/rest/v1/project_tags?id=in.(${ids.join(',')})`, { method: 'DELETE' });
     }
   }
 
-  // Adding a forum tag earns its point
+  // Adding a project tag earns its point
   // (20261123150000_score_added_a_forum_tag.sql, WC-191): a new tag is
   // scored once for the member who added it, naming the row's tool; a topic,
   // a refused tag and a service-key insert score nothing; nobody can write
   // the engagement themselves. Counts are taken at the start of the block,
   // so tags added by the checks above (A's one, so far) do not matter here.
-  let forumTagPointsA = 0;
+  let projectTagPointsA = 0;
   {
-    const TAG_KIND = 'added_a_forum_tag';
+    const TAG_KIND = 'added_a_project_tag';
     const tagRows = async (member) => (await admin(`/rest/v1/engagements?member_id=eq.${member.id}&kind=eq.${TAG_KIND}&select=points,tool,task_id&order=created_at`)).json ?? [];
     const tagRule = (await admin(`/rest/v1/game_scoring_rules?kind=eq.${TAG_KIND}&select=name,points,effort,value,rarity,farm_risk,effort_reason,value_reason,rarity_reason,farm_risk_reason`)).json?.[0];
     const ids = [];
     const topicIds = [];
     try {
       const [ta, tb] = [await tagRows(a), await tagRows(b)];
-      check('each forum tag a member added above recorded one engagement for them, worth what the rule says, naming its tool',
+      check('each project tag a member added above recorded one engagement for them, worth what the rule says, naming its tool',
         ta.length >= 1 && [...ta, ...tb].every((e) => e.points === tagRule?.points && e.tool === 'wavecenter' && e.task_id === null),
         `A ${JSON.stringify(ta)}, B ${JSON.stringify(tb)}, rule ${tagRule?.points}`);
       const word = `RLS scored tag ${randomUUID().slice(0, 8)}`;
-      const added = await call('/rest/v1/forum_tags', { method: 'POST', token: a.token, prefer: 'return=representation', body: { name: word, tool: 'rls-check-forum-tool' } });
+      const added = await call('/rest/v1/project_tags', { method: 'POST', token: a.token, prefer: 'return=representation', body: { name: word, tool: 'rls-check-project-tool' } });
       if (added.json?.[0]?.id) ids.push(added.json[0].id);
-      const twin = await call('/rest/v1/forum_tags', { method: 'POST', token: b.token, prefer: 'return=representation', body: { name: word.toUpperCase() } });
+      const twin = await call('/rest/v1/project_tags', { method: 'POST', token: b.token, prefer: 'return=representation', body: { name: word.toUpperCase() } });
       if (twin.json?.[0]?.id) ids.push(twin.json[0].id);
-      const topic = await call('/rest/v1/forum_topics', { method: 'POST', token: b.token, prefer: 'return=representation', body: { name: word } });
+      const topic = await call('/rest/v1/projects', { method: 'POST', token: b.token, prefer: 'return=representation', body: { name: word } });
       if (topic.json?.[0]?.id) topicIds.push(topic.json[0].id);
       const [ta2, tb2] = [await tagRows(a), await tagRows(b)];
-      check('adding a forum tag records exactly one engagement for the member who added it, naming the tool it sent; a refused tag or a topic records none',
-        added.status === 201 && twin.status === 409 && topic.status === 201 && ta2.length === ta.length + 1 && ta2.at(-1)?.tool === 'rls-check-forum-tool' && ta2.at(-1)?.points === tagRule?.points && tb2.length === tb.length,
+      check('adding a project tag records exactly one engagement for the member who added it, naming the tool it sent; a refused tag or a topic records none',
+        added.status === 201 && twin.status === 409 && topic.status === 201 && ta2.length === ta.length + 1 && ta2.at(-1)?.tool === 'rls-check-project-tool' && ta2.at(-1)?.points === tagRule?.points && tb2.length === tb.length,
         `added HTTP ${added.status}, twin HTTP ${twin.status}, topic HTTP ${topic.status}, A had ${ta.length} now ${JSON.stringify(ta2)}, B had ${tb.length} now ${tb2.length}`);
-      check('"Added a forum tag" is active at 1 point with its four factors and a reason for each',
-        tagRule?.name === 'Added a forum tag' && tagRule.points === 1 && tagRule.effort === 1 && tagRule.value === 1 && tagRule.rarity === 1 && tagRule.farm_risk === 2
+      check('"Added a project tag" is active at 1 point with its four factors and a reason for each',
+        tagRule?.name === 'Added a project tag' && tagRule.points === 1 && tagRule.effort === 1 && tagRule.value === 1 && tagRule.rarity === 1 && tagRule.farm_risk === 2
           && ['effort_reason', 'value_reason', 'rarity_reason', 'farm_risk_reason'].every((k) => typeof tagRule[k] === 'string' && tagRule[k].length > 0),
         JSON.stringify(tagRule));
       const forgeLedger = await call('/rest/v1/engagements', { method: 'POST', token: b.token, body: { member_id: b.id, kind: TAG_KIND, points: 1, tool: TOOL } });
       const forgeRecord = await call('/rest/v1/rpc/record_engagement', { method: 'POST', token: b.token, body: { p_member: b.id, p_kind: TAG_KIND, p_tool: TOOL, p_task: null } });
-      const forgeTrigger = await call('/rest/v1/rpc/forum_tags_score', { method: 'POST', token: b.token, body: {} });
+      const forgeTrigger = await call('/rest/v1/rpc/project_tags_score', { method: 'POST', token: b.token, body: {} });
       const tb3 = await tagRows(b);
-      check('a member cannot forge an "Added a forum tag" engagement: not in the ledger, not through the ledger\u2019s function, not through the trigger',
+      check('a member cannot forge an "Added a project tag" engagement: not in the ledger, not through the ledger\u2019s function, not through the trigger',
         forgeLedger.status >= 400 && forgeRecord.status >= 400 && forgeTrigger.status >= 400 && tb3.length === tb.length,
-        `ledger HTTP ${forgeLedger.status}, record_engagement HTTP ${forgeRecord.status}, forum_tags_score HTTP ${forgeTrigger.status}, B now ${tb3.length}`);
-      const svc = await admin('/rest/v1/forum_tags', { method: 'POST', prefer: 'return=representation', body: { name: `${word} by service key`, created_by: a.id } });
+        `ledger HTTP ${forgeLedger.status}, record_engagement HTTP ${forgeRecord.status}, project_tags_score HTTP ${forgeTrigger.status}, B now ${tb3.length}`);
+      const svc = await admin('/rest/v1/project_tags', { method: 'POST', prefer: 'return=representation', body: { name: `${word} by service key`, created_by: a.id } });
       if (svc.json?.[0]?.id) ids.push(svc.json[0].id);
       const ta4 = await tagRows(a);
-      check('a forum tag added with the service key (no signed-in member) is saved and scores nothing',
+      check('a project tag added with the service key (no signed-in member) is saved and scores nothing',
         svc.status === 201 && Array.isArray(svc.json) && svc.json.length === 1 && ta4.length === ta2.length,
         `HTTP ${svc.status} ${JSON.stringify(svc.json)}, A had ${ta2.length} now ${ta4.length}`);
-      forumTagPointsA = ta4.reduce((sum, e) => sum + e.points, 0);
+      projectTagPointsA = ta4.reduce((sum, e) => sum + e.points, 0);
     } finally {
-      if (ids.length) await admin(`/rest/v1/forum_tags?id=in.(${ids.join(',')})`, { method: 'DELETE' });
-      if (topicIds.length) await admin(`/rest/v1/forum_topics?id=in.(${topicIds.join(',')})`, { method: 'DELETE' });
+      if (ids.length) await admin(`/rest/v1/project_tags?id=in.(${ids.join(',')})`, { method: 'DELETE' });
+      if (topicIds.length) await admin(`/rest/v1/projects?id=in.(${topicIds.join(',')})`, { method: 'DELETE' });
     }
   }
 
-  // Tags on a Forum topic (20261128120000_forum_topic_tags.sql, WC-249):
+  // Tags on a project (20261128120000_forum_topic_tags.sql, WC-249):
   // every member reads every pair; only the topic's adder (B here, a viewer)
   // or an admin (A) attaches or removes a tag, never in someone else's name;
   // a pair is stored once; nobody changes a pair; signed-out visitors read and
@@ -2193,26 +2193,26 @@ try {
       if (r.json?.[0]?.id) ids.push(r.json[0].id);
       return r.json?.[0];
     };
-    const attach = (who, topic, tagRow, more = {}) => call('/rest/v1/forum_topic_tags', {
+    const attach = (who, topic, tagRow, more = {}) => call('/rest/v1/project_tag_links', {
       method: 'POST', token: who?.token, prefer: 'return=representation', body: { topic_id: topic?.id, tag_id: tagRow?.id, ...more },
     });
-    const detach = (who, topic, tagRow) => call(`/rest/v1/forum_topic_tags?topic_id=eq.${topic?.id}&tag_id=eq.${tagRow?.id}`, {
+    const detach = (who, topic, tagRow) => call(`/rest/v1/project_tag_links?topic_id=eq.${topic?.id}&tag_id=eq.${tagRow?.id}`, {
       method: 'DELETE', token: who?.token, prefer: 'return=representation',
     });
     const pairs = async () => (topicIds.length
-      ? (await admin(`/rest/v1/forum_topic_tags?topic_id=in.(${topicIds.join(',')})&select=topic_id,tag_id,created_by`)).json ?? []
+      ? (await admin(`/rest/v1/project_tag_links?topic_id=in.(${topicIds.join(',')})&select=topic_id,tag_id,created_by`)).json ?? []
       : []);
     try {
-      const bTopic = await make('forum_topics', topicIds, `RLS tagged topic ${word}`, b);
-      const aTopic = await make('forum_topics', topicIds, `RLS admin topic ${word}`, a);
-      const voting = await make('forum_tags', tagIds, `RLS Voting tag ${word}`, a);
-      const budget = await make('forum_tags', tagIds, `RLS Budget tag ${word}`, b);
+      const bTopic = await make('projects', topicIds, `RLS tagged topic ${word}`, b);
+      const aTopic = await make('projects', topicIds, `RLS admin topic ${word}`, a);
+      const voting = await make('project_tags', tagIds, `RLS Voting tag ${word}`, a);
+      const budget = await make('project_tags', tagIds, `RLS Budget tag ${word}`, b);
 
       const own = await attach(b, bTopic, voting);
       check('the topic’s adder attaches an existing tag (someone else’s) to it, in their own name',
         own.status === 201 && own.json?.[0]?.created_by === b.id && (await pairs()).length === 1,
         `HTTP ${own.status} ${JSON.stringify(own.json)}`);
-      const seen = await call(`/rest/v1/forum_topic_tags?tag_id=eq.${voting?.id}&select=topic_id`, { token: a.token });
+      const seen = await call(`/rest/v1/project_tag_links?tag_id=eq.${voting?.id}&select=topic_id`, { token: a.token });
       check('every member reads a topic’s tags, and a tag’s topics', seen.status === 200 && seen.json?.length === 1 && seen.json[0].topic_id === bTopic?.id,
         `HTTP ${seen.status} ${JSON.stringify(seen.json)}`);
       const twice = await attach(b, bTopic, voting);
@@ -2230,7 +2230,7 @@ try {
         `HTTP ${byAdmin.status} / ${adminOwn.status} ${JSON.stringify(byAdmin.json)}`);
 
       const bDelOther = await detach(b, aTopic, voting);
-      const patch = await call(`/rest/v1/forum_topic_tags?topic_id=eq.${bTopic?.id}&tag_id=eq.${voting?.id}`, { method: 'PATCH', token: b.token, prefer: 'return=representation', body: { tag_id: budget?.id } });
+      const patch = await call(`/rest/v1/project_tag_links?topic_id=eq.${bTopic?.id}&tag_id=eq.${voting?.id}`, { method: 'PATCH', token: b.token, prefer: 'return=representation', body: { tag_id: budget?.id } });
       check('a non-admin cannot remove a tag from a topic someone else added, and nobody changes a pair',
         (bDelOther.json?.length ?? 0) === 0 && patch.status >= 400 && (await pairs()).length === 3,
         `delete HTTP ${bDelOther.status} ${JSON.stringify(bDelOther.json)}, patch HTTP ${patch.status}`);
@@ -2241,7 +2241,7 @@ try {
       check('an admin removes a tag from any topic', adminDel.status === 200 && adminDel.json?.length === 1 && (await pairs()).length === 1,
         `HTTP ${adminDel.status} ${JSON.stringify(adminDel.json)}`);
 
-      const anonRead = await call(`/rest/v1/forum_topic_tags?topic_id=in.(${topicIds.join(',')})&select=topic_id`);
+      const anonRead = await call(`/rest/v1/project_tag_links?topic_id=in.(${topicIds.join(',')})&select=topic_id`);
       const anonAdd = await attach(null, bTopic, voting);
       const anonDel = await detach(null, aTopic, voting);
       check('a signed-out visitor reads, attaches and removes no topic’s tags',
@@ -2249,23 +2249,23 @@ try {
         `read HTTP ${anonRead.status} ${JSON.stringify(anonRead.json)}, add HTTP ${anonAdd.status}, delete HTTP ${anonDel.status}`);
 
       await attach(b, bTopic, budget);
-      await admin(`/rest/v1/forum_tags?id=eq.${voting?.id}`, { method: 'DELETE' });
+      await admin(`/rest/v1/project_tags?id=eq.${voting?.id}`, { method: 'DELETE' });
       const afterTag = await pairs();
-      await admin(`/rest/v1/forum_topics?id=eq.${bTopic?.id}`, { method: 'DELETE' });
+      await admin(`/rest/v1/projects?id=eq.${bTopic?.id}`, { method: 'DELETE' });
       const afterTopic = await pairs();
       check('deleting a tag deletes its pairs, and deleting a topic deletes its pairs',
         afterTag.length === 1 && afterTag[0].tag_id === budget?.id && afterTopic.length === 0,
         `after the tag ${JSON.stringify(afterTag)}, after the topic ${JSON.stringify(afterTopic)}`);
     } finally {
-      if (topicIds.length) await admin(`/rest/v1/forum_topics?id=in.(${topicIds.join(',')})`, { method: 'DELETE' });
-      if (tagIds.length) await admin(`/rest/v1/forum_tags?id=in.(${tagIds.join(',')})`, { method: 'DELETE' });
+      if (topicIds.length) await admin(`/rest/v1/projects?id=in.(${topicIds.join(',')})`, { method: 'DELETE' });
+      if (tagIds.length) await admin(`/rest/v1/project_tags?id=in.(${tagIds.join(',')})`, { method: 'DELETE' });
     }
   }
 
   // A topic's discussion board (20261201120000_forum_threads_posts.sql,
   // WC-317): every member reads every thread and post and may start a thread
   // (with its opening post, in one save) or reply, in their own name; a
-  // thread is made only through forum_thread_start, never a direct insert; a
+  // thread is made only through project_thread_start, never a direct insert; a
   // member edits only their own posts; a reply is deleted by its writer or an
   // admin (A); the opening post goes only with its thread; a thread is
   // deleted by an admin, or by its starter (B) while every post is theirs;
@@ -2276,23 +2276,23 @@ try {
   {
     const word = randomUUID().slice(0, 8);
     const topicIds = [];
-    const start = (who, title, body, topicId = topicIds[0]) => call('/rest/v1/rpc/forum_thread_start', {
+    const start = (who, title, body, topicId = topicIds[0]) => call('/rest/v1/rpc/project_thread_start', {
       method: 'POST', token: who?.token, body: { p_topic: topicId, p_title: title, p_body: body, p_tool: TOOL },
     });
     const threadsOf = async () => (topicIds.length
-      ? (await admin(`/rest/v1/forum_threads?topic_id=in.(${topicIds.join(',')})&select=id,title,created_by,tool`)).json ?? []
+      ? (await admin(`/rest/v1/project_threads?topic_id=in.(${topicIds.join(',')})&select=id,title,created_by,tool`)).json ?? []
       : []);
-    const postsOf = async (threadId) => (await admin(`/rest/v1/forum_posts?thread_id=eq.${threadId}&select=id,body,created_by,opening,tool&order=created_at`)).json ?? [];
+    const postsOf = async (threadId) => (await admin(`/rest/v1/project_posts?thread_id=eq.${threadId}&select=id,body,created_by,opening,tool&order=created_at`)).json ?? [];
     const allPosts = async () => {
       const ids = (await threadsOf()).map((t) => t.id);
-      return ids.length ? (await admin(`/rest/v1/forum_posts?thread_id=in.(${ids.join(',')})&select=id`)).json ?? [] : [];
+      return ids.length ? (await admin(`/rest/v1/project_posts?thread_id=in.(${ids.join(',')})&select=id`)).json ?? [] : [];
     };
-    const post = (who, body) => call('/rest/v1/forum_posts', { method: 'POST', token: who?.token, prefer: 'return=representation', body });
-    const patchPost = (who, id, body) => call(`/rest/v1/forum_posts?id=eq.${id}`, { method: 'PATCH', token: who?.token, prefer: 'return=representation', body });
-    const delPost = (who, id) => call(`/rest/v1/forum_posts?id=eq.${id}`, { method: 'DELETE', token: who?.token, prefer: 'return=representation' });
-    const delThread = (who, id) => call(`/rest/v1/forum_threads?id=eq.${id}`, { method: 'DELETE', token: who?.token, prefer: 'return=representation' });
+    const post = (who, body) => call('/rest/v1/project_posts', { method: 'POST', token: who?.token, prefer: 'return=representation', body });
+    const patchPost = (who, id, body) => call(`/rest/v1/project_posts?id=eq.${id}`, { method: 'PATCH', token: who?.token, prefer: 'return=representation', body });
+    const delPost = (who, id) => call(`/rest/v1/project_posts?id=eq.${id}`, { method: 'DELETE', token: who?.token, prefer: 'return=representation' });
+    const delThread = (who, id) => call(`/rest/v1/project_threads?id=eq.${id}`, { method: 'DELETE', token: who?.token, prefer: 'return=representation' });
     try {
-      const made = await admin('/rest/v1/forum_topics', { method: 'POST', prefer: 'return=representation', body: { name: `RLS board topic ${word}`, created_by: b.id } });
+      const made = await admin('/rest/v1/projects', { method: 'POST', prefer: 'return=representation', body: { name: `RLS board topic ${word}`, created_by: b.id } });
       if (made.json?.[0]?.id) topicIds.push(made.json[0].id);
 
       const started = await start(b, 'Board thread', 'Opening **words**');
@@ -2306,21 +2306,21 @@ try {
 
       const blankBody = await start(b, 'No words', '   ');
       const longTitle = await start(b, 'x'.repeat(121), 'words');
-      const forgedThread = await call('/rest/v1/forum_threads', { method: 'POST', token: b.token, body: { topic_id: topicIds[0], title: 'Forged', created_by: a.id } });
+      const forgedThread = await call('/rest/v1/project_threads', { method: 'POST', token: b.token, body: { topic_id: topicIds[0], title: 'Forged', created_by: a.id } });
       const noTopic = await start(b, 'Nowhere', 'words', randomUUID());
       check('a refused opening message saves no thread; a title over 120 characters, a thread in someone else’s name and a missing topic are refused',
         blankBody.status >= 400 && longTitle.status >= 400 && forgedThread.status >= 400 && noTopic.status >= 400 && (await threadsOf()).length === 1,
         `blank body ${blankBody.status}, long title ${longTitle.status}, forged ${forgedThread.status}, no topic ${noTopic.status}, threads ${JSON.stringify(await threadsOf())}`);
 
-      // A thread is started only through forum_thread_start, so none is ever
+      // A thread is started only through project_thread_start, so none is ever
       // left without its opening message (WC-317 review): a direct insert,
       // even in the member's own name, is refused.
-      const directThread = await call('/rest/v1/forum_threads', { method: 'POST', token: b.token, prefer: 'return=representation', body: { topic_id: topicIds[0], title: 'No opening message', tool: TOOL } });
-      check('a member cannot start a thread by a direct insert, even in their own name: only forum_thread_start makes one, with its opening post',
+      const directThread = await call('/rest/v1/project_threads', { method: 'POST', token: b.token, prefer: 'return=representation', body: { topic_id: topicIds[0], title: 'No opening message', tool: TOOL } });
+      check('a member cannot start a thread by a direct insert, even in their own name: only project_thread_start makes one, with its opening post',
         directThread.status >= 400 && (await threadsOf()).length === 1,
         `HTTP ${directThread.status} ${JSON.stringify(directThread.json)}, threads ${JSON.stringify(await threadsOf())}`);
 
-      const seen = await call(`/rest/v1/forum_posts?thread_id=eq.${threadId}&select=id`, { token: a.token });
+      const seen = await call(`/rest/v1/project_posts?thread_id=eq.${threadId}&select=id`, { token: a.token });
       const aReply = await post(a, { thread_id: threadId, body: 'Admin reply', tool: TOOL });
       const aReplyId = aReply.json?.[0]?.id;
       const forgedPost = await post(a, { thread_id: threadId, body: 'Forged', created_by: b.id });
@@ -2330,8 +2330,8 @@ try {
           && forgedPost.status >= 400 && forgedOpening.status >= 400 && (await postsOf(threadId)).length === 2,
         `read ${seen.status} ${JSON.stringify(seen.json)}, reply ${aReply.status} ${JSON.stringify(aReply.json)}, forged ${forgedPost.status}, forged opening ${forgedOpening.status}`);
 
-      const anonThreads = await call(`/rest/v1/forum_threads?topic_id=eq.${topicIds[0]}&select=id`);
-      const anonPosts = await call(`/rest/v1/forum_posts?thread_id=eq.${threadId}&select=id`);
+      const anonThreads = await call(`/rest/v1/project_threads?topic_id=eq.${topicIds[0]}&select=id`);
+      const anonPosts = await call(`/rest/v1/project_posts?thread_id=eq.${threadId}&select=id`);
       const anonStart = await start(null, 'Anon thread', 'words');
       const anonReply = await post(null, { thread_id: threadId, body: 'Anon reply' });
       check('a signed-out visitor reads no thread or post, and starts or replies to none',
@@ -2382,18 +2382,18 @@ try {
       const kept = await start(b, 'Goes with its topic', 'Opening');
       await post(a, { thread_id: kept.json, body: 'A reply', tool: TOOL });
       const before = (await allPosts()).length;
-      await admin(`/rest/v1/forum_topics?id=eq.${topicIds[0]}`, { method: 'DELETE' });
-      const after = await admin(`/rest/v1/forum_threads?id=eq.${kept.json}&select=id`);
+      await admin(`/rest/v1/projects?id=eq.${topicIds[0]}`, { method: 'DELETE' });
+      const after = await admin(`/rest/v1/project_threads?id=eq.${kept.json}&select=id`);
       const afterPosts = await postsOf(kept.json);
       check('deleting a topic deletes its threads and their posts',
         kept.status === 200 && before === 2 && (after.json?.length ?? 0) === 0 && afterPosts.length === 0,
         `start ${kept.status}, posts before ${before}, thread after ${JSON.stringify(after.json)}, posts after ${afterPosts.length}`);
     } finally {
-      if (topicIds.length) await admin(`/rest/v1/forum_topics?id=in.(${topicIds.join(',')})`, { method: 'DELETE' });
+      if (topicIds.length) await admin(`/rest/v1/projects?id=in.(${topicIds.join(',')})`, { method: 'DELETE' });
     }
   }
 
-  // Starting a forum thread and replying earn their points
+  // Starting a project thread and replying earn their points
   // (20261201190000_score_forum_threads_and_replies.sql, WC-318): a new
   // thread is scored once for its starter and each reply once for its
   // writer, naming the row's tool; the opening post scores nothing of its
@@ -2401,57 +2401,57 @@ try {
   // a service-key insert score nothing; nobody can write either engagement
   // themselves. Counts are taken at the start of the block, so the threads
   // and replies the block above made do not matter here beyond being scored.
-  const FORUM_KINDS = ['started_a_forum_thread', 'replied_in_a_forum_thread'];
-  let forumPostPointsA = 0;
+  const PROJECT_KINDS = ['started_a_project_thread', 'replied_in_a_project_thread'];
+  let projectPostPointsA = 0;
   {
-    const FORUM_TOOL = 'rls-check-forum-tool';
+    const PROJECT_TOOL = 'rls-check-project-tool';
     const REPLY_TOOL = 'rls-check-reply-tool';
     const rowsOf = async (member, kind) => (await admin(`/rest/v1/engagements?member_id=eq.${member.id}&kind=eq.${kind}&select=points,tool,task_id&order=created_at`)).json ?? [];
     const counts = async () => ({
-      aStarted: (await rowsOf(a, FORUM_KINDS[0])).length, aReplied: (await rowsOf(a, FORUM_KINDS[1])).length,
-      bStarted: (await rowsOf(b, FORUM_KINDS[0])).length, bReplied: (await rowsOf(b, FORUM_KINDS[1])).length,
+      aStarted: (await rowsOf(a, PROJECT_KINDS[0])).length, aReplied: (await rowsOf(a, PROJECT_KINDS[1])).length,
+      bStarted: (await rowsOf(b, PROJECT_KINDS[0])).length, bReplied: (await rowsOf(b, PROJECT_KINDS[1])).length,
     });
     const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
-    const rules = (await admin(`/rest/v1/game_scoring_rules?kind=in.(${FORUM_KINDS.join(',')})&select=kind,name,points,effort,value,rarity,farm_risk,effort_reason,value_reason,rarity_reason,farm_risk_reason&order=position`)).json ?? [];
-    const startRule = rules.find((r) => r.kind === FORUM_KINDS[0]);
-    const replyRule = rules.find((r) => r.kind === FORUM_KINDS[1]);
-    const start = (who, title, body, topicId, tool = FORUM_TOOL) => call('/rest/v1/rpc/forum_thread_start', {
+    const rules = (await admin(`/rest/v1/game_scoring_rules?kind=in.(${PROJECT_KINDS.join(',')})&select=kind,name,points,effort,value,rarity,farm_risk,effort_reason,value_reason,rarity_reason,farm_risk_reason&order=position`)).json ?? [];
+    const startRule = rules.find((r) => r.kind === PROJECT_KINDS[0]);
+    const replyRule = rules.find((r) => r.kind === PROJECT_KINDS[1]);
+    const start = (who, title, body, topicId, tool = PROJECT_TOOL) => call('/rest/v1/rpc/project_thread_start', {
       method: 'POST', token: who?.token, body: { p_topic: topicId, p_title: title, p_body: body, p_tool: tool },
     });
-    const post = (who, body) => call('/rest/v1/forum_posts', { method: 'POST', token: who?.token, prefer: 'return=representation', body });
+    const post = (who, body) => call('/rest/v1/project_posts', { method: 'POST', token: who?.token, prefer: 'return=representation', body });
     const topicIds = [];
     try {
-      const [bStartedBefore, aRepliedBefore, bRepliedBefore] = [await rowsOf(b, FORUM_KINDS[0]), await rowsOf(a, FORUM_KINDS[1]), await rowsOf(b, FORUM_KINDS[1])];
+      const [bStartedBefore, aRepliedBefore, bRepliedBefore] = [await rowsOf(b, PROJECT_KINDS[0]), await rowsOf(a, PROJECT_KINDS[1]), await rowsOf(b, PROJECT_KINDS[1])];
       check('each thread B started and each reply A and B posted above recorded one engagement for them, worth what the rule says, naming its tool',
         bStartedBefore.length === 3 && aRepliedBefore.length === 3 && bRepliedBefore.length === 1
           && [...bStartedBefore, ...aRepliedBefore, ...bRepliedBefore].every((e) => e.tool === TOOL && e.task_id === null)
           && bStartedBefore.every((e) => e.points === startRule?.points) && [...aRepliedBefore, ...bRepliedBefore].every((e) => e.points === replyRule?.points),
         `B started ${JSON.stringify(bStartedBefore)}, A replied ${JSON.stringify(aRepliedBefore)}, B replied ${JSON.stringify(bRepliedBefore)}`);
 
-      check('"Started a forum thread" and "Replied in a forum thread" are active at 1 point, each with its four factors and a reason for each',
-        startRule?.name === 'Started a forum thread' && replyRule?.name === 'Replied in a forum thread' && startRule.points === 1 && replyRule.points === 1
+      check('"Started a project thread" and "Replied in a project thread" are active at 1 point, each with its four factors and a reason for each',
+        startRule?.name === 'Started a project thread' && replyRule?.name === 'Replied in a project thread' && startRule.points === 1 && replyRule.points === 1
           && startRule.effort === 1 && startRule.value === 2 && startRule.rarity === 1 && startRule.farm_risk === 3
           && replyRule.effort === 1 && replyRule.value === 2 && replyRule.rarity === 0 && replyRule.farm_risk === 3
           && rules.every((r) => ['effort_reason', 'value_reason', 'rarity_reason', 'farm_risk_reason'].every((k) => typeof r[k] === 'string' && r[k].length > 0)),
         JSON.stringify(rules));
 
-      const made = await admin('/rest/v1/forum_topics', { method: 'POST', prefer: 'return=representation', body: { name: `RLS scored board ${randomUUID().slice(0, 8)}`, created_by: a.id } });
+      const made = await admin('/rest/v1/projects', { method: 'POST', prefer: 'return=representation', body: { name: `RLS scored board ${randomUUID().slice(0, 8)}`, created_by: a.id } });
       if (made.json?.[0]?.id) topicIds.push(made.json[0].id);
       const c0 = await counts();
 
       const started = await start(a, 'Scored thread', 'Its opening message', topicIds[0]);
       const threadId = typeof started.json === 'string' ? started.json : null;
       const c1 = await counts();
-      const aStartedRows = await rowsOf(a, FORUM_KINDS[0]);
+      const aStartedRows = await rowsOf(a, PROJECT_KINDS[0]);
       check('starting a thread records exactly one engagement for its starter, naming the tool it sent; its opening post records none',
         started.status === 200 && threadId !== null && same(c1, { ...c0, aStarted: c0.aStarted + 1 })
-          && aStartedRows.at(-1)?.tool === FORUM_TOOL && aStartedRows.at(-1)?.points === startRule?.points && aStartedRows.at(-1)?.task_id === null,
+          && aStartedRows.at(-1)?.tool === PROJECT_TOOL && aStartedRows.at(-1)?.points === startRule?.points && aStartedRows.at(-1)?.task_id === null,
         `HTTP ${started.status} ${JSON.stringify(started.json)}, before ${JSON.stringify(c0)}, after ${JSON.stringify(c1)}, A's last ${JSON.stringify(aStartedRows.at(-1))}`);
 
       const reply = await post(b, { thread_id: threadId, body: 'A scored reply', tool: REPLY_TOOL });
       const replyId = reply.json?.[0]?.id;
       const c2 = await counts();
-      const bRepliedRows = await rowsOf(b, FORUM_KINDS[1]);
+      const bRepliedRows = await rowsOf(b, PROJECT_KINDS[1]);
       check('each reply records exactly one engagement for its writer, naming the tool it sent',
         reply.status === 201 && same(c2, { ...c1, bReplied: c1.bReplied + 1 })
           && bRepliedRows.at(-1)?.tool === REPLY_TOOL && bRepliedRows.at(-1)?.points === replyRule?.points && bRepliedRows.at(-1)?.task_id === null,
@@ -2464,8 +2464,8 @@ try {
       const noTopic = await start(b, 'Nowhere', 'words', randomUUID());
       const anonStart = await start(null, 'Signed out', 'words', topicIds[0]);
       const anonReply = await post(null, { thread_id: threadId, body: 'Signed out' });
-      const edited = await call(`/rest/v1/forum_posts?id=eq.${replyId}`, { method: 'PATCH', token: b.token, prefer: 'return=representation', body: { body: 'A scored reply, edited', tool: REPLY_TOOL } });
-      const deleted = await call(`/rest/v1/forum_posts?id=eq.${replyId}`, { method: 'DELETE', token: b.token, prefer: 'return=representation' });
+      const edited = await call(`/rest/v1/project_posts?id=eq.${replyId}`, { method: 'PATCH', token: b.token, prefer: 'return=representation', body: { body: 'A scored reply, edited', tool: REPLY_TOOL } });
+      const deleted = await call(`/rest/v1/project_posts?id=eq.${replyId}`, { method: 'DELETE', token: b.token, prefer: 'return=representation' });
       const c3 = await counts();
       check('a refused thread or reply, an edit and a delete record nothing',
         blankReply.status >= 400 && goneThread.status >= 400 && forgedReply.status >= 400 && blankThread.status >= 400 && noTopic.status >= 400
@@ -2473,28 +2473,28 @@ try {
           && same(c3, c2),
         `blank reply ${blankReply.status}, gone thread ${goneThread.status}, forged ${forgedReply.status}, blank thread ${blankThread.status}, no topic ${noTopic.status}, signed out ${anonStart.status}/${anonReply.status}, edit ${edited.status}, delete ${deleted.status}, before ${JSON.stringify(c2)}, after ${JSON.stringify(c3)}`);
 
-      const svcThread = await admin('/rest/v1/forum_threads', { method: 'POST', prefer: 'return=representation', body: { topic_id: topicIds[0], title: 'By service key', created_by: b.id, tool: TOOL } });
+      const svcThread = await admin('/rest/v1/project_threads', { method: 'POST', prefer: 'return=representation', body: { topic_id: topicIds[0], title: 'By service key', created_by: b.id, tool: TOOL } });
       const svcThreadId = svcThread.json?.[0]?.id;
-      const svcOpening = await admin('/rest/v1/forum_posts', { method: 'POST', prefer: 'return=representation', body: { thread_id: svcThreadId, body: 'Opening by service key', created_by: b.id, tool: TOOL } });
-      const svcReply = await admin('/rest/v1/forum_posts', { method: 'POST', prefer: 'return=representation', body: { thread_id: threadId, body: 'Reply by service key', created_by: b.id, tool: TOOL } });
+      const svcOpening = await admin('/rest/v1/project_posts', { method: 'POST', prefer: 'return=representation', body: { thread_id: svcThreadId, body: 'Opening by service key', created_by: b.id, tool: TOOL } });
+      const svcReply = await admin('/rest/v1/project_posts', { method: 'POST', prefer: 'return=representation', body: { thread_id: threadId, body: 'Reply by service key', created_by: b.id, tool: TOOL } });
       const c4 = await counts();
       check('a thread or reply saved with the service key (no signed-in member) is saved and scores nothing',
         svcThread.status === 201 && svcOpening.status === 201 && svcReply.status === 201 && svcReply.json?.[0]?.opening === false && same(c4, c3),
         `thread ${svcThread.status} ${JSON.stringify(svcThread.json)}, opening ${svcOpening.status}, reply ${svcReply.status} ${JSON.stringify(svcReply.json)}, before ${JSON.stringify(c3)}, after ${JSON.stringify(c4)}`);
 
-      const forgeLedger = await call('/rest/v1/engagements', { method: 'POST', token: b.token, body: { member_id: b.id, kind: FORUM_KINDS[1], points: 1, tool: TOOL } });
-      const forgeRecordStart = await call('/rest/v1/rpc/record_engagement', { method: 'POST', token: b.token, body: { p_member: b.id, p_kind: FORUM_KINDS[0], p_tool: TOOL, p_task: null } });
-      const forgeRecordReply = await call('/rest/v1/rpc/record_engagement', { method: 'POST', token: b.token, body: { p_member: b.id, p_kind: FORUM_KINDS[1], p_tool: TOOL, p_task: null } });
-      const forgeThreadTrigger = await call('/rest/v1/rpc/forum_threads_score', { method: 'POST', token: b.token, body: {} });
-      const forgePostTrigger = await call('/rest/v1/rpc/forum_posts_score', { method: 'POST', token: b.token, body: {} });
+      const forgeLedger = await call('/rest/v1/engagements', { method: 'POST', token: b.token, body: { member_id: b.id, kind: PROJECT_KINDS[1], points: 1, tool: TOOL } });
+      const forgeRecordStart = await call('/rest/v1/rpc/record_engagement', { method: 'POST', token: b.token, body: { p_member: b.id, p_kind: PROJECT_KINDS[0], p_tool: TOOL, p_task: null } });
+      const forgeRecordReply = await call('/rest/v1/rpc/record_engagement', { method: 'POST', token: b.token, body: { p_member: b.id, p_kind: PROJECT_KINDS[1], p_tool: TOOL, p_task: null } });
+      const forgeThreadTrigger = await call('/rest/v1/rpc/project_threads_score', { method: 'POST', token: b.token, body: {} });
+      const forgePostTrigger = await call('/rest/v1/rpc/project_posts_score', { method: 'POST', token: b.token, body: {} });
       const c5 = await counts();
-      check('a member cannot forge a "Started a forum thread" or "Replied in a forum thread" engagement: not in the ledger, not through the ledger’s function, not through the trigger functions',
+      check('a member cannot forge a "Started a project thread" or "Replied in a project thread" engagement: not in the ledger, not through the ledger’s function, not through the trigger functions',
         forgeLedger.status >= 400 && forgeRecordStart.status >= 400 && forgeRecordReply.status >= 400 && forgeThreadTrigger.status >= 400 && forgePostTrigger.status >= 400 && same(c5, c4),
         `ledger HTTP ${forgeLedger.status}, record_engagement HTTP ${forgeRecordStart.status}/${forgeRecordReply.status}, triggers HTTP ${forgeThreadTrigger.status}/${forgePostTrigger.status}, before ${JSON.stringify(c4)}, after ${JSON.stringify(c5)}`);
     } finally {
-      if (topicIds.length) await admin(`/rest/v1/forum_topics?id=in.(${topicIds.join(',')})`, { method: 'DELETE' });
+      if (topicIds.length) await admin(`/rest/v1/projects?id=in.(${topicIds.join(',')})`, { method: 'DELETE' });
     }
-    forumPostPointsA = ((await admin(`/rest/v1/engagements?member_id=eq.${a.id}&kind=in.(${FORUM_KINDS.join(',')})&select=points`)).json ?? []).reduce((sum, e) => sum + e.points, 0);
+    projectPostPointsA = ((await admin(`/rest/v1/engagements?member_id=eq.${a.id}&kind=in.(${PROJECT_KINDS.join(',')})&select=points`)).json ?? []).reduce((sum, e) => sum + e.points, 0);
   }
 
   // Making a proposal earns its point
@@ -3592,8 +3592,8 @@ try {
   const cascaded = await admin(`/rest/v1/task_comments?id=eq.${onParent.id}&select=id`);
   check('deleting a task deletes its comments', Array.isArray(cascaded.json) && cascaded.json.length === 0, JSON.stringify(cascaded.json));
 
-  // Messages, chat messages, started chats, added forum topics, added forum tags, made proposals, changed proposals, deleted proposals, Home box changes, stars, added token sizes, changed token sizes, deleted token sizes, made and published pages, and started forum threads and replies were checked above, so this reads every other kind.
-  const ledgerA = await call(`/rest/v1/engagements?kind=not.in.(${MESSAGE_KIND},${CHAT_KIND},started_a_chat,added_a_forum_topic,added_a_forum_tag,made_a_proposal,changed_a_proposal,deleted_a_proposal,changed_a_home_box,starred_a_message,${TOKEN_SIZE_KIND},${TOKEN_CHANGE_KIND},${TOKEN_DELETE_KIND},${PAGE_KINDS.join(',')},${FORUM_KINDS.join(',')})&select=member_id,kind,points,tool,task_id&order=created_at`, { token: a.token });
+  // Messages, chat messages, started chats, added projects, added project tags, made proposals, changed proposals, deleted proposals, Home box changes, stars, added token sizes, changed token sizes, deleted token sizes, made and published pages, and started project threads and replies were checked above, so this reads every other kind.
+  const ledgerA = await call(`/rest/v1/engagements?kind=not.in.(${MESSAGE_KIND},${CHAT_KIND},started_a_chat,added_a_project,added_a_project_tag,made_a_proposal,changed_a_proposal,deleted_a_proposal,changed_a_home_box,starred_a_message,${TOKEN_SIZE_KIND},${TOKEN_CHANGE_KIND},${TOKEN_DELETE_KIND},${PAGE_KINDS.join(',')},${PROJECT_KINDS.join(',')})&select=member_id,kind,points,tool,task_id&order=created_at`, { token: a.token });
   const kindsA = Array.isArray(ledgerA.json) ? ledgerA.json.map((e) => e.kind) : ledgerA.json;
   console.log(`\nA's engagements, oldest first: ${JSON.stringify(kindsA)}`);
   const expected = [
@@ -3617,7 +3617,7 @@ try {
 
   const pagePointsA = ((await admin(`/rest/v1/engagements?member_id=eq.${a.id}&kind=in.(${PAGE_KINDS.join(',')})&select=points`)).json ?? []).reduce((sum, e) => sum + e.points, 0);
   const totalA = await call(`/rest/v1/engagement_totals?member_id=eq.${a.id}&select=points`, { token: a.token });
-  check('A’s points total adds up A’s engagements', totalA.json?.[0]?.points === 34 + pagePointsA + aScored.length * messagePoints + chatA.length * chatRule?.points + startedChatPointsA + forumTopicPointsA + forumTagPointsA + madeProposalPointsA + changedProposalPointsA + deletedProposalPointsA + homeBoxPointsA + starredPointsA + tokenSizePointsA + tokenChangePointsA + tokenDeletePointsA + forumPostPointsA, `total ${JSON.stringify(totalA.json)}`);
+  check('A’s points total adds up A’s engagements', totalA.json?.[0]?.points === 34 + pagePointsA + aScored.length * messagePoints + chatA.length * chatRule?.points + startedChatPointsA + projectPointsA + projectTagPointsA + madeProposalPointsA + changedProposalPointsA + deletedProposalPointsA + homeBoxPointsA + starredPointsA + tokenSizePointsA + tokenChangePointsA + tokenDeletePointsA + projectPostPointsA, `total ${JSON.stringify(totalA.json)}`);
 
   // The first anti-farming step: a task earns "Finished a task" once, and a
   // save that changes nothing records nothing (task, profile, agents switch).

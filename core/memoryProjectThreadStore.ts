@@ -11,9 +11,9 @@
  * Given an engagement store, it scores starting a thread and replying the
  * way the tables' game-layer triggers do
  * (supabase/migrations/20261201190000_score_forum_threads_and_replies.sql):
- * each thread started records one "started_a_forum_thread" engagement for
+ * each thread started records one "started_a_project_thread" engagement for
  * its starter, and each reply (never the opening post) one
- * "replied_in_a_forum_thread" for its writer, each naming the tool. A store
+ * "replied_in_a_project_thread" for its writer, each naming the tool. A store
  * acting with nobody signed in (`memberId` null, a service-key write) saves
  * unscored. If the engagement cannot be written, nothing is saved either.
  */
@@ -55,7 +55,7 @@ export class MemoryProjectThreadStore implements ProjectThreadStore {
   }
 
   /** Score as the trigger does, before anything is kept: if this fails, nothing is saved, as in one transaction. */
-  private async score(kind: 'started_a_forum_thread' | 'replied_in_a_forum_thread', tool: string) {
+  private async score(kind: 'started_a_project_thread' | 'replied_in_a_project_thread', tool: string) {
     if (this.engagements && this.memberId) await recordEngagement(this.engagements, { memberId: this.memberId, kind, tool });
   }
 
@@ -92,7 +92,7 @@ export class MemoryProjectThreadStore implements ProjectThreadStore {
       createdAt: at,
       updatedAt: at,
     };
-    await this.score('started_a_forum_thread', row.tool);
+    await this.score('started_a_project_thread', row.tool);
     this.data.threads.push(thread);
     this.data.posts.push(post);
     return { thread: { ...thread }, post: { ...post } };
@@ -126,7 +126,7 @@ export class MemoryProjectThreadStore implements ProjectThreadStore {
       createdAt: at,
       updatedAt: at,
     };
-    if (!post.opening) await this.score('replied_in_a_forum_thread', row.tool);
+    if (!post.opening) await this.score('replied_in_a_project_thread', row.tool);
     this.data.posts.push(post);
     return { ...post };
   }

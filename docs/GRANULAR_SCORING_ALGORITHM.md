@@ -230,8 +230,8 @@ formula's value live from the Admin page, as for the first sweep's.
 | Action | Now | E | V | R | F | Proposed | Why |
 |---|---|---|---|---|---|---|---|
 | Started a chat | 1 | 0 | 1 | 1 | 2 | **4** | Opens a line to one other member; one click, a few times a week, and a chat cannot be deleted, so it cannot loop. (`supabase/migrations/20261123130000_score_started_a_chat.sql`) |
-| Added a forum topic | 1 | 1 | 2 | 1 | 3 | **7** | Gives members a subject to discuss on the Forum; paired with deleting it, so it loops. Same as making a team. (`supabase/migrations/20261123140000_score_added_a_forum_topic.sql`) |
-| Added a forum tag | 1 | 1 | 1 | 1 | 2 | **5** | Gives members a label to sort the Forum by, though tags are not attached to topics yet; a tag cannot be deleted yet, so it cannot loop. (`supabase/migrations/20261123150000_score_added_a_forum_tag.sql`) |
+| Added a project | 1 | 1 | 2 | 1 | 3 | **7** | Gives members a subject to discuss on Projects; paired with deleting it, so it loops. Same as making a team. (`supabase/migrations/20261123140000_score_added_a_forum_topic.sql`) |
+| Added a project tag | 1 | 1 | 1 | 1 | 2 | **5** | Gives members a label to sort Projects by, though tags are not attached to projects yet; a tag cannot be deleted yet, so it cannot loop. (`supabase/migrations/20261123150000_score_added_a_forum_tag.sql`) |
 | Made a proposal | 1 | 1 | 2 | 0 | 3 | **6** | Puts an idea in front of the other members that could become a task; paired with deleting it, so it loops. Same as making a task. (`supabase/migrations/20261123160000_score_made_a_proposal.sql`) |
 | Changed a proposal | 1 | 1 | 1 | 0 | 3 | **4** | Keeps a proposal accurate; any edit can be changed straight back, so it loops. Same as changing a task. (`supabase/migrations/20261123170000_score_changed_a_proposal.sql`) |
 | Deleted a proposal | 1 | 0 | 1 | 0 | 3 | **3** | Housekeeping worth having; the undo half of the make-and-delete loop. Same as deleting a task. (`supabase/migrations/20261123180000_score_deleted_a_proposal.sql`) |
@@ -245,7 +245,7 @@ formula's value live from the Admin page, as for the first sweep's.
 | Rescored past points | 1 | 1 | 2 | 2 | 2 | **8** | Brings every member's past points in line with what each action is worth today; admin only, and only while scoring is provisional. A rescore that changes nothing earns nothing, so repeating it needs a rule changed first. (`supabase/migrations/20261124030000_score_rescored_past_points.sql`) |
 | Made points final | 1 | 1 | 2 | 2 | 0 | **8** | Ends the provisional phase for good, so every member can rely on the points they have earned; admin only, typed FINAL to confirm, and only once in a DEO's life, so it can never be farmed. (`supabase/migrations/20261124040000_score_made_points_final.sql`) |
 
-### A Forum topic's discussion board
+### A project's discussion board
 
 Starting a thread and replying on a topic's discussion board (WC-318, Dane
 on WC-317, 2026-12-01: "Game layer is fundamental.") were listed at 1 point
@@ -257,8 +257,8 @@ once, not twice.
 
 | Action | Now | E | V | R | F | Proposed | Why |
 |---|---|---|---|---|---|---|---|
-| Started a forum thread | 1 | 1 | 2 | 1 | 3 | **7** | Opens a discussion the other members read and reply to; a few times a week, and its starter can delete it while nobody else has replied, so it loops. Same as adding a forum topic. (`supabase/migrations/20261201190000_score_forum_threads_and_replies.sql`) |
-| Replied in a forum thread | 1 | 1 | 2 | 0 | 3 | **6** | Others read it in the thread; paired with deleting it, so it loops. Same as posting a comment. (`supabase/migrations/20261201190000_score_forum_threads_and_replies.sql`) |
+| Started a project thread | 1 | 1 | 2 | 1 | 3 | **7** | Opens a discussion the other members read and reply to; a few times a week, and its starter can delete it while nobody else has replied, so it loops. Same as adding a forum topic. (`supabase/migrations/20261201190000_score_forum_threads_and_replies.sql`) |
+| Replied in a project thread | 1 | 1 | 2 | 0 | 3 | **6** | Others read it in the thread; paired with deleting it, so it loops. Same as posting a comment. (`supabase/migrations/20261201190000_score_forum_threads_and_replies.sql`) |
 
 ### Why each factor got its score
 
@@ -377,14 +377,14 @@ action's by the migration that wires it; a test keeps the two in step). On the A
 | Started a chat | Value | 1 | Opens a line to one other member, not the shared record. |
 | Started a chat | Rarity | 1 | A new chat is started a few times a week; most chats are opened again, not started. |
 | Started a chat | Farm risk | 2 | A chat cannot be deleted, so it cannot loop, but a chat about a new task takes seconds. |
-| Added a forum topic | Effort | 1 | Typing a topic's name and saving it is a short form: under a minute. |
-| Added a forum topic | Value | 2 | Adds a subject the other members read and discuss on the Forum. |
-| Added a forum topic | Rarity | 1 | New topics are added a few times a week at most, not many times a day. |
-| Added a forum topic | Farm risk | 3 | Paired with deleting it, so add-and-delete loops. |
-| Added a forum tag | Effort | 1 | Typing a tag's name and saving it is a short form: under a minute. |
-| Added a forum tag | Value | 1 | Adds a label for sorting the Forum, but tags are only listed for now, not yet attached to topics. |
-| Added a forum tag | Rarity | 1 | New tags are added a few times a week at most, not many times a day. |
-| Added a forum tag | Farm risk | 2 | Repeatable in seconds with a new name each time, but a tag cannot be deleted yet, so it cannot loop. |
+| Added a project | Effort | 1 | Typing a topic's name and saving it is a short form: under a minute. |
+| Added a project | Value | 2 | Adds a subject the other members read and discuss on Projects. |
+| Added a project | Rarity | 1 | New topics are added a few times a week at most, not many times a day. |
+| Added a project | Farm risk | 3 | Paired with deleting it, so add-and-delete loops. |
+| Added a project tag | Effort | 1 | Typing a tag's name and saving it is a short form: under a minute. |
+| Added a project tag | Value | 1 | Adds a label for sorting Projects, but tags are only listed for now, not yet attached to projects. |
+| Added a project tag | Rarity | 1 | New tags are added a few times a week at most, not many times a day. |
+| Added a project tag | Farm risk | 2 | Repeatable in seconds with a new name each time, but a tag cannot be deleted yet, so it cannot loop. |
 | Made a proposal | Effort | 1 | Typing a title and saving it is a short form: under a minute. |
 | Made a proposal | Value | 2 | Puts an idea the other members can read on the Proposals page, and it could become a task. |
 | Made a proposal | Rarity | 0 | Members can make proposals many times a day. |
@@ -433,14 +433,14 @@ action's by the migration that wires it; a test keeps the two in step). On the A
 | Made points final | Value | 2 | From then on every member can rely on the points they have earned staying earned. |
 | Made points final | Rarity | 2 | It can happen only once in a DEO's life, and only an admin can do it. |
 | Made points final | Farm risk | 0 | It cannot be repeated or undone, so it can never be farmed. |
-| Started a forum thread | Effort | 1 | A title and an opening message: a short form, under a minute. |
-| Started a forum thread | Value | 2 | Opens a discussion the other members read and reply to on the topic's board. |
-| Started a forum thread | Rarity | 1 | New threads are started a few times a week, not many times a day. |
-| Started a forum thread | Farm risk | 3 | Its starter can delete it while nobody else has replied, so start-and-delete loops. |
-| Replied in a forum thread | Effort | 1 | A few words: under a minute. |
-| Replied in a forum thread | Value | 2 | The other members read it in the thread. |
-| Replied in a forum thread | Rarity | 0 | Members can reply many times a day. |
-| Replied in a forum thread | Farm risk | 3 | Its writer can delete it, so reply-and-delete loops. |
+| Started a project thread | Effort | 1 | A title and an opening message: a short form, under a minute. |
+| Started a project thread | Value | 2 | Opens a discussion the other members read and reply to on the topic's board. |
+| Started a project thread | Rarity | 1 | New threads are started a few times a week, not many times a day. |
+| Started a project thread | Farm risk | 3 | Its starter can delete it while nobody else has replied, so start-and-delete loops. |
+| Replied in a project thread | Effort | 1 | A few words: under a minute. |
+| Replied in a project thread | Value | 2 | The other members read it in the thread. |
+| Replied in a project thread | Rarity | 0 | Members can reply many times a day. |
+| Replied in a project thread | Farm risk | 3 | Its writer can delete it, so reply-and-delete loops. |
 
 ## Scoring an action added later
 

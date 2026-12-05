@@ -10,8 +10,8 @@
  * its pairs (WC-249).
  * Two stores given the same `rows`, `relations` and `projectTags` are two members looking
  * at one Projects. Given an engagement store, a new project or tag is scored
- * for the member who added it, as `forum_topics_score` and
- * `forum_tags_score` do; if the engagement cannot be written, the project or
+ * for the member who added it, as `projects_score` and
+ * `project_tags_score` do; if the engagement cannot be written, the project or
  * tag is not saved either.
  */
 import { recordEngagement, type EngagementStore } from './game.ts';
@@ -46,7 +46,7 @@ export class MemoryProjectStore implements ProjectStore, ProjectListStore, TagSt
   readonly rows: ProjectEntry[];
   /** Each pair of related tags, once, smaller id first, as the table keeps them. */
   readonly relations: [string, string][];
-  /** Each project-and-tag pair, once, as `forum_topic_tags` keeps them. */
+  /** Each project-and-tag pair, once, as `project_tag_links` keeps them. */
   readonly projectTags: ProjectTagPair[];
   private readonly memberId: string;
   private readonly engagements: EngagementStore | null;
@@ -91,7 +91,7 @@ export class MemoryProjectStore implements ProjectStore, ProjectListStore, TagSt
     const entry: ProjectEntry = kind === 'project' ? project() : tag();
     // Scored in the same save, before it lands: no engagement, no entry.
     if (this.engagements) {
-      const scored = kind === 'project' ? 'added_a_forum_topic' : 'added_a_forum_tag';
+      const scored = kind === 'project' ? 'added_a_project' : 'added_a_project_tag';
       await recordEngagement(this.engagements, { memberId: this.memberId, kind: scored, tool: row.tool });
     }
     this.rows.push(entry);

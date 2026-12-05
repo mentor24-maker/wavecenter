@@ -37,6 +37,23 @@ function setup(member = 'dane') {
 const kinds = (ledger: MemoryEngagementStore) => ledger.rows.map((e) => e.kind);
 const SWEEP_SQL = readFileSync(new URL('../supabase/migrations/20261102120000_scoring_actions_sweep.sql', import.meta.url), 'utf8');
 
+/**
+ * The four actions WC-324 renamed (the Forum became Projects). The migrations
+ * that first listed and wired them are history and still say the old key, so
+ * the tests read those files through this map: same row, new key and words.
+ */
+const RENAMED_KINDS: Record<string, string> = {
+  added_a_forum_topic: 'added_a_project', added_a_forum_tag: 'added_a_project_tag',
+  started_a_forum_thread: 'started_a_project_thread', replied_in_a_forum_thread: 'replied_in_a_project_thread',
+};
+/** A row read from a past migration, as the rule is called now. */
+function asRenamed<T extends { kind: string; name?: string; description?: string; criteria?: string }>(row: T): T {
+  const kind = RENAMED_KINDS[row.kind];
+  if (!kind) return row;
+  const now = STARTING_SCORING_RULES.find((r) => r.kind === kind)!;
+  return { ...row, kind, ...(row.name === undefined ? {} : { name: now.name, description: now.description, criteria: now.criteria }) };
+}
+
 /** Actions listed after the formula was written, each worth its formula value from the start, by the migration that wires it. */
 const LATER_ACTION_MIGRATIONS = ['20261112120000_chats.sql'];
 
@@ -54,7 +71,7 @@ const SWEEP_2_SQL = readFileSync(new URL('../supabase/migrations/20261122140000_
 
 /** The second sweep's rows, in its order. */
 function sweep2Rows() {
-  return [...SWEEP_2_SQL.matchAll(/^\s*\('([a-z_]+)',\s*'((?:[^']|'')*)',\s*'((?:[^']|'')*)',\s*'((?:[^']|'')*)',\s*(\d+),\s*(\d+)\)/gm)].map((m) => ({
+  return [...SWEEP_2_SQL.matchAll(/^\s*\('([a-z_]+)',\s*'((?:[^']|'')*)',\s*'((?:[^']|'')*)',\s*'((?:[^']|'')*)',\s*(\d+),\s*(\d+)\)/gm)].map((m) => asRenamed({
     kind: m[1], name: m[2].replaceAll("''", "'"), description: m[3].replaceAll("''", "'"), criteria: m[4].replaceAll("''", "'"), points: Number(m[5]), ord: Number(m[6]),
   }));
 }
@@ -94,6 +111,11 @@ function sweep2FactorRows() {
   return factorRowsOf(SWEEP_2_WIRING_MIGRATIONS);
 }
 
+const RENAMED_VALUE_REASONS: Record<string, Record<string, string>> = {
+  added_a_forum_topic: { 'Adds a subject the other members read and discuss on the Forum.': 'Adds a subject the other members read and discuss on Projects.' },
+  added_a_forum_tag: { 'Adds a label for sorting the Forum, but tags are only listed for now, not yet attached to topics.': 'Adds a label for sorting Projects, but tags are only listed for now, not yet attached to projects.' },
+};
+
 /** Each new action's factors and reasons, as its migration stores them. */
 function newActionFactorRows() {
   return factorRowsOf(NEW_ACTION_FACTOR_MIGRATIONS);
@@ -111,10 +133,12 @@ function factorRowsOf(files: readonly string[]) {
   const reason = (col: string) => String.raw`${col} = (?:coalesce\(${col}, )?${quoted}\)?`;
   const row = new RegExp(String.raw`set effort = (\d), value = (\d), rarity = (\d), farm_risk = (\d),\s*${reason('effort_reason')},\s*${reason('value_reason')},\s*${reason('rarity_reason')},\s*${reason('farm_risk_reason')}\s*where kind = '([a-z_]+)'`, 'g');
   const text = (t: string) => t.replaceAll("''", "'");
+  // The rename migration (WC-324) rewords these two value reasons where an admin has not changed them; the older migrations stay as written.
+  const reworded = (kind: string, t: string) => RENAMED_VALUE_REASONS[kind]?.[t] ?? t;
   return files.flatMap((file) => [...readFileSync(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8').matchAll(row)].map((m) => ({
-    kind: m[9],
+    kind: RENAMED_KINDS[m[9]] ?? m[9],
     factors: { effort: Number(m[1]), value: Number(m[2]), rarity: Number(m[3]), farmRisk: Number(m[4]) } as ScoringFactors,
-    reasons: { effort: text(m[5]), value: text(m[6]), rarity: text(m[7]), farmRisk: text(m[8]) } as FactorReasons,
+    reasons: { effort: text(m[5]), value: reworded(m[9], text(m[6])), rarity: text(m[7]), farmRisk: text(m[8]) } as FactorReasons,
   })));
 }
 
@@ -153,7 +177,7 @@ test('each later action\'s migration gives the factors and reasons the document 
 test('the migrations seed exactly the starting rules core knows', () => {
   const read = (file: string) => readFileSync(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8');
   const row = /^\s*\('([a-z_]+)',\s*'((?:[^']|'')*)',\s*'((?:[^']|'')*)',\s*'((?:[^']|'')*)',\s*(\d+),\s*(\d+)\)/gm;
-  const rowsOf = (sql: string) => [...sql.matchAll(row)].map((m) => ({
+  const rowsOf = (sql: string) => [...sql.matchAll(row)].map((m) => asRenamed({
     kind: m[1], name: m[2].replaceAll("''", "'"), description: m[3].replaceAll("''", "'"), criteria: m[4].replaceAll("''", "'"),
     points: Number(m[5]), position: Number(m[6]),
   }));
@@ -554,7 +578,7 @@ test('the sweep lists each new action once, under the kind the Add form would ma
 test('the second sweep lists each new action once, under the kind the Add form would make, worth 1, none already on the list', () => {
   const rows = sweep2Rows();
   assert.deepEqual(rows.map((r) => r.kind), [
-    'started_a_chat', 'added_a_forum_topic', 'added_a_forum_tag', 'made_a_proposal', 'changed_a_proposal', 'deleted_a_proposal',
+    'started_a_chat', 'added_a_project', 'added_a_project_tag', 'made_a_proposal', 'changed_a_proposal', 'deleted_a_proposal',
     'changed_a_home_box', 'starred_a_message', 'scored_an_action_s_factors', 'gave_a_reason_for_a_factor',
     'added_a_token_size', 'changed_a_token_size', 'deleted_a_token_size', 'rescored_past_points', 'made_points_final',
   ]);
@@ -572,8 +596,8 @@ test('the second sweep lists each new action once, under the kind the Add form w
     assert.equal(STARTING_SCORING_RULES.some((s) => s.kind === r.kind), isWired(r.kind), `${r.kind} is a starting rule exactly when it is wired`);
   });
   assert.equal(isWired('started_a_chat'), true);
-  assert.equal(isWired('added_a_forum_topic'), true);
-  assert.equal(isWired('added_a_forum_tag'), true);
+  assert.equal(isWired('added_a_project'), true);
+  assert.equal(isWired('added_a_project_tag'), true);
   assert.equal(isWired('made_a_proposal'), true);
   assert.equal(isWired('changed_a_proposal'), true);
   assert.equal(isWired('deleted_a_proposal'), true);
@@ -776,7 +800,7 @@ test('each new action\'s migration stores the factors and reasons the document g
   const rows = documentRows();
   const reasons = documentReasons();
   const filled = newActionFactorRows();
-  assert.deepEqual(filled.map((r) => r.kind), ['started_a_forum_thread', 'replied_in_a_forum_thread']);
+  assert.deepEqual(filled.map((r) => r.kind), ['started_a_project_thread', 'replied_in_a_project_thread']);
   for (const r of filled) {
     const doc = rows.find((d) => d.kind === r.kind);
     assert.deepEqual(doc?.factors, r.factors, `${r.kind}: the document's table`);

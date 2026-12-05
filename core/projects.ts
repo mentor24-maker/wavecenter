@@ -24,7 +24,7 @@ export type ProjectKind = (typeof PROJECT_KINDS)[number];
 /** The longest name a project or tag may have, in characters. */
 export const PROJECT_NAME_MAX = 80;
 
-/** One row of `forum_topics` or `forum_tags`, in core's own names. */
+/** One row of `projects` or `project_tags`, in core's own names. */
 export interface ProjectEntry {
   id: string;
   kind: ProjectKind;
@@ -158,7 +158,7 @@ const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
  * The slug a name suggests: lower case, every run of anything but a-z and
  * 0-9 turned into one hyphen, no hyphen at either end, at most 80
  * characters; `fallback` ("project", or "tag" for a tag) if nothing is left.
- * The database's forum_topic_slug_from() and forum_tag_slug_from() make the
+ * The database's project_slug_from() and project_tag_slug_from() make the
  * same one.
  */
 export function projectSlug(name: string, fallback = 'project'): string {
