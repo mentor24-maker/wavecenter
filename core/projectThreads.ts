@@ -1,11 +1,11 @@
 /**
- * A Projects topic's discussion board (WC-317, Dane, 2026-12-01: "When the user
- * clicks on a Topic, and then clicks the Discussion panel, they are taken to
- * the discussion board for that topic. We'll start with a basic projects with
+ * A project's discussion board (WC-317, Dane, 2026-12-01: "When the user
+ * clicks on a Project, and then clicks the Discussion panel, they are taken to
+ * the discussion board for that project. We'll start with a basic projects with
  * essential features, and expand from there."). The only path for starting
  * a thread, replying, and changing or removing a post.
  *
- * A thread sits under one topic and has a title. Its opening message is its
+ * A thread sits under one project and has a title. Its opening message is its
  * first post; every reply is another post, oldest first. A post is written in
  * WaveCenter's small rich-text format (core/richText.ts, the same as task
  * comments): plain words, never HTML, so nothing typed into one can run in
@@ -19,7 +19,7 @@
  *   - the opening post is not deleted on its own: deleting it is deleting
  *     the thread. The thread's starter may do that while nobody else has
  *     replied; an admin may do it any time. Its replies go with it.
- * Deleting a topic deletes its threads and their posts.
+ * Deleting a project deletes its threads and their posts.
  *
  * Nothing here is scored yet: points for starting a thread and replying are
  * their own ticket. Core does not know about Supabase: it talks to a
@@ -40,7 +40,7 @@ export const POST_BODY_MAX = 10_000;
 /** One row of `forum_threads`, in core's own names. */
 export interface ProjectThread {
   id: string;
-  topicId: string;
+  projectId: string;
   title: string;
   /** The member who started it; null once their account is deleted. */
   createdBy: string | null;
@@ -66,7 +66,7 @@ export interface ProjectPost {
 
 /** What a new thread writes: the thread and its opening post, in one save. */
 export interface NewThreadRow {
-  topicId: string;
+  projectId: string;
   title: string;
   body: string;
   tool: string;
@@ -85,8 +85,8 @@ export interface NewPostRow {
  * done.
  */
 export interface ProjectThreadStore {
-  /** Whether the topic is there for this member to read. */
-  topicExists(topicId: string): Promise<boolean>;
+  /** Whether the project is there for this member to read. */
+  projectExists(projectId: string): Promise<boolean>;
   /** Save the thread and its opening post together, or neither. */
   startThread(row: NewThreadRow): Promise<{ thread: ProjectThread; post: ProjectPost }>;
   getThread(id: string): Promise<ProjectThread | null>;
@@ -151,16 +151,16 @@ export function mayDeleteThread(
   return posts.every((p) => p.createdBy === actor.memberId);
 }
 
-/** Start a thread under a topic, with its opening post, on behalf of `tool`. Any member may. */
-export async function startThread(store: ProjectThreadStore, topicId: unknown, title: unknown, body: unknown, tool: string): Promise<{ thread: ProjectThread; post: ProjectPost }> {
+/** Start a thread under a project, with its opening post, on behalf of `tool`. Any member may. */
+export async function startThread(store: ProjectThreadStore, projectId: unknown, title: unknown, body: unknown, tool: string): Promise<{ thread: ProjectThread; post: ProjectPost }> {
   const row: NewThreadRow = {
     tool: requireTool(tool),
     title: requireThreadTitle(title),
     body: requirePostBody(body, 'The opening message'),
-    topicId: typeof topicId === 'string' ? topicId : '',
+    projectId: typeof projectId === 'string' ? projectId : '',
   };
-  if (!row.topicId || !(await store.topicExists(row.topicId))) {
-    throw new CoreError('That topic was not found. It may have been deleted; go back to the Projects and choose another.');
+  if (!row.projectId || !(await store.projectExists(row.projectId))) {
+    throw new CoreError('That project was not found. It may have been deleted; go back to the Projects and choose another.');
   }
   return store.startThread(row);
 }

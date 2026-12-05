@@ -3,7 +3,7 @@ import { mayDeletePost, mayDeleteThread, mayEditPost, type ProjectPost, type Pro
 import { supabaseProjectThreadStore } from "../../../../../lib/projectThreadStore";
 import { supabaseForRequest } from "../../../../../lib/supabase";
 import { fullDate } from "../../../../../tasks/listView";
-import { loadTopic, TopicShell } from "../../../loadTopic";
+import { loadProject, ProjectShell } from "../../../loadProject";
 import ThreadPosts, { type ShownPost } from "./ThreadPosts";
 
 /** A thread id is a UUID; anything else cannot be a thread, so it is not asked for. */
@@ -12,7 +12,7 @@ const THREAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 type ThreadRead = { ok: true; thread: ProjectThread; posts: ProjectPost[] } | { ok: false; problem: string; notFound?: true };
 
 /**
- * One thread on a topic's discussion board (WC-317): its posts oldest first,
+ * One thread on a project's discussion board (WC-317): its posts oldest first,
  * each with who wrote it and when, and a reply box at the bottom. A member
  * sees Edit and Delete on their own posts, an admin sees Delete on every
  * reply; deleting the opening message is deleting the thread, offered to its
@@ -22,25 +22,25 @@ type ThreadRead = { ok: true; thread: ProjectThread; posts: ProjectPost[] } | { 
  */
 export default async function ThreadPage({ params }: { params: Promise<{ id: string; threadId: string }> }) {
   const { id, threadId } = await params;
-  const load = await loadTopic(id);
+  const load = await loadProject(id);
   if (!load.ok) {
     return (
-      <TopicShell header={load.header}>
-        <h1>{load.notFound ? "No such topic" : "Thread"}</h1>
+      <ProjectShell header={load.header}>
+        <h1>{load.notFound ? "No such project" : "Thread"}</h1>
         <p className="error" role="alert">{load.problem}</p>
-      </TopicShell>
+      </ProjectShell>
     );
   }
-  const { topic, namer, actor } = load;
-  const board = `/projects/topics/${topic.id}/discussion`;
-  const read = await readThread(threadId, topic.id);
+  const { project, namer, actor } = load;
+  const board = `/projects/items/${project.id}/discussion`;
+  const read = await readThread(threadId, project.id);
   if (!read.ok) {
     return (
-      <TopicShell header={load.header}>
-        <p className="note"><Link href={board}>← Discussion: {topic.name}</Link></p>
+      <ProjectShell header={load.header}>
+        <p className="note"><Link href={board}>← Discussion: {project.name}</Link></p>
         <h1>{read.notFound ? "No such thread" : "Thread"}</h1>
         <p className="error" role="alert">{read.problem}</p>
-      </TopicShell>
+      </ProjectShell>
     );
   }
   const { thread, posts } = read;
@@ -58,12 +58,12 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
   }));
 
   return (
-    <TopicShell header={load.header}>
-      <p className="note"><Link href={board}>← Discussion: {topic.name}</Link></p>
+    <ProjectShell header={load.header}>
+      <p className="note"><Link href={board}>← Discussion: {project.name}</Link></p>
       <h1>{thread.title}</h1>
       <p className="note">
         Started by {namer(thread.createdBy)} on <time dateTime={thread.createdAt}>{fullDate(thread.createdAt)}</time> in{" "}
-        <Link href={`/projects/topics/${topic.id}`}>{topic.name}</Link>
+        <Link href={`/projects/items/${project.id}`}>{project.name}</Link>
       </p>
       <ThreadPosts
         threadId={thread.id}
@@ -73,11 +73,11 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
         mayDeleteThread={mayDeleteThread(thread, posts, actor)}
         isAdmin={actor.isAdmin}
       />
-    </TopicShell>
+    </ProjectShell>
   );
 }
 
-async function readThread(threadId: string, topicId: string): Promise<ThreadRead> {
+async function readThread(threadId: string, projectId: string): Promise<ThreadRead> {
   const missing = { ok: false as const, notFound: true as const, problem: "This thread was not found. It may have been deleted, or the link may be wrong." };
   if (!THREAD_ID.test(threadId)) return missing;
   const supabase = await supabaseForRequest();
@@ -85,8 +85,8 @@ async function readThread(threadId: string, topicId: string): Promise<ThreadRead
   try {
     const store = supabaseProjectThreadStore(supabase);
     const thread = await store.getThread(threadId);
-    // A thread under another topic is not this topic's: never show it under the wrong name.
-    if (!thread || thread.topicId !== topicId) return missing;
+    // A thread under another project is not this project's: never show it under the wrong name.
+    if (!thread || thread.projectId !== projectId) return missing;
     return { ok: true, thread, posts: await store.listPosts(thread.id) };
   } catch (err) {
     return { ok: false, problem: `This thread could not be loaded: ${err instanceof Error ? err.message : String(err)}. Nothing has been lost; try reloading the page.` };

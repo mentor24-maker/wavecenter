@@ -13,7 +13,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition, type FormEvent } from "react";
-import { PROJECT_NAME_MAX, TOPIC_DESCRIPTION_MAX, TOPIC_DETAILS_MAX, TOPIC_SLUG_MAX, topicSlug } from "../../../../../core/projects.ts";
+import { PROJECT_NAME_MAX, PROJECT_DESCRIPTION_MAX, PROJECT_DETAILS_MAX, PROJECT_SLUG_MAX, projectSlug } from "../../../../../core/projects.ts";
 import CommentEditor from "../../../../tasks/CommentEditor";
 import { editTag, type TagForm } from "../../../actions";
 import { attempt } from "../../../projectClient";
@@ -42,7 +42,7 @@ export default function TagEditForm({ id, initial, others }: { id: string; initi
   }
 
   return (
-    <form className="topic-form" onSubmit={submit} aria-label="Edit tag" noValidate>
+    <form className="project-form" onSubmit={submit} aria-label="Edit tag" noValidate>
       <label htmlFor={`${f}-name`}>
         Name
         <input id={`${f}-name`} type="text" maxLength={PROJECT_NAME_MAX} value={form.name} disabled={pending} onChange={(e) => set("name")(e.target.value)} />
@@ -51,19 +51,19 @@ export default function TagEditForm({ id, initial, others }: { id: string; initi
         <span>
           Slug <span className="note hint">lower-case letters, digits and hyphens; leave blank to make one from the name</span>
         </span>
-        <input id={`${f}-slug`} type="text" maxLength={TOPIC_SLUG_MAX} value={form.slug} placeholder={topicSlug(form.name, "tag")} disabled={pending}
+        <input id={`${f}-slug`} type="text" maxLength={PROJECT_SLUG_MAX} value={form.slug} placeholder={projectSlug(form.name, "tag")} disabled={pending}
           onChange={(e) => set("slug")(e.target.value)} />
       </label>
       <label htmlFor={`${f}-description`}>
         <span>
-          Description <span className="note hint">one line, at most {TOPIC_DESCRIPTION_MAX} characters</span>
+          Description <span className="note hint">one line, at most {PROJECT_DESCRIPTION_MAX} characters</span>
         </span>
-        <input id={`${f}-description`} type="text" maxLength={TOPIC_DESCRIPTION_MAX} value={form.description} disabled={pending}
+        <input id={`${f}-description`} type="text" maxLength={PROJECT_DESCRIPTION_MAX} value={form.description} disabled={pending}
           onChange={(e) => set("description")(e.target.value)} />
       </label>
-      <div className="topic-form-details">
+      <div className="project-form-details">
         <p className="label"><strong>Details</strong></p>
-        <CommentEditor label="Details" value={form.details} onChange={set("details")} maxLength={TOPIC_DETAILS_MAX} placeholder="What this tag is for, in as much depth as it needs" />
+        <CommentEditor label="Details" value={form.details} onChange={set("details")} maxLength={PROJECT_DETAILS_MAX} placeholder="What this tag is for, in as much depth as it needs" />
       </div>
       <fieldset className="tag-related" disabled={pending}>
         <legend>Related tags</legend>

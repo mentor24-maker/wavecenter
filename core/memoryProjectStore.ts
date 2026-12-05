@@ -1,17 +1,17 @@
 /**
- * A `ProjectStore`, `TopicStore` and `TagStore` that keep topics and tags in memory,
+ * A `ProjectStore`, `ProjectListStore` and `TagStore` that keep projects and tags in memory,
  * acting as one member. Core's tests use it so the rules can be checked
  * without a database; like the real tables, it sets the adder for you,
  * stamps the time, refuses a name or slug already on the list, gives a new
- * topic a slug made from its name, and clears the parent of a deleted
- * topic's sub-topics. A tag gets a slug too, and its related tags are kept
+ * project a slug made from its name, and clears the parent of a deleted
+ * project's sub-projects. A tag gets a slug too, and its related tags are kept
  * once per pair and read both ways; deleting a tag drops its relations.
- * A topic's tags are kept once per pair; deleting the topic or the tag drops
+ * A project's tags are kept once per pair; deleting the project or the tag drops
  * its pairs (WC-249).
- * Two stores given the same `rows`, `relations` and `topicTags` are two members looking
- * at one Projects. Given an engagement store, a new topic or tag is scored
+ * Two stores given the same `rows`, `relations` and `projectTags` are two members looking
+ * at one Projects. Given an engagement store, a new project or tag is scored
  * for the member who added it, as `forum_topics_score` and
- * `forum_tags_score` do; if the engagement cannot be written, the topic or
+ * `forum_tags_score` do; if the engagement cannot be written, the project or
  * tag is not saved either.
  */
 import { recordEngagement, type EngagementStore } from './game.ts';
@@ -19,35 +19,35 @@ import { CoreError } from './tool.ts';
 import {
   findProjectEntryByName,
   projectNameKey as key,
-  topicSlug,
-  uniqueTopicSlug,
+  projectSlug,
+  uniqueProjectSlug,
   type ProjectEntry,
   type ProjectKind,
   type ProjectStore,
   type ProjectTag,
-  type ProjectTopic,
+  type Project,
   type NewProjectEntryRow,
   type TagChangeRow,
   type TagStore,
-  type TopicChangeRow,
-  type TopicStore,
-  type TopicTagPair,
-  type TopicTagStore,
+  type ProjectChangeRow,
+  type ProjectListStore,
+  type ProjectTagPair,
+  type ProjectTagStore,
 } from './projects.ts';
 
 let next = 1;
 
-const isTopic = (r: ProjectEntry): r is ProjectTopic => r.kind === 'topic';
+const isProject = (r: ProjectEntry): r is Project => r.kind === 'project';
 /** A stored tag: everything but its related tags, which live in `relations`. */
 type StoredTag = Omit<ProjectTag, 'relatedIds'>;
 const isTag = (r: ProjectEntry): r is StoredTag => r.kind === 'tag';
 
-export class MemoryProjectStore implements ProjectStore, TopicStore, TagStore, TopicTagStore {
+export class MemoryProjectStore implements ProjectStore, ProjectListStore, TagStore, ProjectTagStore {
   readonly rows: ProjectEntry[];
   /** Each pair of related tags, once, smaller id first, as the table keeps them. */
   readonly relations: [string, string][];
-  /** Each topic-and-tag pair, once, as `forum_topic_tags` keeps them. */
-  readonly topicTags: TopicTagPair[];
+  /** Each project-and-tag pair, once, as `forum_topic_tags` keeps them. */
+  readonly projectTags: ProjectTagPair[];
   private readonly memberId: string;
   private readonly engagements: EngagementStore | null;
 
@@ -56,13 +56,13 @@ export class MemoryProjectStore implements ProjectStore, TopicStore, TagStore, T
     rows: ProjectEntry[] = [],
     relations: [string, string][] = [],
     engagements: EngagementStore | null = null,
-    topicTags: TopicTagPair[] = [],
+    projectTags: ProjectTagPair[] = [],
   ) {
     this.memberId = memberId;
     this.rows = rows;
     this.relations = relations;
     this.engagements = engagements;
-    this.topicTags = topicTags;
+    this.projectTags = projectTags;
   }
 
   async insert(kind: ProjectKind, row: NewProjectEntryRow): Promise<ProjectEntry> {
@@ -71,10 +71,10 @@ export class MemoryProjectStore implements ProjectStore, TopicStore, TagStore, T
     }
     const now = new Date().toISOString();
     const base: ProjectEntry = { ...row, kind, id: `${kind}-${next++}`, createdBy: this.memberId, createdAt: now };
-    const topic = (): ProjectTopic => ({
+    const project = (): Project => ({
       ...base,
-      kind: 'topic',
-      slug: uniqueTopicSlug(topicSlug(row.name), this.rows.filter(isTopic).map((t) => t.slug)),
+      kind: 'project',
+      slug: uniqueProjectSlug(projectSlug(row.name), this.rows.filter(isProject).map((t) => t.slug)),
       description: '',
       details: '',
       parentId: null,
@@ -83,15 +83,15 @@ export class MemoryProjectStore implements ProjectStore, TopicStore, TagStore, T
     const tag = (): StoredTag => ({
       ...base,
       kind: 'tag',
-      slug: uniqueTopicSlug(topicSlug(row.name, 'tag'), this.rows.filter(isTag).map((t) => t.slug)),
+      slug: uniqueProjectSlug(projectSlug(row.name, 'tag'), this.rows.filter(isTag).map((t) => t.slug)),
       description: '',
       details: '',
       updatedAt: now,
     });
-    const entry: ProjectEntry = kind === 'topic' ? topic() : tag();
+    const entry: ProjectEntry = kind === 'project' ? project() : tag();
     // Scored in the same save, before it lands: no engagement, no entry.
     if (this.engagements) {
-      const scored = kind === 'topic' ? 'added_a_forum_topic' : 'added_a_forum_tag';
+      const scored = kind === 'project' ? 'added_a_forum_topic' : 'added_a_forum_tag';
       await recordEngagement(this.engagements, { memberId: this.memberId, kind: scored, tool: row.tool });
     }
     this.rows.push(entry);
@@ -103,33 +103,33 @@ export class MemoryProjectStore implements ProjectStore, TopicStore, TagStore, T
     return found ? { ...found } : null;
   }
 
-  async listTopics(): Promise<ProjectTopic[]> {
-    return this.rows.filter(isTopic).map((t) => ({ ...t }));
+  async listProjects(): Promise<Project[]> {
+    return this.rows.filter(isProject).map((t) => ({ ...t }));
   }
 
-  async updateTopic(id: string, row: TopicChangeRow): Promise<ProjectTopic> {
-    const topic = this.rows.filter(isTopic).find((t) => t.id === id);
-    if (!topic) throw new CoreError('That topic was not found. It may have been deleted.');
-    const others = this.rows.filter(isTopic).filter((t) => t.id !== id);
-    if (others.some((t) => key(t.name) === key(row.name))) throw new CoreError(`There is already a topic called "${row.name}".`);
-    if (others.some((t) => t.slug === row.slug)) throw new CoreError(`The slug "${row.slug}" is already used by another topic.`);
-    Object.assign(topic, row, { updatedAt: new Date().toISOString() });
-    return { ...topic };
+  async updateProject(id: string, row: ProjectChangeRow): Promise<Project> {
+    const project = this.rows.filter(isProject).find((t) => t.id === id);
+    if (!project) throw new CoreError('That project was not found. It may have been deleted.');
+    const others = this.rows.filter(isProject).filter((t) => t.id !== id);
+    if (others.some((t) => key(t.name) === key(row.name))) throw new CoreError(`There is already a project called "${row.name}".`);
+    if (others.some((t) => t.slug === row.slug)) throw new CoreError(`The slug "${row.slug}" is already used by another project.`);
+    Object.assign(project, row, { updatedAt: new Date().toISOString() });
+    return { ...project };
   }
 
-  async setTopicParent(id: string, parentId: string | null): Promise<ProjectTopic> {
-    const topic = this.rows.filter(isTopic).find((t) => t.id === id);
-    if (!topic) throw new CoreError('That topic was not found. It may have been deleted.');
-    Object.assign(topic, { parentId, updatedAt: new Date().toISOString() });
-    return { ...topic };
+  async setProjectParent(id: string, parentId: string | null): Promise<Project> {
+    const project = this.rows.filter(isProject).find((t) => t.id === id);
+    if (!project) throw new CoreError('That project was not found. It may have been deleted.');
+    Object.assign(project, { parentId, updatedAt: new Date().toISOString() });
+    return { ...project };
   }
 
-  async deleteTopic(id: string): Promise<void> {
-    const at = this.rows.findIndex((r) => isTopic(r) && r.id === id);
-    if (at < 0) throw new CoreError('That topic was not found. It may have been deleted.');
+  async deleteProject(id: string): Promise<void> {
+    const at = this.rows.findIndex((r) => isProject(r) && r.id === id);
+    if (at < 0) throw new CoreError('That project was not found. It may have been deleted.');
     this.rows.splice(at, 1);
-    for (const t of this.rows.filter(isTopic)) if (t.parentId === id) t.parentId = null;
-    this.dropTopicTags((p) => p.topicId === id);
+    for (const t of this.rows.filter(isProject)) if (t.parentId === id) t.parentId = null;
+    this.dropProjectTags((p) => p.projectId === id);
   }
 
   private related(id: string): string[] {
@@ -163,7 +163,7 @@ export class MemoryProjectStore implements ProjectStore, TopicStore, TagStore, T
     if (at < 0) throw new CoreError('That tag was not found. It may have been deleted.');
     this.rows.splice(at, 1);
     this.dropRelations(id);
-    this.dropTopicTags((p) => p.tagId === id);
+    this.dropProjectTags((p) => p.tagId === id);
   }
 
   private dropRelations(id: string): void {
@@ -172,27 +172,27 @@ export class MemoryProjectStore implements ProjectStore, TopicStore, TagStore, T
     }
   }
 
-  async topicTagIds(topicId: string): Promise<string[]> {
-    return this.topicTags.filter((p) => p.topicId === topicId).map((p) => p.tagId);
+  async projectTagIds(projectId: string): Promise<string[]> {
+    return this.projectTags.filter((p) => p.projectId === projectId).map((p) => p.tagId);
   }
 
-  async attachTopicTag(topicId: string, tagId: string): Promise<void> {
+  async attachProjectTag(projectId: string, tagId: string): Promise<void> {
     // Like the table's foreign keys and primary key.
-    if (!this.rows.some((r) => isTopic(r) && r.id === topicId)) throw new CoreError('That topic was not found. It may have been deleted.');
+    if (!this.rows.some((r) => isProject(r) && r.id === projectId)) throw new CoreError('That project was not found. It may have been deleted.');
     if (!this.rows.some((r) => isTag(r) && r.id === tagId)) throw new CoreError('That tag was not found. It may have been deleted.');
-    if (this.topicTags.some((p) => p.topicId === topicId && p.tagId === tagId)) throw new CoreError('That topic already carries that tag.');
-    this.topicTags.push({ topicId, tagId });
+    if (this.projectTags.some((p) => p.projectId === projectId && p.tagId === tagId)) throw new CoreError('That project already carries that tag.');
+    this.projectTags.push({ projectId, tagId });
   }
 
-  async detachTopicTag(topicId: string, tagId: string): Promise<void> {
-    const at = this.topicTags.findIndex((p) => p.topicId === topicId && p.tagId === tagId);
-    if (at < 0) throw new CoreError('That tag was not on the topic.');
-    this.topicTags.splice(at, 1);
+  async detachProjectTag(projectId: string, tagId: string): Promise<void> {
+    const at = this.projectTags.findIndex((p) => p.projectId === projectId && p.tagId === tagId);
+    if (at < 0) throw new CoreError('That tag was not on the project.');
+    this.projectTags.splice(at, 1);
   }
 
-  private dropTopicTags(match: (p: TopicTagPair) => boolean): void {
-    for (let i = this.topicTags.length - 1; i >= 0; i--) {
-      if (match(this.topicTags[i])) this.topicTags.splice(i, 1);
+  private dropProjectTags(match: (p: ProjectTagPair) => boolean): void {
+    for (let i = this.projectTags.length - 1; i >= 0; i--) {
+      if (match(this.projectTags[i])) this.projectTags.splice(i, 1);
     }
   }
 }

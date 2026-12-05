@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The "Start a thread" box on a topic's discussion board (WC-317): a title
+ * The "Start a thread" box on a project's discussion board (WC-317): a title
  * and the opening message, in the same rich-text box task comments use. On a
  * confirmed save it opens the new thread; a save that fails says why and
  * keeps everything typed (engineering rule 6).
@@ -13,7 +13,7 @@ import CommentEditor from "../../../../tasks/CommentEditor";
 import { startThread } from "../../../actions";
 import { attempt } from "../../../projectClient";
 
-export default function StartThread({ topicId, topicName }: { topicId: string; topicName: string }) {
+export default function StartThread({ projectId, projectName }: { projectId: string; projectName: string }) {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -25,17 +25,17 @@ export default function StartThread({ topicId, topicName }: { topicId: string; t
     if (!title.trim() || !body.trim()) return;
     setError(null);
     startTransition(async () => {
-      const result = await attempt(() => startThread(topicId, title, body));
+      const result = await attempt(() => startThread(projectId, title, body));
       if (!result.ok) return setError(`Not saved. ${result.error}`);
       setTitle("");
       setBody("");
-      router.push(result.id ? `/projects/topics/${topicId}/discussion/${result.id}` : `/projects/topics/${topicId}/discussion`);
+      router.push(result.id ? `/projects/items/${projectId}/discussion/${result.id}` : `/projects/items/${projectId}/discussion`);
       router.refresh();
     });
   }
 
   return (
-    <form className="start-thread" onSubmit={submit} aria-label={`Start a thread on "${topicName}"`}>
+    <form className="start-thread" onSubmit={submit} aria-label={`Start a thread on "${projectName}"`}>
       <h2>Start a thread</h2>
       <label>
         Title

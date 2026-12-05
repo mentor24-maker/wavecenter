@@ -7,8 +7,8 @@ import { loadTag, relatedOf, TagShell } from "../loadTag";
 /**
  * One Projects tag on its own page (WC-186): its name, slug, related tags,
  * description and details (rich text, drawn safely by RichText), who added it
- * and when, and when it last changed, and the topics that carry it (WC-249),
- * each a link to the topic. Its adder or an admin sees an Edit
+ * and when, and when it last changed, and the projects that carry it (WC-249),
+ * each a link to the project. Its adder or an admin sees an Edit
  * link. Anything missing says so rather than leaving a blank (rule 7).
  */
 export default async function TagPage({ params }: { params: Promise<{ id: string }> }) {
@@ -23,14 +23,14 @@ export default async function TagPage({ params }: { params: Promise<{ id: string
     );
   }
 
-  const { tag, tags, topics, mayChange, namer } = load;
+  const { tag, tags, projects, mayChange, namer } = load;
   const related = relatedOf(tag, tags);
   const changed = tag.updatedAt && tag.updatedAt !== tag.createdAt;
 
   return (
     <TagShell header={load.header}>
       <h1>{tag.name}</h1>
-      <dl className="topic-facts">
+      <dl className="project-facts">
         <dt>Slug</dt>
         <dd><code>{tag.slug}</code></dd>
         <dt>Related tags</dt>
@@ -56,21 +56,21 @@ export default async function TagPage({ params }: { params: Promise<{ id: string
           )}
         </dd>
       </dl>
-      <h2>Topics with this tag</h2>
-      {!topics.ok ? (
-        <p className="error" role="alert">{topics.problem}</p>
-      ) : topics.topics.length ? (
-        <ul className="topic-subtopics">
-          {topics.topics.map((t) => (
-            <li key={t.id}><Link href={`/projects/topics/${t.id}`}>{t.name}</Link></li>
+      <h2>Projects with this tag</h2>
+      {!projects.ok ? (
+        <p className="error" role="alert">{projects.problem}</p>
+      ) : projects.projects.length ? (
+        <ul className="project-subprojects">
+          {projects.projects.map((t) => (
+            <li key={t.id}><Link href={`/projects/items/${t.id}`}>{t.name}</Link></li>
           ))}
         </ul>
       ) : (
-        <p className="note">No topics carry this tag yet.</p>
+        <p className="note">No projects carry this tag yet.</p>
       )}
       <h2>Details</h2>
       {tag.details.trim() ? (
-        <RichText body={tag.details} className="topic-details" />
+        <RichText body={tag.details} className="project-details" />
       ) : (
         <p className="note">No details yet.{mayChange ? " Choose Edit tag to add some." : ""}</p>
       )}

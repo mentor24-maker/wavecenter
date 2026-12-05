@@ -1,7 +1,7 @@
 /**
  * How the Projects' Tags table is filtered and sorted in the browser, on the
  * tags the page already loaded: nothing here reads or writes the database.
- * The tag twin of topicView.ts (WC-186): the same click-to-sort headings and
+ * The tag twin of projectView.ts (WC-186): the same click-to-sort headings and
  * live text filter, with a Related Tags column in place of Parent.
  */
 

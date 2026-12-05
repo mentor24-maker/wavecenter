@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The Tags control on a topic's edit page (WC-249): the tags the topic
+ * The Tags control on a project's edit page (WC-249): the tags the project
  * carries now, each with a Remove button, and a dropdown of the other
  * existing tags with an Add tag button. Each change is saved straight away
  * through core on the server, apart from the form's own Save. A change that
@@ -11,11 +11,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition, type FormEvent } from "react";
-import { attachTopicTag, detachTopicTag } from "../../../actions";
+import { attachProjectTag, detachProjectTag } from "../../../actions";
 import { attempt } from "../../../projectClient";
-import type { TagChoice } from "../../loadTopic";
+import type { TagChoice } from "../../loadProject";
 
-export default function TopicTagsEditor({ topicId, carried, all }: { topicId: string; carried: TagChoice[]; all: TagChoice[] }) {
+export default function ProjectTagsEditor({ projectId, carried, all }: { projectId: string; carried: TagChoice[]; all: TagChoice[] }) {
   const [chosen, setChosen] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -42,19 +42,19 @@ export default function TopicTagsEditor({ topicId, carried, all }: { topicId: st
     e.preventDefault();
     const tag = addable.find((t) => t.id === chosen);
     if (!tag) return;
-    change(() => attachTopicTag(topicId, tag.id), `Added "${tag.name}".`, () => setChosen(""));
+    change(() => attachProjectTag(projectId, tag.id), `Added "${tag.name}".`, () => setChosen(""));
   }
 
   return (
-    <section className="topic-tags-editor" aria-labelledby={`${id}-title`}>
+    <section className="project-tags-editor" aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`}>Tags</h2>
       {carried.length ? (
-        <ul className="topic-tag-list">
+        <ul className="project-tag-list">
           {carried.map((t) => (
             <li key={t.id}>
               <Link href={`/projects/tags/${t.id}`}>{t.name}</Link>{" "}
               <button type="button" disabled={pending} aria-label={`Remove the tag ${t.name}`}
-                onClick={() => change(() => detachTopicTag(topicId, t.id), `Removed "${t.name}".`)}>
+                onClick={() => change(() => detachProjectTag(projectId, t.id), `Removed "${t.name}".`)}>
                 Remove
               </button>
             </li>
@@ -66,11 +66,11 @@ export default function TopicTagsEditor({ topicId, carried, all }: { topicId: st
       {all.length === 0 ? (
         <p className="note">There are no tags to attach yet. Add one on the <Link href="/projects">Projects&apos;s Tags list</Link> first.</p>
       ) : addable.length === 0 ? (
-        <p className="note">This topic carries every tag there is.</p>
+        <p className="note">This project carries every tag there is.</p>
       ) : (
-        <form className="topic-picker" onSubmit={add} aria-label="Add a tag">
+        <form className="project-picker" onSubmit={add} aria-label="Add a tag">
           <label htmlFor={id}><strong>Add a tag</strong></label>
-          <div className="topic-picker-row">
+          <div className="project-picker-row">
             <select id={id} value={chosen} disabled={pending} onChange={(e) => { setChosen(e.target.value); setDone(null); }}>
               <option value="">Choose a tag…</option>
               {addable.map((t) => (

@@ -5,21 +5,21 @@ import { headerName } from "../lib/memberProfileStore";
 import { headerIsAdmin } from "../lib/memberRoleStore";
 import { currentUser, SIGN_IN_CHECK_FAILED, supabaseForRequest } from "../lib/supabase";
 import SiteHeader from "../SiteHeader";
-import { mayChangeTag, mayChangeTopic } from "../../core/projects.ts";
-import { listTags, listTopics } from "../lib/projectStore";
+import { mayChangeTag, mayChangeProject } from "../../core/projects.ts";
+import { listTags, listProjects } from "../lib/projectStore";
 import ProjectLists from "./ProjectLists";
 import { projectNamer } from "./projectNames";
 import type { ViewTag } from "./tagView";
-import type { ViewTopic } from "./topicView";
+import type { ViewProject } from "./projectView";
 
 /**
- * The Projects: where members collaboratively curate topics, tags and threads
+ * The Projects: where members collaboratively curate projects, tags and threads
  * to discuss and exchange ideas, with the aim of producing proposals for the
- * Proposals page (Dane, 2026-11-04). Its first section (WC-178) is Topics
+ * Proposals page (Dane, 2026-11-04). Its first section (WC-178) is Projects
  * on the left and Tags on the right, each a fold-out Add box over a table
- * (ProjectLists). Each topic opens on its own page (topics/[id]) and can be
+ * (ProjectLists). Each project opens on its own page (projects/[id]) and can be
  * changed or deleted by its adder or an admin (WC-183); so does each tag,
- * with its related tags (tags/[id], WC-186). Each topic has its own discussion board (WC-317); the proposal structure comes in a later sub-task.
+ * with its related tags (tags/[id], WC-186). Each project has its own discussion board (WC-317); the proposal structure comes in a later sub-task.
  * A list that could not be read says so, never a blank area (engineering
  * rule 7). It treats visitors as `/proposals` does: signed out
  * goes to sign in; no database settings or a failed sign-in check is said on
@@ -49,8 +49,8 @@ export default async function Projects() {
   const [namer, isAdmin] = await Promise.all([projectNamer(supabase, me), headerIsAdmin(supabase, me)]);
   const actor = { memberId: me, isAdmin };
 
-  const [topics, tags, name, points] = await Promise.all([
-    listTopics(supabase).then((rows): ViewTopic[] | string => {
+  const [projects, tags, name, points] = await Promise.all([
+    listProjects(supabase).then((rows): ViewProject[] | string => {
       const names = new Map(rows.map((t) => [t.id, t.name]));
       return rows.map((t) => ({
         id: t.id,
@@ -61,7 +61,7 @@ export default async function Projects() {
         parentName: (t.parentId && names.get(t.parentId)) || "",
         by: namer(t.createdBy),
         createdAt: t.createdAt,
-        mayChange: mayChangeTopic(t, actor),
+        mayChange: mayChangeProject(t, actor),
       }));
     }, message),
     listTags(supabase).then((rows): ViewTag[] | string => {
@@ -90,14 +90,14 @@ export default async function Projects() {
       <main>
         <h1>Projects</h1>
         <p>
-          The Projects is where members collaboratively curate topics, tags and threads to discuss and exchange ideas. The
+          Projects is where members collaboratively curate projects, tags and threads to discuss and exchange ideas. The
           aim of all the discussion is to produce proposals, which then appear on the{" "}
           <Link href="/proposals">Proposals</Link> page.
         </p>
         <p className="note">
-          Topics are what members discuss; tags sort the discussions. Any member can add either one; the member who added a topic or tag, or an admin, can change or delete it. Open a topic, then its Discussion pod, to start a thread or join one.
+          Projects are what members discuss; tags sort the discussions. Any member can add either one; the member who added a project or tag, or an admin, can change or delete it. Open a project, then its Discussion pod, to start a thread or join one.
         </p>
-        <ProjectLists topics={topics} tags={tags} />
+        <ProjectLists projects={projects} tags={tags} />
       </main>
     </>
   );

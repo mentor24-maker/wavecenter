@@ -1121,14 +1121,14 @@ table.rule-table .col-factors .factor-reason.empty { opacity: 0.55; font-style: 
   .task-chat-start { grid-template-columns: 1fr; }
 }
 
-/* The Projects' Topics and Tags (WC-178): two columns whose headings, Add
+/* The Projects section's Projects and Tags (WC-178): two columns whose headings, Add
    boxes and tables share grid rows, so the two sides line up; table rows
    have one fixed height and long names cut off with an ellipsis, so row N on
    the left sits beside row N on the right. Narrow screens stack them. */
 .project-lists {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "topic-title" "topic-add" "topic-table" "tag-title" "tag-add" "tag-table";
+  grid-template-areas: "project-title" "project-add" "project-table" "tag-title" "tag-add" "tag-table";
   column-gap: 2rem;
   align-items: start;
   margin-top: var(--space);
@@ -1136,15 +1136,15 @@ table.rule-table .col-factors .factor-reason.empty { opacity: 0.55; font-style: 
 @media (min-width: 48rem) {
   .project-lists {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas: "topic-title tag-title" "topic-add tag-add" "topic-table tag-table";
+    grid-template-areas: "project-title tag-title" "project-add tag-add" "project-table tag-table";
   }
 }
-.project-topic-title { grid-area: topic-title; }
-.project-topic-add { grid-area: topic-add; }
-.project-topic-table { grid-area: topic-table; }
-.project-tag-title { grid-area: tag-title; }
-.project-tag-add { grid-area: tag-add; }
-.project-tag-table { grid-area: tag-table; }
+.projects-project-title { grid-area: project-title; }
+.projects-project-add { grid-area: project-add; }
+.projects-project-table { grid-area: project-table; }
+.projects-tag-title { grid-area: tag-title; }
+.projects-tag-add { grid-area: tag-add; }
+.projects-tag-table { grid-area: tag-table; }
 .project-lists h2 { margin: 0 0 0.5rem; }
 .project-add { margin: 0 0 var(--space); }
 .project-add summary { cursor: pointer; color: var(--accent); font-weight: 600; }
@@ -1156,12 +1156,12 @@ table.project-table th:nth-child(3), table.project-table td:nth-child(3) { width
 table.project-table tbody tr { height: 2.6rem; }
 table.project-table td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
 table.project-table th:last-child, table.project-table td:last-child { padding-right: 0.5rem; }
-/* The Topics table (WC-183): Topic, Parent, Added by, Added, Actions. */
-table.project-topics th:nth-child(2), table.project-topics td:nth-child(2) { width: 22%; }
-table.project-topics th:nth-child(3), table.project-topics td:nth-child(3) { width: 18%; }
-table.project-topics th:nth-child(4), table.project-topics td:nth-child(4) { width: 7.5rem; }
-table.project-topics th:nth-child(5), table.project-topics td:nth-child(5) { width: 10rem; padding-left: 1rem; }
-table.project-topics th .sort { white-space: nowrap; }
+/* The Projects table (WC-183): Project, Parent, Added by, Added, Actions. */
+table.project-projects th:nth-child(2), table.project-projects td:nth-child(2) { width: 22%; }
+table.project-projects th:nth-child(3), table.project-projects td:nth-child(3) { width: 18%; }
+table.project-projects th:nth-child(4), table.project-projects td:nth-child(4) { width: 7.5rem; }
+table.project-projects th:nth-child(5), table.project-projects td:nth-child(5) { width: 10rem; padding-left: 1rem; }
+table.project-projects th .sort { white-space: nowrap; }
 /* The Tags table (WC-186): Tag, Related Tags, Added by, Added, Actions. */
 table.project-tags th:nth-child(2), table.project-tags td:nth-child(2) { width: 24%; }
 table.project-tags th:nth-child(3), table.project-tags td:nth-child(3) { width: 13%; }
@@ -1172,38 +1172,38 @@ td.project-actions > * + * { margin-left: 0.6rem; }
 td.project-actions button.link.danger { color: var(--error); }
 td.project-actions button.link:disabled { color: var(--muted); cursor: not-allowed; text-decoration: none; }
 .project-filters { margin-top: 0; }
-/* One topic's page and its edit form. */
-.topic-facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1rem; margin: 0 0 var(--space); }
-.topic-facts dt { font-weight: 600; }
-.topic-facts dd { margin: 0; }
-.topic-details { margin: 0 0 var(--space); }
-.topic-details p { white-space: pre-wrap; margin: 0 0 0.4rem; }
-.topic-details ul, .topic-details ol { margin: 0 0 0.4rem; padding-left: 1.5rem; }
-.topic-form { display: grid; gap: 0.9rem; max-width: 46rem; }
-.topic-form label { display: grid; gap: 0.3rem; font-weight: 600; }
-.topic-form .hint { font-weight: normal; }
-.topic-form .comment-editor textarea { min-height: 10rem; }
-.topic-form .buttons { display: flex; gap: 0.75rem; align-items: center; }
-.topic-pods { margin-top: calc(var(--space) * 1.5); }
-.topic-subtopics { margin: 0 0 var(--space); padding-left: 1.5rem; }
-.topic-family { display: grid; gap: 1rem; max-width: 46rem; margin: 0 0 var(--space); }
-.topic-picker { display: grid; gap: 0.3rem; }
-.topic-picker .label { margin: 0; }
-.topic-picker-row { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
-.topic-picker-row select { min-width: 16rem; }
+/* One project's page and its edit form. */
+.project-facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1rem; margin: 0 0 var(--space); }
+.project-facts dt { font-weight: 600; }
+.project-facts dd { margin: 0; }
+.project-details { margin: 0 0 var(--space); }
+.project-details p { white-space: pre-wrap; margin: 0 0 0.4rem; }
+.project-details ul, .project-details ol { margin: 0 0 0.4rem; padding-left: 1.5rem; }
+.project-form { display: grid; gap: 0.9rem; max-width: 46rem; }
+.project-form label { display: grid; gap: 0.3rem; font-weight: 600; }
+.project-form .hint { font-weight: normal; }
+.project-form .comment-editor textarea { min-height: 10rem; }
+.project-form .buttons { display: flex; gap: 0.75rem; align-items: center; }
+.project-pods { margin-top: calc(var(--space) * 1.5); }
+.project-subprojects { margin: 0 0 var(--space); padding-left: 1.5rem; }
+.project-family { display: grid; gap: 1rem; max-width: 46rem; margin: 0 0 var(--space); }
+.project-picker { display: grid; gap: 0.3rem; }
+.project-picker .label { margin: 0; }
+.project-picker-row { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
+.project-picker-row select { min-width: 16rem; }
 
-/* A topic's tags (WC-249): as links on its page, and with Remove buttons on its edit page. */
-.topic-tags-editor { display: grid; gap: 0.6rem; max-width: 46rem; margin: calc(var(--space) * 1.5) 0 var(--space); }
-.topic-tags-editor h2 { margin: 0; }
-.topic-tag-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem 0.75rem; }
-.topic-tag-list li { display: inline-flex; gap: 0.35rem; align-items: center; border: 1px solid var(--line); border-radius: var(--radius); padding: 0.15rem 0.5rem; }
-.topic-tag-list button { padding: 0.05rem 0.4rem; font-size: 0.85em; }
+/* A project's tags (WC-249): as links on its page, and with Remove buttons on its edit page. */
+.project-tags-editor { display: grid; gap: 0.6rem; max-width: 46rem; margin: calc(var(--space) * 1.5) 0 var(--space); }
+.project-tags-editor h2 { margin: 0; }
+.project-tag-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem 0.75rem; }
+.project-tag-list li { display: inline-flex; gap: 0.35rem; align-items: center; border: 1px solid var(--line); border-radius: var(--radius); padding: 0.15rem 0.5rem; }
+.project-tag-list button { padding: 0.05rem 0.4rem; font-size: 0.85em; }
 
 /* A tag's edit form: its related tags as a list of tick boxes. */
 .tag-related { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.5rem 0.75rem; margin: 0; }
 .tag-related legend { font-weight: 600; padding: 0 0.25rem; }
 .tag-related ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.25rem 1rem; }
-.topic-form .tag-related label { display: flex; gap: 0.4rem; align-items: center; font-weight: normal; }
+.project-form .tag-related label { display: flex; gap: 0.4rem; align-items: center; font-weight: normal; }
 
 /* Teams: the Team Manager table, and the Meeting Manager right-aligned across from it (WC-204); stacked on a narrow screen. */
 .teams-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space); align-items: start; }
@@ -1339,7 +1339,7 @@ table.game.leaderboard td:last-child, table.game.leaderboard th:last-child { pad
 
 .meeting-answer button { margin: 0 0.4rem 0.4rem 0; }
 
-/* A topic's discussion board (WC-317). */
+/* A project's discussion board (WC-317). */
 .start-thread { margin: 0 0 var(--space); padding: 0.6rem 0.85rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .start-thread h2 { margin: 0 0 0.4rem; font-size: 1.05rem; }
 .start-thread label { display: block; margin-bottom: 0.4rem; }

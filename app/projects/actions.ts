@@ -1,10 +1,10 @@
 "use server";
 
 /**
- * Adding a topic or a tag to the Projects, and changing or deleting a topic
- * (WC-183) or a tag (WC-186), and attaching or removing a topic's tags
+ * Adding a project or a tag to the Projects, and changing or deleting a project
+ * (WC-183) or a tag (WC-186), and attaching or removing a project's tags
  * (WC-249), and starting a thread, replying and changing or removing a
- * post on a topic's discussion board (WC-317, core/projectThreads.ts), run on
+ * post on a project's discussion board (WC-317, core/projectThreads.ts), run on
  * the server through core as the tool `wavecenter`, acting as the signed-in
  * member.
  *
@@ -15,13 +15,13 @@
 import { revalidatePath } from "next/cache";
 import {
   addProjectEntry,
-  attachTopicTag as attachTopicTagRule,
+  attachProjectTag as attachProjectTagRule,
   deleteTag as deleteTagRule,
-  deleteTopic as deleteTopicRule,
-  detachTopicTag as detachTopicTagRule,
+  deleteProject as deleteProjectRule,
+  detachProjectTag as detachProjectTagRule,
   editTag as editTagRule,
-  editTopic as editTopicRule,
-  setTopicParent as setTopicParentRule,
+  editProject as editProjectRule,
+  setProjectParent as setProjectParentRule,
   type ProjectKind,
 } from "../../core/projects.ts";
 import {
@@ -33,7 +33,7 @@ import {
 } from "../../core/projectThreads.ts";
 import { mayOpenAdmin } from "../../core/members.ts";
 import { CoreError, WAVECENTER_TOOL } from "../../core/tool.ts";
-import { supabaseProjectStore, supabaseTagStore, supabaseTopicStore, supabaseTopicTagStore } from "../lib/projectStore";
+import { supabaseProjectStore, supabaseTagStore, supabaseProjectListStore, supabaseProjectTagStore } from "../lib/projectStore";
 import { supabaseProjectThreadStore } from "../lib/projectThreadStore";
 import { myRole } from "../lib/memberRoleStore";
 import { currentUser, supabaseForRequest } from "../lib/supabase";
@@ -41,7 +41,7 @@ import { currentUser, supabaseForRequest } from "../lib/supabase";
 export type ProjectSaveResult = { ok: true; id?: string } | { ok: false; error: string };
 
 /** What the edit page sends: the four fields and the parent ("" for none). */
-export interface TopicForm {
+export interface ProjectForm {
   name: string;
   slug: string;
   description: string;
@@ -92,34 +92,34 @@ async function run(what: string, nothing: string, write: (s: Extract<Signed, { o
 }
 
 export async function addProject(kind: ProjectKind, name: string): Promise<ProjectSaveResult> {
-  return run(`add the ${kind === "tag" ? "tag" : "topic"}`, "Nothing was saved", async ({ supabase }) => {
+  return run(`add the ${kind === "tag" ? "tag" : "project"}`, "Nothing was saved", async ({ supabase }) => {
     await addProjectEntry(supabaseProjectStore(supabase), kind, name, WAVECENTER_TOOL);
   });
 }
 
-export async function editTopic(id: string, form: TopicForm): Promise<ProjectSaveResult> {
-  return run("save the topic", "Nothing was saved", async ({ supabase, memberId }) => {
+export async function editProject(id: string, form: ProjectForm): Promise<ProjectSaveResult> {
+  return run("save the project", "Nothing was saved", async ({ supabase, memberId }) => {
     const actor = { memberId, isAdmin: mayOpenAdmin(await myRole(supabase, memberId)) };
-    await editTopicRule(supabaseTopicStore(supabase), id, form, actor, WAVECENTER_TOOL);
+    await editProjectRule(supabaseProjectListStore(supabase), id, form, actor, WAVECENTER_TOOL);
   });
 }
 
 /**
- * Set or clear one topic's parent and nothing else (WC-185): the details
- * page's "Parent topic" dropdown, and its "Adopt a sub-topic" dropdown with
- * the chosen topic as `topicId` and the page's topic as `parentId`.
+ * Set or clear one project's parent and nothing else (WC-185): the details
+ * page's "Parent project" dropdown, and its "Adopt a sub-project" dropdown with
+ * the chosen project as `projectId` and the page's project as `parentId`.
  */
-export async function setTopicParent(topicId: string, parentId: string | null): Promise<ProjectSaveResult> {
-  return run("save the parent topic", "Nothing was changed", async ({ supabase, memberId }) => {
+export async function setProjectParent(projectId: string, parentId: string | null): Promise<ProjectSaveResult> {
+  return run("save the parent project", "Nothing was changed", async ({ supabase, memberId }) => {
     const actor = { memberId, isAdmin: mayOpenAdmin(await myRole(supabase, memberId)) };
-    await setTopicParentRule(supabaseTopicStore(supabase), topicId, parentId, actor, WAVECENTER_TOOL);
+    await setProjectParentRule(supabaseProjectListStore(supabase), projectId, parentId, actor, WAVECENTER_TOOL);
   });
 }
 
-export async function deleteTopic(id: string): Promise<ProjectSaveResult> {
-  return run("delete the topic", "Nothing was deleted", async ({ supabase, memberId }) => {
+export async function deleteProject(id: string): Promise<ProjectSaveResult> {
+  return run("delete the project", "Nothing was deleted", async ({ supabase, memberId }) => {
     const actor = { memberId, isAdmin: mayOpenAdmin(await myRole(supabase, memberId)) };
-    await deleteTopicRule(supabaseTopicStore(supabase), id, actor, WAVECENTER_TOOL);
+    await deleteProjectRule(supabaseProjectListStore(supabase), id, actor, WAVECENTER_TOOL);
   });
 }
 
@@ -137,31 +137,31 @@ export async function deleteTag(id: string): Promise<ProjectSaveResult> {
   });
 }
 
-/** Attach an existing tag to a topic (WC-249). Only the topic's adder or an admin may. */
-export async function attachTopicTag(topicId: string, tagId: string): Promise<ProjectSaveResult> {
+/** Attach an existing tag to a project (WC-249). Only the project's adder or an admin may. */
+export async function attachProjectTag(projectId: string, tagId: string): Promise<ProjectSaveResult> {
   return run("attach the tag", "Nothing was saved", async ({ supabase, memberId }) => {
     const actor = { memberId, isAdmin: mayOpenAdmin(await myRole(supabase, memberId)) };
-    await attachTopicTagRule(supabaseTopicTagStore(supabase), topicId, tagId, actor, WAVECENTER_TOOL);
+    await attachProjectTagRule(supabaseProjectTagStore(supabase), projectId, tagId, actor, WAVECENTER_TOOL);
   });
 }
 
-/** Remove a tag from a topic (WC-249). Only the topic's adder or an admin may. */
-export async function detachTopicTag(topicId: string, tagId: string): Promise<ProjectSaveResult> {
+/** Remove a tag from a project (WC-249). Only the project's adder or an admin may. */
+export async function detachProjectTag(projectId: string, tagId: string): Promise<ProjectSaveResult> {
   return run("remove the tag", "Nothing was changed", async ({ supabase, memberId }) => {
     const actor = { memberId, isAdmin: mayOpenAdmin(await myRole(supabase, memberId)) };
-    await detachTopicTagRule(supabaseTopicTagStore(supabase), topicId, tagId, actor, WAVECENTER_TOOL);
+    await detachProjectTagRule(supabaseProjectTagStore(supabase), projectId, tagId, actor, WAVECENTER_TOOL);
   });
 }
 
 // ---------------------------------------------------------------------------
-// A topic's discussion board (WC-317): starting a thread, replying, and
+// A project's discussion board (WC-317): starting a thread, replying, and
 // changing or removing a post, through core/projectThreads.ts.
 // ---------------------------------------------------------------------------
 
-/** Start a thread under a topic, with its opening message. The new thread's id comes back. */
-export async function startThread(topicId: string, title: string, body: string): Promise<ProjectSaveResult> {
+/** Start a thread under a project, with its opening message. The new thread's id comes back. */
+export async function startThread(projectId: string, title: string, body: string): Promise<ProjectSaveResult> {
   return run("start the thread", "Nothing was saved", async ({ supabase }) => {
-    const { thread } = await startThreadRule(supabaseProjectThreadStore(supabase), topicId, title, body, WAVECENTER_TOOL);
+    const { thread } = await startThreadRule(supabaseProjectThreadStore(supabase), projectId, title, body, WAVECENTER_TOOL);
     return thread.id;
   });
 }

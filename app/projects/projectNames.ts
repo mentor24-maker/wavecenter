@@ -1,5 +1,5 @@
 /**
- * How the Projects names the member who added a topic or tag: "you", their
+ * How the Projects names the member who added a project or tag: "you", their
  * display name as the Members page shows it (each member's privacy applied by
  * list_members), "a former member" once their account is gone, or a short id.
  * If the members list cannot be read, the short id wording is used, so the

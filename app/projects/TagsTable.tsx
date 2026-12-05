@@ -3,7 +3,7 @@
 /**
  * The Projects' Tags table (WC-186): a text filter that narrows as you type,
  * headings that sort when clicked (click again to reverse), a Related Tags
- * column (in place of the Topics table's Parent) and View / Edit / Delete on
+ * column (in place of the Projects table's Parent) and View / Edit / Delete on
  * every row. No Clone.
  *
  * Edit and Delete work only for the tag's adder or an admin; for anyone else

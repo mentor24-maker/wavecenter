@@ -12,6 +12,10 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/forum", destination: "/projects", permanent: true },
+      // Each Topic is now called a Project (WC-323): its pages moved from
+      // /projects/topics/... to /projects/items/..., in one hop from /forum too.
+      { source: "/forum/topics/:path*", destination: "/projects/items/:path*", permanent: true },
+      { source: "/projects/topics/:path*", destination: "/projects/items/:path*", permanent: true },
       { source: "/forum/:path*", destination: "/projects/:path*", permanent: true },
     ];
   },
