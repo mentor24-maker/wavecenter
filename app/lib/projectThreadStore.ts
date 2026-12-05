@@ -1,6 +1,6 @@
 /**
  * The app's `ProjectThreadStore` (core/projectThreads.ts): how core reaches the
- * `forum_threads` and `forum_posts` tables (WC-317) from a page or server
+ * `project_threads` and `project_posts` tables (WC-317) from a page or server
  * action. It acts through the signed-in member's own session, so row-level
  * security decides what it may read, add, change and delete.
  *
@@ -50,29 +50,29 @@ function failed(what: string, error: { message: string }): never {
 
 /** How many threads a project has. A failed read throws, so the pod never says "none" when it could not tell. */
 export async function countThreads(supabase: Client, projectId: string): Promise<number> {
-  const { count, error } = await supabase.from("forum_threads").select("id", { count: "exact", head: true }).eq("topic_id", projectId);
+  const { count, error } = await supabase.from("project_threads").select("id", { count: "exact", head: true }).eq("topic_id", projectId);
   if (error) failed("count the project's threads", error);
   return count ?? 0;
 }
 
 /** A project's threads, newest activity first, with reply counts. A failed read throws. */
 export async function listThreadSummaries(supabase: Client, projectId: string): Promise<ThreadSummary[]> {
-  const { data, error } = await supabase.from("forum_threads").select(`${THREAD_COLUMNS}, forum_posts(created_at)`).eq("topic_id", projectId);
+  const { data, error } = await supabase.from("project_threads").select(`${THREAD_COLUMNS}, project_posts(created_at)`).eq("topic_id", projectId);
   if (error) failed("read the project's threads", error);
   const rows = data ?? [];
-  const posts = rows.flatMap((row: any) => (row.forum_posts ?? []).map((p: any) => ({ threadId: row.id as string, createdAt: p.created_at as string })));
+  const posts = rows.flatMap((row: any) => (row.project_posts ?? []).map((p: any) => ({ threadId: row.id as string, createdAt: p.created_at as string })));
   return summarizeThreads(rows.map(threadFromRow), posts);
 }
 
 export function supabaseProjectThreadStore(supabase: Client): ProjectThreadStore {
   const store: ProjectThreadStore = {
     async projectExists(projectId) {
-      const { data, error } = await supabase.from("forum_topics").select("id").eq("id", projectId).maybeSingle();
+      const { data, error } = await supabase.from("projects").select("id").eq("id", projectId).maybeSingle();
       if (error) failed("read the project", error);
       return Boolean(data);
     },
     async startThread(row) {
-      const { data: id, error } = await supabase.rpc("forum_thread_start", { p_topic: row.projectId, p_title: row.title, p_body: row.body, p_tool: row.tool });
+      const { data: id, error } = await supabase.rpc("project_thread_start", { p_topic: row.projectId, p_title: row.title, p_body: row.body, p_tool: row.tool });
       if (error?.code === "23503") throw new CoreError("That project was not found. It may have been deleted; go back to the Projects and choose another.");
       if (error) failed("start the thread", error);
       const thread = id ? await store.getThread(id as string) : null;
@@ -81,38 +81,38 @@ export function supabaseProjectThreadStore(supabase: Client): ProjectThreadStore
       return { thread, post };
     },
     async getThread(id) {
-      const { data, error } = await supabase.from("forum_threads").select(THREAD_COLUMNS).eq("id", id).maybeSingle();
+      const { data, error } = await supabase.from("project_threads").select(THREAD_COLUMNS).eq("id", id).maybeSingle();
       if (error) failed("read the thread", error);
       return data ? threadFromRow(data) : null;
     },
     async listPosts(threadId) {
-      const { data, error } = await supabase.from("forum_posts").select(POST_COLUMNS).eq("thread_id", threadId).order("created_at").order("id");
+      const { data, error } = await supabase.from("project_posts").select(POST_COLUMNS).eq("thread_id", threadId).order("created_at").order("id");
       if (error) failed("read the thread's posts", error);
       return (data ?? []).map(postFromRow);
     },
     async getPost(id) {
-      const { data, error } = await supabase.from("forum_posts").select(POST_COLUMNS).eq("id", id).maybeSingle();
+      const { data, error } = await supabase.from("project_posts").select(POST_COLUMNS).eq("id", id).maybeSingle();
       if (error) failed("read the post", error);
       return data ? postFromRow(data) : null;
     },
     async insertPost(row) {
-      const { data, error } = await supabase.from("forum_posts").insert({ thread_id: row.threadId, body: row.body, tool: row.tool }).select(POST_COLUMNS).single();
+      const { data, error } = await supabase.from("project_posts").insert({ thread_id: row.threadId, body: row.body, tool: row.tool }).select(POST_COLUMNS).single();
       if (error?.code === "23503") throw new CoreError("That thread was not found. It may have been deleted; reload the board.");
       if (error) failed("save the reply", error);
       return postFromRow(data);
     },
     async updatePost(id, body, tool) {
-      const { data, error } = await supabase.from("forum_posts").update({ body, tool }).eq("id", id).select(POST_COLUMNS);
+      const { data, error } = await supabase.from("project_posts").update({ body, tool }).eq("id", id).select(POST_COLUMNS);
       if (error) failed("save the post", error);
       return data?.length ? postFromRow(data[0]) : null;
     },
     async deletePost(id) {
-      const { data, error } = await supabase.from("forum_posts").delete().eq("id", id).select("id");
+      const { data, error } = await supabase.from("project_posts").delete().eq("id", id).select("id");
       if (error) failed("delete the reply", error);
       return Boolean(data?.length);
     },
     async deleteThread(id) {
-      const { data, error } = await supabase.from("forum_threads").delete().eq("id", id).select("id");
+      const { data, error } = await supabase.from("project_threads").delete().eq("id", id).select("id");
       if (error) failed("delete the thread", error);
       return Boolean(data?.length);
     },

@@ -1,6 +1,6 @@
 /**
  * The app's `ProjectStore` (core/projects.ts): how core reaches the
- * `forum_topics` and `forum_tags` tables from a page or server action. It
+ * `projects` and `project_tags` tables from a page or server action. It
  * acts through the signed-in member's own session, so row-level security
  * decides what it may read and add.
  *
@@ -8,7 +8,7 @@
  * a failed database call into a thrown error. Every value it writes was
  * decided and checked in core. A project also reads and writes its details
  * (WC-183), and so does a tag, with its related tags (WC-186), and a project
- * carries tags through `forum_topic_tags` (WC-249); a change or
+ * carries tags through `project_tag_links` (WC-249); a change or
  * delete that row-level security quietly skipped
  * comes back as zero rows, and that is thrown too, never taken as done
  * (engineering rule 6).
@@ -30,7 +30,7 @@ import type { supabaseForRequest } from "./supabase";
 
 type Client = NonNullable<Awaited<ReturnType<typeof supabaseForRequest>>>;
 
-const TABLE: Record<ProjectKind, string> = { project: "forum_topics", tag: "forum_tags" };
+const TABLE: Record<ProjectKind, string> = { project: "projects", tag: "project_tags" };
 const PLURAL: Record<ProjectKind, string> = { project: "projects", tag: "tags" };
 
 function fromRow(kind: ProjectKind, row: any): ProjectEntry {
@@ -82,7 +82,7 @@ function projectFromRow(row: any): Project {
 
 /** Every project with its details, A to Z. A failed read throws. */
 export async function listProjects(supabase: Client): Promise<Project[]> {
-  const { data, error } = await supabase.from("forum_topics").select(PROJECT_COLUMNS).order("name");
+  const { data, error } = await supabase.from("projects").select(PROJECT_COLUMNS).order("name");
   if (error) failed("read the projects", error);
   return (data ?? []).map(projectFromRow);
 }
@@ -92,7 +92,7 @@ export function supabaseProjectListStore(supabase: Client): ProjectListStore {
     listProjects: () => listProjects(supabase),
     async updateProject(id, row) {
       const { data, error } = await supabase
-        .from("forum_topics")
+        .from("projects")
         .update({ name: row.name, slug: row.slug, description: row.description, details: row.details, parent_id: row.parentId })
         .eq("id", id)
         .select(PROJECT_COLUMNS);
@@ -107,7 +107,7 @@ export function supabaseProjectListStore(supabase: Client): ProjectListStore {
       return projectFromRow(data[0]);
     },
     async setProjectParent(id, parentId) {
-      const { data, error } = await supabase.from("forum_topics").update({ parent_id: parentId }).eq("id", id).select(PROJECT_COLUMNS);
+      const { data, error } = await supabase.from("projects").update({ parent_id: parentId }).eq("id", id).select(PROJECT_COLUMNS);
       if (error?.code === "23514" && /sub-projects|own_parent/.test(error.message)) {
         throw new CoreError("A project cannot sit under itself or under one of its own sub-projects.");
       }
@@ -117,7 +117,7 @@ export function supabaseProjectListStore(supabase: Client): ProjectListStore {
       return projectFromRow(data[0]);
     },
     async deleteProject(id) {
-      const { data, error } = await supabase.from("forum_topics").delete().eq("id", id).select("id");
+      const { data, error } = await supabase.from("projects").delete().eq("id", id).select("id");
       if (error) failed("delete the project", error);
       if (!data?.length) throw new CoreError("The project was not deleted: it may already be gone, or you may not be allowed to delete it.");
     },
@@ -133,8 +133,8 @@ const TAG_COLUMNS = "id, name, slug, description, details, created_by, tool, cre
  */
 export async function listTags(supabase: Client): Promise<ProjectTag[]> {
   const [tags, relations] = await Promise.all([
-    supabase.from("forum_tags").select(TAG_COLUMNS).order("name"),
-    supabase.from("forum_tag_relations").select("tag_id, related_tag_id"),
+    supabase.from("project_tags").select(TAG_COLUMNS).order("name"),
+    supabase.from("project_tag_relations").select("tag_id, related_tag_id"),
   ]);
   if (tags.error) failed("read the tags", tags.error);
   if (relations.error) failed("read the related tags", relations.error);
@@ -160,7 +160,7 @@ export function supabaseTagStore(supabase: Client): TagStore {
     listTags: () => listTags(supabase),
     async updateTag(id, row) {
       // One call, so the tag and its related tags are saved together or not at all.
-      const { error } = await supabase.rpc("forum_tag_save", {
+      const { error } = await supabase.rpc("project_tag_save", {
         p_id: id,
         p_name: row.name,
         p_slug: row.slug,
@@ -172,7 +172,7 @@ export function supabaseTagStore(supabase: Client): TagStore {
         throw new CoreError(/slug/.test(error.message) ? `The slug "${row.slug}" is already used by another tag.` : `There is already a tag called "${row.name}".`);
       }
       if (error?.code === "23503") throw new CoreError("One of the chosen related tags was not found. It may have been deleted; reload and choose again.");
-      if (error?.code === "23514" && /forum_tag_relations_once/.test(error.message)) throw new CoreError("A tag cannot be related to itself.");
+      if (error?.code === "23514" && /project_tag_relations_once/.test(error.message)) throw new CoreError("A tag cannot be related to itself.");
       if (error?.code === "P0002") throw new CoreError(error.message);
       if (error) failed("save the tag", error);
       const saved = (await listTags(supabase)).find((t) => t.id === id);
@@ -180,7 +180,7 @@ export function supabaseTagStore(supabase: Client): TagStore {
       return saved;
     },
     async deleteTag(id) {
-      const { data, error } = await supabase.from("forum_tags").delete().eq("id", id).select("id");
+      const { data, error } = await supabase.from("project_tags").delete().eq("id", id).select("id");
       if (error) failed("delete the tag", error);
       if (!data?.length) throw new CoreError("The tag was not deleted: it may already be gone, or you may not be allowed to delete it.");
     },
@@ -193,7 +193,7 @@ export function supabaseTagStore(supabase: Client): TagStore {
  * simply could not tell (rule 7).
  */
 export async function listProjectTags(supabase: Client, only: { projectId?: string; tagId?: string } = {}): Promise<ProjectTagPair[]> {
-  let query = supabase.from("forum_topic_tags").select("topic_id, tag_id");
+  let query = supabase.from("project_tag_links").select("topic_id, tag_id");
   if (only.projectId) query = query.eq("topic_id", only.projectId);
   if (only.tagId) query = query.eq("tag_id", only.tagId);
   const { data, error } = await query;
@@ -209,7 +209,7 @@ export function supabaseProjectTagStore(supabase: Client): ProjectTagStore {
       return (await listProjectTags(supabase, { projectId })).map((p) => p.tagId);
     },
     async attachProjectTag(projectId, tagId) {
-      const { data, error } = await supabase.from("forum_topic_tags").insert({ topic_id: projectId, tag_id: tagId }).select("topic_id");
+      const { data, error } = await supabase.from("project_tag_links").insert({ topic_id: projectId, tag_id: tagId }).select("topic_id");
       // 23505: the same pair, attached a moment ago in another window. It is on the project, as asked.
       if (error?.code === "23505") return;
       if (error?.code === "23503") throw new CoreError("The project or the tag was not found. It may have been deleted; reload and try again.");
@@ -219,7 +219,7 @@ export function supabaseProjectTagStore(supabase: Client): ProjectTagStore {
       if (!data?.length) throw new CoreError("The tag was not attached: the database saved nothing. Reload and try again.");
     },
     async detachProjectTag(projectId, tagId) {
-      const { data, error } = await supabase.from("forum_topic_tags").delete().eq("topic_id", projectId).eq("tag_id", tagId).select("topic_id");
+      const { data, error } = await supabase.from("project_tag_links").delete().eq("topic_id", projectId).eq("tag_id", tagId).select("topic_id");
       if (error) failed("remove the tag", error);
       if (!data?.length) throw new CoreError("The tag was not removed: it may already be gone, or you may not be allowed to change this project's tags.");
     },

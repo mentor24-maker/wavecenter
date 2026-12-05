@@ -1136,14 +1136,14 @@ only their own; signed-out visitors read nothing. Making a proposal scores
 trigger); changing and deleting one are not scored yet. `check:tasks-rls`
 proves each rule.
 
-## The Forum's topics and tags: `forum_topics`, `forum_tags`, `forum_tag_relations` and `forum_topic_tags`
+## Projects and their tags: `projects`, `project_tags`, `project_tag_relations` and `project_tag_links`
 
-The Forum (`/forum`) is where members curate topics, tags and threads to
+Projects (`/projects`) is where members curate topics, tags and threads to
 discuss ideas, aiming at proposals (Dane, 2026-11-04). Its first section
 (WC-178, 2026-11-15) is two lists side by side: Topics on the left, Tags on
 the right, each with a fold-out Add box over a table. A topic and a tag have
 the same shape, so the two tables have the same columns. The rules live in
-`core/forum.ts`.
+`core/projects.ts`.
 
 | Column | What it holds |
 |---|---|
@@ -1154,7 +1154,7 @@ the same shape, so the two tables have the same columns. The rules live in
 | `created_at` | When it was added; the database stamps it. |
 
 A topic also has its own page and can be changed and deleted (WC-183,
-2026-11-22), so `forum_topics` has five more columns:
+2026-11-22), so `projects` has five more columns:
 
 | Column | What it holds |
 |---|---|
@@ -1166,12 +1166,12 @@ A topic also has its own page and can be changed and deleted (WC-183,
 
 A tag also has its own page and can be changed and deleted (WC-186,
 2026-11-22). Dane chose "B" on the ticket: a tag has the same fields as a
-topic, so `forum_tags` gains `slug`, `description`, `details` and
+topic, so `project_tags` gains `slug`, `description`, `details` and
 `updated_at`, with the same rules as the topic columns above (a tag's slug is
 unique among tags, and is `tag` if the name leaves nothing). In place of a
 parent, a tag has **related tags**, kept in their own table:
 
-**`forum_tag_relations`**: two tags that belong together.
+**`project_tag_relations`**: two tags that belong together.
 
 | Column | What it holds |
 |---|---|
@@ -1184,7 +1184,7 @@ A relation is two-way and stored **once**: relate Voting to Budget and
 Budget shows Voting too, read from the same row. Keeping the smaller id first
 means the same pair can never be stored twice, and a tag can never be related
 to itself. Deleting either tag deletes the relation. A tag's edit page saves
-its words and its related tags together through `forum_tag_save()`, which
+its words and its related tags together through `project_tag_save()`, which
 runs as the member and saves all or nothing.
 
 Row-level security is on from the migration that made each table: every
@@ -1197,7 +1197,7 @@ about either can be changed. A relation is added or removed only by a member
 who may change one of its two tags. Threads are below.
 `check:tasks-rls` proves each rule.
 
-**`forum_topic_tags`**: a topic carrying a tag (WC-249, 2026-11-26).
+**`project_tag_links`**: a topic carrying a tag (WC-249, 2026-11-26).
 
 | Column | What it holds |
 |---|---|
@@ -1209,7 +1209,7 @@ who may change one of its two tags. Threads are below.
 One row per topic-and-tag pair, never twice. Every signed-in member reads
 every pair. Tagging a topic is changing it, so only the topic's adder or an
 admin attaches or removes a tag (`attachTopicTag` and `detachTopicTag` in
-`core/forum.ts`), from the topic's edit page; a pair is never changed, only
+`core/projects.ts`), from the topic's edit page; a pair is never changed, only
 attached or removed. Only existing tags are attached. Deleting the topic or
 the tag deletes its pairs. The topic's page lists its tags as links, and each
 tag's page lists the topics that carry it. Scoring for attaching a tag is a
@@ -1218,17 +1218,17 @@ later ticket.
 A topic's details page sets its parent two ways (WC-185): a "Parent topic"
 dropdown on the topic itself, and an "Adopt a sub-topic" dropdown that moves
 another topic under it. Both write `parent_id` alone, through
-`setTopicParent` in `core/forum.ts`, and both follow the rule above: the
+`setTopicParent` in `core/projects.ts`, and both follow the rule above: the
 moved topic's adder or an admin. The dropdowns never offer a choice that
 would make a loop, and the page lists the topic's sub-topics.
 
-### A topic's discussion board: `forum_threads` and `forum_posts`
+### A topic's discussion board: `project_threads` and `project_posts`
 
 Each topic has its own discussion board (WC-317, 2026-12-01). The
 Discussion pod on the topic's page opens it and says how many threads it
 has.
 
-**`forum_threads`**: one thread under one topic.
+**`project_threads`**: one thread under one topic.
 
 | Column | What it holds |
 |---|---|
@@ -1239,7 +1239,7 @@ has.
 | `tool` | The tool that started it (`wavecenter` for the app). |
 | `created_at`, `updated_at` | When it was started and last changed; the database stamps both. |
 
-**`forum_posts`**: one post in one thread.
+**`project_posts`**: one post in one thread.
 
 | Column | What it holds |
 |---|---|
@@ -1253,13 +1253,13 @@ has.
 
 Every signed-in member reads every thread and post, and may start a thread
 or reply, in their own name; a signed-out visitor reads nothing. A thread
-and its opening post are saved together by `forum_thread_start()`, the only
+and its opening post are saved together by `project_thread_start()`, the only
 way a thread is made (members have no right to insert a thread directly), so
 a thread is never left without its opening message. A member edits only their
 own posts (only the words). A reply is deleted by its writer or an admin.
 The opening post is never deleted on its own: deleting it is deleting the
 thread, which an admin may do any time and its starter may do while every
-post in it is theirs. The rules are in `core/forumThreads.ts`; row-level
+post in it is theirs. The rules are in `core/projectThreads.ts`; row-level
 security repeats each one, and `check:tasks-rls` proves them. Nothing here
 is scored yet: points for threads and replies are their own ticket.
 

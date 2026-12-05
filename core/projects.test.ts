@@ -148,14 +148,14 @@ test('deleting a project keeps its sub-projects, with no parent', async () => {
   await assert.rejects(deleteProject(dane, voting.id, DANE, 'wavecenter'), /project was not found/);
 });
 
-test('adding a forum tag records one engagement for the member who added it, naming the tool; a topic or a refused tag records none', async () => {
+test('adding a project tag records one engagement for the member who added it, naming the tool; a topic or a refused tag records none', async () => {
   const ledger = new MemoryEngagementStore();
   const rows: ProjectEntry[] = [];
   const relations: [string, string][] = [];
   const dane = new MemoryProjectStore('dane', rows, relations, ledger);
   const other = new MemoryProjectStore('other', rows, relations, ledger);
-  const scored = () => ledger.rows.filter((e) => e.kind === 'added_a_forum_tag');
-  const worth = (await ledger.rules()).find((r) => r.kind === 'added_a_forum_tag')?.points;
+  const scored = () => ledger.rows.filter((e) => e.kind === 'added_a_project_tag');
+  const worth = (await ledger.rules()).find((r) => r.kind === 'added_a_project_tag')?.points;
 
   await addProjectEntry(dane, 'tag', 'governance', 'wavecenter');
   assert.deepEqual(scored().map((e) => [e.memberId, e.tool, e.points, e.taskId ?? null]), [['dane', 'wavecenter', worth, null]]);
@@ -179,13 +179,13 @@ test('adding a forum tag records one engagement for the member who added it, nam
   assert.equal(scored().length, 2);
 });
 
-test('adding a forum topic records one engagement for the member who added it, naming the tool; a tag or a refused topic records none', async () => {
+test('adding a project records one engagement for the member who added it, naming the tool; a tag or a refused topic records none', async () => {
   const ledger = new MemoryEngagementStore();
   const rows: ProjectEntry[] = [];
   const dane = new MemoryProjectStore('dane', rows, [], ledger);
   const other = new MemoryProjectStore('other', rows, [], ledger);
-  const scored = () => ledger.rows.filter((e) => e.kind === 'added_a_forum_topic');
-  const worth = (await ledger.rules()).find((r) => r.kind === 'added_a_forum_topic')?.points;
+  const scored = () => ledger.rows.filter((e) => e.kind === 'added_a_project');
+  const worth = (await ledger.rules()).find((r) => r.kind === 'added_a_project')?.points;
 
   await addProjectEntry(dane, 'project', 'Voting rules', 'wavecenter');
   assert.deepEqual(scored().map((e) => [e.memberId, e.tool, e.points, e.taskId ?? null]), [['dane', 'wavecenter', worth, null]]);

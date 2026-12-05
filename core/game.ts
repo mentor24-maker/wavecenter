@@ -58,8 +58,8 @@ export const ENGAGEMENT_KINDS = [
   'added_a_scoring_action',
   'sent_a_chat_message',
   'started_a_chat',
-  'added_a_forum_topic',
-  'added_a_forum_tag',
+  'added_a_project',
+  'added_a_project_tag',
   'made_a_proposal',
   'changed_a_proposal',
   'deleted_a_proposal',
@@ -74,8 +74,8 @@ export const ENGAGEMENT_KINDS = [
   'made_points_final',
   'made_a_page',
   'published_a_page',
-  'started_a_forum_thread',
-  'replied_in_a_forum_thread',
+  'started_a_project_thread',
+  'replied_in_a_project_thread',
 ] as const;
 export type EngagementKind = (typeof ENGAGEMENT_KINDS)[number];
 
@@ -200,23 +200,23 @@ export const STARTING_SCORING_RULES: readonly (ScoringRule & { kind: EngagementK
   // Listed by the second sweep (20261122140000_scoring_actions_sweep_2.sql),
   // second of its rows, so a fresh database puts it after the 25 above and
   // "Started a chat".
-  { kind: 'added_a_forum_topic', name: 'Added a forum topic', description: 'Added a topic for members to discuss on the Forum.', criteria: 'A new topic is saved on the Forum.', points: 1, position: 27 },
+  { kind: 'added_a_project', name: 'Added a project', description: 'Added a project for members to discuss on Projects.', criteria: 'A new project is saved on Projects.', points: 1, position: 27 },
   // Listed by the second sweep (20261122140000_scoring_actions_sweep_2.sql),
   // third of its rows, so a fresh database puts it after the 25 above,
-  // "Started a chat" and "Added a forum topic".
-  { kind: 'added_a_forum_tag', name: 'Added a forum tag', description: 'Added a tag for sorting the Forum\'s discussions.', criteria: 'A new tag is saved on the Forum.', points: 1, position: 28 },
+  // "Started a chat" and "Added a project".
+  { kind: 'added_a_project_tag', name: 'Added a project tag', description: 'Added a tag for sorting the discussions on Projects.', criteria: 'A new tag is saved on Projects.', points: 1, position: 28 },
   // Listed by the second sweep (20261122140000_scoring_actions_sweep_2.sql),
   // fourth of its rows, so a fresh database puts it after the 25 above,
-  // "Started a chat", "Added a forum topic" and "Added a forum tag".
+  // "Started a chat", "Added a project" and "Added a project tag".
   { kind: 'made_a_proposal', name: 'Made a proposal', description: 'Put forward an idea for a change on the Proposals page.', criteria: 'A new proposal is saved.', points: 1, position: 29 },
   // Listed by the second sweep (20261122140000_scoring_actions_sweep_2.sql),
   // fifth of its rows, so a fresh database puts it after the 25 above,
-  // "Started a chat", "Added a forum topic", "Added a forum tag" and "Made a
+  // "Started a chat", "Added a project", "Added a project tag" and "Made a
   // proposal".
   { kind: 'changed_a_proposal', name: 'Changed a proposal', description: "Edited a proposal's title, notes, points, priority or status.", criteria: 'A saved change to a proposal.', points: 1, position: 30 },
   // Listed by the second sweep (20261122140000_scoring_actions_sweep_2.sql),
   // sixth of its rows, so a fresh database puts it after the 25 above,
-  // "Started a chat", "Added a forum topic", "Added a forum tag", "Made a
+  // "Started a chat", "Added a project", "Added a project tag", "Made a
   // proposal" and "Changed a proposal".
   { kind: 'deleted_a_proposal', name: 'Deleted a proposal', description: 'Removed a proposal.', criteria: 'A proposal is deleted.', points: 1, position: 31 },
   // Listed by the second sweep (20261122140000_scoring_actions_sweep_2.sql),
@@ -263,8 +263,8 @@ export const STARTING_SCORING_RULES: readonly (ScoringRule & { kind: EngagementK
   // supabase/migrations/20261201190000_score_forum_threads_and_replies.sql),
   // listed after the website manager's, worth 1 each until an admin puts the
   // formula's value live; their factors and reasons are in the document.
-  { kind: 'started_a_forum_thread', name: 'Started a forum thread', description: "Started a new thread on a Forum topic's discussion board.", criteria: 'A new thread is saved with its opening message.', points: 1, position: 43 },
-  { kind: 'replied_in_a_forum_thread', name: 'Replied in a forum thread', description: "Posted a reply in a thread on a Forum topic's discussion board.", criteria: 'A reply is saved in a thread. The opening message counts as starting the thread, not as a reply.', points: 1, position: 44 },
+  { kind: 'started_a_project_thread', name: 'Started a project thread', description: "Started a new thread on a project's discussion board.", criteria: 'A new thread is saved with its opening message.', points: 1, position: 43 },
+  { kind: 'replied_in_a_project_thread', name: 'Replied in a project thread', description: "Posted a reply in a thread on a project's discussion board.", criteria: 'A reply is saved in a thread. The opening message counts as starting the thread, not as a reply.', points: 1, position: 44 },
 ];
 
 /** Returns the kind if it is one WaveCenter knows, or throws a message a person can read. */
@@ -463,13 +463,13 @@ export const SCORING_TRIGGERS: Record<EngagementKind, ScoringTrigger> = {
     fn: 'startChat', file: 'core/chat.ts', database: 'chats_score',
     test: 'starting a new chat records one engagement for the member who started it; opening one already there records none', testFile: 'core/chat.test.ts',
   },
-  added_a_forum_topic: {
-    fn: 'addProjectEntry', file: 'core/projects.ts', database: 'forum_topics_score',
-    test: 'adding a forum topic records one engagement for the member who added it, naming the tool; a tag or a refused topic records none', testFile: 'core/projects.test.ts',
+  added_a_project: {
+    fn: 'addProjectEntry', file: 'core/projects.ts', database: 'projects_score',
+    test: 'adding a project records one engagement for the member who added it, naming the tool; a tag or a refused topic records none', testFile: 'core/projects.test.ts',
   },
-  added_a_forum_tag: {
-    fn: 'addProjectEntry', file: 'core/projects.ts', database: 'forum_tags_score',
-    test: 'adding a forum tag records one engagement for the member who added it, naming the tool; a topic or a refused tag records none', testFile: 'core/projects.test.ts',
+  added_a_project_tag: {
+    fn: 'addProjectEntry', file: 'core/projects.ts', database: 'project_tags_score',
+    test: 'adding a project tag records one engagement for the member who added it, naming the tool; a topic or a refused tag records none', testFile: 'core/projects.test.ts',
   },
   made_a_proposal: {
     fn: 'createProposal', file: 'core/proposals.ts', database: 'proposals_score',
@@ -527,12 +527,12 @@ export const SCORING_TRIGGERS: Record<EngagementKind, ScoringTrigger> = {
     fn: 'changeSitePage', file: 'core/website.ts', database: 'site_pages_score_published',
     test: 'publishing a draft page records one engagement for the member who published it, naming the tool; a rename, a refused or failed one, or a service-key one, records none', testFile: 'core/website.test.ts',
   },
-  started_a_forum_thread: {
-    fn: 'startThread', file: 'core/projectThreads.ts', database: 'forum_threads_score',
+  started_a_project_thread: {
+    fn: 'startThread', file: 'core/projectThreads.ts', database: 'project_threads_score',
     test: 'starting a thread records one engagement for its starter, naming the tool, and its opening post none; a refused or failed one, or a service-key one, records none', testFile: 'core/projectThreads.test.ts',
   },
-  replied_in_a_forum_thread: {
-    fn: 'replyToThread', file: 'core/projectThreads.ts', database: 'forum_posts_score',
+  replied_in_a_project_thread: {
+    fn: 'replyToThread', file: 'core/projectThreads.ts', database: 'project_posts_score',
     test: 'each reply records one engagement for its writer, naming the tool; a refused or failed one, an edit, a delete, or a service-key one, records none', testFile: 'core/projectThreads.test.ts',
   },
 };

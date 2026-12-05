@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * A task's Discussion: its comments, oldest first, in a plain forum layout,
+ * A task's Discussion: its comments, oldest first, in a plain discussion-board layout,
  * with a filter bar (words, and Both / Human / AI) above and a box to post a
  * new comment below. Whether a comment is from a person or AI, and what the
  * filter lets through, is decided in core/comments.ts.

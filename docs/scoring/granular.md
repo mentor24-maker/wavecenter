@@ -24,7 +24,7 @@ the second sweep of the app on 2026-11-22 (WC-188,
 `supabase/migrations/20261122140000_scoring_actions_sweep_2.sql`) found
 fifteen more, and each shows "Not active yet" on Game → Manage until it is
 wired up by its own "earns its point" ticket. "Started a chat" (WC-189),
-"Added a forum topic" (WC-190), "Added a forum tag" (WC-191),
+"Added a project" (WC-190), "Added a project tag" (WC-191),
 "Made a proposal" (WC-192), "Changed a proposal" (WC-193), "Deleted a
 proposal" (WC-194), "Changed a Home box" (WC-195), "Starred a
 message" (WC-196), "Scored an action's factors" (WC-197), "Gave a
@@ -65,17 +65,17 @@ Forum topic's discussion board"):
 
 | Action | Counts when | Credited to | E | V | R | F | Formula |
 |---|---|---|---|---|---|---|---|
-| Started a forum thread (`started_a_forum_thread`) | A new thread is saved with its opening message. | The member who started it. | 1 | 2 | 1 | 3 | 7 |
-| Replied in a forum thread (`replied_in_a_forum_thread`) | A reply is saved in a thread. | The member who wrote it. | 1 | 2 | 0 | 3 | 6 |
+| Started a project thread (`started_a_project_thread`) | A new thread is saved with its opening message. | The member who started it. | 1 | 2 | 1 | 3 | 7 |
+| Replied in a project thread (`replied_in_a_project_thread`) | A reply is saved in a thread. | The member who wrote it. | 1 | 2 | 0 | 3 | 6 |
 
 Why each factor got its score:
 
-- **Started a forum thread.** Effort 1: a title and an opening message, a
+- **Started a project thread.** Effort 1: a title and an opening message, a
   short form, under a minute. Value 2: it opens a discussion the other
   members read and reply to. Rarity 1: new threads are started a few times
   a week. Farm risk 3: its starter can delete it while nobody else has
   replied, so start-and-delete loops.
-- **Replied in a forum thread.** Effort 1: a few words, under a minute.
+- **Replied in a project thread.** Effort 1: a few words, under a minute.
   Value 2: the other members read it in the thread. Rarity 0: members can
   reply many times a day. Farm risk 3: its writer can delete it, so
   reply-and-delete loops.

@@ -191,13 +191,13 @@ const scored = (ledger: MemoryEngagementStore, kind: string) => ledger.rows.filt
 
 test('starting a thread records one engagement for its starter, naming the tool, and its opening post none; a refused or failed one, or a service-key one, records none', async () => {
   const { ledger, data, dane, service } = scoredProject();
-  const worth = (await ledger.rules()).find((r) => r.kind === 'started_a_forum_thread')!.points;
+  const worth = (await ledger.rules()).find((r) => r.kind === 'started_a_project_thread')!.points;
   assert.equal(worth, 1);
 
-  await startThread(dane, 'project-1', 'How should votes count?', 'The opening message.', 'forum-tool');
-  assert.deepEqual(scored(ledger, 'started_a_forum_thread'), [['dane', worth, 'forum-tool', null]]);
+  await startThread(dane, 'project-1', 'How should votes count?', 'The opening message.', 'project-tool');
+  assert.deepEqual(scored(ledger, 'started_a_project_thread'), [['dane', worth, 'project-tool', null]]);
   // The opening post is part of starting the thread: one point, not two.
-  assert.deepEqual(scored(ledger, 'replied_in_a_forum_thread'), []);
+  assert.deepEqual(scored(ledger, 'replied_in_a_project_thread'), []);
   assert.equal(ledger.rows.length, 1);
 
   // Refused by core: nothing saved, nothing recorded.
@@ -223,13 +223,13 @@ test('starting a thread records one engagement for its starter, naming the tool,
 
 test('each reply records one engagement for its writer, naming the tool; a refused or failed one, an edit, a delete, or a service-key one, records none', async () => {
   const { ledger, data, dane, other, admin, service } = scoredProject();
-  const worth = (await ledger.rules()).find((r) => r.kind === 'replied_in_a_forum_thread')!.points;
+  const worth = (await ledger.rules()).find((r) => r.kind === 'replied_in_a_project_thread')!.points;
   assert.equal(worth, 1);
   const { thread } = await startThread(dane, 'project-1', 'Title', 'opening', 'wavecenter');
 
   const r1 = await replyToThread(other, thread.id, 'first reply', 'reply-tool');
   await replyToThread(dane, thread.id, 'my own follow-up', 'wavecenter');
-  assert.deepEqual(scored(ledger, 'replied_in_a_forum_thread'), [['other', worth, 'reply-tool', null], ['dane', worth, 'wavecenter', null]]);
+  assert.deepEqual(scored(ledger, 'replied_in_a_project_thread'), [['other', worth, 'reply-tool', null], ['dane', worth, 'wavecenter', null]]);
 
   // Refused by core or by the database: nothing recorded.
   await assert.rejects(replyToThread(other, thread.id, '  ', 'wavecenter'), /needs some words/);
@@ -249,17 +249,13 @@ test('each reply records one engagement for its writer, naming the tool; a refus
   // A service-key reply (nobody signed in) is saved and scores nothing.
   await replyToThread(service, thread.id, 'imported reply', 'import-tool');
   assert.equal(data.posts.length, 3);
-  assert.equal(scored(ledger, 'replied_in_a_forum_thread').length, 2);
-  assert.deepEqual(ledger.rows.map((e) => e.kind), ['started_a_forum_thread', 'replied_in_a_forum_thread', 'replied_in_a_forum_thread']);
+  assert.equal(scored(ledger, 'replied_in_a_project_thread').length, 2);
+  assert.deepEqual(ledger.rows.map((e) => e.kind), ['started_a_project_thread', 'replied_in_a_project_thread', 'replied_in_a_project_thread']);
 });
 
 test('the migration scores a new thread for its signed-in starter, and only a post that is not the opening one as a reply', () => {
-  const sql = readFileSync(new URL('../supabase/migrations/20261201190000_score_forum_threads_and_replies.sql', import.meta.url), 'utf8');
-  assert.match(sql, /if new\.created_by is not null and new\.created_by = auth\.uid\(\) then\s+perform public\.record_engagement\(new\.created_by, 'started_a_forum_thread', new\.tool, null\);/);
-  assert.match(sql, /if not new\.opening and new\.created_by is not null and new\.created_by = auth\.uid\(\) then\s+perform public\.record_engagement\(new\.created_by, 'replied_in_a_forum_thread', new\.tool, null\);/);
-  assert.match(sql, /create trigger forum_threads_score\s+after insert on public\.forum_threads/);
-  assert.match(sql, /create trigger forum_posts_score\s+after insert on public\.forum_posts/);
-  for (const fn of ['forum_threads_score', 'forum_posts_score']) {
-    assert.match(sql, new RegExp(`revoke execute on function public\\.${fn}\\(\\) from public, anon, authenticated;`), `${fn}: nobody calls it directly`);
-  }
+  const sql = readFileSync(new URL('../supabase/migrations/20261204180000_rename_forum_to_projects.sql', import.meta.url), 'utf8');
+  assert.match(sql, /if new\.created_by is not null and new\.created_by = auth\.uid\(\) then\s+perform public\.record_engagement\(new\.created_by, 'started_a_project_thread', new\.tool, null\);/);
+  assert.match(sql, /if not new\.opening and new\.created_by is not null and new\.created_by = auth\.uid\(\) then\s+perform public\.record_engagement\(new\.created_by, 'replied_in_a_project_thread', new\.tool, null\);/);
+  // The triggers and the nobody-calls-it-directly grants came with the original migration and moved with the rename (alter ... rename keeps both).
 });

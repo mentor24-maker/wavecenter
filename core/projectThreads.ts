@@ -37,7 +37,7 @@ export const THREAD_TITLE_MAX = 120;
 /** The longest post, in characters: the same as a task comment. The table checks the same. */
 export const POST_BODY_MAX = 10_000;
 
-/** One row of `forum_threads`, in core's own names. */
+/** One row of `project_threads`, in core's own names. */
 export interface ProjectThread {
   id: string;
   projectId: string;
@@ -49,7 +49,7 @@ export interface ProjectThread {
   updatedAt: string;
 }
 
-/** One row of `forum_posts`, in core's own names. */
+/** One row of `project_posts`, in core's own names. */
 export interface ProjectPost {
   id: string;
   threadId: string;
