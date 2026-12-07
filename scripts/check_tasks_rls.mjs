@@ -441,11 +441,11 @@ function homeBoxStore(member) {
 
 /** A ProposalStore (core/proposals.ts) over REST, acting as one member. */
 function proposalStore(member) {
-  const COLUMNS = { title: 'title', notes: 'notes', status: 'status', parentProposalId: 'parent_proposal_id', points: 'points', position: 'position', priority: 'priority', tool: 'tool' };
+  const COLUMNS = { title: 'title', notes: 'notes', status: 'status', parentProposalId: 'parent_proposal_id', projectId: 'project_id', points: 'points', position: 'position', priority: 'priority', tool: 'tool' };
   const toRow = (fields) => Object.fromEntries(Object.entries(fields).map(([k, v]) => [COLUMNS[k], v]));
   const fromRow = (r) => r && {
     id: r.id, title: r.title, notes: r.notes, ownerId: r.owner_id, status: r.status, parentProposalId: r.parent_proposal_id,
-    points: r.points, position: r.position, priority: r.priority, tool: r.tool, createdAt: r.created_at, updatedAt: r.updated_at,
+    projectId: r.project_id, points: r.points, position: r.position, priority: r.priority, tool: r.tool, createdAt: r.created_at, updatedAt: r.updated_at,
   };
   const mine = (id) => `/rest/v1/proposals?id=eq.${id}&owner_id=eq.${member.id}`;
   const sure = (got, what) => {
@@ -535,6 +535,32 @@ try {
   check('B can add a task through core', insB.ownerId === b.id && insB.tool === TOOL, `owner ${insB.ownerId}, tool ${insB.tool}`);
   const taskB = insB.id;
 
+  // A task's project (20261207120000_task_project.sql, WC-332): whoever may
+  // change the task may change it, and deleting the project clears it without
+  // scoring the task's owner.
+  {
+    const owner = await makeUser('project-owner');
+    const made = await admin('/rest/v1/projects', { method: 'POST', prefer: 'return=representation', body: { name: `RLS task project ${randomUUID().slice(0, 8)}`, created_by: owner.id } });
+    const projectId = made.json?.[0]?.id;
+    try {
+      const mine = await createTask(owner.store, { title: 'A project task', projectId }, TOOL);
+      const row = async () => (await admin(`/rest/v1/tasks?id=eq.${mine.id}&select=project_id`)).json?.[0];
+      check('a member can add a task to a project', (await row())?.project_id === projectId, JSON.stringify(await row()));
+      const other = await makeUser('project-other');
+      const theirs = await call(`/rest/v1/tasks?id=eq.${mine.id}`, { method: 'PATCH', token: other.token, prefer: 'return=representation', body: { project_id: null } });
+      check('another member cannot change a task’s project', theirs.json?.length === 0 && (await row())?.project_id === projectId,
+        `HTTP ${theirs.status}, ${JSON.stringify(theirs.json)}`);
+      const scored = async () => (await admin(`/rest/v1/engagements?task_id=eq.${mine.id}&select=kind`)).json?.length;
+      const before = await scored();
+      const gone = await call(`/rest/v1/projects?id=eq.${projectId}`, { method: 'DELETE', token: owner.token, prefer: 'return=representation' });
+      const after = await row();
+      check('deleting a project leaves its tasks with no project, and scores nothing for the task',
+        gone.json?.length === 1 && after?.project_id === null && (await scored()) === before,
+        `delete HTTP ${gone.status}, task ${JSON.stringify(after)}, engagements ${before} then ${await scored()}`);
+    } finally {
+      if (projectId) await admin(`/rest/v1/projects?id=eq.${projectId}`, { method: 'DELETE' });
+    }
+  }
   // Every member reads every task (Dane, 2026-10-27), so each test member
   // also sees the real members' tasks; only the two test tasks are checked.
   const both = `id=in.(${insA.id},${taskB})&select=title,owner_id`;
@@ -1884,6 +1910,37 @@ try {
     check('a signed-out visitor sees no proposals', anonProposals.status >= 400 || anonProposals.json?.length === 0, `HTTP ${anonProposals.status} ${JSON.stringify(anonProposals.json)}`);
   }
 
+  // A proposal's project (20261207130000_proposals_project_id.sql, WC-333):
+  // only the owner sets or clears it; deleting the project un-links the
+  // proposal, keeps it, and scores nothing.
+  {
+    const mark = randomUUID().slice(0, 8);
+    const project = (await admin('/rest/v1/projects', { method: 'POST', prefer: 'return=representation', body: { name: `RLS proposals ${mark}`, slug: `rls-proposals-${mark}` } })).json?.[0];
+    const own = await createProposal(proposalStore(a), { title: 'A’s project proposal' }, TOOL);
+    const stored = async () => (await admin(`/rest/v1/proposals?id=eq.${own.id}&select=project_id`)).json ?? [];
+    const scored = async () => ((await admin(`/rest/v1/engagements?member_id=eq.${a.id}&kind=eq.changed_a_proposal&select=id`)).json ?? []).length;
+    const before = await scored();
+    const set = await updateProposal(proposalStore(a), own.id, { projectId: project?.id }, TOOL);
+    const cleared = await updateProposal(proposalStore(a), own.id, { projectId: null }, TOOL);
+    check('the owner sets and clears a proposal’s project through core, each a scored change',
+      Boolean(project) && own.projectId === null && set.projectId === project.id && cleared.projectId === null && (await scored()) === before + 2,
+      `project ${JSON.stringify(project)}, set ${JSON.stringify(set)}, cleared ${JSON.stringify(cleared)}`);
+    const viaCore = await updateProposal(proposalStore(b), own.id, { projectId: project?.id }, TOOL).then(() => '', (e) => e.message);
+    const patch = await call(`/rest/v1/proposals?id=eq.${own.id}`, { method: 'PATCH', token: b.token, prefer: 'return=representation', body: { project_id: project?.id } });
+    const untouched = await stored();
+    check('another member cannot change a proposal’s project, through core or straight at the table',
+      /may change/.test(viaCore) && patch.json?.length === 0 && untouched[0]?.project_id === null, `${viaCore} / ${JSON.stringify(patch.json)} / ${JSON.stringify(untouched)}`);
+    await updateProposal(proposalStore(a), own.id, { projectId: project?.id }, TOOL);
+    const anon = await call(`/rest/v1/proposals?project_id=eq.${project?.id}&select=id`);
+    check('a signed-out visitor reads no proposal by its project', anon.status >= 400 || anon.json?.length === 0, `HTTP ${anon.status} ${JSON.stringify(anon.json)}`);
+    const linkedScore = await scored();
+    await admin(`/rest/v1/projects?id=eq.${project?.id}`, { method: 'DELETE' });
+    const kept = await stored();
+    check('deleting a project keeps its proposals, with no project, and scores no change',
+      kept.length === 1 && kept[0].project_id === null && (await scored()) === linkedScore, JSON.stringify(kept));
+    await deleteProposal(proposalStore(a), own.id, TOOL);
+  }
+
   // Projects and tags (20261115210000_forum_topics_tags.sql): every
   // member reads and adds them, in their own name; only the adder or an
   // admin changes or deletes one (the next two blocks); a name
@@ -2525,6 +2582,149 @@ try {
         `ledger HTTP ${forgeLedger.status}, record_engagement HTTP ${forgeRecordStart.status}/${forgeRecordReply.status}, triggers HTTP ${forgeThreadTrigger.status}/${forgePostTrigger.status}, before ${JSON.stringify(c4)}, after ${JSON.stringify(c5)}`);
     } finally {
       if (topicIds.length) await admin(`/rest/v1/projects?id=in.(${topicIds.join(',')})`, { method: 'DELETE' });
+    }
+    projectPostPointsA = ((await admin(`/rest/v1/engagements?member_id=eq.${a.id}&kind=in.(${PROJECT_KINDS.join(',')})&select=points`)).json ?? []).reduce((sum, e) => sum + e.points, 0);
+  }
+
+  // A team's discussion board (20261207140000_team_threads_posts.sql, WC-327):
+  // the project board's rules on team_threads and team_posts, plus: a role
+  // without "View teams" reads and writes nothing. A is an admin and B a
+  // viewer. The team is made with the service key (so it scores nothing); the
+  // threads and replies A and B make here earn the same two actions as on a
+  // project's board, and A's are added to projectPostPointsA at the end so the
+  // points total below still adds up.
+  {
+    const word = randomUUID().slice(0, 8);
+    const teamIds = [];
+    const start = (who, title, body, teamId = teamIds[0]) => call('/rest/v1/rpc/team_thread_start', {
+      method: 'POST', token: who?.token, body: { p_team: teamId, p_title: title, p_body: body, p_tool: TOOL },
+    });
+    const threadsOf = async () => (teamIds.length
+      ? (await admin(`/rest/v1/team_threads?team_id=in.(${teamIds.join(',')})&select=id,title,created_by,tool`)).json ?? []
+      : []);
+    const postsOf = async (threadId) => (await admin(`/rest/v1/team_posts?thread_id=eq.${threadId}&select=id,body,created_by,opening,tool&order=created_at`)).json ?? [];
+    const post = (who, body) => call('/rest/v1/team_posts', { method: 'POST', token: who?.token, prefer: 'return=representation', body });
+    const patchPost = (who, id, body) => call(`/rest/v1/team_posts?id=eq.${id}`, { method: 'PATCH', token: who?.token, prefer: 'return=representation', body });
+    const delPost = (who, id) => call(`/rest/v1/team_posts?id=eq.${id}`, { method: 'DELETE', token: who?.token, prefer: 'return=representation' });
+    const delThread = (who, id) => call(`/rest/v1/team_threads?id=eq.${id}`, { method: 'DELETE', token: who?.token, prefer: 'return=representation' });
+    let viewerLostRead = false;
+    try {
+      const made = await admin('/rest/v1/teams', { method: 'POST', prefer: 'return=representation', body: { name: `RLS board team ${word}`, slug: `rls-board-${word}`, created_by: b.id } });
+      if (made.json?.[0]?.id) teamIds.push(made.json[0].id);
+
+      const started = await start(b, 'Team thread', 'Opening **words**');
+      const threadId = typeof started.json === 'string' ? started.json : null;
+      const opening = threadId ? await postsOf(threadId) : [];
+      const threadRow = (await threadsOf()).find((t) => t.id === threadId);
+      check('a member starts a team thread and its opening post in one save, both in their own name',
+        started.status === 200 && threadRow?.created_by === b.id && threadRow?.tool === TOOL
+          && opening.length === 1 && opening[0].opening === true && opening[0].created_by === b.id && opening[0].body === 'Opening **words**',
+        `HTTP ${started.status} ${JSON.stringify(started.json)}, thread ${JSON.stringify(threadRow)}, posts ${JSON.stringify(opening)}`);
+
+      const blankBody = await start(b, 'No words', '   ');
+      const longTitle = await start(b, 'x'.repeat(121), 'words');
+      const forgedThread = await call('/rest/v1/team_threads', { method: 'POST', token: b.token, body: { team_id: teamIds[0], title: 'Forged', created_by: a.id } });
+      const noTeam = await start(b, 'Nowhere', 'words', randomUUID());
+      const directThread = await call('/rest/v1/team_threads', { method: 'POST', token: b.token, prefer: 'return=representation', body: { team_id: teamIds[0], title: 'No opening message', tool: TOOL } });
+      check('a refused opening message saves no team thread; a title over 120 characters, a forged starter, a direct insert and a missing team are refused',
+        blankBody.status >= 400 && longTitle.status >= 400 && forgedThread.status >= 400 && noTeam.status >= 400 && directThread.status >= 400 && (await threadsOf()).length === 1,
+        `blank body ${blankBody.status}, long title ${longTitle.status}, forged ${forgedThread.status}, no team ${noTeam.status}, direct ${directThread.status}, threads ${JSON.stringify(await threadsOf())}`);
+
+      const seen = await call(`/rest/v1/team_posts?thread_id=eq.${threadId}&select=id`, { token: a.token });
+      const aReply = await post(a, { thread_id: threadId, body: 'Admin reply', tool: TOOL });
+      const aReplyId = aReply.json?.[0]?.id;
+      const forgedPost = await post(a, { thread_id: threadId, body: 'Forged', created_by: b.id });
+      const forgedOpening = await post(a, { thread_id: threadId, body: 'Second opening', opening: true });
+      check('every member reads every team post and replies in their own name; nobody posts in someone else’s name or marks their post the opening one',
+        seen.status === 200 && seen.json?.length === 1 && aReply.status === 201 && aReply.json?.[0]?.created_by === a.id && aReply.json?.[0]?.opening === false
+          && forgedPost.status >= 400 && forgedOpening.status >= 400 && (await postsOf(threadId)).length === 2,
+        `read ${seen.status} ${JSON.stringify(seen.json)}, reply ${aReply.status} ${JSON.stringify(aReply.json)}, forged ${forgedPost.status}, forged opening ${forgedOpening.status}`);
+
+      const anonThreads = await call(`/rest/v1/team_threads?team_id=eq.${teamIds[0]}&select=id`);
+      const anonPosts = await call(`/rest/v1/team_posts?thread_id=eq.${threadId}&select=id`);
+      const anonStart = await start(null, 'Anon thread', 'words');
+      const anonReply = await post(null, { thread_id: threadId, body: 'Anon reply' });
+      check('a signed-out visitor reads no team thread or post, and starts or replies to none',
+        (anonThreads.status >= 400 || (anonThreads.json?.length ?? 0) === 0) && (anonPosts.status >= 400 || (anonPosts.json?.length ?? 0) === 0)
+          && anonStart.status >= 400 && anonReply.status >= 400 && (await threadsOf()).length === 1 && (await postsOf(threadId)).length === 2,
+        `threads ${anonThreads.status}, posts ${anonPosts.status}, start ${anonStart.status}, reply ${anonReply.status}`);
+
+      const bEditsA = await patchPost(b, aReplyId, { body: 'Hijacked' });
+      const aEditsB = await patchPost(a, opening[0]?.id, { body: 'Admin rewrote this' });
+      const aEditsOwn = await patchPost(a, aReplyId, { body: 'Admin reply, edited', tool: TOOL });
+      const flipOpening = await patchPost(a, aReplyId, { opening: true });
+      const nowPosts = await postsOf(threadId);
+      check('a member edits only their own team post’s words (an admin cannot edit someone else’s); nobody changes the opening mark',
+        (bEditsA.json?.length ?? 0) === 0 && (aEditsB.json?.length ?? 0) === 0 && aEditsOwn.status === 200 && aEditsOwn.json?.length === 1
+          && flipOpening.status >= 400
+          && nowPosts.find((p) => p.id === aReplyId)?.body === 'Admin reply, edited' && nowPosts.find((p) => p.opening)?.body === 'Opening **words**',
+        `B edits A ${bEditsA.status}, A edits B ${aEditsB.status}, own ${aEditsOwn.status}, opening flag ${flipOpening.status}`);
+
+      const bDelA = await delPost(b, aReplyId);
+      const bDelOpening = await delPost(b, opening[0]?.id);
+      const aDelOpening = await delPost(a, opening[0]?.id);
+      const bDelThread = await delThread(b, threadId);
+      check('nobody else deletes a team reply; the opening post never goes on its own; the starter cannot delete a thread someone else replied to',
+        (bDelA.json?.length ?? 0) === 0 && (bDelOpening.json?.length ?? 0) === 0 && (aDelOpening.json?.length ?? 0) === 0 && (bDelThread.json?.length ?? 0) === 0
+          && (await postsOf(threadId)).length === 2 && (await threadsOf()).length === 1,
+        `B deletes A's reply ${bDelA.status}, B opening ${bDelOpening.status}, A opening ${aDelOpening.status}, B thread ${bDelThread.status}`);
+
+      const bReply = await post(b, { thread_id: threadId, body: 'B follows up', tool: TOOL });
+      const aDelB = await delPost(a, bReply.json?.[0]?.id);
+      const aDelOwn = await delPost(a, aReplyId);
+      check('an admin deletes anyone’s team reply, and a writer deletes their own',
+        aDelB.status === 200 && aDelB.json?.length === 1 && aDelOwn.status === 200 && aDelOwn.json?.length === 1 && (await postsOf(threadId)).length === 1,
+        `admin ${aDelB.status} ${JSON.stringify(aDelB.json)}, own ${aDelOwn.status} ${JSON.stringify(aDelOwn.json)}`);
+
+      const bDelThread2 = await delThread(b, threadId);
+      check('the starter deletes their team thread while every post in it is theirs, and its posts go with it',
+        bDelThread2.status === 200 && bDelThread2.json?.length === 1 && (await threadsOf()).length === 0 && (await postsOf(threadId)).length === 0,
+        `HTTP ${bDelThread2.status} ${JSON.stringify(bDelThread2.json)}`);
+
+      const busy = await start(b, 'Busy thread', 'Opening');
+      await post(a, { thread_id: busy.json, body: 'A reply', tool: TOOL });
+      const aDelBusy = await delThread(a, busy.json);
+      check('an admin deletes a team thread someone else started, replies and all',
+        aDelBusy.status === 200 && aDelBusy.json?.length === 1 && (await postsOf(busy.json)).length === 0,
+        `HTTP ${aDelBusy.status} ${JSON.stringify(aDelBusy.json)}`);
+
+      // A role without "View teams" sees and writes nothing on the board.
+      const open = await start(a, 'Visible to teams viewers', 'Opening');
+      const openId = typeof open.json === 'string' ? open.json : null;
+      const grantRow = await admin('/rest/v1/role_permissions?role=eq.viewer&permission=eq.team.read&select=role,permission');
+      const removed = await admin('/rest/v1/role_permissions?role=eq.viewer&permission=eq.team.read', { method: 'DELETE' });
+      viewerLostRead = (grantRow.json?.length ?? 0) === 1 && removed.status < 300;
+      const blindThreads = await call(`/rest/v1/team_threads?team_id=eq.${teamIds[0]}&select=id`, { token: b.token });
+      const blindPosts = await call(`/rest/v1/team_posts?thread_id=eq.${openId}&select=id`, { token: b.token });
+      const blindStart = await start(b, 'Not allowed', 'words');
+      const blindReply = await post(b, { thread_id: openId, body: 'Not allowed' });
+      const seenByAdmin = await call(`/rest/v1/team_threads?team_id=eq.${teamIds[0]}&select=id`, { token: a.token });
+      check('a role without "View teams" reads no team thread or post and starts or replies to none; a role that has it still does',
+        viewerLostRead && (blindThreads.json?.length ?? 0) === 0 && (blindPosts.json?.length ?? 0) === 0 && blindStart.status >= 400 && blindReply.status >= 400
+          && seenByAdmin.json?.length === 1,
+        `lost ${viewerLostRead}, threads ${blindThreads.status} ${JSON.stringify(blindThreads.json)}, posts ${blindPosts.status}, start ${blindStart.status}, reply ${blindReply.status}`);
+      if (viewerLostRead) {
+        await admin('/rest/v1/role_permissions', { method: 'POST', body: { role: 'viewer', permission: 'team.read' } });
+        viewerLostRead = false;
+      }
+
+      const kept = await start(b, 'Goes with its team', 'Opening');
+      await post(a, { thread_id: kept.json, body: 'A reply', tool: TOOL });
+      await admin(`/rest/v1/teams?id=eq.${teamIds[0]}`, { method: 'DELETE' });
+      const after = await admin(`/rest/v1/team_threads?team_id=eq.${teamIds[0]}&select=id`);
+      const afterPosts = await postsOf(kept.json);
+      check('deleting a team deletes its threads and their posts',
+        kept.status === 200 && (after.json?.length ?? 0) === 0 && afterPosts.length === 0,
+        `thread ${kept.status}, threads left ${JSON.stringify(after.json)}, posts left ${afterPosts.length}`);
+
+      const rules = (await admin('/rest/v1/game_scoring_rules?kind=in.(started_a_project_thread,replied_in_a_project_thread)&select=kind')).json ?? [];
+      const aStarts = (await admin(`/rest/v1/engagements?member_id=eq.${a.id}&kind=eq.started_a_project_thread&select=id`)).json ?? [];
+      check('team threads and replies earn the same two actions a project board does',
+        rules.length === 2 && aStarts.length >= 1,
+        `rules ${JSON.stringify(rules)}, A's start rows ${aStarts.length}`);
+    } finally {
+      if (viewerLostRead) await admin('/rest/v1/role_permissions', { method: 'POST', body: { role: 'viewer', permission: 'team.read' } });
+      if (teamIds.length) await admin(`/rest/v1/teams?id=in.(${teamIds.join(',')})`, { method: 'DELETE' });
     }
     projectPostPointsA = ((await admin(`/rest/v1/engagements?member_id=eq.${a.id}&kind=in.(${PROJECT_KINDS.join(',')})&select=points`)).json ?? []).reduce((sum, e) => sum + e.points, 0);
   }

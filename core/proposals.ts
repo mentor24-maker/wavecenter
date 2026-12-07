@@ -4,7 +4,8 @@
  * A proposal is an idea for a change that could become a task, if it passes
  * muster (Dane, 2026-11-02). It is its own record, apart from tasks ("a
  * proposal is really a different animal"), and to start it looks just like a
- * task: a title, notes, an owner, a status, a parent, points and a priority.
+ * task: a title, notes, an owner, a status, a parent, points and a priority. It may also say which project it is about
+ * (WC-333).
  * Later steps of the series reshape it and add the process that turns one
  * into a task; nothing here touches tasks or their Proposed status.
  *
@@ -30,6 +31,8 @@ export interface Proposal {
   ownerId: string;
   status: ProposalStatus;
   parentProposalId: string | null;
+  /** The project this proposal is about, or null. */
+  projectId: string | null;
   points: number;
   position: number;
   priority: TaskPriority;
@@ -45,6 +48,7 @@ export interface NewProposalRow {
   notes: string | null;
   status: ProposalStatus;
   parentProposalId: string | null;
+  projectId: string | null;
   points: number;
   position: number;
   priority: TaskPriority;
@@ -78,6 +82,8 @@ export interface NewProposal {
   notes?: string | null;
   status?: ProposalStatus;
   parentProposalId?: string | null;
+  /** Defaults to no project. */
+  projectId?: string | null;
   /** Defaults to 0. */
   points?: number;
   position?: number;
@@ -106,6 +112,13 @@ function requireStatus(status: unknown): ProposalStatus {
     throw new CoreError(`A proposal's status must be one of ${PROPOSAL_STATUSES.join(', ')}; got "${String(status)}".`);
   }
   return status as ProposalStatus;
+}
+
+/** A project's id, or no project. The database refuses an id that is no project's. */
+function cleanProjectId(projectId: unknown): string | null {
+  if (projectId === null || projectId === undefined || projectId === '') return null;
+  if (typeof projectId !== 'string') throw new CoreError('A proposal’s project must be a project’s id.');
+  return projectId;
 }
 
 function requirePosition(position: unknown): number {
@@ -139,6 +152,7 @@ export async function createProposal(store: ProposalStore, input: NewProposal, t
     notes: cleanNotes(input.notes),
     status: requireStatus(input.status ?? 'todo'),
     parentProposalId: input.parentProposalId ? await requireParent(store, input.parentProposalId) : null,
+    projectId: cleanProjectId(input.projectId),
     points: requirePointsValue(input.points ?? 0),
     position: requirePosition(input.position ?? 0),
     priority: requirePriority(input.priority ?? 'normal'),
@@ -155,6 +169,7 @@ export async function updateProposal(store: ProposalStore, id: string, changes: 
   if (changes.parentProposalId !== undefined) {
     row.parentProposalId = changes.parentProposalId ? await requireParent(store, changes.parentProposalId, id) : null;
   }
+  if (changes.projectId !== undefined) row.projectId = cleanProjectId(changes.projectId);
   if (changes.points !== undefined) row.points = requirePointsValue(changes.points);
   if (changes.position !== undefined) row.position = requirePosition(changes.position);
   if (changes.priority !== undefined) row.priority = requirePriority(changes.priority);

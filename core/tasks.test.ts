@@ -214,7 +214,7 @@ function twoOwners(me = 'me') {
   const store = new MemoryTaskStore(me);
   const at = new Date().toISOString();
   const row = (id: string, ownerId: string): Task => ({
-    id, title: `Task ${id}`, notes: null, ownerId, status: 'todo', parentTaskId: null, points: 0, ownerPoints: null,
+    id, title: `Task ${id}`, notes: null, ownerId, status: 'todo', parentTaskId: null, projectId: null, points: 0, ownerPoints: null,
     position: 0, priority: 'normal', agentSelected: false, agentTicketUrl: null, tool: 'seed', createdAt: at, updatedAt: at, completedAt: null,
   });
   store.rows.set('mine', row('mine', me));
@@ -302,4 +302,22 @@ test("an editor may not put another member's task under one of that member's sub
   store.rows.set('P', { ...c, id: 'P', title: 'P', parentTaskId: 'Q' });
   await assert.rejects(requireTopLevelParent(store, 'P'), /"P" is already a sub-task/);
   await requireTopLevelParent(store, 'Q'); // a top-level parent of theirs is fine
+});
+
+test('a task starts with no project, and can be given one and taken out of it', async () => {
+  const store = new MemoryTaskStore();
+  assert.equal((await createTask(store, { title: 'None' }, 'test')).projectId, null);
+  const task = await createTask(store, { title: 'Linked', projectId: 'project-1' }, 'test');
+  assert.equal(task.projectId, 'project-1');
+  assert.equal((await updateTask(store, task.id, { projectId: 'project-2' }, 'test')).projectId, 'project-2');
+  assert.equal((await updateTask(store, task.id, { title: 'Renamed' }, 'test')).projectId, 'project-2');
+  assert.equal((await updateTask(store, task.id, { projectId: '' }, 'test')).projectId, null);
+});
+
+test("a task's project changes only for someone who may change the task", async () => {
+  const store = new MemoryTaskStore('member-1');
+  const task = await createTask(store, { title: 'Mine' }, 'test');
+  store.rows.set(task.id, { ...store.rows.get(task.id)!, ownerId: 'member-2' });
+  await assert.rejects(updateTask(store, task.id, { projectId: 'project-1' }, 'test'), /only your own tasks/);
+  assert.equal(store.rows.get(task.id)!.projectId, null);
 });

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The to-do list: add a task with details, a parent, a priority and files;
+ * The to-do list: add a task with details, a parent, a priority, a project and files;
  * edit its title and details, tick it off, reopen, delete, set points and
  * priority, put a task under another one, and attach files to it (pictures
  * show as small thumbnails). On the heading's line, the "Launch AI
@@ -138,8 +138,8 @@ type Failure = { at: string; message: string } | null;
 /** Said under the add form when the task just added waits for an admin. */
 export const PROPOSED_NOTICE = "Your task was added as Proposed. An admin needs to approve it before work starts.";
 
-/** The add form when empty: no details, no parent, Normal priority. */
-const EMPTY_DRAFT = { title: "", notes: "", parentTaskId: "", priority: "normal" as TaskPriority };
+/** The add form when empty: no details, no parent, no project, Normal priority. */
+const EMPTY_DRAFT = { title: "", notes: "", parentTaskId: "", priority: "normal" as TaskPriority, projectId: "" };
 
 export default function TaskList({
   heading,
@@ -152,6 +152,7 @@ export default function TaskList({
   userId,
   admin,
   access,
+  projects,
 }: {
   /** The page heading, drawn on one line with the switch. */
   heading: ReactNode;
@@ -167,6 +168,8 @@ export default function TaskList({
   admin: boolean;
   /** Their role and what it may do, or null when that could not be read: then no add, edit or delete control shows. */
   access: ListAccess;
+  /** The projects a task can be put in, or why they could not be loaded. */
+  projects: { projects: { id: string; name: string }[]; error: string | null };
   /** Every attached file, or why they could not be loaded. */
   files: { files: ListFile[]; error: string | null };
   /** Every Discussion comment, or why they could not be loaded. */
@@ -219,7 +222,9 @@ export default function TaskList({
     if (!draft.title.trim()) return;
     // A parent deleted since it was picked shows as "Not a sub-task", so send that.
     const parentTaskId = topLevel.some((p) => p.id === draft.parentTaskId) ? draft.parentTaskId : null;
-    const sent = { ...draft, parentTaskId };
+    // The same for a project deleted since it was picked.
+    const projectId = projects.projects.some((p) => p.id === draft.projectId) ? draft.projectId : null;
+    const sent = { ...draft, parentTaskId, projectId };
     setJustProposed(false);
     // Cleared only on a confirmed save; a failed one keeps every field as typed.
     const added = await run("new", async () => {
@@ -457,11 +462,26 @@ export default function TaskList({
                   <option key={p} value={p}>{PRIORITY_LABEL[p]} priority</option>
                 ))}
               </select>
+              <select
+                aria-label="Project of the new task"
+                value={draft.projectId}
+                onChange={(e) => setDraft({ ...draft, projectId: e.target.value })}
+              >
+                <option value="">No project</option>
+                {projects.projects.map((p) => (
+                  <option key={p.id} value={p.id}>Project: {p.name}</option>
+                ))}
+              </select>
               <label className="link attach">
                 attach
                 <input type="file" multiple hidden aria-label="Attach files to the new task" disabled={pending} onChange={pickForNew} />
               </label>
             </div>
+            {projects.error && (
+              <p className="error" role="alert">
+                The projects could not be loaded: {projects.error}. A task added now has no project; reload to choose one.
+              </p>
+            )}
             {draftFiles.length > 0 && (
               <p className="note">
                 To attach when you add:{" "}

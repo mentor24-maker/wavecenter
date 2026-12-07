@@ -12,7 +12,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 import CommentEditor from "../../../../../tasks/CommentEditor";
 import RichText from "../../../../../tasks/RichText";
-import { deleteProjectPost, deleteProjectThread, editProjectPost, replyToThread, type ProjectSaveResult } from "../../../../actions";
+import type { ProjectSaveResult } from "../../../../actions";
 import { attempt } from "../../../../projectClient";
 
 /** A post as the page shows it: names, times and what this member may do, all decided on the server. */
@@ -29,15 +29,27 @@ export interface ShownPost {
   mayDelete: boolean;
 }
 
+/**
+ * What the buttons do. A project's board and a team's board (WC-327) share
+ * this component; each page hands it its own server actions, already bound to
+ * the thread where they need it.
+ */
+export interface ThreadActions {
+  reply: (body: string) => Promise<ProjectSaveResult>;
+  edit: (postId: string, body: string) => Promise<ProjectSaveResult>;
+  deletePost: (postId: string) => Promise<ProjectSaveResult>;
+  deleteThread: () => Promise<ProjectSaveResult>;
+}
+
 export default function ThreadPosts({
-  threadId,
+  actions,
   threadTitle,
   board,
   posts,
   mayDeleteThread,
   isAdmin,
 }: {
-  threadId: string;
+  actions: ThreadActions;
   threadTitle: string;
   board: string;
   posts: ShownPost[];
@@ -69,24 +81,24 @@ export default function ThreadPosts({
   function postReply(e: FormEvent) {
     e.preventDefault();
     if (!reply.trim()) return;
-    save("reply", () => replyToThread(threadId, reply), () => setReply(""));
+    save("reply", () => actions.reply(reply), () => setReply(""));
   }
 
   function saveEdit(e: FormEvent, post: ShownPost) {
     e.preventDefault();
     if (edited.trim() === post.body) return setEditing(null);
-    save(post.id, () => editProjectPost(post.id, edited), () => setEditing(null));
+    save(post.id, () => actions.edit(post.id, edited), () => setEditing(null));
   }
 
   function remove(post: ShownPost) {
     if (!window.confirm("Delete this reply? This cannot be undone.")) return;
-    save(post.id, () => deleteProjectPost(post.id), () => {});
+    save(post.id, () => actions.deletePost(post.id), () => {});
   }
 
   function removeThread() {
     const others = posts.length > 1 ? ` and all ${posts.length} of its posts` : "";
     if (!window.confirm(`Delete the thread "${threadTitle}"${others}? This cannot be undone.`)) return;
-    save("thread", () => deleteProjectThread(threadId), () => router.replace(board), false);
+    save("thread", () => actions.deleteThread(), () => router.replace(board), false);
   }
 
   const problem = (where: string) => error?.where === where && <p className="error" role="alert">{error.text}</p>;

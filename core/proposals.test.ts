@@ -209,3 +209,16 @@ test('deleting a proposal records one engagement for the member who deleted it, 
   assert.ok(rows.has(child.id));
   assert.equal(scored().length, 3);
 });
+
+test('a proposal’s project can be set, changed and cleared, and each is a scored change', async () => {
+  const engagements = new MemoryEngagementStore();
+  const store = new MemoryProposalStore('a', new Map(), engagements);
+  const plain = await createProposal(store, { title: 'No project' }, 'wavecenter');
+  assert.equal(plain.projectId, null);
+  const linked = await createProposal(store, { title: 'Linked', projectId: 'project-1' }, 'wavecenter');
+  assert.equal(linked.projectId, 'project-1');
+  assert.equal((await updateProposal(store, linked.id, { projectId: 'project-2' }, 'wavecenter')).projectId, 'project-2');
+  assert.equal((await updateProposal(store, linked.id, { title: 'Still linked' }, 'wavecenter')).projectId, 'project-2');
+  assert.equal((await updateProposal(store, linked.id, { projectId: '' }, 'wavecenter')).projectId, null);
+  await assert.rejects(updateProposal(store, linked.id, { projectId: 7 as never }, 'wavecenter'), /project must be/);
+});

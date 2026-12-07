@@ -7,7 +7,7 @@
  * given the same `rows` are two members looking at one table. Given an
  * engagement store, a new proposal is scored for the member who made it, as
  * `proposals_score` does; a change to a proposal's title, notes, points,
- * priority, status or parent is scored for the member who made it, as
+ * priority, status, parent or project is scored for the member who made it, as
  * `proposals_score_changed` does (a save that changes none of those scores
  * nothing); and deleting a proposal is scored for the member who deleted it,
  * as `proposals_score_delete` does. If the engagement cannot be written,
@@ -19,7 +19,7 @@ import type { NewProposalRow, Proposal, ProposalRowChanges, ProposalStore } from
 let next = 1;
 
 /** The fields whose change counts as "Changed a proposal" (a reorder alone does not). */
-const SCORED_FIELDS = ['title', 'notes', 'points', 'priority', 'status', 'parentProposalId'] as const;
+const SCORED_FIELDS = ['title', 'notes', 'points', 'priority', 'status', 'parentProposalId', 'projectId'] as const;
 
 export class MemoryProposalStore implements ProposalStore {
   readonly rows: Map<string, Proposal>;

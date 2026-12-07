@@ -68,6 +68,8 @@ project's discussion board"):
 | Started a project thread (`started_a_project_thread`) | A new thread is saved with its opening message. | The member who started it. | 1 | 2 | 1 | 3 | 7 |
 | Replied in a project thread (`replied_in_a_project_thread`) | A reply is saved in a thread. | The member who wrote it. | 1 | 2 | 0 | 3 | 6 |
 
+A team's discussion board (WC-327) earns these same two actions: starting a team thread is "Started a project thread" and replying in one is "Replied in a project thread". The names say "project"; the points are for the same act.
+
 Why each factor got its score:
 
 - **Started a project thread.** Effort 1: a title and an opening message, a
