@@ -134,7 +134,7 @@ test('a whole pass is checked: each model’s part, the averaged ratings and the
     taskId: 'task-1',
     models: [opus, sonnet],
     factors: { scope: 3, difficulty: 2.5, relevance: 3.5, demand: 3 },
-    // 3 × 2.5 × (3.5 + 3) ÷ 5 = 3 × 2.5 × 6.5 × 4 = 195.
+    // 3 × 2.5 × (3.5 + 3) × 4 = 195.
     aiScore: 195,
     instructionVersion: 'v1',
     fingerprint: 'sha256:abc123',
@@ -200,7 +200,7 @@ test('each pass adds a record, the newest pass is current even when two are save
 test('the migration checks the same scale, limits and formula as core', () => {
   const sql = readFileSync(new URL('../supabase/migrations/20261104120000_ai_task_factor_ratings.sql', import.meta.url), 'utf8');
   // The scale moved by 20 in WC-328: its migration replaces the AI score's limits and formula.
-  const scaled = readFileSync(new URL('../supabase/migrations/20261206200000_task_points_scale.sql', import.meta.url), 'utf8');
+  const scaled = readFileSync(new URL('../supabase/migrations/20261206210000_task_points_scale.sql', import.meta.url), 'utf8');
   const notBlank = (col: string, max: number) => new RegExp(`${col}\\s+text\\s+not null check \\(${col} ~ '\\\\S' and char_length\\(${col}\\) <= ${max}\\)`);
   for (const k of TASK_FACTOR_KEYS) {
     // A model's own rating is a whole number on the scale; the pass's average need not be whole.

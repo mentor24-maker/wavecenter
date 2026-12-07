@@ -22,3 +22,9 @@ What changed, in plain terms:
 Still to do after the merge: rerun Dane's AI-rating backfill so his tasks are
 rescored on the new scale. The "Task points ÷ automatic points" line on the
 Admin page was left out to keep this one reviewable.
+
+Review fixes: the worked examples in the code now match the design document;
+the migration stops with a plain message naming any value too big to multiply
+by 20; members can no longer write the kept old values (a trigger refuses it
+out loud); the migration was renamed to a later time so it does not clash
+with the social-links migration that merged first.

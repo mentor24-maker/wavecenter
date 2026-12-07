@@ -110,10 +110,10 @@ export function taskScoreLine(s: TaskScore): string {
 
 /** The design's worked examples (docs/GLOBULAR_SCORING_ALGORITHM.md) and the ticket's own. A test checks each. */
 export const FINAL_SCORE_EXAMPLES: readonly { task: string; parts: TaskScoreParts; final: number }[] = [
-  { task: 'Create basic game layer management.', parts: { ai: 36, owner: 50, others: null }, final: 43 },
-  { task: 'Set up a proper registration/login process, including Google Oauth login', parts: { ai: 13, owner: 30, others: null }, final: 22 },
-  { task: 'Create a user-facing game dashboard.', parts: { ai: 17, owner: 20, others: null }, final: 19 },
-  { task: 'Use the other version of the header background.', parts: { ai: 1, owner: 5, others: null }, final: 3 },
-  { task: 'Create a user-facing game dashboard, with three other members’ scores (15, 20 and 25)', parts: { ai: 17, owner: 20, others: 20 }, final: 19 },
-  { task: 'The ticket’s test task', parts: { ai: 12, owner: 10, others: null }, final: 11 },
+  { task: 'Create basic game layer management.', parts: { ai: 720, owner: 1000, others: null }, final: 860 },
+  { task: 'Set up a proper registration/login process, including Google Oauth login', parts: { ai: 252, owner: 600, others: null }, final: 426 },
+  { task: 'Create a user-facing game dashboard.', parts: { ai: 336, owner: 400, others: null }, final: 368 },
+  { task: 'Use the other version of the header background.', parts: { ai: 12, owner: 100, others: null }, final: 56 },
+  { task: 'Create a user-facing game dashboard, with three other members’ scores (300, 400 and 500)', parts: { ai: 336, owner: 400, others: 400 }, final: 379 },
+  { task: 'The ticket’s test task', parts: { ai: 240, owner: 200, others: null }, final: 220 },
 ];

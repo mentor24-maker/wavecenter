@@ -238,9 +238,9 @@ owner, others."
 - **With no other member's score yet**, the others' part is left out and
   final stays the average of AI and owner, so a task is never stuck.
 
-A worked example, on example 3 above: the AI says 17 and the owner 20. Three
-other members say 15, 20 and 25; the others' score is 20. Final =
-(17 + 20 + 20) ÷ 3 = 19.
+A worked example: the AI says 336 and the owner 400. Three other members say
+300, 400 and 500; the others' score is 400. Final = (336 + 400 + 400) ÷ 3 =
+378.67, which rounds to 379.
 
 This step has no ticket yet. It is filed once Dane says "now", together
 with what happens to today's votes (question 2).

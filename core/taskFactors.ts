@@ -49,7 +49,7 @@ export const TASK_FACTOR_MAX = 5;
  * was multiplied, so that task points outweigh the automatic (granular) ones
  * about 10 to 1. Dane, 2026-12-06: "The proportion really is fairly arbitrary
  * for now. We just need to be in the right range." The database copy of the
- * formula (supabase/migrations/20261206200000_task_points_scale.sql) must use
+ * formula (supabase/migrations/20261206210000_task_points_scale.sql) must use
  * the same number; a db:test check keeps them in step.
  */
 export const TASK_POINTS_SCALE = 20;

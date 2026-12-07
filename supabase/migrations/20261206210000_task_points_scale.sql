@@ -31,6 +31,11 @@
 --      row is rescaled only while its points_scaled_at is empty, so running
 --      this migration again changes nothing. New rows are born with a
 --      points_scaled_at (the column's default), so they are never rescaled.
+--      A member's own save cannot write these columns (a trigger refuses it,
+--      so the kept old values stay as they were).
+--   5. Before anything changes, a check names any row whose points, owner's
+--      score or vote would pass the 32-bit limit (2,147,483,647) once
+--      multiplied by 20, and stops the whole migration with a plain message.
 --
 -- Not anyone's action, so nothing is scored and no date moves: every
 -- trigger on the three tables is held back for the rescale and turned back
@@ -58,6 +63,31 @@ comment on column public.task_votes.points_before_scale is
   'The vote''s points before the 2026-12-06 rescale by 20 (WC-328).';
 comment on column public.task_votes.points_scaled_at is
   'When this vote was rescaled by 20 (WC-328). Empty means not yet; new votes are born with it set.';
+
+-- 1b. Refuse a value that would overflow, before anything is changed ----------
+
+do $$
+declare
+  v_msg text;
+begin
+  select string_agg(format('%s %s (%s = %s)', o.src, o.row_id, o.col, o.val), '; ')
+    into v_msg
+    from (
+      select 'task' as src, id::text as row_id, 'points' as col, points as val from public.tasks
+       where points_scaled_at is null and points > 107374182
+      union all
+      select 'task', id::text, 'owner_points', owner_points from public.tasks
+       where points_scaled_at is null and owner_points > 107374182
+      union all
+      select 'vote', task_id::text || ' / ' || member_id::text, 'points', points from public.task_votes
+       where points_scaled_at is null and points > 107374182
+    ) o;
+  if v_msg is not null then
+    raise exception 'Task points cannot be multiplied by 20: these values are above 107,374,182 and would pass the largest whole number the database holds. Lower them first, then rerun. Nothing was changed. %', v_msg
+      using errcode = '22003';
+  end if;
+end;
+$$;
 
 -- 2. Hold the triggers back --------------------------------------------------
 
@@ -177,5 +207,42 @@ alter table public.task_votes alter column points_scaled_at set default now();
 alter table public.tasks enable trigger user;
 alter table public.task_votes enable trigger user;
 alter table public.ai_task_ratings enable trigger user;
+
+-- 6. Members cannot write the kept old values or the rescale mark ------------
+-- tasks and task_votes grant insert and update on the whole table to members,
+-- and a column cannot be taken back from a whole-table grant, so a trigger
+-- refuses the change out loud. The service key (no member signed in) and the
+-- migration itself are not refused.
+
+create or replace function private.refuse_scale_columns_from_members()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if auth.uid() is null then
+    return new;
+  end if;
+  if tg_op = 'INSERT' then
+    if new.points_before_scale is not null
+       or to_jsonb(new)->'owner_points_before_scale' <> 'null'::jsonb then
+      raise exception 'The kept pre-rescale values are not yours to set. Nothing was saved.' using errcode = '42501';
+    end if;
+    new.points_scaled_at := now();
+  elsif new.points_before_scale is distinct from old.points_before_scale
+     or new.points_scaled_at is distinct from old.points_scaled_at
+     or to_jsonb(new)->'owner_points_before_scale' is distinct from to_jsonb(old)->'owner_points_before_scale' then
+    raise exception 'The kept pre-rescale values are not yours to change. Nothing was saved.' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists tasks_refuse_scale_columns on public.tasks;
+create trigger tasks_refuse_scale_columns before insert or update on public.tasks
+  for each row execute function private.refuse_scale_columns_from_members();
+drop trigger if exists task_votes_refuse_scale_columns on public.task_votes;
+create trigger task_votes_refuse_scale_columns before insert or update on public.task_votes
+  for each row execute function private.refuse_scale_columns_from_members();
 
 notify pgrst, 'reload schema';
