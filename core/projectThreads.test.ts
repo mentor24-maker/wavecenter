@@ -11,6 +11,8 @@ import {
   POST_BODY_MAX,
   replyCountWords,
   replyToThread,
+  reportThreads,
+  reportWords,
   startThread,
   summarizeThreads,
   THREAD_TITLE_MAX,
@@ -265,4 +267,21 @@ test('the migration scores a new thread for its signed-in starter, and only a po
     assert.match(original, new RegExp(`revoke execute on function public\\.${fn}\\(\\) from public, anon, authenticated;`), `${fn}: nobody calls it directly`);
   }
   assert.doesNotMatch(sql, /drop (trigger|function)|grant execute/i);
+});
+
+test('a report counts threads, replies without opening posts, and each member once', () => {
+  const post = (createdBy: string | null, opening = false) => ({ createdBy, opening });
+  assert.deepEqual(reportThreads([], []), { threads: 0, replies: 0, posters: 0 });
+  // A thread nobody has replied to.
+  assert.deepEqual(reportThreads(['t1'], [post('dane', true)]), { threads: 1, replies: 0, posters: 1 });
+  // One member posting many times is one poster.
+  assert.deepEqual(reportThreads(['t1', 't2'], [post('dane', true), post('dane'), post('dane'), post('dane', true)]), { threads: 2, replies: 2, posters: 1 });
+  // A post with no author counts as a post, not as a poster.
+  assert.deepEqual(reportThreads(['t1'], [post(null, true), post(null), post('other')]), { threads: 1, replies: 2, posters: 1 });
+});
+
+test('a report is worded with singulars and plurals', () => {
+  assert.equal(reportWords({ threads: 1, replies: 1, posters: 1 }), '1 thread, 1 reply, 1 member posting');
+  assert.equal(reportWords({ threads: 3, replies: 7, posters: 4 }), '3 threads, 7 replies, 4 members posting');
+  assert.equal(reportWords({ threads: 2, replies: 0, posters: 0 }), '2 threads, 0 replies, 0 members posting');
 });

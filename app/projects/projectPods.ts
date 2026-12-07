@@ -2,15 +2,16 @@
  * The six pods on a project's own page (WC-205), in Dane's order: what each one
  * is for, and why it is empty today. The Discussion pod opens the project's
  * discussion board and says how many threads it has (WC-317,
- * `discussionPodLine`). The Development pod lists the project's tasks (WC-332,
+ * `discussionPodLine`). The Reporting pod counts that discussion (WC-334,
+ * `reportingPodLine`). The Development pod lists the project's tasks (WC-332,
  * `developmentTasks`) and the Proposals pod its proposals (WC-333). The other
- * three are not linked to projects yet, so each says why it is empty rather than
+ * two are not linked to projects yet, so each says why it is empty rather than
  * showing a blank (engineering rule 7). Dane chose "page first" on WC-205: the links that fill
  * these pods come as their own tickets. A plain module with its own test
  * (projectPods.test.ts), so the order and the wording are checked.
  */
 
-import { threadCountWords } from "../../core/projectThreads.ts";
+import { reportWords, threadCountWords, type ProjectReport } from "../../core/projectThreads.ts";
 import { TASK_PRIORITIES, type TaskPriority } from "../../core/tasks.ts";
 
 export interface ProjectPod {
@@ -67,7 +68,7 @@ export function podsFor(kind: "project" | "team"): readonly ProjectPod[] {
       purpose: `Numbers for this ${noun}, such as the tasks finished and the discussion it has drawn.`,
       emptyBecause: team
         ? "Nothing to count yet: no tasks or proposals are linked to teams."
-        : "Nothing is counted here yet: project reporting has not been built.",
+        : "No discussion yet: once a thread is started, its numbers show here. Tasks and proposals are not counted here yet.",
     },
     {
       key: "proposals",
@@ -91,6 +92,11 @@ export function discussionBoardHref(projectId: string): string {
 /** What the Discussion pod says: how many threads the project has, or that it has none yet. */
 export function discussionPodLine(threadCount: number): string {
   return threadCount === 0 ? PROJECT_PODS[0].emptyBecause : `${threadCountWords(threadCount)} so far.`;
+}
+
+/** What the Reporting pod says: the discussion's numbers, or why there are none yet. */
+export function reportingPodLine(report: ProjectReport): string {
+  return report.threads === 0 ? PROJECT_PODS.find((p) => p.key === "reporting")!.emptyBecause : `${reportWords(report)}.`;
 }
 
 /** Where a team's Discussion pod leads: the team's discussion board (WC-327). */
