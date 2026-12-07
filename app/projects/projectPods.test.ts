@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { developmentTasks, discussionBoardHref, discussionPodLine, PROJECT_PODS } from "./projectPods.ts";
+import { developmentTasks, discussionBoardHref, discussionPodLine, PROJECT_PODS, TEAM_PODS, teamDiscussionBoardHref } from "./projectPods.ts";
 
 test("a project page has Dane's six pods, in his order", () => {
   assert.deepEqual(
@@ -25,6 +25,17 @@ test("the Discussion pod leads to the project's board and counts its threads", (
   assert.equal(discussionPodLine(0), "No threads yet: start the first one.");
   assert.equal(discussionPodLine(1), "1 thread so far.");
   assert.equal(discussionPodLine(4), "4 threads so far.");
+});
+
+test("a team page has the same six pods in the same order, worded for teams (WC-327)", () => {
+  assert.deepEqual(TEAM_PODS.map((p) => [p.key, p.title]), PROJECT_PODS.map((p) => [p.key, p.title]));
+  for (const pod of TEAM_PODS) {
+    assert.match(pod.purpose, /^[A-Z].*\.$/, `${pod.title}: purpose`);
+    assert.match(pod.emptyBecause, /^[A-Z].*\.$/, `${pod.title}: empty reason`);
+    assert.doesNotMatch(`${pod.purpose} ${pod.emptyBecause}`, /project/i, `${pod.title} still says project`);
+  }
+  assert.equal(TEAM_PODS[0].emptyBecause, "No threads yet: start the first one.");
+  assert.equal(teamDiscussionBoardHref("abc"), "/teams/abc/discussion");
 });
 
 test("the Development pod lists the most important tasks first, newest first within a priority, ten at most", () => {
