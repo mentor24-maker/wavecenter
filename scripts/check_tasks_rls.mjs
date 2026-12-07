@@ -72,7 +72,9 @@
  * with the change time stamped (`public.site_pages`); and that only such a
  * role saves a section reused on many pages or changes its content, which
  * anyone else reads only when a published page follows it
- * (`public.site_sections`).
+ * (`public.site_sections`); and that a member votes once in a poll on a
+ * published page, in their own name, never changes or deletes a vote or reads
+ * another's, and reads only counts (`public.site_poll_votes`).
  *
  * It makes two throwaway users, signs each in the way the browser will (the
  * public key plus a password), has each write one task, then checks what each
@@ -3224,6 +3226,61 @@ try {
     } finally {
       if (ids.length) await admin(`/rest/v1/site_pages?id=in.(${ids.join(',')})`, { method: 'DELETE' });
       if (before) await admin(`/rest/v1/site_pages?id=eq.${before}`, { method: 'PATCH', body: { is_home: true } });
+    }
+  }
+
+  // Poll votes (20261207150000_site_poll_votes.sql, WC-336): a signed-in
+  // member votes once per poll, in their own name, on a published page, for an
+  // answer it has; nobody changes or deletes a vote or reads another's; the
+  // totals are counts only. The test page is removed at the end, votes and all.
+  {
+    let pageId = null;
+    const tag = randomUUID().slice(0, 8);
+    const poll = { id: 'poll-1', type: 'poll', cell: 'main', settings: { question: 'Q?', answers: [{ id: 'yes', text: 'Yes' }, { id: 'no', text: 'No' }] } };
+    const vote = (who, body) => call('/rest/v1/site_poll_votes', { method: 'POST', token: who?.token, body: { page_id: pageId, module_id: 'poll-1', answer_id: 'yes', ...body } });
+    const read = (who) => call(`/rest/v1/site_poll_votes?page_id=eq.${pageId}&select=member_id,answer_id`, { token: who?.token });
+    const totals = (who) => call('/rest/v1/rpc/site_poll_totals', { method: 'POST', token: who?.token, body: { page: pageId } });
+    try {
+      const made = await call('/rest/v1/site_pages', { method: 'POST', token: a.token, prefer: 'return=representation', body: { name: `RLS poll ${tag}`, slug: `rls-poll-${tag}` } });
+      pageId = made.json?.[0]?.id ?? null;
+      check('WC-336 test page was made', Boolean(pageId), `HTTP ${made.status} ${JSON.stringify(made.json)}`);
+      await admin(`/rest/v1/site_pages?id=eq.${pageId}`, { method: 'PATCH', body: { layout_sections: [{ id: 's', layout: 'single', modules: [poll] }] } });
+      const onDraft = await vote(b);
+      await admin(`/rest/v1/site_pages?id=eq.${pageId}`, { method: 'PATCH', body: { is_published: true } });
+      const anon = await vote(null);
+      const forged = await vote(b, { member_id: a.id });
+      const noAnswer = await vote(b, { answer_id: 'maybe' });
+      const noPoll = await vote(b, { module_id: 'poll-2' });
+      check('no vote is taken on a draft, signed out, in another member\u2019s name, or for a poll or answer that is not there',
+        [onDraft, anon, forged, noAnswer, noPoll].every((r) => r.status >= 400),
+        [onDraft, anon, forged, noAnswer, noPoll].map((r) => r.status).join(', '));
+      const first = await vote(b);
+      const again = await vote(b, { answer_id: 'no' });
+      check('a member votes once in a poll, and the database refuses a second vote', first.status === 201 && again.status === 409, `first HTTP ${first.status} ${JSON.stringify(first.json)}, again HTTP ${again.status}`);
+      await call(`/rest/v1/site_poll_votes?page_id=eq.${pageId}`, { method: 'PATCH', token: b.token, body: { answer_id: 'no' } });
+      await call(`/rest/v1/site_poll_votes?page_id=eq.${pageId}`, { method: 'DELETE', token: b.token });
+      const own = await read(b);
+      check('a member cannot change or delete a vote', own.json?.length === 1 && own.json[0].answer_id === 'yes', JSON.stringify(own.json));
+      const others = await read(a);
+      const anonRead = await read(null);
+      check('nobody reads another member\u2019s vote, not even a website manager', others.status === 200 && others.json?.length === 0 && anonRead.status >= 400, `A ${JSON.stringify(others.json)}, anon HTTP ${anonRead.status}`);
+      const counted = await totals(a);
+      const anonTotals = await totals(null);
+      check('a signed-in member reads the totals as counts only; a visitor does not',
+        JSON.stringify(counted.json) === JSON.stringify([{ module_id: 'poll-1', answer_id: 'yes', votes: 1 }]) && anonTotals.status >= 400,
+        `${JSON.stringify(counted.json)}, anon HTTP ${anonTotals.status}`);
+      // A poll in a section that follows a saved original (WC-212) is voted on too.
+      const saved = await call('/rest/v1/site_sections', { method: 'POST', token: a.token, prefer: 'return=representation', body: { name: `RLS poll ${tag}`, section: { id: 'section', layout: 'single', modules: [{ ...poll, id: 'poll-linked' }] } } });
+      const originalId = saved.json?.[0]?.id;
+      try {
+        await admin(`/rest/v1/site_pages?id=eq.${pageId}`, { method: 'PATCH', body: { layout_sections: [{ id: 's', savedSectionId: originalId, linked: true, modules: [] }] } });
+        const linked = await vote(b, { module_id: 'poll-linked' });
+        check('a member votes in a poll inside a section that follows a saved original', linked.status === 201, `HTTP ${linked.status} ${JSON.stringify(linked.json)}`);
+      } finally {
+        if (originalId) await admin(`/rest/v1/site_sections?id=eq.${originalId}`, { method: 'DELETE' });
+      }
+    } finally {
+      if (pageId) await admin(`/rest/v1/site_pages?id=eq.${pageId}`, { method: 'DELETE' });
     }
   }
 

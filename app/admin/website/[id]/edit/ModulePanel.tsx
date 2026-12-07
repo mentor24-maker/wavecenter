@@ -16,6 +16,7 @@ import {
   SITE_TIMELINE_TIMEFRAMES, type SiteTimelineTimeframe,
   siteImageWidth, siteModuleLabel, siteModuleProblem, type SiteModule,
   siteModuleStyleOf, withSiteModuleStyle,
+  SITE_POLL_ANSWERS_MAX, SITE_POLL_ANSWERS_MIN, SITE_POLL_ANSWER_MAX, SITE_POLL_QUESTION_MAX, newSitePollAnswerId, type SitePollAnswer,
 } from "../../../../../core/website.ts";
 import CommentEditor from "../../../../tasks/CommentEditor";
 import { startSiteImageUpload } from "../../actions";
@@ -165,6 +166,14 @@ export default function ModulePanel({
           </>
         )}
 
+        {m.type === "poll" && (
+          <>
+            <label htmlFor={`${id}-question`}>Question</label>
+            <input id={`${id}-question`} type="text" maxLength={SITE_POLL_QUESTION_MAX} value={m.settings.question} disabled={disabled} autoFocus
+              onChange={(e) => set({ question: e.target.value })} />
+          </>
+        )}
+
         {m.type === "image" && (
           <>
             <label htmlFor={`${id}-url`}>Picture address</label>
@@ -222,6 +231,8 @@ export default function ModulePanel({
         )}
       </div>
 
+      {m.type === "poll" && <PollAnswers answers={m.settings.answers} disabled={disabled} onChange={(answers) => set({ answers })} />}
+
       {m.type === "text" && (
         <CommentEditor label="Text" value={m.settings.body} maxLength={SITE_TEXT_MAX} autoFocus disabled={disabled}
           placeholder="Type the words. **bold**, *italic*, lines starting - for a list, [words](https://…) for a link."
@@ -232,6 +243,33 @@ export default function ModulePanel({
 
       {problem && <p className="error" role="alert">{problem} Fix it before you save.</p>}
     </aside>
+  );
+}
+
+/** A poll's answers (WC-336): typed, added, removed and reordered. Each keeps its id, so its votes follow it. */
+function PollAnswers({ answers, disabled, onChange }: { answers: SitePollAnswer[]; disabled: boolean; onChange: (next: SitePollAnswer[]) => void }) {
+  const move = (i: number, by: -1 | 1) => {
+    const next = [...answers];
+    [next[i], next[i + by]] = [next[i + by], next[i]];
+    onChange(next);
+  };
+  return (
+    <fieldset className="poll-answers">
+      <legend>Answers</legend>
+      {answers.map((a, i) => (
+        <div key={a.id} className="poll-answer-row">
+          <input type="text" maxLength={SITE_POLL_ANSWER_MAX} value={a.text} disabled={disabled} aria-label={`Answer ${i + 1}`}
+            onChange={(e) => onChange(answers.map((x) => (x.id === a.id ? { ...x, text: e.target.value } : x)))} />
+          <button type="button" disabled={disabled || i === 0} onClick={() => move(i, -1)} aria-label={`Move answer ${i + 1} up`}>↑</button>
+          <button type="button" disabled={disabled || i === answers.length - 1} onClick={() => move(i, 1)} aria-label={`Move answer ${i + 1} down`}>↓</button>
+          <button type="button" disabled={disabled || answers.length <= SITE_POLL_ANSWERS_MIN} onClick={() => onChange(answers.filter((x) => x.id !== a.id))}
+            aria-label={`Remove answer ${i + 1}`}>Remove</button>
+        </div>
+      ))}
+      <button type="button" disabled={disabled || answers.length >= SITE_POLL_ANSWERS_MAX}
+        onClick={() => onChange([...answers, { id: newSitePollAnswerId(answers), text: "" }])}>Add answer</button>
+      <p className="note">From {SITE_POLL_ANSWERS_MIN} to {SITE_POLL_ANSWERS_MAX} answers. Each signed-in member votes once, on a published page, and then sees the results. Changing an answer&apos;s words keeps its votes; removing it hides them.</p>
+    </fieldset>
   );
 }
 

@@ -56,6 +56,7 @@ import type { LeaderboardTop } from "../../../../../core/leaderboard.ts";
 import type { CurrentlyWorking } from "../../../../../core/currentlyWorking.ts";
 import type { RecentlyCompleted } from "../../../../../core/recentlyCompleted.ts";
 import type { SiteTimeline } from "../../../../tasks/evolutionView";
+import { SITE_POLLS_PREVIEW } from "../../../../../core/sitePolls.ts";
 import SiteModuleView from "../../SiteModuleView";
 import DevicePreview from "./DevicePreview";
 import ModulePanel from "./ModulePanel";
@@ -527,7 +528,7 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
                                   <button type="button" disabled={locked} onClick={() => removeModule(i, m.id)} aria-label={`Remove ${name}`}>Remove</button>
                                 </span>
                               </div>
-                              <SiteModuleView module={m} leaderboard={leaderboard} completed={completed} working={working} latestMembers={latestMembers} timeline={timeline} />
+                              <SiteModuleView module={m} leaderboard={leaderboard} completed={completed} working={working} latestMembers={latestMembers} timeline={timeline} polls={SITE_POLLS_PREVIEW} />
                             </div>
                           );
                         })}

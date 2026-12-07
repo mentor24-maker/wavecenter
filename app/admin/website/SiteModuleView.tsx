@@ -33,6 +33,12 @@
  * box as Home's, newest first, each as their profile lets other members see
  * them. A visitor who is not signed in sees only a note to sign in, no names.
  *
+ * A Poll (WC-336) draws its question and answers; on a live page, what the
+ * visitor gets depends on `polls` (app/site/readSitePage.ts): a Vote form for
+ * a member who has not voted, the results for one who has, and a note to sign
+ * in for anyone else. In the editor and its preview (`polls` is "preview") it
+ * looks as it does to a member who has not voted, and nothing is sent.
+ *
  * A Timeline slider (WC-264) draws Home's Evolution scroller, the same
  * component (app/tasks/Evolution.tsx), with the cards the page read on the
  * server (`timeline`, app/lib/evolutionReads.ts readTimelineModule) that fall
@@ -44,12 +50,14 @@
 import type { LeaderboardTop } from "../../../core/leaderboard.ts";
 import { AVATARS } from "../../../core/profiles.ts";
 import type { CurrentlyWorking } from "../../../core/currentlyWorking.ts";
+import type { SitePolls } from "../../../core/sitePolls.ts";
 import { completedDay, type RecentlyCompleted } from "../../../core/recentlyCompleted.ts";
 import { siteButtonHref, siteImageUrl, siteModuleDrawsLive, siteModuleStyle, siteTimelineTimeframeLabel, type SiteLatestMembers, type SiteModule, type SiteTimelineSettings } from "../../../core/website.ts";
 import { shownName } from "../../members/memberView";
 import Evolution from "../../tasks/Evolution";
 import { timelineCards, timelineEmptyNote, type SiteTimeline } from "../../tasks/evolutionView";
 import RichText from "../../tasks/RichText";
+import SitePoll from "../../site/SitePoll";
 
 /** Where the full leaderboard is. */
 const FULL_LEADERBOARD = "/game/leaderboard";
@@ -75,7 +83,7 @@ export default function SiteModuleView(props: ModuleViewProps) {
   return props.module.style ? <div className="site-module-box" style={siteModuleStyle(props.module)}>{body}</div> : body;
 }
 
-function ModuleBody({ module: m, live = false, leaderboard, completed, working, latestMembers, timeline }: {
+function ModuleBody({ module: m, live = false, leaderboard, completed, working, latestMembers, timeline, polls }: {
   module: SiteModule;
   live?: boolean;
   /** The leaderboard read on the server, for a Leaderboard module; missing reads as not loaded. */
@@ -88,6 +96,8 @@ function ModuleBody({ module: m, live = false, leaderboard, completed, working, 
   latestMembers?: SiteLatestMembers;
   /** The changes read on the server, for a Timeline slider; missing reads as not loaded. */
   timeline?: SiteTimeline;
+  /** What each Poll shows this visitor; missing reads as not loaded. */
+  polls?: SitePolls;
 }) {
   if (live && !siteModuleDrawsLive(m)) return null;
   const empty = (words: string) => (live ? null : <p className="note">{words}</p>);
@@ -135,6 +145,8 @@ function ModuleBody({ module: m, live = false, leaderboard, completed, working, 
       return <LatestMembersModule heading={m.settings.heading} latest={latestMembers} live={live} />;
     case "timeline":
       return <TimelineModule settings={m.settings} timeline={timeline} live={live} />;
+    case "poll":
+      return <SitePoll moduleId={m.id} settings={m.settings} polls={polls} live={live} />;
   }
 }
 
