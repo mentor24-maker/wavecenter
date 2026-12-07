@@ -6,12 +6,14 @@
  * session, never the service key.
  */
 import type { SitePolls } from "../../core/sitePolls.ts";
+import type { SiteQuizzes } from "../../core/siteQuizzes.ts";
 import { isLinkedSiteSection, resolveSiteSections, type SitePage } from "../../core/website.ts";
 import { readLeaderboardTop } from "../lib/engagementStore";
 import { readTimelineModule } from "../lib/evolutionReads";
 import { readLatestMembers } from "../lib/memberRoleStore";
 import { readSavedSectionsByIds } from "../lib/sitePageStore";
 import { readSitePolls } from "../lib/sitePollStore";
+import { readSiteQuizzes } from "../lib/siteQuizStore";
 import type { supabaseForRequest } from "../lib/supabase";
 import { readCurrentlyWorkingModule, readRecentlyCompletedModule } from "../lib/taskReads";
 
@@ -32,7 +34,7 @@ export async function withSavedSections(supabase: Client, page: SitePage): Promi
  * (WC-237), Recently completed tasks (WC-265), Currently working tasks
  * (WC-307), Latest members (WC-263) and
  * the Timeline slider (WC-264), and a Poll's totals and the member's own
- * vote (WC-336). Only the modules the page holds are read. A
+ * vote (WC-336), and the member's own quiz attempts (WC-337). Only the modules the page holds are read. A
  * visitor who is not signed in is never read for: each module shows them a
  * note to sign in instead.
  */
@@ -51,5 +53,6 @@ export async function readSiteModules(
     has("timeline") ? readTimelineModule(supabase, who) : undefined,
   ]);
   const polls: SitePolls | undefined = page && has("poll") ? await readSitePolls(supabase, page.id, visitor) : undefined;
-  return { leaderboard, completed, working, latestMembers, timeline, polls };
+  const quizzes: SiteQuizzes | undefined = page && has("quiz") ? await readSiteQuizzes(supabase, page.id, visitor) : undefined;
+  return { leaderboard, completed, working, latestMembers, timeline, polls, quizzes };
 }

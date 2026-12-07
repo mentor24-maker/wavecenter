@@ -18,6 +18,10 @@ import {
   siteModuleStyleOf, withSiteModuleStyle,
   SITE_POLL_ANSWERS_MAX, SITE_POLL_ANSWERS_MIN, SITE_POLL_ANSWER_MAX, SITE_POLL_QUESTION_MAX, newSitePollAnswerId, type SitePollAnswer,
 } from "../../../../../core/website.ts";
+import {
+  SITE_QUIZ_ANSWERS_MAX, SITE_QUIZ_ANSWERS_MIN, SITE_QUIZ_ANSWER_MAX, SITE_QUIZ_KINDS, SITE_QUIZ_QUESTIONS_MAX, SITE_QUIZ_QUESTION_MAX, SITE_QUIZ_TITLE_MAX,
+  newSiteQuizAnswerId, newSiteQuizQuestion, siteQuizChoices, type SiteQuizKind, type SiteQuizQuestion,
+} from "../../../../../core/siteQuizzes.ts";
 import CommentEditor from "../../../../tasks/CommentEditor";
 import { startSiteImageUpload } from "../../actions";
 import StyleFields from "./StyleFields";
@@ -174,6 +178,14 @@ export default function ModulePanel({
           </>
         )}
 
+        {m.type === "quiz" && (
+          <>
+            <label htmlFor={`${id}-title`}>Quiz title</label>
+            <input id={`${id}-title`} type="text" maxLength={SITE_QUIZ_TITLE_MAX} value={m.settings.title} disabled={disabled} autoFocus
+              onChange={(e) => set({ title: e.target.value })} />
+          </>
+        )}
+
         {m.type === "image" && (
           <>
             <label htmlFor={`${id}-url`}>Picture address</label>
@@ -233,6 +245,8 @@ export default function ModulePanel({
 
       {m.type === "poll" && <PollAnswers answers={m.settings.answers} disabled={disabled} onChange={(answers) => set({ answers })} />}
 
+      {m.type === "quiz" && <QuizQuestions questions={m.settings.questions} disabled={disabled} onChange={(questions) => set({ questions })} />}
+
       {m.type === "text" && (
         <CommentEditor label="Text" value={m.settings.body} maxLength={SITE_TEXT_MAX} autoFocus disabled={disabled}
           placeholder="Type the words. **bold**, *italic*, lines starting - for a list, [words](https://…) for a link."
@@ -269,6 +283,66 @@ function PollAnswers({ answers, disabled, onChange }: { answers: SitePollAnswer[
       <button type="button" disabled={disabled || answers.length >= SITE_POLL_ANSWERS_MAX}
         onClick={() => onChange([...answers, { id: newSitePollAnswerId(answers), text: "" }])}>Add answer</button>
       <p className="note">From {SITE_POLL_ANSWERS_MIN} to {SITE_POLL_ANSWERS_MAX} answers. Each signed-in member votes once, on a published page, and then sees the results. Changing an answer&apos;s words keeps its votes; removing it hides them.</p>
+    </fieldset>
+  );
+}
+
+/** A quiz's questions (WC-337): added, removed and reordered, each with its right answer marked. */
+function QuizQuestions({ questions, disabled, onChange }: { questions: SiteQuizQuestion[]; disabled: boolean; onChange: (next: SiteQuizQuestion[]) => void }) {
+  const id = useId();
+  const change = (next: SiteQuizQuestion) => onChange(questions.map((q) => (q.id === next.id ? next : q)));
+  const move = (i: number, by: -1 | 1) => {
+    const next = [...questions];
+    [next[i], next[i + by]] = [next[i + by], next[i]];
+    onChange(next);
+  };
+  const retype = (q: SiteQuizQuestion, kind: SiteQuizKind) => change({ ...newSiteQuizQuestion(kind), id: q.id, text: q.text });
+  return (
+    <fieldset className="poll-answers">
+      <legend>Questions</legend>
+      {questions.map((q, i) => (
+        <div key={q.id} className="quiz-question-box">
+          <div className="section-head">
+            <strong>Question {i + 1}</strong>
+            <span className="section-moves">
+              <button type="button" disabled={disabled || i === 0} onClick={() => move(i, -1)} aria-label={`Move question ${i + 1} up`}>↑</button>{" "}
+              <button type="button" disabled={disabled || i === questions.length - 1} onClick={() => move(i, 1)} aria-label={`Move question ${i + 1} down`}>↓</button>{" "}
+              <button type="button" disabled={disabled || questions.length <= 1} onClick={() => onChange(questions.filter((x) => x.id !== q.id))}
+                aria-label={`Remove question ${i + 1}`}>Remove</button>
+            </span>
+          </div>
+          <select value={q.kind} disabled={disabled} aria-label={`Question ${i + 1} type`} onChange={(e) => retype(q, e.target.value as SiteQuizKind)}>
+            {SITE_QUIZ_KINDS.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}
+          </select>
+          <input type="text" maxLength={SITE_QUIZ_QUESTION_MAX} value={q.text} disabled={disabled} aria-label={`Question ${i + 1} words`}
+            placeholder={q.kind === "truefalse" ? "The statement" : "The question"} onChange={(e) => change({ ...q, text: e.target.value })} />
+          <p className="note">Mark the right answer:</p>
+          {siteQuizChoices(q).map((a, j) => (
+            <div key={a.id} className="poll-answer-row">
+              <input type="radio" name={`${id}-${q.id}`} checked={q.correct === a.id} disabled={disabled} aria-label={`Answer ${j + 1} of question ${i + 1} is correct`}
+                onChange={() => change({ ...q, correct: a.id })} style={{ flex: "none" }} />
+              {q.kind === "truefalse" ? (
+                <span>{a.text}</span>
+              ) : (
+                <>
+                  <input type="text" maxLength={SITE_QUIZ_ANSWER_MAX} value={a.text} disabled={disabled} aria-label={`Answer ${j + 1} of question ${i + 1}`}
+                    onChange={(e) => change({ ...q, answers: q.answers.map((x) => (x.id === a.id ? { ...x, text: e.target.value } : x)) })} />
+                  <button type="button" disabled={disabled || q.answers.length <= SITE_QUIZ_ANSWERS_MIN}
+                    onClick={() => change({ ...q, answers: q.answers.filter((x) => x.id !== a.id), correct: q.correct === a.id ? undefined : q.correct })}
+                    aria-label={`Remove answer ${j + 1} of question ${i + 1}`}>Remove</button>
+                </>
+              )}
+            </div>
+          ))}
+          {q.kind === "choice" && (
+            <button type="button" disabled={disabled || q.answers.length >= SITE_QUIZ_ANSWERS_MAX}
+              onClick={() => change({ ...q, answers: [...q.answers, { id: newSiteQuizAnswerId(q.answers), text: "" }] })}>Add answer</button>
+          )}
+        </div>
+      ))}
+      <button type="button" disabled={disabled || questions.length >= SITE_QUIZ_QUESTIONS_MAX}
+        onClick={() => onChange([...questions, newSiteQuizQuestion("truefalse", questions)])}>Add question</button>
+      <p className="note">From 1 to {SITE_QUIZ_QUESTIONS_MAX} questions. Each signed-in member takes the quiz once, on a published page, and then sees their score. The right answers are kept off the page.</p>
     </fieldset>
   );
 }

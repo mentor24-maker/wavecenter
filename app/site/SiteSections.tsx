@@ -11,17 +11,18 @@
  * tasks module (WC-265) draws `completed`, a Currently working tasks module
  * (WC-307) draws `working`, a Latest members module
  * (WC-263) draws `latestMembers` and a Timeline slider (WC-264) draws
- * `timeline`, each read on the server, and so does a Poll (WC-336), `polls`.
+ * `timeline`, each read on the server, and so do a Poll (WC-336), `polls`, and a Quiz (WC-337), `quizzes`.
  */
 import type { LeaderboardTop } from "../../core/leaderboard.ts";
 import type { CurrentlyWorking } from "../../core/currentlyWorking.ts";
 import type { RecentlyCompleted } from "../../core/recentlyCompleted.ts";
 import type { SitePolls } from "../../core/sitePolls.ts";
+import type { SiteQuizzes } from "../../core/siteQuizzes.ts";
 import { siteCellStyle, siteSectionCells, siteSectionClasses, siteSectionStyle, type SiteLatestMembers, type SiteSection } from "../../core/website.ts";
 import SiteModuleView from "../admin/website/SiteModuleView";
 import type { SiteTimeline } from "../tasks/evolutionView";
 
-export default function SiteSections({ sections, leaderboard, completed, working, latestMembers, timeline, polls }: {
+export default function SiteSections({ sections, leaderboard, completed, working, latestMembers, timeline, polls, quizzes }: {
   sections: readonly SiteSection[];
   leaderboard?: LeaderboardTop;
   completed?: RecentlyCompleted;
@@ -29,6 +30,7 @@ export default function SiteSections({ sections, leaderboard, completed, working
   latestMembers?: SiteLatestMembers;
   timeline?: SiteTimeline;
   polls?: SitePolls;
+  quizzes?: SiteQuizzes;
 }) {
   return (
     <div className="site-page">
@@ -37,7 +39,7 @@ export default function SiteSections({ sections, leaderboard, completed, working
           {siteSectionCells(s.layout).map((cell) => (
             <div key={cell} className="site-cell" style={siteCellStyle(s, cell)}>
               {s.modules.filter((m) => m.cell === cell).map((m) => (
-                <SiteModuleView key={m.id} module={m} live leaderboard={leaderboard} completed={completed} working={working} latestMembers={latestMembers} timeline={timeline} polls={polls} />
+                <SiteModuleView key={m.id} module={m} live leaderboard={leaderboard} completed={completed} working={working} latestMembers={latestMembers} timeline={timeline} polls={polls} quizzes={quizzes} />
               ))}
             </div>
           ))}

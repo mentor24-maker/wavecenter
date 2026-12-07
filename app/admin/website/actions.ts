@@ -13,6 +13,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { openSiteQuizKeys } from "../../../core/siteQuizzes.ts";
 import { CoreError, WAVECENTER_TOOL } from "../../../core/tool.ts";
 import {
   SITE_IMAGES_BUCKET, addSitePage, changeSavedSection, planSiteImageUpload, changeSitePage, deleteSavedSection, deleteSitePage, renameSavedSection, saveReusableSection, saveSitePageSections, setSiteHomePage,
@@ -20,13 +21,14 @@ import {
 } from "../../../core/website.ts";
 import { readRolesAndPermissions, supabaseMemberRoleStore } from "../../lib/memberRoleStore";
 import { supabaseSavedSectionStore, supabaseSitePageStore } from "../../lib/sitePageStore";
+import { supabaseSiteQuizKeyStore } from "../../lib/siteQuizStore";
 import { currentUser, supabaseForRequest } from "../../lib/supabase";
 
 export type SitePageSaveResult = { ok: true; slug: string } | { ok: false; error: string };
 export type SitePageChangeResult = { ok: true; page: SitePage } | { ok: false; error: string };
 
 type Client = NonNullable<Awaited<ReturnType<typeof supabaseForRequest>>>;
-type Acting = { ok: true; deps: SitePageDeps & { savedSections: SiteSavedSectionStore }; actorId: string; supabase: Client } | { ok: false; error: string };
+type Acting = { ok: true; deps: SitePageDeps & { savedSections: SiteSavedSectionStore; quizKeys: ReturnType<typeof supabaseSiteQuizKeyStore> }; actorId: string; supabase: Client } | { ok: false; error: string };
 
 /** The signed-in member and the stores core needs, or why the write cannot go ahead. */
 async function acting(nothing: string): Promise<Acting> {
@@ -43,7 +45,7 @@ async function acting(nothing: string): Promise<Acting> {
   }
   const { grants } = await readRolesAndPermissions(supabase);
   return { ok: true, actorId: user.id, supabase, deps: {
-    pages: supabaseSitePageStore(supabase), savedSections: supabaseSavedSectionStore(supabase), roles: supabaseMemberRoleStore(supabase), grants,
+    pages: supabaseSitePageStore(supabase), savedSections: supabaseSavedSectionStore(supabase), roles: supabaseMemberRoleStore(supabase), grants, quizKeys: supabaseSiteQuizKeyStore(supabase),
   } };
 }
 
@@ -175,7 +177,13 @@ export async function renameReusable(id: string, name: string): Promise<SavedSec
     if (!who.ok) return who;
     const saved = await renameSavedSection(who.deps, { actorId: who.actorId, id, name }, WAVECENTER_TOOL);
     revalidatePath("/admin/website", "layout");
-    return { ok: true, saved };
+    // The editor keeps this copy, so any quiz in it needs its answers back (WC-337).
+    // The name is saved even if they cannot be read; saving that quiz again then asks for them.
+    const section = await openSiteQuizKeys(who.deps.quizKeys, [saved.section]).then(([s]) => s, (err: unknown) => {
+      console.error("website: renamed, but the quiz answers could not be read:", err);
+      return saved.section;
+    });
+    return { ok: true, saved: { ...saved, section } };
   } catch (err) {
     if (err instanceof CoreError) return { ok: false, error: err.message };
     console.error("website: could not rename the saved section:", err);
