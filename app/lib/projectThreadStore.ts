@@ -10,7 +10,7 @@
  * treats that as a refusal, never as done (engineering rule 6).
  */
 import { CoreError } from "../../core/tool.ts";
-import { summarizeThreads, type ProjectPost, type ProjectThread, type ProjectThreadStore, type ThreadSummary } from "../../core/projectThreads.ts";
+import { reportThreads, summarizeThreads, type ProjectPost, type ProjectReport, type ProjectThread, type ProjectThreadStore, type ThreadSummary } from "../../core/projectThreads.ts";
 import type { supabaseForRequest } from "./supabase";
 
 type Client = NonNullable<Awaited<ReturnType<typeof supabaseForRequest>>>;
@@ -62,6 +62,15 @@ export async function listThreadSummaries(supabase: Client, projectId: string): 
   const rows = data ?? [];
   const posts = rows.flatMap((row: any) => (row.project_posts ?? []).map((p: any) => ({ threadId: row.id as string, createdAt: p.created_at as string })));
   return summarizeThreads(rows.map(threadFromRow), posts);
+}
+
+/** The numbers for a project's Reporting pod. A failed read throws, so the pod never shows zeros it could not check. */
+export async function readProjectReport(supabase: Client, projectId: string): Promise<ProjectReport> {
+  const { data, error } = await supabase.from("project_threads").select("id, project_posts(created_by, opening)").eq("topic_id", projectId);
+  if (error) failed("read the project's threads", error);
+  const rows = data ?? [];
+  const posts = rows.flatMap((row: any) => (row.project_posts ?? []).map((p: any) => ({ createdBy: (p.created_by ?? null) as string | null, opening: Boolean(p.opening) })));
+  return reportThreads(rows, posts);
 }
 
 export function supabaseProjectThreadStore(supabase: Client): ProjectThreadStore {
