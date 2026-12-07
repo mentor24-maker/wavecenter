@@ -5,6 +5,7 @@ import { MemoryAiTaskRatingStore } from './memoryAiTaskRatingStore.ts';
 import {
   AI_SCORE_EXAMPLES,
   AI_SCORE_MAX,
+  TASK_POINTS_SCALE,
   AI_SCORE_MIN,
   FINGERPRINT_MAX,
   INSTRUCTION_VERSION_MAX,
@@ -93,34 +94,35 @@ test('every rating needs its reason: blank, missing or too long is refused, and 
   assert.throws(() => checkTaskFactorReasons(undefined), /none was given/);
 });
 
-test('the formula is S × D × (R + M) ÷ 5, a half rounding up, never less than 1', () => {
-  assert.equal(aiScore({ scope: 1, difficulty: 1, relevance: 1, demand: 1 }), 1, '0.4 is floored to 1');
-  assert.equal(aiScore(typical), 11, '10.8 rounds to 11');
-  assert.equal(aiScore({ scope: 5, difficulty: 5, relevance: 5, demand: 5 }), 50);
+test('the formula is S × D × (R + M) × 4, a half rounding up, never less than 1', () => {
+  assert.equal(TASK_POINTS_SCALE, 20);
+  assert.equal(aiScore({ scope: 1, difficulty: 1, relevance: 1, demand: 1 }), 8);
+  assert.equal(aiScore(typical), 216);
+  assert.equal(aiScore({ scope: 5, difficulty: 5, relevance: 5, demand: 5 }), 1000);
   assert.equal(AI_SCORE_MIN, 1);
-  assert.equal(AI_SCORE_MAX, 50);
+  assert.equal(AI_SCORE_MAX, 1000);
 });
 
 test('the formula gives the design’s worked examples', () => {
   for (const ex of AI_SCORE_EXAMPLES) assert.equal(aiScore(ex.factors), ex.aiScore, ex.task);
-  assert.deepEqual(AI_SCORE_EXAMPLES.map((ex) => ex.aiScore), [36, 13, 17, 1]);
-  assert.equal(aiScoreWorking(AI_SCORE_EXAMPLES[1].factors), '3 × 3 × (3 + 4) ÷ 5 = 12.6, so 13');
-  assert.equal(aiScoreWorking(AI_SCORE_EXAMPLES[0].factors), '5 × 4 × (5 + 4) ÷ 5 = 36');
+  assert.deepEqual(AI_SCORE_EXAMPLES.map((ex) => ex.aiScore), [720, 252, 336, 12]);
+  assert.equal(aiScoreWorking(AI_SCORE_EXAMPLES[1].factors), '3 × 3 × (3 + 4) × 4 = 252');
+  assert.equal(aiScoreWorking(AI_SCORE_EXAMPLES[0].factors), '5 × 4 × (5 + 4) × 4 = 720');
 });
 
-test('every possible rating scores from 1 to 50', () => {
+test('every possible rating scores from 8 to 1,000', () => {
   const levels = [1, 2, 3, 4, 5];
   for (const scope of levels) for (const difficulty of levels) for (const relevance of levels) for (const demand of levels) {
     const s = aiScore({ scope, difficulty, relevance, demand });
-    assert.ok(Number.isInteger(s) && s >= 1 && s <= 50);
+    assert.ok(Number.isInteger(s) && s >= 8 && s <= 1000);
   }
 });
 
 test('two models’ ratings are averaged unrounded, and only the AI score is rounded', () => {
-  // Scope 2 and 3 average to 2.5: 2.5 × 2 × (2 + 2) ÷ 5 = 4 exactly. Rounding the factor first would give 3 × 2 × 4 ÷ 5 = 4.8, so 5.
-  assert.equal(aiScore([{ scope: 2, difficulty: 2, relevance: 2, demand: 2 }, { scope: 3, difficulty: 2, relevance: 2, demand: 2 }]), 4);
-  // A half rounds up: 2.5 × 1 × (2 + 3) ÷ 5 = 2.5, so 3.
-  assert.equal(aiScore([{ scope: 2, difficulty: 1, relevance: 2, demand: 3 }, { scope: 3, difficulty: 1, relevance: 2, demand: 3 }]), 3);
+  // Scope 2 and 3 average to 2.5: 2.5 × 2 × (2 + 2) × 4 = 80 exactly. Rounding the factor first would give 3 × 2 × 4 × 4 = 96.
+  assert.equal(aiScore([{ scope: 2, difficulty: 2, relevance: 2, demand: 2 }, { scope: 3, difficulty: 2, relevance: 2, demand: 2 }]), 80);
+  // A half rounds up: 2.5 × 2.5 × 3.5 × 4 = 87.5, so 88.
+  assert.equal(aiScore([{ scope: 2, difficulty: 2, relevance: 1, demand: 2 }, { scope: 3, difficulty: 3, relevance: 2, demand: 2 }]), 88);
   assert.equal(aiScore([typical]), aiScore(typical));
   assert.throws(() => aiScore([]), /no rating/);
   assert.throws(() => aiScore([typical, { ...typical, demand: 9 }]), /Demand must be/);
@@ -132,15 +134,15 @@ test('a whole pass is checked: each model’s part, the averaged ratings and the
     taskId: 'task-1',
     models: [opus, sonnet],
     factors: { scope: 3, difficulty: 2.5, relevance: 3.5, demand: 3 },
-    // 3 × 2.5 × (3.5 + 3) ÷ 5 = 9.75, so 10. Opus alone would be 11, Sonnet alone 8.4, so 8.
-    aiScore: 10,
+    // 3 × 2.5 × (3.5 + 3) × 4 = 195.
+    aiScore: 195,
     instructionVersion: 'v1',
     fingerprint: 'sha256:abc123',
     tool: TOOL,
   });
   assert.equal(row.aiScore, aiScore([opus.factors, sonnet.factors]));
   assert.deepEqual(averageFactors([opus.factors, sonnet.factors]), row.factors);
-  assert.equal(checkAiTaskRating(input({ models: [opus] })).aiScore, 11, 'one model is a pass too');
+  assert.equal(checkAiTaskRating(input({ models: [opus] })).aiScore, 216, 'one model is a pass too');
 });
 
 test('a pass without a model, or with the same model twice, is refused', () => {
@@ -189,14 +191,16 @@ test('each pass adds a record, the newest pass is current even when two are save
   const history = await store.forTask('task-1');
   assert.deepEqual(history.map((r) => r.id), [second.id, first.id]);
   const current = await currentAiTaskRating(store, 'task-1');
-  assert.equal(current?.aiScore, 36);
+  assert.equal(current?.aiScore, 720);
   assert.deepEqual(current?.models.map((m) => m.model), ['claude-opus-5-5', 'claude-sonnet-5-5'], 'the current pass holds both models');
-  assert.equal(first.aiScore, 10, 'the older pass is kept as it was');
+  assert.equal(first.aiScore, 195, 'the older pass is kept as it was');
   assert.deepEqual(await store.forTask('task-2'), []);
 });
 
 test('the migration checks the same scale, limits and formula as core', () => {
   const sql = readFileSync(new URL('../supabase/migrations/20261104120000_ai_task_factor_ratings.sql', import.meta.url), 'utf8');
+  // The scale moved by 20 in WC-328: its migration replaces the AI score's limits and formula.
+  const scaled = readFileSync(new URL('../supabase/migrations/20261206210000_task_points_scale.sql', import.meta.url), 'utf8');
   const notBlank = (col: string, max: number) => new RegExp(`${col}\\s+text\\s+not null check \\(${col} ~ '\\\\S' and char_length\\(${col}\\) <= ${max}\\)`);
   for (const k of TASK_FACTOR_KEYS) {
     // A model's own rating is a whole number on the scale; the pass's average need not be whole.
@@ -204,13 +208,15 @@ test('the migration checks the same scale, limits and formula as core', () => {
     assert.match(sql, new RegExp(`${k}\\s+numeric\\s+not null check \\(${k} between ${TASK_FACTOR_MIN} and ${TASK_FACTOR_MAX}\\)`));
     assert.match(sql, notBlank(`${k}_reason`, TASK_REASON_MAX));
   }
-  assert.match(sql, new RegExp(`ai_score\\s+integer\\s+not null check \\(ai_score between ${AI_SCORE_MIN} and ${AI_SCORE_MAX}\\)`));
+  assert.match(scaled, new RegExp(`check \\(ai_score between ${AI_SCORE_MIN} and ${AI_SCORE_MAX}\\)`));
+  const times = TASK_POINTS_SCALE / 5;
+  assert.match(scaled, new RegExp(`check \\(ai_score = greatest\\(1, round\\(scope \\* difficulty \\* \\(relevance \\+ demand\\) \\* ${times}\\)::integer\\)\\)`));
+  assert.match(scaled, new RegExp(`greatest\\(1, round\\(a\\.s \\* a\\.d \\* \\(a\\.r \\+ a\\.m\\) \\* ${times}\\)::integer\\)`), 'the save works out the same formula from the averages');
+  assert.match(scaled, new RegExp(`points = points \\* ${TASK_POINTS_SCALE}`), 'votes and tasks are rescaled by the same number as core');
   assert.match(sql, notBlank('model', MODEL_MAX));
   assert.match(sql, notBlank('instruction_version', INSTRUCTION_VERSION_MAX));
   assert.match(sql, notBlank('fingerprint', FINGERPRINT_MAX));
   assert.match(sql, notBlank('tool', RATING_TOOL_MAX));
-  assert.match(sql, /check \(ai_score = greatest\(1, round\(scope \* difficulty \* \(relevance \+ demand\) \/ 5\)::integer\)\)/);
-  assert.match(sql, /greatest\(1, round\(a\.s \* a\.d \* \(a\.r \+ a\.m\) \/ 5\)::integer\)/, 'the save works out the same formula from the averages');
   assert.match(sql, /constraint ai_task_model_ratings_one_per_model unique \(rating_id, model\)/);
   for (const table of ['ai_task_ratings', 'ai_task_model_ratings']) {
     assert.match(sql, new RegExp(`alter table public\\.${table} enable row level security;`));

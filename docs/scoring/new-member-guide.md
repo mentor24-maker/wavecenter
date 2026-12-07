@@ -27,7 +27,7 @@ built into the foundation of the platform, not added on afterwards.
 | **What for** | Small, everyday actions: voting, commenting, attaching a file, making a task | Real work, judged with thought: what a finished task is worth |
 | **How they're set** | One fixed value for each *kind* of action | Each task gets its own value |
 | **Who decides** | Admins set the values, using a formula | Three voices: the task's owner, an AI and the other members |
-| **Size** | 1 to 12 points each | 1 to 50 points per task, typically |
+| **Size** | 1 to 12 points each | 8 to 1,000 points per task, typically |
 | **When you get them** | Instantly, as you act | When the task is finished |
 
 The names come from Dane, WaveCenter's founder: granular scores are "for
@@ -160,16 +160,16 @@ rating by hand and argue with it. The full tests are in the
 
 WaveCenter, not the AI, turns the four ratings into points:
 
-> **AI score = Scope × Difficulty × (Relevance + Demand) ÷ 5**, rounded, and
+> **AI score = Scope × Difficulty × (Relevance + Demand) × 4**, rounded, and
 > never less than 1.
 
 - **Scope times Difficulty is the work.** They multiply because they
   compound: a big, hard task is worth far more than a big, easy one or a
   small, hard one.
 - **Relevance plus Demand is how much that work matters right now.** It acts
-  as a multiplier, from 0.4 for a taste matter nobody is waiting for up to 2
+  as a multiplier, from 8 for a taste matter nobody is waiting for up to 40
   for urgent foundation work.
-- **The AI score runs from 1 to 50.**
+- **The AI score runs from 8 to 1,000.**
 
 A feel for the numbers:
 

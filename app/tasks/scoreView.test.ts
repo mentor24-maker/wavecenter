@@ -4,7 +4,7 @@ import { taskScore } from '../../core/taskScore.ts';
 import { aiScoreSum, disagreement, finalScoreWorking, plainNumber, ratingFromRow, type AiRatingRow } from './scoreView.ts';
 
 const row: AiRatingRow = {
-  scope: '3', difficulty: '3.5', relevance: 3, demand: 4, ai_score: 15,
+  scope: '3', difficulty: '3.5', relevance: 3, demand: 4, ai_score: 294,
   instruction_version: 'v1', created_at: '2026-11-04T20:00:00Z',
   ai_task_model_ratings: [
     { model: 'claude-sonnet-5-5', scope: 3, difficulty: 4, relevance: 3, demand: 4, scope_reason: 's2', difficulty_reason: 'd2', relevance_reason: 'r2', demand_reason: 'm2' },
@@ -25,8 +25,8 @@ test('a rating with no model rows reads as an empty list, not a crash', () => {
 });
 
 test('the AI score sum is the formula with the averaged ratings, ending in the stored score', () => {
-  assert.equal(aiScoreSum(ratingFromRow(row)), '3 × 3.5 × (3 + 4) ÷ 5 = 14.7, so 15');
-  assert.equal(aiScoreSum(ratingFromRow({ ...row, scope: 5, difficulty: 4, relevance: 5, demand: 4, ai_score: 36 })), '5 × 4 × (5 + 4) ÷ 5 = 36');
+  assert.equal(aiScoreSum(ratingFromRow(row)), '3 × 3.5 × (3 + 4) × 4 = 294');
+  assert.equal(aiScoreSum(ratingFromRow({ ...row, scope: 5, difficulty: 4, relevance: 5, demand: 4, ai_score: 720 })), '5 × 4 × (5 + 4) × 4 = 720');
 });
 
 test('models 2 or more levels apart on a factor are named; 1 apart is agreement', () => {
