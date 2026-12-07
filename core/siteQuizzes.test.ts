@@ -93,3 +93,54 @@ test('saving takes the right answers out of the sections, and opening puts them 
 test('sections with a quiz are not saved when there is nowhere to keep its answers', async () => {
   await assert.rejects(sealSiteQuizKeys(undefined, page(settings), 'wavecenter'), /Nothing was saved/);
 });
+
+const colours: SiteQuizQuestion = {
+  id: 'q3', kind: 'multi', text: 'Which are colours?', correct: ['r', 'b'],
+  answers: [{ id: 'r', text: 'Red' }, { id: 'b', text: 'Blue' }, { id: 'c', text: 'Chair' }],
+};
+const capital: SiteQuizQuestion = { id: 'q4', kind: 'typed', text: 'Capital of France?', answers: [], correct: ['Paris'] };
+
+test('choose all that apply is right only with exactly the correct answers', () => {
+  const right = (chosen: string[]) => markSiteQuiz([colours], { q3: ['r', 'b'] }, { q3: chosen }).score;
+  assert.equal(right(['b', 'r']), 1);
+  for (const wrong of [['r'], ['r', 'b', 'c'], ['r', 'c'], ['r', 'r'], []]) assert.equal(right(wrong), 0);
+});
+
+test('a typed answer ignores capital letters and spaces at the ends', () => {
+  const right = (chosen: string) => markSiteQuiz([capital], { q4: ['Paris'] }, { q4: chosen }).marks[0].isRight;
+  assert.equal(right(' PARIS '), true);
+  assert.equal(right('Lyon'), false);
+  assert.equal(right('Par is'), false);
+});
+
+test('a question changed to another kind since the attempt is marked neither way', () => {
+  assert.equal(markSiteQuiz([{ ...colours, id: 'q4' }], { q4: ['Paris'] }, { q4: 'paris' }).marks[0].right, null);
+});
+
+test('the new kinds count as unanswered until something is ticked or typed', () => {
+  assert.equal(firstUnansweredQuestion([colours], { q3: [] }), 1);
+  assert.equal(firstUnansweredQuestion([capital], { q4: '  ' }), 1);
+  assert.equal(firstUnansweredQuestion([colours, capital], { q3: ['c'], q4: 'x' }), null);
+});
+
+test('the new kinds are refused in plain words when they cannot be saved', () => {
+  const eleven = Array.from({ length: 11 }, (_, i) => `a${i}`);
+  const bad: [SiteQuizQuestion, RegExp][] = [
+    [{ ...colours, correct: [] }, /ticked as correct/],
+    [{ ...colours, answers: [colours.answers[0]] }, /at least 2 answers/],
+    [{ ...capital, correct: [] }, /at least one accepted answer/],
+    [{ ...capital, correct: ['Paris', ' '] }, /accepted answer 2 is blank/],
+    [{ ...capital, correct: eleven }, /at most 10 accepted/],
+  ];
+  for (const [q, words] of bad) assert.match(siteQuizProblem({ title: 'x', questions: [q] }) ?? '', words);
+  assert.equal(siteQuizProblem({ title: 'x', questions: [colours, capital] }), null);
+});
+
+test('the new kinds keep their right answers off the page, and get them back in the editor', async () => {
+  const { rows, store } = keyStore();
+  const { sealed, open } = await sealSiteQuizKeys(store, page({ title: 'x', questions: [colours, capital] }), 'wavecenter');
+  assert.doesNotMatch(JSON.stringify(sealed), /correct|Paris/);
+  assert.deepEqual(Object.values(rows), [{ q3: ['r', 'b'], q4: ['Paris'] }]);
+  await sealSiteQuizKeys(store, open(sealed), 'wavecenter');
+  assert.equal(Object.keys(rows).length, 1);
+});

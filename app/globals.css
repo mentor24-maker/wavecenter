@@ -1304,6 +1304,7 @@ h4.site-heading { font-size: 1.1rem; }
 .site-quiz-marks li { padding: 0.3rem 0; overflow-wrap: anywhere; }
 .quiz-question-box { border: 1px solid var(--line); border-radius: var(--radius); padding: 0.5rem; margin: 0.6rem 0; }
 .quiz-question-box > input, .quiz-question-box > select { width: 100%; margin-bottom: 0.3rem; }
+.site-quiz-question > input[type="text"] { width: 100%; }
 .poll-answers { border: 0; padding: 0; margin: 0.6rem 0; }
 .poll-answer-row { display: flex; gap: 0.3rem; margin-bottom: 0.3rem; }
 .poll-answer-row input { flex: 1; min-width: 0; }

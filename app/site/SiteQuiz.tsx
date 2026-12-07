@@ -6,7 +6,7 @@
  * right answers reach the browser only inside the member's own attempt.
  */
 import { useState, useTransition } from "react";
-import { firstUnansweredQuestion, markSiteQuiz, siteQuizChoices, type SiteQuizAttempt, type SiteQuizKey, type SiteQuizSettings, type SiteQuizzes } from "../../core/siteQuizzes.ts";
+import { SITE_QUIZ_ANSWER_MAX, firstUnansweredQuestion, markSiteQuiz, siteQuizChoices, type SiteQuizAttempt, type SiteQuizKey, type SiteQuizSettings, type SiteQuizValue, type SiteQuizzes } from "../../core/siteQuizzes.ts";
 import { submitSiteQuiz } from "./quizActions";
 
 export default function SiteQuiz({ moduleId, settings, quizzes, live }: {
@@ -41,13 +41,19 @@ export default function SiteQuiz({ moduleId, settings, quizzes, live }: {
         <p><b>{title}</b></p>
         <ol>
           {settings.questions.map((q) => (
-            <li key={q.id}>{q.text}<ul>{siteQuizChoices(q).map((a) => <li key={a.id}>{a.text}</li>)}</ul></li>
+            <li key={q.id}>
+              {q.text}
+              {q.kind === "multi" && <span className="note"> (choose all that apply)</span>}
+              {q.kind === "typed" ? <span className="note"> (type the answer)</span> : <ul>{siteQuizChoices(q).map((a) => <li key={a.id}>{a.text}</li>)}</ul>}
+            </li>
           ))}
         </ol>
         <p className="note"><a href="/sign-in">Sign in</a> to take this quiz.</p>
       </div>
     );
   }
+
+  const answer = (questionId: string, value: SiteQuizValue) => { setChoices({ ...choices, [questionId]: value }); setError(null); };
 
   const submit = () => {
     if (quizzes.kind !== "member") return;
@@ -68,13 +74,25 @@ export default function SiteQuiz({ moduleId, settings, quizzes, live }: {
       {settings.questions.map((q, i) => (
         <fieldset key={q.id} disabled={sending} className="site-quiz-question">
           <legend>{i + 1}. {q.text || "(no words yet)"}</legend>
-          {siteQuizChoices(q).map((a) => (
-            <label key={a.id} className="site-poll-choice">
-              <input type="radio" name={`quiz-${moduleId}-${q.id}`} value={a.id} checked={choices[q.id] === a.id}
-                onChange={() => { setChoices({ ...choices, [q.id]: a.id }); setError(null); }} />
-              <span>{a.text}</span>
-            </label>
-          ))}
+          {q.kind === "multi" && <p className="note">Choose all that apply.</p>}
+          {q.kind === "typed" ? (
+            <input type="text" maxLength={SITE_QUIZ_ANSWER_MAX} aria-label={`Your answer to question ${i + 1}`} placeholder="Your answer" autoComplete="off"
+              value={typeof choices[q.id] === "string" ? choices[q.id] : ""} onChange={(e) => answer(q.id, e.target.value)} />
+          ) : siteQuizChoices(q).map((a) => {
+            const now = choices[q.id];
+            const ticked = Array.isArray(now) ? now : [];
+            return (
+              <label key={a.id} className="site-poll-choice">
+                {q.kind === "multi" ? (
+                  <input type="checkbox" value={a.id} checked={ticked.includes(a.id)}
+                    onChange={() => answer(q.id, ticked.includes(a.id) ? ticked.filter((x) => x !== a.id) : [...ticked, a.id])} />
+                ) : (
+                  <input type="radio" name={`quiz-${moduleId}-${q.id}`} value={a.id} checked={now === a.id} onChange={() => answer(q.id, a.id)} />
+                )}
+                <span>{a.text}</span>
+              </label>
+            );
+          })}
         </fieldset>
       ))}
       <p>
@@ -94,16 +112,20 @@ function Result({ title, settings, attempt }: { title: string; settings: SiteQui
       <p role="status"><b>{attempt.score} of {attempt.total} right</b></p>
       <ol className="site-quiz-marks">
         {marks.map((m) => {
-          const words = (id: string | null) => siteQuizChoices(m.question).find((a) => a.id === id)?.text ?? "(an answer since removed)";
+          const answerText = (id: string) => siteQuizChoices(m.question).find((a) => a.id === id)?.text ?? "(an answer since removed)";
+          const words = (value: SiteQuizValue | null) => {
+            if (m.question.kind === "typed") return Array.isArray(value) ? value.join(" or ") : value;
+            return Array.isArray(value) ? value.map(answerText).join(", ") : answerText(value ?? "");
+          };
           return (
             <li key={m.question.id}>
               {m.question.text}
               {m.right === null ? (
-                <div className="note">Added after you took this quiz.</div>
+                <div className="note">Added or changed after you took this quiz.</div>
               ) : (
                 <div>
                   Your answer: {words(m.chosen)} <b>{m.isRight ? "✓ Right" : "✗ Wrong"}</b>
-                  {!m.isRight && <div>Right answer: {words(m.right)}</div>}
+                  {!m.isRight && <div>{Array.isArray(m.right) && m.right.length > 1 ? "Right answers" : "Right answer"}: {words(m.right)}</div>}
                 </div>
               )}
             </li>
