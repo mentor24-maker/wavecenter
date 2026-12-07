@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   migrationFiles, lastJson, pushList, missingOnRemote, scrub, cliError, isLocalUrl, databaseLine, applyMigrations, cliEnv,
-  takeTestDbLock, releaseTestDbLock, preMergeStep, STEP_BUDGET_MS,
+  takeTestDbLock, releaseTestDbLock, preMergeStep, STEP_BUDGET_MS, versionClashes,
 } from './migrations.mjs';
 import { mkdtempSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -91,6 +91,21 @@ test('only .sql files directly in supabase/migrations count as migrations', () =
     'docs/supabase/migrations/20261001000000_y.sql',
   ]), ['20261029000000_a.sql', '20261030000000_b.sql']);
   assert.deepEqual(migrationFiles(undefined), []);
+});
+
+test('version numbers used once are no clash', () => {
+  assert.deepEqual(versionClashes(['20261029000000_a.sql', '20261030000000_b.sql']), []);
+  assert.deepEqual(versionClashes(undefined), []);
+});
+
+test('two or three files on one version number are named together', () => {
+  assert.deepEqual(versionClashes(['20261030000000_b.sql', '20261029000000_x.sql', '20261030000000_a.sql']),
+    [{ version: '20261030000000', files: ['20261030000000_a.sql', '20261030000000_b.sql'] }]);
+  assert.deepEqual(versionClashes(['1_c.sql', '1_a.sql', '1_b.sql']), [{ version: '1', files: ['1_a.sql', '1_b.sql', '1_c.sql'] }]);
+});
+
+test('files that are not .sql or sit in a sub-folder never clash', () => {
+  assert.deepEqual(versionClashes(['20261029000000_a.sql', '20261029000000_notes.md', 'old/20261029000000_x.sql']), []);
 });
 
 test('the CLI JSON line is found after the human lines', () => {
@@ -343,4 +358,34 @@ test('pre-merge step: the configured command resolves from the folder the relay 
   const resolved = resolve(PRE_MERGE_CWD, script);
   assert.ok(existsSync(resolved), `${script} from ${PRE_MERGE_CWD} must exist`);
   assert.equal(realpathSync(resolved), realpathSync(fileURLToPath(new URL('../pre_merge.mjs', import.meta.url))));
+});
+
+/** A fake git for the version check: what each listing of the migrations folder shows. */
+function fakeTrees({ commit = [], base = [], removed = [], changed = [] }) {
+  const out = (names) => ({ status: 0, stdout: names.map((n) => `supabase/migrations/${n}`).join('\n'), stderr: '' });
+  return (cmd, args) => {
+    if (args.includes('ls-tree')) return out(args.includes(SHA) ? commit : base);
+    if (args.includes('diff')) return out(args.includes('--diff-filter=D') ? removed : changed);
+    return out([]);
+  };
+}
+
+test('pre-merge step: two files on one version number stop the merge before anything is applied', () => {
+  const both = ['20261110000000_new.sql', '20261110000000_old.sql'];
+  // Both in the commit, or one only on main (added after the branch left it).
+  for (const trees of [
+    { commit: both, base: [both[1]], changed: [both[0]] },
+    { commit: [both[0]], base: [both[1]], changed: [both[0]] },
+  ]) {
+    const r = preMergeStep({ env: STEP_ENV, repoDir: '/repo', run: fakeTrees(trees), apply: () => assert.fail('must not apply') });
+    assert.equal(r.code, 1);
+    const text = r.lines.join('\n');
+    assert.match(text, /version number 20261110000000: 20261110000000_new\.sql, 20261110000000_old\.sql/);
+    assert.match(text, /PR #170 was NOT merged/);
+  }
+});
+
+test('pre-merge step: a PR that renames a migration but keeps its number is no clash', () => {
+  const run = fakeTrees({ commit: ['1_better.sql'], base: ['1_old.sql'], removed: ['1_old.sql'], changed: ['1_better.sql'] });
+  assert.equal(preMergeStep({ env: STEP_ENV, repoDir: '/repo', run, apply: () => ({ ok: true, applied: [] }) }).code, 0);
 });
