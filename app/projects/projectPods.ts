@@ -3,8 +3,9 @@
  * is for, and why it is empty today. The Discussion pod opens the project's
  * discussion board and says how many threads it has (WC-317,
  * `discussionPodLine`). The Development pod lists the project's tasks (WC-332,
- * `developmentTasks`). The other four are not linked to projects yet, so each
- * says why it is empty rather than showing a blank (engineering rule 7). Dane chose "page first" on WC-205: the links that fill
+ * `developmentTasks`) and the Proposals pod its proposals (WC-333). The other
+ * three are not linked to projects yet, so each says why it is empty rather than
+ * showing a blank (engineering rule 7). Dane chose "page first" on WC-205: the links that fill
  * these pods come as their own tickets. A plain module with its own test
  * (projectPods.test.ts), so the order and the wording are checked.
  */
@@ -18,7 +19,7 @@ export interface ProjectPod {
   title: string;
   /** What the pod will show once its data is linked to projects. */
   purpose: string;
-  /** Why it is empty today, in one plain sentence. */
+  /** Why it is empty, in one plain sentence. */
   emptyBecause: string;
 }
 
@@ -26,7 +27,8 @@ export interface ProjectPod {
  * The six pods for one kind of page: a project's own page (the default) or a
  * team's (WC-327, "Set Teams up similar to Projects"). The same pods in the
  * same order; the wording differs where a project has something a team does
- * not (tasks can be linked to a project, WC-332, but not to a team).
+ * not (tasks and proposals can be linked to a project, WC-332 and WC-333, but
+ * not to a team).
  */
 export function podsFor(kind: "project" | "team"): readonly ProjectPod[] {
   const team = kind === "team";
@@ -71,7 +73,7 @@ export function podsFor(kind: "project" | "team"): readonly ProjectPod[] {
       key: "proposals",
       title: "Proposals",
       purpose: `Every proposal about this ${noun}.`,
-      emptyBecause: `No proposals are linked to ${plural} yet: a proposal has no ${noun} field.`,
+      emptyBecause: team ? "No proposals are linked to teams yet: a proposal has no team field." : "No proposals are linked to this project yet.",
     },
   ];
 }

@@ -25,6 +25,8 @@ export interface ProposalFields {
   points: number;
   priority: TaskPriority;
   status?: ProposalStatus;
+  /** The project it is about; "" is no project. */
+  projectId: string;
 }
 
 async function save(what: string, change: (store: ProposalStore) => Promise<unknown>): Promise<ProposalSaveResult> {
@@ -52,7 +54,7 @@ async function save(what: string, change: (store: ProposalStore) => Promise<unkn
 
 export async function addProposal(fields: ProposalFields): Promise<ProposalSaveResult> {
   return save("add the proposal", (store) =>
-    createProposal(store, { title: fields.title, notes: fields.notes, points: fields.points, priority: fields.priority }, WAVECENTER_TOOL));
+    createProposal(store, { title: fields.title, notes: fields.notes, points: fields.points, priority: fields.priority, projectId: fields.projectId }, WAVECENTER_TOOL));
 }
 
 export async function editProposal(id: string, fields: ProposalFields): Promise<ProposalSaveResult> {
@@ -60,7 +62,7 @@ export async function editProposal(id: string, fields: ProposalFields): Promise<
     updateProposal(
       store,
       id,
-      { title: fields.title, notes: fields.notes, points: fields.points, priority: fields.priority, status: fields.status },
+      { title: fields.title, notes: fields.notes, points: fields.points, priority: fields.priority, status: fields.status, projectId: fields.projectId },
       WAVECENTER_TOOL,
     ));
 }

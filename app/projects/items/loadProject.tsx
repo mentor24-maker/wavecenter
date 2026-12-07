@@ -2,7 +2,8 @@
  * What a project's own page and its edit page both need: the signed-in member,
  * the header, every project (for the parent's name and the Parent dropdown),
  * the one asked for, its tags with every tag it could carry (WC-249), and
- * how many discussion threads it has (WC-317), and its tasks (WC-332). Read through the member's own session, so row-level
+ * how many discussion threads it has (WC-317), its tasks (WC-332) and its
+ * proposals (WC-333). Read through the member's own session, so row-level
  * security decides what comes back. Every way it can fail comes back as a
  * plain-words reason for the page to show, never an empty screen (rule 7).
  */
@@ -12,6 +13,7 @@ import { redirect } from "next/navigation";
 import { entriesByName, mayChangeProject, type ProjectActor, type Project } from "../../../core/projects.ts";
 import { headerPoints, type HeaderPoints } from "../../lib/engagementStore";
 import { listTags, listProjects, listProjectTags } from "../../lib/projectStore";
+import { listProjectProposals } from "../../lib/proposalStore";
 import type { TaskPriority, TaskStatus } from "../../../core/tasks.ts";
 import { countThreads } from "../../lib/projectThreadStore";
 import { headerName } from "../../lib/memberProfileStore";
@@ -42,6 +44,8 @@ export type ProjectTagsLoad = { ok: true; carried: TagChoice[]; all: TagChoice[]
 /** How many discussion threads the project has (WC-317), or why that could not be read (rule 7). */
 export type ThreadCountLoad = { ok: true; count: number } | { ok: false; problem: string };
 
+/** The project's proposals (WC-333), newest first, or why they could not be read (rule 7). */
+export type ProjectProposalsLoad = { ok: true; list: { id: string; title: string }[] } | { ok: false; problem: string };
 /** The tasks set to this project (WC-332), or why they could not be read (rule 7). */
 export type ProjectTasksLoad =
   | { ok: true; tasks: { id: string; title: string; status: TaskStatus; priority: TaskPriority; createdAt: string }[] }
@@ -66,6 +70,7 @@ export type ProjectLoad =
       projects: Project[];
       tags: ProjectTagsLoad;
       threads: ThreadCountLoad;
+      proposals: ProjectProposalsLoad;
       tasks: ProjectTasksLoad;
       mayChange: boolean;
       actor: ProjectActor;
@@ -85,7 +90,7 @@ export async function loadProject(id: string): Promise<ProjectLoad> {
   }
 
   const isProjectId = PROJECT_ID.test(id);
-  const [name, isAdmin, points, namer, read, tagRead, threads, tasks] = await Promise.all([
+  const [name, isAdmin, points, namer, read, tagRead, threads, tasks, proposals] = await Promise.all([
     headerName(supabase, user),
     headerIsAdmin(supabase, user.id),
     headerPoints(supabase, user.id),
@@ -116,13 +121,22 @@ export async function loadProject(id: string): Promise<ProjectLoad> {
         )
       : Promise.resolve<ThreadCountLoad>({ ok: true, count: 0 }),
     isProjectId ? loadProjectTasks(supabase, id) : Promise.resolve<ProjectTasksLoad>({ ok: true, tasks: [] }),
+    isProjectId
+      ? listProjectProposals(supabase, id).then(
+          (list): ProjectProposalsLoad => ({ ok: true, list: list.map((p) => ({ id: p.id, title: p.title })) }),
+          (err: unknown): ProjectProposalsLoad => ({
+            ok: false,
+            problem: `This project's proposals could not be loaded: ${err instanceof Error ? err.message : String(err)}. Nothing has been lost; try reloading the page.`,
+          }),
+        )
+      : Promise.resolve<ProjectProposalsLoad>({ ok: true, list: [] }),
   ]);
   const header = { name, isAdmin, points };
   if ("error" in read) return { ok: false, header, problem: `This project could not be loaded: ${read.error}. Nothing has been lost; try reloading the page.` };
   const project = isProjectId ? read.projects.find((t) => t.id === id) : undefined;
   if (!project) return { ok: false, header, notFound: true, problem: "This project was not found. It may have been deleted, or the link may be wrong." };
   const actor = { memberId: user.id, isAdmin: Boolean(isAdmin) };
-  return { ok: true, header, project, projects: read.projects, tags: tagRead, threads, tasks, mayChange: mayChangeProject(project, actor), actor, namer };
+  return { ok: true, header, project, projects: read.projects, tags: tagRead, threads, tasks, proposals, mayChange: mayChangeProject(project, actor), actor, namer };
 }
 
 /** The page around a project: the header, a way back to the Projects, and the content. */

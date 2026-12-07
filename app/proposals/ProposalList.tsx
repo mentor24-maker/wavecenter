@@ -12,6 +12,7 @@
  * never answered; nothing is called saved unless the database took it
  * (engineering rule 6). An empty table says why it is empty (rule 7).
  */
+import Link from "next/link";
 import { Fragment, useId, useState, useTransition, type FormEvent } from "react";
 import { PROPOSAL_STATUSES, type ProposalStatus } from "../../core/proposals.ts";
 import { TASK_PRIORITIES, type TaskPriority } from "../../core/tasks.ts";
@@ -25,6 +26,7 @@ export interface ListProposal {
   status: ProposalStatus;
   points: number;
   priority: TaskPriority;
+  projectId: string | null;
   createdAt: string;
   mine: boolean;
   /** "you", or how another member is named. */
@@ -44,7 +46,11 @@ async function attempt(action: () => Promise<ProposalSaveResult>): Promise<Propo
   }
 }
 
-export default function ProposalList({ proposals }: { proposals: ListProposal[] }) {
+/** A project as the forms and the table name it. */
+export type ProjectChoice = { id: string; name: string };
+
+/** `projects` is null when the list could not be read; the page says why. */
+export default function ProposalList({ proposals, projects }: { proposals: ListProposal[]; projects: ProjectChoice[] | null }) {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -62,7 +68,8 @@ export default function ProposalList({ proposals }: { proposals: ListProposal[] 
       {adding && (
         <ProposalForm
           heading="Add a proposal"
-          initial={{ title: "", notes: "", points: 0, priority: "normal" }}
+          projects={projects}
+          initial={{ title: "", notes: "", points: 0, priority: "normal", projectId: "" }}
           submitLabel="Add proposal"
           save={(fields) => addProposal(fields)}
           onDone={(saved) => { setAdding(false); if (saved) setNotice("Proposal added."); }}
@@ -93,7 +100,8 @@ export default function ProposalList({ proposals }: { proposals: ListProposal[] 
                     <td colSpan={columns}>
                       <ProposalForm
                         heading={`Edit “${p.title}”`}
-                        initial={{ title: p.title, notes: p.notes ?? "", points: p.points, priority: p.priority, status: p.status }}
+                        projects={projects}
+                        initial={{ title: p.title, notes: p.notes ?? "", points: p.points, priority: p.priority, status: p.status, projectId: p.projectId ?? "" }}
                         submitLabel="Save changes"
                         save={(fields) => editProposal(p.id, fields)}
                         onDone={(saved) => { setEditing(null); if (saved) setNotice(`“${p.title}”: changes saved.`); }}
@@ -104,6 +112,11 @@ export default function ProposalList({ proposals }: { proposals: ListProposal[] 
                   <tr>
                     <td>
                       <b>{p.title}</b>
+                      {p.projectId && projects && (
+                        <span className="note block">
+                          Project: <Link href={`/projects/items/${p.projectId}`}>{projects.find((t) => t.id === p.projectId)?.name ?? "not found"}</Link>
+                        </span>
+                      )}
                       {p.notes && <span className="note block">{p.notes}</span>}
                     </td>
                     <td>{STATUS_LABEL[p.status]}</td>
@@ -138,12 +151,14 @@ export default function ProposalList({ proposals }: { proposals: ListProposal[] 
 /** The fields of a proposal. A refused save keeps what was typed and says why. */
 function ProposalForm({
   heading,
+  projects,
   initial,
   submitLabel,
   save,
   onDone,
 }: {
   heading: string;
+  projects: ProjectChoice[] | null;
   initial: ProposalFields;
   submitLabel: string;
   save: (fields: ProposalFields) => Promise<ProposalSaveResult>;
@@ -173,6 +188,17 @@ function ProposalForm({
       <input id={`${id}-title`} required value={fields.title} onChange={(e) => setFields({ ...fields, title: e.target.value })} />
       <label htmlFor={`${id}-notes`}>Details (optional)</label>
       <textarea id={`${id}-notes`} rows={3} value={fields.notes} onChange={(e) => setFields({ ...fields, notes: e.target.value })} />
+      {projects && (
+        <div className="line">
+          <label htmlFor={`${id}-project`}>Project</label>{" "}
+          <select id={`${id}-project`} value={fields.projectId} onChange={(e) => setFields({ ...fields, projectId: e.target.value })}>
+            <option value="">No project</option>
+            {projects.map((t) => (
+              <option key={t.id} value={t.id}>{t.name}</option>
+            ))}
+          </select>
+        </div>
+      )}
       <div className="line">
         <label htmlFor={`${id}-points`}>Points</label>{" "}
         <input id={`${id}-points`} className="points" type="number" min="0" step="1" inputMode="numeric" value={pointsText}

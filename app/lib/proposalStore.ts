@@ -21,6 +21,7 @@ const COLUMNS: Record<keyof NewProposalRow, string> = {
   notes: "notes",
   status: "status",
   parentProposalId: "parent_proposal_id",
+  projectId: "project_id",
   points: "points",
   position: "position",
   priority: "priority",
@@ -41,6 +42,7 @@ function fromRow(row: any): Proposal {
     ownerId: row.owner_id,
     status: row.status,
     parentProposalId: row.parent_proposal_id,
+    projectId: row.project_id,
     points: row.points,
     position: row.position,
     priority: row.priority,
@@ -57,6 +59,13 @@ function failed(what: string, error: { message: string }): never {
 /** Every member's proposals, in their order and then oldest first. A failed read throws, so a page never mistakes it for "none". */
 export async function listProposals(supabase: Client): Promise<Proposal[]> {
   const { data, error } = await supabase.from("proposals").select().order("position").order("created_at");
+  if (error) failed("read the proposals", error);
+  return (data ?? []).map(fromRow);
+}
+
+/** One project's proposals, newest first. A failed read throws, like listProposals. */
+export async function listProjectProposals(supabase: Client, projectId: string): Promise<Proposal[]> {
+  const { data, error } = await supabase.from("proposals").select().eq("project_id", projectId).order("created_at", { ascending: false });
   if (error) failed("read the proposals", error);
   return (data ?? []).map(fromRow);
 }

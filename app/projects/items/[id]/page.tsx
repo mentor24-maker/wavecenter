@@ -20,8 +20,8 @@ const STATUS_LABEL: Record<TaskStatus, string> = { proposed: "Proposed", todo: "
  * sub-project" dropdown set where it sits among the others (WC-185). Below
  * them, six dashboard pods in Dane's order (WC-205). The Discussion pod opens
  * the project's discussion board and says how many threads it has (WC-317);
- * the Development pod lists the project's tasks (WC-332); the others say why
- * they are empty until their data links to projects. Anything missing
+ * the Development pod lists the project's tasks (WC-332) and the Proposals pod
+ * its proposals (WC-333); the others say why they are empty. Anything missing
  * says so rather than leaving a blank (rule 7).
  */
 export default async function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
@@ -36,7 +36,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     );
   }
 
-  const { project, projects, tags, threads, tasks, mayChange, namer, actor } = load;
+  const { project, projects, tags, threads, tasks, proposals, mayChange, namer, actor } = load;
   const subProjects = subProjectsOf(projects, project.id);
   const choice = (t: { id: string; name: string }) => ({ id: t.id, name: t.name });
   const parents = possibleParents(projects, project.id).map(choice);
@@ -139,6 +139,22 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                     </li>
                   ))}
                 </ul>
+              )}
+            </section>
+          ) : pod.key === "proposals" ? (
+            <section key={pod.key} id={`pod-${pod.key}`} className="pod" aria-labelledby={`pod-${pod.key}-title`}>
+              <h2 id={`pod-${pod.key}-title`}>{pod.title}</h2>
+              <p className="note">{pod.purpose}</p>
+              {!proposals.ok ? (
+                <p className="error" role="alert">{proposals.problem}</p>
+              ) : proposals.list.length ? (
+                <ul>
+                  {proposals.list.map((p) => (
+                    <li key={p.id}><Link href="/proposals">{p.title}</Link></li>
+                  ))}
+                </ul>
+              ) : (
+                <p>{pod.emptyBecause}</p>
               )}
             </section>
           ) : (
