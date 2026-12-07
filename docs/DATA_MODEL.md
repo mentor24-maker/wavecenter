@@ -439,8 +439,16 @@ description is an engagement for the member who made the change
 `teams_score_change`; a save that changes nothing earns nothing. Deleting a
 team is an engagement for the member who deleted it (`deleted_a_team`, 1
 point to start), recorded by the trigger `teams_score_delete` in the same
-delete; its member links going with it earn nothing. Changing who is on a
-team earns nothing yet.
+delete; its member links going with it earn nothing. Adding a
+member to a team is an engagement for the member who added them, never the
+member added (`added_a_member_to_a_team`, 1 point to start), recorded in the
+same save by the trigger `team_members_score`
+(`supabase/migrations/20261102131000_score_added_a_member_to_a_team.sql`).
+Removing one is an engagement for the member who removed them
+(`removed_a_member_from_a_team`, 1 point to start), recorded in the same
+delete by the trigger `team_members_score_removed`
+(`supabase/migrations/20261102132000_score_removed_a_member_from_a_team.sql`).
+Neither earns anything when nobody is signed in (the service key).
 
 The **Team Manager** page (`/teams`, "Teams" in the menu) lists the teams and,
 for each one, its members through the function `list_team_members`. Like
@@ -1163,9 +1171,14 @@ Row-level security is on from the migration that made the table: every
 signed-in member reads every proposal; a member adds, changes and deletes
 only their own; signed-out visitors read nothing. Making a proposal scores
 `made_a_proposal` for the member who made it (the `proposals_score`
-trigger); changing and deleting one are scored too (`changed_a_proposal`,
-WC-193, and `deleted_a_proposal`, WC-194). `check:tasks-rls` proves each
-rule.
+trigger); changing one scores `changed_a_proposal` (the
+`proposals_score_changed` trigger,
+`supabase/migrations/20261123170000_score_changed_a_proposal.sql`, extended
+to the project field by
+`supabase/migrations/20261207130000_proposals_project_id.sql`), and deleting
+one scores `deleted_a_proposal` (the `proposals_score_delete` trigger,
+`supabase/migrations/20261123180000_score_deleted_a_proposal.sql`).
+`check:tasks-rls` proves each rule.
 
 A proposal may say which project it is about (WC-333). Its owner picks it on
 the Proposals page, and that project's page lists it in the Proposals pod.
@@ -1298,8 +1311,15 @@ own posts (only the words). A reply is deleted by its writer or an admin.
 The opening post is never deleted on its own: deleting it is deleting the
 thread, which an admin may do any time and its starter may do while every
 post in it is theirs. The rules are in `core/projectThreads.ts`; row-level
-security repeats each one, and `check:tasks-rls` proves them. Nothing here
-is scored yet: points for threads and replies are their own ticket.
+security repeats each one, and `check:tasks-rls` proves them.
+
+Starting a thread scores `started_a_project_thread` for its starter (the
+`project_threads_score` trigger), and a reply scores
+`replied_in_a_project_thread` for its writer (the `project_posts_score`
+trigger); the opening post earns nothing of its own. Both were added by
+`supabase/migrations/20261201190000_score_forum_threads_and_replies.sql`
+under their earlier names, and renamed to these by
+`supabase/migrations/20261204180000_rename_forum_to_projects.sql`.
 
 ### A team's discussion board: `team_threads` and `team_posts`
 
