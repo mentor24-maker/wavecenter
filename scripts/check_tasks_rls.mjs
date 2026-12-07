@@ -3987,14 +3987,14 @@ try {
   check('the server saves a whole AI rating pass with the service key', ratedByServer.status === 200 && typeof ratingId === 'string', `HTTP ${ratedByServer.status} ${JSON.stringify(ratedByServer.json)}`);
   const ratingSeen = await call(`/rest/v1/ai_task_ratings?task_id=eq.${taskB}&select=id,scope,difficulty,relevance,demand,ai_score,fingerprint,ai_task_model_ratings(model,difficulty,scope_reason)`, { token: a.token });
   const seenPass = ratingSeen.json?.[0];
-  // Averages 3, 2.5, 3.5, 4: 3 × 2.5 × (3.5 + 4) ÷ 5 = 11.25, so 11.
+  // Averages 3, 2.5, 3.5, 4: 3 × 2.5 × (3.5 + 4) × 4 = 225 (core's aiScore, TASK_POINTS_SCALE 20).
   check('a member reads the AI rating pass of another member’s task: the averages, the AI score, and each model’s part',
-    ratingSeen.status === 200 && seenPass?.id === ratingId && seenPass.ai_score === 11 && Number(seenPass.difficulty) === 2.5 && Number(seenPass.relevance) === 3.5
+    ratingSeen.status === 200 && seenPass?.id === ratingId && seenPass.ai_score === 225 && Number(seenPass.difficulty) === 2.5 && Number(seenPass.relevance) === 3.5
       && seenPass.ai_task_model_ratings?.length === 2 && seenPass.ai_task_model_ratings.every((m) => m.scope_reason === ratingReasons.scope_reason),
     `HTTP ${ratingSeen.status} ${JSON.stringify(ratingSeen.json)}`);
   shown = await taskOf(taskB);
-  check('an AI rating sets the task’s points to the final score: owner 5, AI 11, others 8 make 8, and leaves the owner’s score alone',
-    shown?.points === 8 && shown?.owner_points === 5, JSON.stringify(shown));
+  check('an AI rating sets the task’s points to the final score: owner 5, AI 225, others 8 make 79, and leaves the owner’s score alone',
+    shown?.points === 79 && shown?.owner_points === 5, JSON.stringify(shown));
   const secondPass = await recordRating(ratingPass({ fingerprint: 'sha256:rls-check-2' }));
   const newest = await call(`/rest/v1/ai_task_ratings?task_id=eq.${taskB}&select=id&order=created_at.desc,seq.desc&limit=1`, { token: a.token });
   check('a second pass adds a record, and newest first puts it on top', secondPass.status === 200 && newest.json?.[0]?.id === secondPass.json, `HTTP ${secondPass.status}, newest ${JSON.stringify(newest.json)}`);
@@ -4049,18 +4049,18 @@ try {
   // locked when the AI rates it again; reopening gives it its final score.
   const scored = await createTask(a.store, { title: 'A’s task the AI rates', points: 6 }, TOOL, 'admin');
   await recordRating(ratingPass({ task: scored.id, fingerprint: 'sha256:rls-final' }));
-  check('owner 6 and AI 11 make 8.5, so 9 points: the same rule as core', (await taskOf(scored.id))?.points === 9, JSON.stringify(await taskOf(scored.id)));
-  const sameNumber = await setPoints(a.store, scored.id, 9, TOOL);
-  check('the owner typing the 9 already shown makes their score 9, and the final score 10',
-    sameNumber.task.ownerPoints === 9 && sameNumber.task.points === 10 && (await taskOf(scored.id))?.owner_points === 9, JSON.stringify(await taskOf(scored.id)));
+  check('owner 6 and AI 225 make 115.5, so 116 points: the same rule as core', (await taskOf(scored.id))?.points === 116, JSON.stringify(await taskOf(scored.id)));
+  const sameNumber = await setPoints(a.store, scored.id, 116, TOOL);
+  check('the owner typing the 116 already shown makes their score 116, and the final score 171',
+    sameNumber.task.ownerPoints === 116 && sameNumber.task.points === 171 && (await taskOf(scored.id))?.owner_points === 116, JSON.stringify(await taskOf(scored.id)));
   await updateTask(a.store, scored.id, { status: 'done' }, TOOL);
   const fives = { scope: 5, difficulty: 5, relevance: 5, demand: 5 };
   await recordRating(ratingPass({ task: scored.id, fingerprint: 'sha256:rls-final-2' }, [{ ...opusPart, ...fives }]));
   await castVote(voteStore(b), scored.id, { points: 40 }, TOOL);
-  check('a done task’s points stay locked when the AI rates it again and a member votes', (await taskOf(scored.id))?.points === 10, JSON.stringify(await taskOf(scored.id)));
+  check('a done task’s points stay locked when the AI rates it again and a member votes', (await taskOf(scored.id))?.points === 171, JSON.stringify(await taskOf(scored.id)));
   await updateTask(a.store, scored.id, { status: 'todo' }, TOOL);
-  check('reopened, it takes its final score: owner 9, AI 50, others 40 make 33',
-    (await taskOf(scored.id))?.points === 33, JSON.stringify(await taskOf(scored.id)));
+  check('reopened, it takes its final score: owner 116, AI 1000, others 40 make 385',
+    (await taskOf(scored.id))?.points === 385, JSON.stringify(await taskOf(scored.id)));
   await deleteTask(a.store, scored.id, TOOL);
 
   // The AI sets the points of one owner's tasks (WC-266,
@@ -4087,8 +4087,8 @@ try {
     await castVote(voteStore(b), open.id, { points: 20 }, TOOL);
     const finishedBefore = await row(finished.id);
     const othersBefore = await taskOf(taskB);
-    check('before the backfill: the done task is locked at its owner’s 7; the open one is owner 30, AI 11, others 20, so 20',
-      finishedBefore?.points === 7 && (await row(open.id))?.points === 20, JSON.stringify([finishedBefore, await row(open.id)]));
+    check('before the backfill: the done task is locked at its owner’s 7; the open one is owner 30, AI 225, others 20, so 92',
+      finishedBefore?.points === 7 && (await row(open.id))?.points === 92, JSON.stringify([finishedBefore, await row(open.id)]));
 
     const upToDate = [finished.id, open.id, unrated.id, taskB];
     const byMember = await backfill(a.id, upToDate, ANON, a.token);
@@ -4108,14 +4108,14 @@ try {
     const openAfter = await row(open.id);
     check('the server’s backfill reports the two rated tasks it changed, with their points and owner’s score before',
       first.status === 200 && changed.length === 2
-        && changed.some((c) => c.task_id === finished.id && c.before_points === 7 && c.after_points === 11 && c.owner_points_before === 7 && c.status === 'done')
-        && changed.some((c) => c.task_id === open.id && c.before_points === 20 && c.after_points === 16 && c.owner_points_before === 30),
+        && changed.some((c) => c.task_id === finished.id && c.before_points === 7 && c.after_points === 225 && c.owner_points_before === 7 && c.status === 'done')
+        && changed.some((c) => c.task_id === open.id && c.before_points === 92 && c.after_points === 123 && c.owner_points_before === 30),
       `HTTP ${first.status} ${JSON.stringify(first.json)}`);
-    check('the done task now holds the AI score, 11, its owner’s score cleared, marked by the backfill, still done on the same date',
-      finishedAfter?.points === 11 && finishedAfter.owner_points === null && finishedAfter.tool === 'ai-rating-backfill' && finishedAfter.status === 'done'
+    check('the done task now holds the AI score, 225, its owner’s score cleared, marked by the backfill, still done on the same date',
+      finishedAfter?.points === 225 && finishedAfter.owner_points === null && finishedAfter.tool === 'ai-rating-backfill' && finishedAfter.status === 'done'
         && finishedAfter.completed_at === finishedBefore.completed_at && finishedAfter.updated_at === finishedBefore.updated_at,
       JSON.stringify([finishedBefore, finishedAfter]));
-    check('the open task leaves its owner out: AI 11 and others 20 make 16', openAfter?.points === 16 && openAfter.owner_points === null, JSON.stringify(openAfter));
+    check('the open task leaves its owner out: AI 225 and others 20 make 123 (122.5 rounds up)', openAfter?.points === 123 && openAfter.owner_points === null, JSON.stringify(openAfter));
     const unratedAfter = await row(unrated.id);
     check('a task the AI has not rated keeps its points and owner’s score', unratedAfter?.points === 4 && unratedAfter.owner_points === 4, JSON.stringify(unratedAfter));
     const staleAfter = await row(stale.id);
@@ -4129,9 +4129,9 @@ try {
     check('a second backfill changes nothing', second.status === 200 && Array.isArray(second.json) && second.json.length === 0, `HTTP ${second.status} ${JSON.stringify(second.json)}`);
     const touchedAgain = await updateTask(a.store, open.id, { title: 'A’s open task the backfill set, renamed' }, TOOL);
     check('the triggers are back on after it: a later change still moves the task’s “last changed” time and keeps the owner’s score out',
-      touchedAgain.updatedAt !== openAfter.updated_at && (await row(open.id))?.points === 16 && (await row(open.id))?.owner_points === null, JSON.stringify(await row(open.id)));
+      touchedAgain.updatedAt !== openAfter.updated_at && (await row(open.id))?.points === 123 && (await row(open.id))?.owner_points === null, JSON.stringify(await row(open.id)));
     await updateTask(a.store, open.id, { status: 'done' }, TOOL);
-    check('finishing the open task later keeps it at 16: the owner’s old 30 does not come back', (await row(open.id))?.points === 16, JSON.stringify(await row(open.id)));
+    check('finishing the open task later keeps it at 123: the owner’s old 30 does not come back', (await row(open.id))?.points === 123, JSON.stringify(await row(open.id)));
 
     for (const t of [finished, open, unrated, stale]) await deleteTask(a.store, t.id, TOOL);
   }
@@ -4222,8 +4222,8 @@ try {
   if (goneC.status < 300) users.splice(users.indexOf(c.id), 1);
   shown = await taskOf(taskB);
   check('a member who has voted can have their account deleted', goneC.status < 300, `HTTP ${goneC.status} ${JSON.stringify(goneC.json)}`);
-  // With C: others 8 and 2 make 5; owner 5, AI 11, others 5 make 7. Without: 8.
-  check('their vote leaves the final score with them', withC?.points === 7 && withC?.priority === 'normal' && shown?.points === 8 && shown?.priority === 'high', `with C ${JSON.stringify(withC)}, after ${JSON.stringify(shown)}`);
+  // With C: others 8 and 2 make 5; owner 5, AI 225, others 5 make 78. Without: 79.
+  check('their vote leaves the final score with them', withC?.points === 78 && withC?.priority === 'normal' && shown?.points === 79 && shown?.priority === 'high', `with C ${JSON.stringify(withC)}, after ${JSON.stringify(shown)}`);
   check('and the owner earns nothing for it', bBeforeC === await countOf(b), `B had ${bBeforeC} engagements`);
 
   // Rescoring past points (20261103160000_rescore_past_points.sql): only a

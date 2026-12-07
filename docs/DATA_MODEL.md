@@ -905,8 +905,15 @@ From the globular design Dane approved (`docs/GLOBULAR_SCORING_ALGORITHM.md`,
 number from 1 to 5: **scope** (how much there is to do), **difficulty** (how
 hard it is to get right), **relevance** (how closely it serves the mission)
 and **demand** (how much it is wanted). The formula turns the four into the
-task's **AI score**: S × D × (R + M) ÷ 5, rounded to a whole number with a
-half rounding up, and never less than 1, so it runs from 1 to 50. Members
+task's **AI score**: S × D × (R + M) × 4, rounded to a whole number with a
+half rounding up, and never less than 1, so it runs from 8 to 1,000. (Until
+2026-12-06 the formula was ÷ 5 and ran 1 to 50: WC-328 multiplied every task
+point by 20, `TASK_POINTS_SCALE` in `core/taskFactors.ts`. Its migration
+worked each stored `ai_score` out again with the new formula, multiplied
+every owner's score, task's points and points vote by 20 once, and kept the
+old values in `points_before_scale` and `owner_points_before_scale` on
+`tasks` and `points_before_scale` on `task_votes`, with `points_scaled_at`
+marking each row done so a second run changes nothing.) Members
 do not rate factors (Dane's rule, 2026-11-03).
 
 Two models rate every task, separately (the design, "Which models"). One

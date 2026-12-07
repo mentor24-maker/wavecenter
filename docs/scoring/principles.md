@@ -33,6 +33,14 @@ for"):
   (`docs/DATA_MODEL.md`, "Granular and globular scores"). See
   [Globular scoring](globular.md).
 
+**The two scales are about 10 to 1.** Dane, 2026-12-06: "I think the
+proportion should probably be at least 10:1 in terms of Task oriented vs
+granular." Granular values run 1 to 12 points each; a task's points run
+8 to 1,000 (every task value was multiplied by 20 that day, WC-328). "The
+proportion really is fairly arbitrary for now. We just need to be in the
+right range." The multiplier is one number in the code,
+`TASK_POINTS_SCALE` in `core/taskFactors.ts`.
+
 ## Scores grow with the complexity of the engagement
 
 Dane, 2026-11-02, asking for this wiki:

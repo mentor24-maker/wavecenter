@@ -6,7 +6,7 @@
  * file only writes out the arithmetic that gives them, so any member can
  * check how a number was reached.
  */
-import { modelsDisagreeOn, TASK_FACTOR_KEYS, type AiModelRating, type TaskFactorKey, type TaskFactors } from '../../core/taskFactors.ts';
+import { modelsDisagreeOn, TASK_FACTOR_KEYS, TASK_POINTS_SCALE, type AiModelRating, type TaskFactorKey, type TaskFactors } from '../../core/taskFactors.ts';
 import { taskScore, type TaskScore } from '../../core/taskScore.ts';
 import type { Task } from '../../core/tasks.ts';
 
@@ -66,12 +66,12 @@ export function plainNumber(n: number): string {
   return String(Number(n.toFixed(2)));
 }
 
-/** "3 × 3.5 × (3 + 4) ÷ 5 = 14.7, so 15": the formula with the averaged ratings, ending in the stored AI score. */
+/** "3 × 3.5 × (3 + 4) × 4 = 294": the formula with the averaged ratings, ending in the stored AI score. */
 export function aiScoreSum(r: AiRatingView): string {
   const f = r.factors;
-  const raw = Number(((f.scope * f.difficulty * (f.relevance + f.demand)) / 5).toFixed(2));
+  const raw = Number(((f.scope * f.difficulty * (f.relevance + f.demand) * TASK_POINTS_SCALE) / 5).toFixed(2));
   const shown = plainNumber(raw);
-  return `${plainNumber(f.scope)} × ${plainNumber(f.difficulty)} × (${plainNumber(f.relevance)} + ${plainNumber(f.demand)}) ÷ 5 = ${shown}${raw === r.aiScore ? '' : `, so ${r.aiScore}`}`;
+  return `${plainNumber(f.scope)} × ${plainNumber(f.difficulty)} × (${plainNumber(f.relevance)} + ${plainNumber(f.demand)}) × ${TASK_POINTS_SCALE / 5} = ${shown}${raw === r.aiScore ? '' : `, so ${r.aiScore}`}`;
 }
 
 /** The factors on which the models are 2 or more levels apart, by name: "the AI models disagree" (the design, "Which models"). */

@@ -44,9 +44,19 @@ export const TASK_FACTOR_KEYS: readonly TaskFactorKey[] = ['scope', 'difficulty'
 export const TASK_FACTOR_MIN = 1;
 export const TASK_FACTOR_MAX = 5;
 
-/** The highest and lowest AI score the formula can give. */
+/**
+ * How many times the original task point scale (a task's AI score ran 1 to 50)
+ * was multiplied, so that task points outweigh the automatic (granular) ones
+ * about 10 to 1. Dane, 2026-12-06: "The proportion really is fairly arbitrary
+ * for now. We just need to be in the right range." The database copy of the
+ * formula (supabase/migrations/20261206200000_task_points_scale.sql) must use
+ * the same number; a db:test check keeps them in step.
+ */
+export const TASK_POINTS_SCALE = 20;
+
+/** The highest and lowest AI score the formula can give (1 × 1 × 2 × 4 = 8 is the least a rating can make; 1 is the floor). */
 export const AI_SCORE_MIN = 1;
-export const AI_SCORE_MAX = 50;
+export const AI_SCORE_MAX = 50 * TASK_POINTS_SCALE;
 
 /** Why the AI gave each rating, one sentence per factor. Every one is required. */
 export type TaskFactorReasons = Record<TaskFactorKey, string>;
@@ -158,12 +168,14 @@ function roundHalfUp(n: number): number {
 }
 
 function rawScore(f: TaskFactors): number {
-  return (f.scope * f.difficulty * (f.relevance + f.demand)) / 5;
+  // ÷ 5 × TASK_POINTS_SCALE is × 4 at the scale of 20; written as the product so the working stays honest if the scale moves.
+  return (f.scope * f.difficulty * (f.relevance + f.demand) * TASK_POINTS_SCALE) / 5;
 }
 
 /**
- * The formula: AI score = S × D × (R + M) ÷ 5, rounded to a whole number, a
- * half rounding up, and never less than 1. It runs from 1 to 50.
+ * The formula: AI score = S × D × (R + M) × 4, rounded to a whole number, a
+ * half rounding up, and never less than 1. It runs from 8 to 1,000 (it was
+ * ÷ 5, 1 to 50, before 2026-12-06).
  *
  * Given more than one model's ratings, each factor is their plain average,
  * not rounded, and only the AI score is rounded (the design, "The formula":
@@ -175,20 +187,20 @@ export function aiScore(ratings: TaskFactors | readonly TaskFactors[]): number {
   return Math.max(AI_SCORE_MIN, roundHalfUp(rawScore(averageFactors(list))));
 }
 
-/** The formula's arithmetic for one rating, written out: "3 × 3 × (3 + 4) ÷ 5 = 12.6, so 13". It ends in `aiScore`. */
+/** The formula's arithmetic for one rating, written out: "3 × 3 × (3 + 4) × 4 = 252". It ends in `aiScore`. */
 export function aiScoreWorking(factors: TaskFactors): string {
   const f = checkTaskFactors(factors);
   const raw = Number(rawScore(f).toFixed(9));
   const score = aiScore(f);
-  return `${f.scope} × ${f.difficulty} × (${f.relevance} + ${f.demand}) ÷ 5 = ${raw}${raw === score ? '' : `, so ${score}`}`;
+  return `${f.scope} × ${f.difficulty} × (${f.relevance} + ${f.demand}) × ${TASK_POINTS_SCALE / 5} = ${raw}${raw === score ? '' : `, so ${score}`}`;
 }
 
 /** The design's worked examples on real WaveCenter tasks. A test checks each `aiScore`. */
 export const AI_SCORE_EXAMPLES: readonly { task: string; factors: TaskFactors; aiScore: number }[] = [
-  { task: 'Create basic game layer management.', factors: { scope: 5, difficulty: 4, relevance: 5, demand: 4 }, aiScore: 36 },
-  { task: 'Set up a proper registration/login process, including Google Oauth login', factors: { scope: 3, difficulty: 3, relevance: 3, demand: 4 }, aiScore: 13 },
-  { task: 'Create a user-facing game dashboard.', factors: { scope: 4, difficulty: 3, relevance: 4, demand: 3 }, aiScore: 17 },
-  { task: 'Use the other version of the header background.', factors: { scope: 1, difficulty: 1, relevance: 1, demand: 2 }, aiScore: 1 },
+  { task: 'Create basic game layer management.', factors: { scope: 5, difficulty: 4, relevance: 5, demand: 4 }, aiScore: 720 },
+  { task: 'Set up a proper registration/login process, including Google Oauth login', factors: { scope: 3, difficulty: 3, relevance: 3, demand: 4 }, aiScore: 252 },
+  { task: 'Create a user-facing game dashboard.', factors: { scope: 4, difficulty: 3, relevance: 4, demand: 3 }, aiScore: 336 },
+  { task: 'Use the other version of the header background.', factors: { scope: 1, difficulty: 1, relevance: 1, demand: 2 }, aiScore: 12 },
 ];
 
 /** One model's part of a rating pass: its exact id, its four ratings and its four reasons. */

@@ -132,7 +132,7 @@ export default async function Admin() {
               Every {RATING_LANE_INTERVAL_MINUTES} minutes, a lane on the Mac Mini asks the AI, through Claude Code under
               the operator&apos;s plan, to rate each open task on scope, difficulty, relevance and demand, 1 to 5, with a reason for
               every rating. Two models ({RATING_MODELS.join(" and ")}) rate each task separately; WaveCenter averages
-              them and works out the task&apos;s AI score, 1 to 50, with the formula S × D × (R + M) ÷ 5, which is part of
+              them and works out the task&apos;s AI score, 8 to 1,000, with the formula S × D × (R + M) × 4, which is part of
               the task&apos;s final score. The AI reads the task&apos;s title, details, priority, parent, sub-tasks and file
               names, never its points or anyone&apos;s votes, and it can use no tools. It rates tasks with no rating yet,
               then tasks changed since their last rating, at most {RATING_RUN_MAX_TASKS} per pass; done tasks are never
