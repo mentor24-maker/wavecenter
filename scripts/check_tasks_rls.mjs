@@ -3343,6 +3343,46 @@ try {
     }
   }
 
+  // Choose all that apply and Type the answer
+  // (20261207170000_site_quiz_more_types.sql, WC-338): the database takes only
+  // an answer of the question's shape, and marks it exactly.
+  {
+    let pageId = null;
+    let keyId = null;
+    const tag = randomUUID().slice(0, 8);
+    try {
+      // Bigger than the 5000 bytes a key could be before.
+      const accepted = ['Paris', ...Array.from({ length: 9 }, () => 'x'.repeat(700))];
+      const made = await call('/rest/v1/site_quiz_keys', { method: 'POST', token: a.token, prefer: 'return=representation', body: { answers: { q1: ['r', 'b'], q2: accepted } } });
+      keyId = made.json?.[0]?.id ?? null;
+      const page = await call('/rest/v1/site_pages', { method: 'POST', token: a.token, prefer: 'return=representation', body: { name: `RLS quiz types ${tag}`, slug: `rls-quiz-types-${tag}` } });
+      pageId = page.json?.[0]?.id ?? null;
+      check('WC-338 test key and page were made', Boolean(keyId) && Boolean(pageId), `key HTTP ${made.status} ${JSON.stringify(made.json?.message)}, page HTTP ${page.status}`);
+      const quiz = (id) => ({ id, type: 'quiz', cell: 'main', settings: { title: 'Q', keyId, questions: [
+        { id: 'q1', kind: 'multi', text: 'M?', answers: [{ id: 'r', text: 'Red' }, { id: 'b', text: 'Blue' }, { id: 'c', text: 'Chair' }] },
+        { id: 'q2', kind: 'typed', text: 'T?', answers: [] },
+      ] } });
+      const modules = ['right', 'short', 'extra'].map(quiz);
+      await admin(`/rest/v1/site_pages?id=eq.${pageId}`, { method: 'PATCH', body: { layout_sections: [{ id: 's', layout: 'single', modules }], is_published: true } });
+      const take = (module, q1, q2) => call('/rest/v1/rpc/take_site_quiz', { method: 'POST', token: b.token, body: { page: pageId, module, choices: { q1, q2 } } });
+      const refused = [
+        await take('right', 'r', 'Paris'), await take('right', [], 'Paris'), await take('right', ['r', 'r'], 'Paris'),
+        await take('right', ['r', 'zz'], 'Paris'), await take('right', ['r'], '   '), await take('right', ['r'], ['Paris']),
+      ];
+      check('an answer of the wrong shape for Choose all that apply or Type the answer is not taken',
+        refused.every((r) => r.status >= 400), refused.map((r) => r.status).join(', '));
+      const taken = [await take('right', ['b', 'r'], ' PARIS '), await take('short', ['r'], 'Lyon'), await take('extra', ['r', 'b', 'c'], 'paris')];
+      const got = await call(`/rest/v1/site_quiz_attempts?page_id=eq.${pageId}&select=module_id,score`, { token: b.token });
+      const scores = Object.fromEntries((got.json ?? []).map((r) => [r.module_id, r.score]));
+      check('the database marks exactly the ticked answers, and typed words ignoring capitals and end spaces',
+        taken.every((r) => r.status < 300) && scores.right === 2 && scores.short === 0 && scores.extra === 1,
+        `${taken.map((r) => r.status).join(', ')} ${JSON.stringify(scores)}`);
+    } finally {
+      if (pageId) await admin(`/rest/v1/site_pages?id=eq.${pageId}`, { method: 'DELETE' });
+      if (keyId) await admin(`/rest/v1/site_quiz_keys?id=eq.${keyId}`, { method: 'DELETE' });
+    }
+  }
+
   // A page's sections (20261124140000_site_pages_sections.sql, WC-208): only a
   // role with site.edit (A) saves them, the change time is stamped, and the
   // database holds them to a list of at most 50 sections and 200000 bytes,

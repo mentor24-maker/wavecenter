@@ -460,9 +460,13 @@ answers. Provide for the various types: True|False, multiple-choice, etc."
 This is the first of two slices; quizzes are now built.
 
 - **Add module → Quiz**: a title and 1 to 20 questions, added, removed and
-  reordered in the panel. Two types: **True or False**, and **Multiple choice**
-  (2 to 10 answers, one marked correct). A new quiz starts with one placeholder
-  True or False question.
+  reordered in the panel. Four types: **True or False**; **Multiple choice**
+  (2 to 10 answers, one marked correct); **Choose all that apply** (WC-338: 2 to
+  10 answers, one or more ticked correct; right only when exactly those are
+  ticked, no part marks); and **Type the answer** (WC-338: 1 to 10 accepted
+  answers; right when the typed words match one, ignoring capital letters and
+  spaces at the start and end). A new quiz starts with one placeholder True or
+  False question.
 - A signed-in member takes it once, on a published page, and then sees their
   score ("4 of 5 right"), each question marked right or wrong, and the right
   answer where they missed it. Anyone else sees the questions and a note to
@@ -474,5 +478,4 @@ This is the first of two slices; quizzes are now built.
   per quiz, in `site_quiz_attempts`
   (`supabase/migrations/20261207160000_site_quizzes.sql`). The rules are
   `core/siteQuizzes.ts`.
-- Not built: choose-all-that-apply and typed answers (WC-338), retakes, time
-  limits, a pass mark, points, and a results screen for managers.
+- Not built: part marks, long written answers, retakes, time limits, a pass mark, points, and a results screen for managers.

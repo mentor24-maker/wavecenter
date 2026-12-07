@@ -19,7 +19,7 @@ import {
   SITE_POLL_ANSWERS_MAX, SITE_POLL_ANSWERS_MIN, SITE_POLL_ANSWER_MAX, SITE_POLL_QUESTION_MAX, newSitePollAnswerId, type SitePollAnswer,
 } from "../../../../../core/website.ts";
 import {
-  SITE_QUIZ_ANSWERS_MAX, SITE_QUIZ_ANSWERS_MIN, SITE_QUIZ_ANSWER_MAX, SITE_QUIZ_KINDS, SITE_QUIZ_QUESTIONS_MAX, SITE_QUIZ_QUESTION_MAX, SITE_QUIZ_TITLE_MAX,
+  SITE_QUIZ_ACCEPTED_MAX, SITE_QUIZ_ANSWERS_MAX, SITE_QUIZ_ANSWERS_MIN, SITE_QUIZ_ANSWER_MAX, SITE_QUIZ_KINDS, SITE_QUIZ_QUESTIONS_MAX, SITE_QUIZ_QUESTION_MAX, SITE_QUIZ_TITLE_MAX,
   newSiteQuizAnswerId, newSiteQuizQuestion, siteQuizChoices, type SiteQuizKind, type SiteQuizQuestion,
 } from "../../../../../core/siteQuizzes.ts";
 import CommentEditor from "../../../../tasks/CommentEditor";
@@ -287,6 +287,33 @@ function PollAnswers({ answers, disabled, onChange }: { answers: SitePollAnswer[
   );
 }
 
+const isMarked = (q: SiteQuizQuestion, id: string) => (Array.isArray(q.correct) ? q.correct.includes(id) : q.correct === id);
+
+/** `q.correct` after the answer `id` is clicked: ticked or unticked for Choose all that apply (WC-338), else the one. */
+const marked = (q: SiteQuizQuestion, id: string) => {
+  if (q.kind !== "multi") return id;
+  const now = Array.isArray(q.correct) ? q.correct : [];
+  return now.includes(id) ? now.filter((x) => x !== id) : [...now, id];
+};
+
+/** A Type the answer question's accepted answers (WC-338). */
+function AcceptedAnswers({ number, accepted, disabled, onChange }: { number: number; accepted: string[]; disabled: boolean; onChange: (next: string[]) => void }) {
+  return (
+    <>
+      <p className="note">Accepted answers (capital letters and spaces at the ends are ignored):</p>
+      {accepted.map((words, j) => (
+        <div key={j} className="poll-answer-row">
+          <input type="text" maxLength={SITE_QUIZ_ANSWER_MAX} value={words} disabled={disabled} aria-label={`Accepted answer ${j + 1} of question ${number}`}
+            onChange={(e) => onChange(accepted.map((x, k) => (k === j ? e.target.value : x)))} />
+          <button type="button" disabled={disabled || accepted.length <= 1} onClick={() => onChange(accepted.filter((_, k) => k !== j))}
+            aria-label={`Remove accepted answer ${j + 1} of question ${number}`}>Remove</button>
+        </div>
+      ))}
+      <button type="button" disabled={disabled || accepted.length >= SITE_QUIZ_ACCEPTED_MAX} onClick={() => onChange([...accepted, ""])}>Add accepted answer</button>
+    </>
+  );
+}
+
 /** A quiz's questions (WC-337): added, removed and reordered, each with its right answer marked. */
 function QuizQuestions({ questions, disabled, onChange }: { questions: SiteQuizQuestion[]; disabled: boolean; onChange: (next: SiteQuizQuestion[]) => void }) {
   const id = useId();
@@ -316,11 +343,14 @@ function QuizQuestions({ questions, disabled, onChange }: { questions: SiteQuizQ
           </select>
           <input type="text" maxLength={SITE_QUIZ_QUESTION_MAX} value={q.text} disabled={disabled} aria-label={`Question ${i + 1} words`}
             placeholder={q.kind === "truefalse" ? "The statement" : "The question"} onChange={(e) => change({ ...q, text: e.target.value })} />
-          <p className="note">Mark the right answer:</p>
+          {q.kind === "typed" ? (
+            <AcceptedAnswers number={i + 1} accepted={Array.isArray(q.correct) ? q.correct : []} disabled={disabled}
+              onChange={(correct) => change({ ...q, correct })} />
+          ) : <p className="note">{q.kind === "multi" ? "Tick every right answer:" : "Mark the right answer:"}</p>}
           {siteQuizChoices(q).map((a, j) => (
             <div key={a.id} className="poll-answer-row">
-              <input type="radio" name={`${id}-${q.id}`} checked={q.correct === a.id} disabled={disabled} aria-label={`Answer ${j + 1} of question ${i + 1} is correct`}
-                onChange={() => change({ ...q, correct: a.id })} style={{ flex: "none" }} />
+              <input type={q.kind === "multi" ? "checkbox" : "radio"} name={`${id}-${q.id}`} checked={isMarked(q, a.id)} disabled={disabled}
+                aria-label={`Answer ${j + 1} of question ${i + 1} is correct`} onChange={() => change({ ...q, correct: marked(q, a.id) })} style={{ flex: "none" }} />
               {q.kind === "truefalse" ? (
                 <span>{a.text}</span>
               ) : (
@@ -328,13 +358,13 @@ function QuizQuestions({ questions, disabled, onChange }: { questions: SiteQuizQ
                   <input type="text" maxLength={SITE_QUIZ_ANSWER_MAX} value={a.text} disabled={disabled} aria-label={`Answer ${j + 1} of question ${i + 1}`}
                     onChange={(e) => change({ ...q, answers: q.answers.map((x) => (x.id === a.id ? { ...x, text: e.target.value } : x)) })} />
                   <button type="button" disabled={disabled || q.answers.length <= SITE_QUIZ_ANSWERS_MIN}
-                    onClick={() => change({ ...q, answers: q.answers.filter((x) => x.id !== a.id), correct: q.correct === a.id ? undefined : q.correct })}
+                    onClick={() => change({ ...q, answers: q.answers.filter((x) => x.id !== a.id), correct: !isMarked(q, a.id) ? q.correct : q.kind === "multi" ? marked(q, a.id) : undefined })}
                     aria-label={`Remove answer ${j + 1} of question ${i + 1}`}>Remove</button>
                 </>
               )}
             </div>
           ))}
-          {q.kind === "choice" && (
+          {(q.kind === "choice" || q.kind === "multi") && (
             <button type="button" disabled={disabled || q.answers.length >= SITE_QUIZ_ANSWERS_MAX}
               onClick={() => change({ ...q, answers: [...q.answers, { id: newSiteQuizAnswerId(q.answers), text: "" }] })}>Add answer</button>
           )}
