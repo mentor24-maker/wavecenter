@@ -1151,6 +1151,7 @@ and add the process that turns a proposal into a task. The rules live in
 | `owner_id` | The member who made it; set by the database to whoever is signed in. |
 | `status` | `todo`, `doing` or `done`, as for a task, without Proposed. |
 | `parent_proposal_id` | A proposal this one sits under, or empty. Deleting the parent keeps this one, at the top level. |
+| `project_id` | The project it is about, or empty. Deleting the project keeps the proposal, with no project. |
 | `points` | What the member who made it says it is worth: a whole number, never below zero. |
 | `position` | Its place in the list. |
 | `priority` | `urgent`, `high`, `normal` or `low`, the same four as a task. |
@@ -1163,6 +1164,12 @@ only their own; signed-out visitors read nothing. Making a proposal scores
 `made_a_proposal` for the member who made it (the `proposals_score`
 trigger); changing and deleting one are not scored yet. `check:tasks-rls`
 proves each rule.
+
+A proposal may say which project it is about (WC-333). Its owner picks it on
+the Proposals page, and that project's page lists it in the Proposals pod.
+Only the owner can set it, by the same rule as every other field, and setting
+or clearing it counts as changing the proposal. The database clearing it
+because the project was deleted records nothing.
 
 ## Projects and their tags: `projects`, `project_tags`, `project_tag_relations` and `project_tag_links`
 

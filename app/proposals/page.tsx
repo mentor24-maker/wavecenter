@@ -3,6 +3,7 @@ import type { Proposal } from "../../core/proposals.ts";
 import { headerPoints } from "../lib/engagementStore";
 import { headerName } from "../lib/memberProfileStore";
 import { headerIsAdmin } from "../lib/memberRoleStore";
+import { listProjects } from "../lib/projectStore";
 import { listProposals } from "../lib/proposalStore";
 import { currentUser, SIGN_IN_CHECK_FAILED, supabaseForRequest } from "../lib/supabase";
 import SiteHeader from "../SiteHeader";
@@ -37,9 +38,13 @@ export default async function Proposals() {
     );
   }
 
-  const [proposals, name, isAdmin, points] = await Promise.all([
+  const [proposals, projects, name, isAdmin, points] = await Promise.all([
     listProposals(supabase).then(
       (value): { value: Proposal[]; error: null } => ({ value, error: null }),
+      (err: unknown) => ({ value: null, error: err instanceof Error ? err.message : String(err) }),
+    ),
+    listProjects(supabase).then(
+      (list) => ({ value: list.map((p) => ({ id: p.id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name)), error: null }),
       (err: unknown) => ({ value: null, error: err instanceof Error ? err.message : String(err) }),
     ),
     headerName(supabase, user),
@@ -56,12 +61,18 @@ export default async function Proposals() {
           A proposal is an idea for a change that could become a task. Here is every member&rsquo;s; you can add your own,
           and change or delete the ones you made.
         </p>
+        {projects.error !== null && (
+          <p className="error" role="alert">
+            The projects could not be loaded: {projects.error}. Proposals keep the project they have; reload the page to see or pick one.
+          </p>
+        )}
         {proposals.error !== null ? (
           <p className="error" role="alert">
             The proposals could not be loaded: {proposals.error}. Nothing has been lost; try reloading the page.
           </p>
         ) : (
           <ProposalList
+            projects={projects.value}
             proposals={proposals.value.map((p) => ({
               id: p.id,
               title: p.title,
@@ -69,6 +80,7 @@ export default async function Proposals() {
               status: p.status,
               points: p.points,
               priority: p.priority,
+              projectId: p.projectId,
               createdAt: p.createdAt,
               mine: p.ownerId === user.id,
               owner: p.ownerId === user.id ? "you" : `member ${p.ownerId.slice(0, 8)}`,

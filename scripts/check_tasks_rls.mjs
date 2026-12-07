@@ -441,11 +441,11 @@ function homeBoxStore(member) {
 
 /** A ProposalStore (core/proposals.ts) over REST, acting as one member. */
 function proposalStore(member) {
-  const COLUMNS = { title: 'title', notes: 'notes', status: 'status', parentProposalId: 'parent_proposal_id', points: 'points', position: 'position', priority: 'priority', tool: 'tool' };
+  const COLUMNS = { title: 'title', notes: 'notes', status: 'status', parentProposalId: 'parent_proposal_id', projectId: 'project_id', points: 'points', position: 'position', priority: 'priority', tool: 'tool' };
   const toRow = (fields) => Object.fromEntries(Object.entries(fields).map(([k, v]) => [COLUMNS[k], v]));
   const fromRow = (r) => r && {
     id: r.id, title: r.title, notes: r.notes, ownerId: r.owner_id, status: r.status, parentProposalId: r.parent_proposal_id,
-    points: r.points, position: r.position, priority: r.priority, tool: r.tool, createdAt: r.created_at, updatedAt: r.updated_at,
+    projectId: r.project_id, points: r.points, position: r.position, priority: r.priority, tool: r.tool, createdAt: r.created_at, updatedAt: r.updated_at,
   };
   const mine = (id) => `/rest/v1/proposals?id=eq.${id}&owner_id=eq.${member.id}`;
   const sure = (got, what) => {
@@ -1882,6 +1882,37 @@ try {
     check('the owner deletes their own proposal through core', Array.isArray(gone) && gone.length === 0, JSON.stringify(gone));
     const anonProposals = await call('/rest/v1/proposals?select=id');
     check('a signed-out visitor sees no proposals', anonProposals.status >= 400 || anonProposals.json?.length === 0, `HTTP ${anonProposals.status} ${JSON.stringify(anonProposals.json)}`);
+  }
+
+  // A proposal's project (20261207120000_proposals_project_id.sql, WC-333):
+  // only the owner sets or clears it; deleting the project un-links the
+  // proposal, keeps it, and scores nothing.
+  {
+    const mark = randomUUID().slice(0, 8);
+    const project = (await admin('/rest/v1/projects', { method: 'POST', prefer: 'return=representation', body: { name: `RLS proposals ${mark}`, slug: `rls-proposals-${mark}` } })).json?.[0];
+    const own = await createProposal(proposalStore(a), { title: 'A’s project proposal' }, TOOL);
+    const stored = async () => (await admin(`/rest/v1/proposals?id=eq.${own.id}&select=project_id`)).json ?? [];
+    const scored = async () => ((await admin(`/rest/v1/engagements?member_id=eq.${a.id}&kind=eq.changed_a_proposal&select=id`)).json ?? []).length;
+    const before = await scored();
+    const set = await updateProposal(proposalStore(a), own.id, { projectId: project?.id }, TOOL);
+    const cleared = await updateProposal(proposalStore(a), own.id, { projectId: null }, TOOL);
+    check('the owner sets and clears a proposal’s project through core, each a scored change',
+      Boolean(project) && own.projectId === null && set.projectId === project.id && cleared.projectId === null && (await scored()) === before + 2,
+      `project ${JSON.stringify(project)}, set ${JSON.stringify(set)}, cleared ${JSON.stringify(cleared)}`);
+    const viaCore = await updateProposal(proposalStore(b), own.id, { projectId: project?.id }, TOOL).then(() => '', (e) => e.message);
+    const patch = await call(`/rest/v1/proposals?id=eq.${own.id}`, { method: 'PATCH', token: b.token, prefer: 'return=representation', body: { project_id: project?.id } });
+    const untouched = await stored();
+    check('another member cannot change a proposal’s project, through core or straight at the table',
+      /may change/.test(viaCore) && patch.json?.length === 0 && untouched[0]?.project_id === null, `${viaCore} / ${JSON.stringify(patch.json)} / ${JSON.stringify(untouched)}`);
+    await updateProposal(proposalStore(a), own.id, { projectId: project?.id }, TOOL);
+    const anon = await call(`/rest/v1/proposals?project_id=eq.${project?.id}&select=id`);
+    check('a signed-out visitor reads no proposal by its project', anon.status >= 400 || anon.json?.length === 0, `HTTP ${anon.status} ${JSON.stringify(anon.json)}`);
+    const linkedScore = await scored();
+    await admin(`/rest/v1/projects?id=eq.${project?.id}`, { method: 'DELETE' });
+    const kept = await stored();
+    check('deleting a project keeps its proposals, with no project, and scores no change',
+      kept.length === 1 && kept[0].project_id === null && (await scored()) === linkedScore, JSON.stringify(kept));
+    await deleteProposal(proposalStore(a), own.id, TOOL);
   }
 
   // Projects and tags (20261115210000_forum_topics_tags.sql): every

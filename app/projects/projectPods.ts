@@ -2,9 +2,9 @@
  * The six pods on a project's own page (WC-205), in Dane's order: what each one
  * is for, and why it is empty today. The Discussion pod opens the project's
  * discussion board and says how many threads it has (WC-317,
- * `discussionPodLine`). The other five are not linked to projects yet (tasks
- * and proposals have no project field), so each says why it is empty rather
- * than showing a blank (engineering rule 7). Dane chose "page first" on WC-205: the links that fill
+ * `discussionPodLine`). The Proposals pod lists the project's proposals
+ * (WC-333). The other four are not filled yet, so each says why it is empty
+ * rather than showing a blank (engineering rule 7). Dane chose "page first" on WC-205: the links that fill
  * these pods come as their own tickets. A plain module with its own test
  * (projectPods.test.ts), so the order and the wording are checked.
  */
@@ -17,7 +17,7 @@ export interface ProjectPod {
   title: string;
   /** What the pod will show once its data is linked to projects. */
   purpose: string;
-  /** Why it is empty today, in one plain sentence. */
+  /** Why it is empty, in one plain sentence. */
   emptyBecause: string;
 }
 
@@ -50,13 +50,13 @@ export const PROJECT_PODS: readonly ProjectPod[] = [
     key: "reporting",
     title: "Reporting",
     purpose: "Numbers for this project, such as the tasks finished and the discussion it has drawn.",
-    emptyBecause: "Nothing to count yet: no tasks, threads or proposals are linked to projects.",
+    emptyBecause: "Nothing is counted here yet.",
   },
   {
     key: "proposals",
     title: "Proposals",
     purpose: "Every proposal about this project.",
-    emptyBecause: "No proposals are linked to projects yet: a proposal has no project field.",
+    emptyBecause: "No proposals are linked to this project yet.",
   },
 ];
 
