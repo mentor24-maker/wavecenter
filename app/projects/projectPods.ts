@@ -2,14 +2,15 @@
  * The six pods on a project's own page (WC-205), in Dane's order: what each one
  * is for, and why it is empty today. The Discussion pod opens the project's
  * discussion board and says how many threads it has (WC-317,
- * `discussionPodLine`). The other five are not linked to projects yet (tasks
+ * `discussionPodLine`). The Reporting pod counts that discussion (WC-334,
+ * `reportingPodLine`). The other four are not linked to projects yet (tasks
  * and proposals have no project field), so each says why it is empty rather
  * than showing a blank (engineering rule 7). Dane chose "page first" on WC-205: the links that fill
  * these pods come as their own tickets. A plain module with its own test
  * (projectPods.test.ts), so the order and the wording are checked.
  */
 
-import { threadCountWords } from "../../core/projectThreads.ts";
+import { reportWords, threadCountWords, type ProjectReport } from "../../core/projectThreads.ts";
 
 export interface ProjectPod {
   /** A short key, used for the pod's id on the page. */
@@ -50,7 +51,7 @@ export const PROJECT_PODS: readonly ProjectPod[] = [
     key: "reporting",
     title: "Reporting",
     purpose: "Numbers for this project, such as the tasks finished and the discussion it has drawn.",
-    emptyBecause: "Nothing to count yet: no tasks, threads or proposals are linked to projects.",
+    emptyBecause: "No discussion yet: once a thread is started, its numbers show here. Tasks and proposals are not linked to projects yet.",
   },
   {
     key: "proposals",
@@ -68,4 +69,9 @@ export function discussionBoardHref(projectId: string): string {
 /** What the Discussion pod says: how many threads the project has, or that it has none yet. */
 export function discussionPodLine(threadCount: number): string {
   return threadCount === 0 ? PROJECT_PODS[0].emptyBecause : `${threadCountWords(threadCount)} so far.`;
+}
+
+/** What the Reporting pod says: the discussion's numbers, or why there are none yet. */
+export function reportingPodLine(report: ProjectReport): string {
+  return report.threads === 0 ? PROJECT_PODS.find((p) => p.key === "reporting")!.emptyBecause : `${reportWords(report)}.`;
 }

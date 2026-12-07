@@ -4,7 +4,9 @@ import { mayChangeProject, possibleParents, possibleSubProjects, subProjectsOf }
 import RichText from "../../../tasks/RichText";
 import { DATE } from "../../projectClient";
 import { loadProject, ProjectShell } from "../loadProject";
-import { discussionBoardHref, discussionPodLine, PROJECT_PODS } from "../../projectPods";
+import { discussionBoardHref, discussionPodLine, PROJECT_PODS, reportingPodLine } from "../../projectPods";
+import { readProjectReport } from "../../../lib/projectThreadStore";
+import { supabaseForRequest } from "../../../lib/supabase";
 import ProjectFamily from "./ProjectFamily";
 
 /**
@@ -16,6 +18,7 @@ import ProjectFamily from "./ProjectFamily";
  * sub-project" dropdown set where it sits among the others (WC-185). Below
  * them, six dashboard pods in Dane's order (WC-205). The Discussion pod opens
  * the project's discussion board and says how many threads it has (WC-317);
+ * the Reporting pod counts its threads, replies and posting members (WC-334);
  * the others say why they are empty until tasks and proposals link to
  * projects. Anything missing
  * says so rather than leaving a blank (rule 7).
@@ -33,6 +36,14 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   }
 
   const { project, projects, tags, threads, mayChange, namer, actor } = load;
+  // loadProject succeeded, so there is a database client.
+  const report = await readProjectReport((await supabaseForRequest())!, project.id).then(
+    (counts) => ({ ok: true as const, counts }),
+    (err: unknown) => ({
+      ok: false as const,
+      problem: `This project's numbers could not be loaded: ${err instanceof Error ? err.message : String(err)}.`,
+    }),
+  );
   const subProjects = subProjectsOf(projects, project.id);
   const choice = (t: { id: string; name: string }) => ({ id: t.id, name: t.name });
   const parents = possibleParents(projects, project.id).map(choice);
@@ -122,7 +133,13 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
             <section key={pod.key} id={`pod-${pod.key}`} className="pod" aria-labelledby={`pod-${pod.key}-title`}>
               <h2 id={`pod-${pod.key}-title`}>{pod.title}</h2>
               <p className="note">{pod.purpose}</p>
-              <p>{pod.emptyBecause}</p>
+              {pod.key !== "reporting" ? (
+                <p>{pod.emptyBecause}</p>
+              ) : report.ok ? (
+                <p>{reportingPodLine(report.counts)}</p>
+              ) : (
+                <p className="error" role="alert">{report.problem}</p>
+              )}
             </section>
           ),
         )}

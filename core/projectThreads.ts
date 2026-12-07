@@ -264,3 +264,30 @@ export function replyCountWords(count: number): string {
   if (count === 0) return 'No replies yet';
   return `${count} ${count === 1 ? 'reply' : 'replies'}`;
 }
+
+/** What a project's Reporting pod counts about its discussion (WC-334). */
+export interface ProjectReport {
+  threads: number;
+  /** Posts other than a thread's opening post. */
+  replies: number;
+  /** Different members who wrote a post, opening posts included. */
+  posters: number;
+}
+
+/**
+ * The numbers for one project's discussion, from its threads and their posts.
+ * A post whose author's account is gone still counts as a post, but not as a
+ * poster.
+ */
+export function reportThreads(threads: readonly unknown[], posts: readonly Pick<ProjectPost, 'createdBy' | 'opening'>[]): ProjectReport {
+  return {
+    threads: threads.length,
+    replies: posts.filter((p) => !p.opening).length,
+    posters: new Set(posts.flatMap((p) => (p.createdBy === null ? [] : [p.createdBy]))).size,
+  };
+}
+
+/** "3 threads, 7 replies, 4 members posting". */
+export function reportWords({ threads, replies, posters }: ProjectReport): string {
+  return `${threadCountWords(threads)}, ${replies} ${replies === 1 ? 'reply' : 'replies'}, ${posters} ${posters === 1 ? 'member' : 'members'} posting`;
+}
