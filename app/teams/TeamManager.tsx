@@ -2,7 +2,7 @@
 
 /**
  * The Team Manager table: every team with its slug, description and how many
- * members it has. Clicking a team's name opens its member list. A manager
+ * members it has. Clicking a team's name opens its own page (WC-327); clicking its member count opens the member list here. A manager
  * (the page decides, from core's mayManageTeams) also gets Create team, and
  * Edit and Delete on each row, and adds and removes members; the database
  * still refuses a change the viewer may not make.
@@ -11,6 +11,7 @@
  * typed and says why; nothing is called saved unless the database took it
  * (engineering rule 6).
  */
+import Link from "next/link";
 import { Fragment, useId, useState, useTransition, type FormEvent } from "react";
 import { AVATARS } from "../../core/profiles.ts";
 import { TEAM_DESCRIPTION_MAX, TEAM_NAME_MAX, TEAM_SLUG_MAX, type Team, type TeamInput } from "../../core/teams.ts";
@@ -109,18 +110,21 @@ export default function TeamManager({
                 ) : (
                   <tr>
                     <td>
+                      <Link href={`/teams/${t.id}`}>{t.name}</Link>
+                    </td>
+                    <td><code>{t.slug}</code></td>
+                    <td className="note">{t.description ?? "—"}</td>
+                    <td className="num">
                       <button
                         type="button"
                         className="link"
                         aria-expanded={open === t.id}
+                        aria-label={`${open === t.id ? "Hide" : "Show"} the ${t.members.length} ${t.members.length === 1 ? "member" : "members"} of ${t.name}`}
                         onClick={() => setOpen(open === t.id ? null : t.id)}
                       >
-                        {t.name}
+                        {t.members.length}
                       </button>
                     </td>
-                    <td><code>{t.slug}</code></td>
-                    <td className="note">{t.description ?? "—"}</td>
-                    <td className="num">{t.members.length}</td>
                     {manage && (
                       <td>
                         <RowActions

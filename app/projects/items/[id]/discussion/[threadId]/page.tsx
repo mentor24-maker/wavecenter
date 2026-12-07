@@ -4,6 +4,7 @@ import { supabaseProjectThreadStore } from "../../../../../lib/projectThreadStor
 import { supabaseForRequest } from "../../../../../lib/supabase";
 import { fullDate } from "../../../../../tasks/listView";
 import { loadProject, ProjectShell } from "../../../loadProject";
+import { deleteProjectPost, deleteProjectThread, editProjectPost, replyToThread } from "../../../../actions";
 import ThreadPosts, { type ShownPost } from "./ThreadPosts";
 
 /** A thread id is a UUID; anything else cannot be a thread, so it is not asked for. */
@@ -66,7 +67,12 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
         <Link href={`/projects/items/${project.id}`}>{project.name}</Link>
       </p>
       <ThreadPosts
-        threadId={thread.id}
+        actions={{
+          reply: replyToThread.bind(null, thread.id),
+          edit: editProjectPost,
+          deletePost: deleteProjectPost,
+          deleteThread: deleteProjectThread.bind(null, thread.id),
+        }}
         threadTitle={thread.title}
         board={board}
         posts={posted}

@@ -224,19 +224,22 @@ export async function deleteThread(store: ProjectThreadStore, threadId: unknown,
   return thread;
 }
 
-/** A thread as the board lists it. */
-export interface ThreadSummary extends ProjectThread {
+/** A thread as the board lists it. A team's board (core/teamThreads.ts) lists its threads the same way. */
+export type ThreadSummary<T extends Pick<ProjectThread, 'id' | 'createdAt'> = ProjectThread> = T & {
   /** Posts after the opening one. */
   replies: number;
   /** When its newest post was written, or when it was started if it has none. */
   lastActivityAt: string;
-}
+};
 
 /**
  * The board's list: each thread with its reply count and last activity,
  * newest activity first. `posts` needs only each post's thread and time.
  */
-export function summarizeThreads(threads: readonly ProjectThread[], posts: readonly Pick<ProjectPost, 'threadId' | 'createdAt'>[]): ThreadSummary[] {
+export function summarizeThreads<T extends Pick<ProjectThread, 'id' | 'createdAt'>>(
+  threads: readonly T[],
+  posts: readonly Pick<ProjectPost, 'threadId' | 'createdAt'>[],
+): ThreadSummary<T>[] {
   const byThread = new Map<string, { count: number; last: string }>();
   for (const p of posts) {
     const now = byThread.get(p.threadId) ?? { count: 0, last: '' };

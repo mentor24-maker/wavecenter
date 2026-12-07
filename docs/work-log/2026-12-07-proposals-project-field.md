@@ -9,3 +9,5 @@ Only the member who made a proposal can set its project. Deleting a project
 keeps its proposals and just un-links them. Linking or un-linking counts as
 changing the proposal for points; the automatic un-linking after a project is
 deleted earns nothing.
+
+Later the same day the new team pages reached `main` and had reworded the same list of project-page pods (WC-340). The two were joined by hand: project pages keep the linked-proposals wording, team pages keep theirs.

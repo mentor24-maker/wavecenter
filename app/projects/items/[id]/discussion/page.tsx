@@ -4,6 +4,7 @@ import { listThreadSummaries } from "../../../../lib/projectThreadStore";
 import { supabaseForRequest } from "../../../../lib/supabase";
 import { fullDate } from "../../../../tasks/listView";
 import { loadProject, ProjectShell } from "../../loadProject";
+import { startThread } from "../../../actions";
 import StartThread from "./StartThread";
 
 /**
@@ -39,7 +40,7 @@ export default async function DiscussionBoard({ params }: { params: Promise<{ id
         <Link href={`/projects/items/${project.id}`}>← {project.name}</Link>
       </p>
       <h1>Discussion: {project.name}</h1>
-      <StartThread projectId={project.id} projectName={project.name} />
+      <StartThread start={startThread.bind(null, project.id)} boardHref={`/projects/items/${project.id}/discussion`} subjectName={project.name} />
       <h2>Threads</h2>
       {!read.ok ? (
         <p className="error" role="alert">The threads could not be loaded: {read.problem}. Nothing has been lost; try reloading the page.</p>

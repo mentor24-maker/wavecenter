@@ -1300,6 +1300,26 @@ post in it is theirs. The rules are in `core/projectThreads.ts`; row-level
 security repeats each one, and `check:tasks-rls` proves them. Nothing here
 is scored yet: points for threads and replies are their own ticket.
 
+### A team's discussion board: `team_threads` and `team_posts`
+
+Each team has its own discussion board (WC-327, 2026-12-06), opened from the
+Discussion pod on the team's page (`/teams/<id>`). The two tables have the
+same columns as `project_threads` and `project_posts` above, except that
+`team_threads.team_id` (the team it is under; deleting the team deletes its
+threads and their posts) takes the place of `topic_id`. They are separate
+tables, not the project ones made to hang off either a project or a team, so
+the project board and its tests are untouched.
+
+The rules are the project board's, with one addition: a role must have "View
+teams" (`team.read`, every role to start with) to read, start a thread or
+reply, the same as on the Team Manager. A thread and its opening post are
+saved together by `team_thread_start()`, the only way a team thread is made.
+Starting a thread and replying earn the same two granular actions a project
+board does (`started_a_project_thread`, `replied_in_a_project_thread`),
+recorded by `team_threads_score()` and `team_posts_score()`. The rules are in
+`core/teamThreads.ts`; row-level security repeats each one, and
+`check:tasks-rls` proves them.
+
 ## Why the four fields are there from day one
 
 WaveCenter starts as a simple to-do list, but the list is a seed (CLAUDE.md).
