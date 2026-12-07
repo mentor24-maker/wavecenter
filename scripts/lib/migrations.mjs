@@ -37,6 +37,30 @@ export function migrationFiles(paths) {
 }
 
 /**
+ * Each version number used by more than one of these migration file names:
+ * [{ version, files }], oldest first. Supabase takes the digits before the
+ * first `_` as the file's version and can record only one file per version.
+ */
+export function versionClashes(names) {
+  const byVersion = new Map();
+  for (const name of new Set(names || [])) {
+    const version = name.endsWith('.sql') && !name.includes('/') ? name.match(/^(\d+)_/)?.[1] : null;
+    if (version) byVersion.set(version, [...(byVersion.get(version) || []), name]);
+  }
+  return [...byVersion]
+    .filter(([, files]) => files.length > 1)
+    .map(([version, files]) => ({ version, files: files.sort() }))
+    .sort((a, b) => a.version.localeCompare(b.version));
+}
+
+/** The plain words for those clashes, one line each. */
+export function clashLines(clashes) {
+  return clashes.map(({ version, files }) => `${files.length} migration files share the version number ${version}: ${files.join(', ')}.`);
+}
+
+export const CLASH_FIX = 'To fix it, rename the newer file to a number no other file uses.';
+
+/**
  * The JSON object carrying `key` in CLI output, or null: the whole output when
  * it is one (pretty-printed) object, else the last such line after the human
  * lines.
@@ -203,7 +227,7 @@ function ranOutOfTime(r, deadline, now) {
 }
 
 function outOfTimeMessage(cmd, args) {
-  const verb = cmd === 'supabase' ? args.slice(0, 2).join(' ') : (args.find((a) => ['fetch', 'diff', 'archive'].includes(a)) || '');
+  const verb = cmd === 'supabase' ? args.slice(0, 2).join(' ') : (args.find((a) => ['fetch', 'diff', 'ls-tree', 'archive'].includes(a)) || '');
   const what = `${cmd} ${verb}`.trim();
   return `ran out of time: the step's ${STEP_BUDGET_MS / 60000}-minute limit passed during \`${what}\`, so it was stopped. A migration file it was applying rolls back on its own.`;
 }
@@ -297,7 +321,21 @@ export function preMergeStep({ env = process.env, repoDir, run = spawnSync, appl
   // Three dots: what the branch changed since it left the base, not what the base did since.
   const changed = git(['diff', '--name-only', `refs/remotes/origin/${base}...${sha}`, '--', MIGRATIONS_DIR]);
   if (!changed.ok) return stop(`could not tell which database files ${name} changes: ${cliError(changed.out)}`);
-  const files = migrationFiles(changed.stdout.split('\n').map((l) => l.trim()).filter(Boolean));
+  const paths = (out) => migrationFiles(out.split('\n').map((l) => l.trim()).filter(Boolean));
+  const files = paths(changed.stdout);
+
+  // Every file the merge would leave, not only this PR's: the commit's own,
+  // plus any the base gained since the branch left it. Supabase would skip the
+  // second file of such a pair as "already applied" without a word.
+  const atCommit = git(['ls-tree', '--name-only', sha, `${MIGRATIONS_DIR}/`]);
+  const atBase = git(['ls-tree', '--name-only', `refs/remotes/origin/${base}`, `${MIGRATIONS_DIR}/`]);
+  const removed = git(['diff', '--name-only', '--no-renames', '--diff-filter=D', `refs/remotes/origin/${base}...${sha}`, '--', MIGRATIONS_DIR]);
+  const unread = [atCommit, atBase, removed].find((r) => !r.ok);
+  if (unread) return stop(`could not list the database files to check their version numbers: ${cliError(unread.out)}`);
+  const gone = new Set(paths(removed.stdout));
+  const clashes = versionClashes([...paths(atCommit.stdout), ...paths(atBase.stdout).filter((f) => !gone.has(f))]);
+  if (clashes.length) return stop(`${clashLines(clashes).join(' ')} Nothing was applied to the database. ${CLASH_FIX}`);
+
   if (!files.length) return { code: 0, lines: [databaseLine({ files })] };
 
   const r = apply({ repoDir, commit: sha, dbUrl: env.DATABASE_URL, run, deadline, now });
