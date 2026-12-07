@@ -1,4 +1,4 @@
-## 2026-12-06 — Rerun Dane's AI rating backfill after the task points rescale
+## 2026-12-06 — Rerun Dane's AI rating backfill after the task points rescale (#292)
 
 Task points were made 20 times larger (WC-328). This step then had the AI
 score Dane's tasks that had no current rating, and set their points. No code
