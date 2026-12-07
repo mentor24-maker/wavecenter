@@ -20,7 +20,7 @@ const UNREACHABLE =
 let nextKey = 1;
 const toRows = (links: SocialLink[]): Row[] => links.map((l) => ({ key: nextKey++, ...l }));
 
-export default function SocialLinksForm({ initial, profileVisibility }: { initial: SocialLink[]; profileVisibility: ProfileVisibility }) {
+export default function SocialLinksForm({ initial, profileVisibility }: { initial: SocialLink[]; profileVisibility: ProfileVisibility | null }) {
   const [rows, setRows] = useState<Row[]>(() => toRows(initial));
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
@@ -52,7 +52,8 @@ export default function SocialLinksForm({ initial, profileVisibility }: { initia
     <form className="stack social-links" onSubmit={submit}>
       <p className="note">
         Other members see a link only when your profile is <b>Public</b> and that link is switched on. A new link starts hidden.
-        {profileVisibility !== "public" && (
+        {profileVisibility === null && <> We could not read your profile just now, so we cannot say whether your links are shown.</>}
+        {profileVisibility !== null && profileVisibility !== "public" && (
           <> Your profile is <b>{profileVisibility === "private" ? "Private" : "Anonymous"}</b> right now, so no link is shown to anyone yet.</>
         )}
       </p>

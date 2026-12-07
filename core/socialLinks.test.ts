@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  SOCIAL_LINKS_MAX, SOCIAL_SITES, SOCIAL_URL_MAX, checkSocialUrl, loadSocialLinks, saveSocialLinks, shownSocialLinks, siteLabel,
+  SOCIAL_LINKS_MAX, SOCIAL_SITES, SOCIAL_URL_MAX, checkSocialLinks, checkSocialUrl, loadSocialLinks, saveSocialLinks, shownSocialLinks, siteLabel,
   type SocialLink, type SocialLinkStore,
 } from './socialLinks.ts';
 
@@ -36,6 +36,11 @@ test('a link that is not https is refused with a plain message, and nothing is s
   await assert.rejects(saveSocialLinks(store, [link({ url: 'http://github.com/example' })], 'wavecenter'), /must start with https:\/\//);
   await assert.rejects(saveSocialLinks(store, [link({ url: 'javascript:alert(1)' })], 'wavecenter'), /must start with https:\/\//);
   assert.deepEqual(store.rows, []);
+});
+
+test('a capital scheme is stored lowercase, and a null entry is a plain error', async () => {
+  assert.equal(checkSocialUrl('Https://github.com/Example'), 'https://github.com/Example');
+  assert.throws(() => checkSocialLinks([null as never]), /must have a site/);
 });
 
 test('addresses with no host, spaces or sign-in details are refused', () => {

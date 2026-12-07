@@ -3668,6 +3668,8 @@ try {
     check('the database refuses an address that is not https, an unknown site and a 21st link, and a refused save leaves A’s list as it was',
       badUrl.status >= 400 && badSite.status >= 400 && tooMany.status >= 400 && afterBad.json?.length === 3,
       `url ${badUrl.status}, site ${badSite.status}, too many ${tooMany.status}, A has ${afterBad.json?.length}`);
+    const capSave = await call('/rest/v1/rpc/save_social_links', { method: 'POST', token: a.token, body: { links: [{ site: 'x', url: 'Https://x.com/a', shown: false }], tool: TOOL } });
+    check('the database refuses a capital "Https://" address (core lowercases the scheme before saving)', capSave.status >= 400, `HTTP ${capSave.status}`);
     const anonSave = await call('/rest/v1/rpc/save_social_links', { method: 'POST', body: { links: [], tool: TOOL } });
     const anonRead = await call('/rest/v1/member_social_links?select=owner_id');
     check('a signed-out visitor can neither save nor read links', anonSave.status >= 400 && (anonRead.status >= 400 || anonRead.json?.length === 0), `save ${anonSave.status}, read ${anonRead.status} ${JSON.stringify(anonRead.json)}`);

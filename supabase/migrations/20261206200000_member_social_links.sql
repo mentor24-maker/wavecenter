@@ -99,6 +99,8 @@ begin
   if links is null or jsonb_typeof(links) <> 'array' then
     raise exception 'The social media links must be a list.' using errcode = '22023';
   end if;
+  -- One save at a time per member, so two tabs cannot both keep their rows.
+  perform pg_advisory_xact_lock(hashtext(auth.uid()::text));
   delete from public.member_social_links where owner_id = auth.uid();
   insert into public.member_social_links (owner_id, position, site, url, shown, tool)
   select auth.uid(), (e.ord - 1)::integer, e.item ->> 'site', e.item ->> 'url',

@@ -92,7 +92,8 @@ export function checkSocialUrl(value: unknown): string {
   if (/\s/.test(text) || parsed.protocol !== 'https:' || !parsed.hostname.includes('.') || parsed.username || parsed.password) {
     throw new CoreError(`"${text}" is not a usable web address. Use the full link, like https://example.com/you`);
   }
-  return text;
+  // The scheme is case-blind to read but the database's check is not: store it lowercase.
+  return 'https://' + text.slice(8);
 }
 
 /** Checks and tidies the list the member asked to save, or throws a message a person can read. */
@@ -102,6 +103,7 @@ export function checkSocialLinks(inputs: SocialLinkInput[]): SocialLink[] {
     throw new CoreError(`You can have at most ${SOCIAL_LINKS_MAX} social media links; this list has ${inputs.length}.`);
   }
   return inputs.map((input) => {
+    if (!input || typeof input !== 'object') throw new CoreError('Each social media link must have a site and an address.');
     if (!SOCIAL_SITES.some((s) => s.id === input.site)) {
       throw new CoreError(`"${String(input.site)}" is not one of the sites on the list. Pick one, or choose Other website.`);
     }

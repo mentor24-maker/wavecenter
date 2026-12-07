@@ -17,3 +17,9 @@ it worked.
 Behind it: a new table with row-level security on from the start, one
 database step that replaces the whole list so a save is all or nothing, and
 checks proving one member cannot read or change another's links.
+
+### Review fixes (rework)
+
+- An address typed as "Https://…" (a capital H, as phone keyboards do) used to pass the check on screen and then be refused when saving, with a vague "try again". It is now saved with the lowercase `https://` the database expects.
+- Two saves from two tabs at the same moment could both survive; the database now handles one save per member at a time.
+- A broken entry in the list now gives a plain message instead of crashing, and when your profile cannot be read the Social media note says so instead of claiming it is Anonymous.

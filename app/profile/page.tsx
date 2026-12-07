@@ -104,7 +104,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
           </p>
         ) : (
           <div className="panel">
-            <SocialLinksForm initial={links.value} profileVisibility={profile?.visibility ?? "anonymous"} />
+            <SocialLinksForm initial={links.value} profileVisibility={profile?.visibility ?? null} />
           </div>
         )}
         <h2>Email address</h2>
