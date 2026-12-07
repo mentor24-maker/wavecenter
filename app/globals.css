@@ -1056,6 +1056,8 @@ table.rule-table .col-factors .factor-reason.empty { opacity: 0.55; font-style: 
 .chat-body { white-space: pre-wrap; overflow-wrap: anywhere; }
 .chat-send { display: grid; grid-template-columns: 1fr auto; gap: 0.25rem 0.5rem; align-items: end; }
 .chat-send textarea { resize: none; }
+.chat-send-actions { display: flex; flex-direction: column; gap: 0.35rem; align-items: stretch; }
+.chat-send .chat-notice { font-size: 0.85rem; white-space: nowrap; }
 .chat-send .chat-hint, .chat-send .error { grid-column: 1 / -1; margin: 0; }
 .chat-hint { font-size: 0.8rem; }
 /* WC-235: the contact selector on top of the chat area, and the send box and search above the newest-first messages. */

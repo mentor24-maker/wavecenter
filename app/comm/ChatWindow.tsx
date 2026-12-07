@@ -226,6 +226,7 @@ export default function ChatWindow({
               searchable
               range={datesNarrowMessages(applyTo) ? range : ANY_DATE}
               addFrom={{ partners, problem: partnersError }}
+              noticeOption
             />
           )}
         </section>
@@ -377,6 +378,7 @@ export function Conversation({
   searchable = false,
   range = ANY_DATE,
   addFrom,
+  noticeOption = false,
 }: {
   me: string;
   chat: OpenChat;
@@ -386,10 +388,14 @@ export function Conversation({
   range?: DateRange;
   /** The members "Add someone" may offer, and why they could not be listed (or null). Absent: no adding. */
   addFrom?: { partners: ChatPartnerOption[]; problem: string | null };
+  /** Show the "Send Notice" checkbox above Send (the Sync window only, WC-325). */
+  noticeOption?: boolean;
 }) {
   const router = useRouter();
   const [text, setText] = useState("");
   const [failure, setFailure] = useState<string | null>(null);
+  const [notice, setNotice] = useState(false);
+  const [noticeProblem, setNoticeProblem] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const sending = useRef(false);
   const box = useRef<HTMLDivElement>(null);
@@ -457,9 +463,11 @@ export function Conversation({
     const body = text;
     sending.current = true;
     setFailure(null);
+    setNoticeProblem(null);
+    const wantsNotice = noticeOption && notice;
     startTransition(async () => {
       try {
-        const result = await sendChat(chat.id, body);
+        const result = await sendChat(chat.id, body, wantsNotice);
         if (!result.ok) {
           // The text stays in the box, so nothing typed is lost.
           setFailure(`Not sent. ${result.error}`);
@@ -467,6 +475,8 @@ export function Conversation({
         }
         // Saved: empty the box only if nothing new was typed meanwhile.
         setText((now) => (now === body ? "" : now));
+        setNotice(false);
+        if (result.notice) setNoticeProblem(result.notice);
         router.refresh();
       } catch {
         setFailure(UNREACHABLE);
@@ -495,9 +505,17 @@ export function Conversation({
         onChange={(e) => setText(e.target.value)}
         onKeyDown={onKeyDown}
       />
-      <button type="submit" disabled={pending}>{pending ? "Sending…" : "Send"}</button>
+      <div className="chat-send-actions">
+        {noticeOption && (
+          <label className="chat-notice">
+            <input type="checkbox" checked={notice} onChange={(e) => setNotice(e.target.checked)} /> Send Notice
+          </label>
+        )}
+        <button type="submit" disabled={pending}>{pending ? "Sending…" : "Send"}</button>
+      </div>
       <p className="note chat-hint">Enter sends; Shift+Enter makes a new line.</p>
       {failure && <p className="error" role="alert">{failure}</p>}
+      {noticeProblem && <p className="error" role="alert">{noticeProblem}</p>}
     </form>
   );
   const readLine = readProblem && <p className="note" role="status">This chat could not be marked read, so it may still show as unread: {readProblem}</p>;

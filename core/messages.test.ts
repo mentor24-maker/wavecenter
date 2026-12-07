@@ -112,7 +112,7 @@ test('across every migration, the only functions still reading an email address 
     }
   }
   const reading = [...latest].filter(([, body]) => /\.email\b(?!_)/.test(body)).map(([name]) => name);
-  assert.deepEqual(reading.sort(), ['public.list_member_emails', 'public.message_recipient_email']);
+  assert.deepEqual(reading.sort(), ['public.chat_member_emails', 'public.list_member_emails', 'public.message_recipient_email']);
   // The Members page's email column (WC-260) is for an admin only: the function refuses anyone else itself.
   const forAdmins = latest.get('public.list_member_emails') ?? '';
   assert.match(forAdmins, /private\.member_role\(auth\.uid\(\)\) is distinct from 'admin'/);
