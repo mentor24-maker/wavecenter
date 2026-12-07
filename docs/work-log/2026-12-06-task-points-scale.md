@@ -1,4 +1,4 @@
-## 2026-12-06 — Raise task point values about 20 times so tasks outweigh automatic points (#PR)
+## 2026-12-06 — Raise task point values about 20 times so tasks outweigh automatic points (#290)
 
 Task points averaged about 7 against about 13 automatic points per task, so
 the clicks around a task earned more than the creative work. Dane asked for
