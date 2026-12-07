@@ -2,14 +2,15 @@
  * The six pods on a project's own page (WC-205), in Dane's order: what each one
  * is for, and why it is empty today. The Discussion pod opens the project's
  * discussion board and says how many threads it has (WC-317,
- * `discussionPodLine`). The other five are not linked to projects yet (tasks
- * and proposals have no project field), so each says why it is empty rather
- * than showing a blank (engineering rule 7). Dane chose "page first" on WC-205: the links that fill
+ * `discussionPodLine`). The Development pod lists the project's tasks (WC-332,
+ * `developmentTasks`). The other four are not linked to projects yet, so each
+ * says why it is empty rather than showing a blank (engineering rule 7). Dane chose "page first" on WC-205: the links that fill
  * these pods come as their own tickets. A plain module with its own test
  * (projectPods.test.ts), so the order and the wording are checked.
  */
 
 import { threadCountWords } from "../../core/projectThreads.ts";
+import { TASK_PRIORITIES, type TaskPriority } from "../../core/tasks.ts";
 
 export interface ProjectPod {
   /** A short key, used for the pod's id on the page. */
@@ -24,8 +25,8 @@ export interface ProjectPod {
 /**
  * The six pods for one kind of page: a project's own page (the default) or a
  * team's (WC-327, "Set Teams up similar to Projects"). The same pods in the
- * same order; only the nouns change. The project wording is exactly what the
- * project page has always said.
+ * same order; the wording differs where a project has something a team does
+ * not (tasks can be linked to a project, WC-332, but not to a team).
  */
 export function podsFor(kind: "project" | "team"): readonly ProjectPod[] {
   const team = kind === "team";
@@ -47,8 +48,10 @@ export function podsFor(kind: "project" | "team"): readonly ProjectPod[] {
     {
       key: "development",
       title: "Development",
-      purpose: `The most recent and most important tasks for this ${noun}; choose one to see its key details and a link to its page.`,
-      emptyBecause: `No tasks are linked to ${plural} yet: a task has no ${noun} field.`,
+      purpose: team
+        ? "The most recent and most important tasks for this team; choose one to see its key details and a link to its page."
+        : "The most important and newest tasks for this project; choose one to open its page.",
+      emptyBecause: team ? "No tasks are linked to teams yet: a task has no team field." : "No tasks are linked to this project yet.",
     },
     {
       key: "participation",
@@ -62,7 +65,7 @@ export function podsFor(kind: "project" | "team"): readonly ProjectPod[] {
       purpose: `Numbers for this ${noun}, such as the tasks finished and the discussion it has drawn.`,
       emptyBecause: team
         ? "Nothing to count yet: no tasks or proposals are linked to teams."
-        : "Nothing to count yet: no tasks, threads or proposals are linked to projects.",
+        : "Nothing is counted here yet: project reporting has not been built.",
     },
     {
       key: "proposals",
@@ -91,4 +94,18 @@ export function discussionPodLine(threadCount: number): string {
 /** Where a team's Discussion pod leads: the team's discussion board (WC-327). */
 export function teamDiscussionBoardHref(teamId: string): string {
   return `/teams/${teamId}/discussion`;
+}
+
+/** How many tasks the Development pod lists. */
+export const DEVELOPMENT_POD_LIMIT = 10;
+
+/** The tasks the Development pod lists: Urgent first down to Low, newest first within a priority. */
+export function developmentTasks<T extends { priority: TaskPriority; createdAt: string }>(tasks: readonly T[]): T[] {
+  return [...tasks]
+    .sort(
+      (a, b) =>
+        TASK_PRIORITIES.indexOf(a.priority) - TASK_PRIORITIES.indexOf(b.priority) ||
+        Date.parse(b.createdAt) - Date.parse(a.createdAt),
+    )
+    .slice(0, DEVELOPMENT_POD_LIMIT);
 }

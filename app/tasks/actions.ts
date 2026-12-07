@@ -106,6 +106,7 @@ export interface NewTaskFields {
   notes: string;
   parentTaskId: string | null;
   priority: TaskPriority;
+  projectId: string | null;
 }
 
 /**
@@ -122,7 +123,7 @@ export async function addTask(fields: NewTaskFields): Promise<SaveResult & { id?
     if (fields.parentTaskId) await requireOneLevel(store, supabase, null, fields.parentTaskId);
     const task = await createTask(
       store,
-      { title: fields.title, notes: cleanNotes(fields.notes), parentTaskId: fields.parentTaskId, priority: fields.priority },
+      { title: fields.title, notes: cleanNotes(fields.notes), parentTaskId: fields.parentTaskId, priority: fields.priority, projectId: fields.projectId },
       WAVECENTER_TOOL,
       role,
       permissions,
@@ -165,6 +166,14 @@ export async function moveUnder(id: string, parentTaskId: string | null): Promis
     if (parentTaskId) await requireOneLevel(store, supabase, id, parentTaskId);
     await updateTask(store, id, { parentTaskId }, WAVECENTER_TOOL, permissions);
   });
+}
+
+/** Put a task in a project, or take it out (null). */
+export async function changeProject(id: string, projectId: string | null): Promise<SaveResult> {
+  const result = await save("change the project", async (store, supabase, memberId) =>
+    updateTask(store, id, { projectId }, WAVECENTER_TOOL, await permissionsOf(supabase, memberId)));
+  if (result.ok) revalidatePath(`/tasks/${id}`);
+  return result;
 }
 
 /** Deleting a task deletes its attached files from storage too, not just the rows. */

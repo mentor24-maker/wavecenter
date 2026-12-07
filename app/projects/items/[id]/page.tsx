@@ -1,11 +1,15 @@
 import Link from "next/link";
 import { Fragment } from "react";
 import { mayChangeProject, possibleParents, possibleSubProjects, subProjectsOf } from "../../../../core/projects.ts";
+import { PRIORITY_LABEL } from "../../../tasks/listView";
 import RichText from "../../../tasks/RichText";
 import { DATE } from "../../projectClient";
 import { loadProject, ProjectShell } from "../loadProject";
-import { discussionBoardHref, discussionPodLine, PROJECT_PODS } from "../../projectPods";
+import { discussionBoardHref, developmentTasks, discussionPodLine, PROJECT_PODS } from "../../projectPods";
 import ProjectFamily from "./ProjectFamily";
+import type { TaskStatus } from "../../../../core/tasks.ts";
+
+const STATUS_LABEL: Record<TaskStatus, string> = { proposed: "Proposed", todo: "To do", doing: "Doing", done: "Done" };
 
 /**
  * One project on its own page (WC-183): its name, slug, parent,
@@ -16,8 +20,8 @@ import ProjectFamily from "./ProjectFamily";
  * sub-project" dropdown set where it sits among the others (WC-185). Below
  * them, six dashboard pods in Dane's order (WC-205). The Discussion pod opens
  * the project's discussion board and says how many threads it has (WC-317);
- * the others say why they are empty until tasks and proposals link to
- * projects. Anything missing
+ * the Development pod lists the project's tasks (WC-332); the others say why
+ * they are empty until their data links to projects. Anything missing
  * says so rather than leaving a blank (rule 7).
  */
 export default async function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
@@ -32,7 +36,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
     );
   }
 
-  const { project, projects, tags, threads, mayChange, namer, actor } = load;
+  const { project, projects, tags, threads, tasks, mayChange, namer, actor } = load;
   const subProjects = subProjectsOf(projects, project.id);
   const choice = (t: { id: string; name: string }) => ({ id: t.id, name: t.name });
   const parents = possibleParents(projects, project.id).map(choice);
@@ -116,6 +120,25 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                 <p className="error" role="alert">
                   {threads.problem} <Link href={discussionBoardHref(project.id)}>Open the board</Link>
                 </p>
+              )}
+            </section>
+          ) : pod.key === "development" ? (
+            <section key={pod.key} id={`pod-${pod.key}`} className="pod" aria-labelledby={`pod-${pod.key}-title`}>
+              <h2 id={`pod-${pod.key}-title`}>{pod.title}</h2>
+              <p className="note">{pod.purpose}</p>
+              {!tasks.ok ? (
+                <p className="error" role="alert">{tasks.problem}</p>
+              ) : !tasks.tasks.length ? (
+                <p>{pod.emptyBecause}</p>
+              ) : (
+                <ul className="task-links">
+                  {developmentTasks(tasks.tasks).map((t) => (
+                    <li key={t.id}>
+                      <Link href={`/tasks/${t.id}`}>{t.title}</Link>{" "}
+                      <span className="note">· {STATUS_LABEL[t.status]} · {PRIORITY_LABEL[t.priority]} priority</span>
+                    </li>
+                  ))}
+                </ul>
               )}
             </section>
           ) : (

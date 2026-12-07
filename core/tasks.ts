@@ -61,6 +61,8 @@ export interface Task {
   ownerId: string;
   status: TaskStatus;
   parentTaskId: string | null;
+  /** The project the task belongs to, or null. */
+  projectId: string | null;
   points: number;
   /**
    * The owner's score: the points the task's owner gave it, or null when not
@@ -88,6 +90,7 @@ export interface NewTaskRow {
   notes: string | null;
   status: TaskStatus;
   parentTaskId: string | null;
+  projectId: string | null;
   points: number;
   position: number;
   priority: TaskPriority;
@@ -155,6 +158,7 @@ export interface NewTask {
   notes?: string | null;
   status?: TaskStatus;
   parentTaskId?: string | null;
+  projectId?: string | null;
   /** Points the task starts with. Defaults to 0. */
   points?: number;
   position?: number;
@@ -168,6 +172,8 @@ export interface TaskChanges {
   notes?: string | null;
   status?: TaskStatus;
   parentTaskId?: string | null;
+  /** The project it belongs to; null takes it out of its project. */
+  projectId?: string | null;
   position?: number;
   priority?: TaskPriority;
   /** Tick or untick the task for AI agents. A done task cannot be ticked. */
@@ -194,6 +200,13 @@ export function requirePriority(priority: unknown): TaskPriority {
     throw new CoreError(`A task's priority must be one of ${TASK_PRIORITIES.join(', ')}; got "${String(priority)}".`);
   }
   return priority as TaskPriority;
+}
+
+/** A project's id, or null for no project (a blank choice is no project). */
+function requireProjectId(projectId: unknown): string | null {
+  if (projectId === null || projectId === '') return null;
+  if (typeof projectId !== 'string') throw new CoreError(`A task's project must be a project's id or none; got "${String(projectId)}".`);
+  return projectId;
 }
 
 function requirePosition(position: unknown): number {
@@ -308,6 +321,7 @@ export async function createTask(
     notes: input.notes ?? null,
     status,
     parentTaskId: input.parentTaskId ? await requireParent(store, input.parentTaskId) : null,
+    projectId: requireProjectId(input.projectId ?? null),
     points: requirePointsValue(input.points ?? 0),
     position: requirePosition(input.position ?? 0),
     priority: requirePriority(input.priority ?? 'normal'),
@@ -318,7 +332,7 @@ export async function createTask(
 }
 
 /**
- * Change a task's title, notes, status, parent, position, priority or AI
+ * Change a task's title, notes, status, parent, project, position, priority or AI
  * tick on behalf of `tool`, for a member who may do `permissions`: their own
  * task with `task.edit`, anyone's with `task.edit.any`. A member who names no
  * permissions may do what a contributor may. Points cannot be changed here;
@@ -352,6 +366,7 @@ export async function updateTask(
       ? await requireParent(store, changes.parentTaskId, { id, ownerId: current.ownerId, own })
       : null;
   }
+  if (changes.projectId !== undefined) row.projectId = requireProjectId(changes.projectId);
   if (changes.position !== undefined) row.position = requirePosition(changes.position);
   if (changes.priority !== undefined) row.priority = requirePriority(changes.priority);
   if (changes.agentSelected !== undefined) {

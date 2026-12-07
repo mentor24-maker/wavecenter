@@ -5,12 +5,14 @@ import type { TaskStatus } from "../../../core/tasks.ts";
 import { taskScore, taskScoreLine } from "../../../core/taskScore.ts";
 import { headerPoints, type HeaderPoints } from "../../lib/engagementStore";
 import { headerName } from "../../lib/memberProfileStore";
-import { headerIsAdmin } from "../../lib/memberRoleStore";
+import { headerIsAdmin, myRoleAndPermissions } from "../../lib/memberRoleStore";
+import { listProjectEntries } from "../../lib/projectStore";
 import { currentUser, SIGN_IN_CHECK_FAILED, supabaseForRequest, supabaseSettings } from "../../lib/supabase";
 import { loadComments, loadFiles } from "../../lib/taskReads";
 import { fromRow } from "../../lib/taskStore";
 import SiteHeader from "../../SiteHeader";
-import { fullDate, PRIORITY_LABEL } from "../listView.ts";
+import { fullDate, PRIORITY_LABEL, rowControls } from "../listView.ts";
+import ProjectPicker from "./ProjectPicker";
 import { ratingFromRow, type AiRatingRow } from "../scoreView.ts";
 import TaskScore from "../TaskScore";
 import TaskDiscussion from "./TaskDiscussion";
@@ -28,8 +30,9 @@ const TASK_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * session, so row-level security decides what comes back: every member may
  * read every task (Dane, 2026-10-27) and every comment (Dane, 2026-11-12,
  * WC-172), and the Discussion updates live. Beside the details, the
- * member's own private chats about the task (TaskChats.tsx, WC-175). Nothing is
- * edited here; editing stays on the list. A visitor who is not signed in is
+ * member's own private chats about the task (TaskChats.tsx, WC-175). The one thing
+ * edited here is its project (ProjectPicker.tsx, WC-332), by a member who may
+ * change the task; other editing stays on the list. A visitor who is not signed in is
  * sent to sign in, and every missing or failed part says why (rule 7).
  */
 export default async function TaskPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ chat?: string | string[] }> }) {
@@ -75,7 +78,7 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
 
   const task = fromRow(read.data);
   const mine = task.ownerId === user.id;
-  const [parent, subTasks, files, comments, rating, votes, chatPanel] = await Promise.all([
+  const [parent, subTasks, files, comments, rating, votes, chatPanel, projects, mayEdit] = await Promise.all([
     task.parentTaskId
       ? supabase.from("tasks").select("id, title").eq("id", task.parentTaskId).maybeSingle()
       : Promise.resolve(null),
@@ -90,7 +93,17 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
     supabase.from("task_votes").select("member_id, points").eq("task_id", task.id),
     // The member's own private chats about this task, and who they may chat with.
     taskChatPanel(supabase, user.id, task, openChatId),
+    listProjectEntries(supabase, "project").then(
+      (list) => ({ list: list.map((p) => ({ id: p.id, name: p.name })), error: null }),
+      (err: unknown) => ({ list: [], error: err instanceof Error ? err.message : String(err) }),
+    ),
+    // Whether this member's role lets them change this task; null when that could not be read.
+    myRoleAndPermissions(supabase, user.id).then(
+      ({ role, permissions }) => rowControls({ roleName: role, permissions }, mine).edit,
+      () => null,
+    ),
   ]);
+  const project = projects.list.find((p) => p.id === task.projectId);
   const scoreError = rating.error?.message ?? votes.error?.message ?? null;
   const score = scoreError
     ? null
@@ -122,6 +135,18 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
             <span className="note">{taskScoreLine(score)}</span>
           ) : (
             <span className="note">How they were worked out could not be loaded; see "How this task is scored" below.</span>
+          )}
+        </dd>
+        <dt>Project</dt>
+        <dd>
+          {projects.error ? (
+            <span className="error" role="alert">The project could not be loaded: {projects.error}. Try reloading the page.</span>
+          ) : (
+            <>
+              {project ? <Link href={`/projects/items/${project.id}`}>{project.name}</Link> : <span className="note">No project.</span>}
+              {mayEdit && <ProjectPicker key={task.projectId ?? ""} taskId={task.id} projectId={task.projectId} projects={projects.list} />}
+              {mayEdit === null && <span className="note"> Your role could not be read, so it cannot be changed until you reload.</span>}
+            </>
           )}
         </dd>
         <dt>Made by</dt>
