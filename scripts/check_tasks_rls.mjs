@@ -535,6 +535,32 @@ try {
   check('B can add a task through core', insB.ownerId === b.id && insB.tool === TOOL, `owner ${insB.ownerId}, tool ${insB.tool}`);
   const taskB = insB.id;
 
+  // A task's project (20261207120000_task_project.sql, WC-332): whoever may
+  // change the task may change it, and deleting the project clears it without
+  // scoring the task's owner.
+  {
+    const owner = await makeUser('project-owner');
+    const made = await admin('/rest/v1/projects', { method: 'POST', prefer: 'return=representation', body: { name: `RLS task project ${randomUUID().slice(0, 8)}`, created_by: owner.id } });
+    const projectId = made.json?.[0]?.id;
+    try {
+      const mine = await createTask(owner.store, { title: 'A project task', projectId }, TOOL);
+      const row = async () => (await admin(`/rest/v1/tasks?id=eq.${mine.id}&select=project_id`)).json?.[0];
+      check('a member can add a task to a project', (await row())?.project_id === projectId, JSON.stringify(await row()));
+      const other = await makeUser('project-other');
+      const theirs = await call(`/rest/v1/tasks?id=eq.${mine.id}`, { method: 'PATCH', token: other.token, prefer: 'return=representation', body: { project_id: null } });
+      check('another member cannot change a task’s project', theirs.json?.length === 0 && (await row())?.project_id === projectId,
+        `HTTP ${theirs.status}, ${JSON.stringify(theirs.json)}`);
+      const scored = async () => (await admin(`/rest/v1/engagements?task_id=eq.${mine.id}&select=kind`)).json?.length;
+      const before = await scored();
+      const gone = await call(`/rest/v1/projects?id=eq.${projectId}`, { method: 'DELETE', token: owner.token, prefer: 'return=representation' });
+      const after = await row();
+      check('deleting a project leaves its tasks with no project, and scores nothing for the task',
+        gone.json?.length === 1 && after?.project_id === null && (await scored()) === before,
+        `delete HTTP ${gone.status}, task ${JSON.stringify(after)}, engagements ${before} then ${await scored()}`);
+    } finally {
+      if (projectId) await admin(`/rest/v1/projects?id=eq.${projectId}`, { method: 'DELETE' });
+    }
+  }
   // Every member reads every task (Dane, 2026-10-27), so each test member
   // also sees the real members' tasks; only the two test tasks are checked.
   const both = `id=in.(${insA.id},${taskB})&select=title,owner_id`;
@@ -1884,7 +1910,7 @@ try {
     check('a signed-out visitor sees no proposals', anonProposals.status >= 400 || anonProposals.json?.length === 0, `HTTP ${anonProposals.status} ${JSON.stringify(anonProposals.json)}`);
   }
 
-  // A proposal's project (20261207120000_proposals_project_id.sql, WC-333):
+  // A proposal's project (20261207130000_proposals_project_id.sql, WC-333):
   // only the owner sets or clears it; deleting the project un-links the
   // proposal, keeps it, and scores nothing.
   {

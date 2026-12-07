@@ -4,6 +4,7 @@ import { DEFAULT_MEMBER_SETTINGS } from "../../core/agents.ts";
 import { headerPoints } from "../lib/engagementStore";
 import { headerName } from "../lib/memberProfileStore";
 import { headerIsAdmin, myRoleAndPermissions } from "../lib/memberRoleStore";
+import { listProjectEntries } from "../lib/projectStore";
 import { ROLES } from "../../core/members.ts";
 import { loadComments, loadFiles } from "../lib/taskReads";
 import SiteHeader from "../SiteHeader";
@@ -51,7 +52,7 @@ type Supabase = NonNullable<Awaited<ReturnType<typeof supabaseForRequest>>>;
 
 async function YourTasks({ supabase, user }: { supabase: Supabase; user: { id: string; email?: string | null } }) {
   const userId = user.id;
-  const [{ data: tasks, error }, settings, files, comments, votes, name, role, isAdmin, points] = await Promise.all([
+  const [{ data: tasks, error }, settings, files, comments, votes, name, role, isAdmin, points, projects] = await Promise.all([
     supabase
       .from("tasks")
       .select("id, title, notes, status, points, owner_points, parent_task_id, priority, agent_selected, agent_ticket_url, owner_id, created_at")
@@ -69,6 +70,10 @@ async function YourTasks({ supabase, user }: { supabase: Supabase; user: { id: s
     ),
     headerIsAdmin(supabase, user.id),
     headerPoints(supabase, user.id),
+    listProjectEntries(supabase, "project").then(
+      (list) => ({ projects: list.map((p) => ({ id: p.id, name: p.name })), error: null }),
+      (err: unknown) => ({ projects: [], error: err instanceof Error ? err.message : String(err) }),
+    ),
   ]);
   // A member who has never touched the switch has no row yet: that is "off",
   // not an error. A failed read is an error, and the switch says so.
@@ -126,6 +131,7 @@ async function YourTasks({ supabase, user }: { supabase: Supabase; user: { id: s
               createdAt: t.created_at,
             }))}
             agents={agents}
+            projects={projects}
             files={files}
             comments={comments}
             votes={

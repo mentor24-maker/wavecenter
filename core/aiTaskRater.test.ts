@@ -29,6 +29,7 @@ function task(id: string, over: Partial<Task> = {}): Task {
     ownerId: 'owner-1',
     status: 'todo',
     parentTaskId: null,
+    projectId: null,
     points: 50,
     ownerPoints: null,
     position: 0,

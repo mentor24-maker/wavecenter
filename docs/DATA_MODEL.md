@@ -50,6 +50,7 @@ One row is one task: something a member means to do, is doing, or has done.
 | `owner_id` | **The member the task belongs to.** Filled in automatically with whoever is signed in. |
 | `status` | **Where the task stands:** `proposed`, `todo`, `doing` or `done`. An admin's new task starts at `todo`; anyone else's starts at `proposed` and waits for an admin to approve it (`approve_task`), which makes it `todo`. A proposed task's status cannot change any other way, and it cannot be ticked for or handed to AI agents. No other values are accepted. |
 | `parent_task_id` | **The bigger task this one is part of**, if any. Empty for a top-level task. |
+| `project_id` | **The project the task belongs to**, if any. Empty for a task in no project. Whoever may change the task may change it; deleting the project empties it and scores nothing. |
 | `points` | **What the task is worth**: its **final score**, a whole number, never empty and never below zero. The database sets it (see "A task's final score" below): the average of the owner's score, the AI score and the other members' votes. Locked once the task is done. |
 | `owner_points` | **The owner's score**: the points the task's owner gave it, kept apart so members' votes can never overwrite it (Dane, 2026-11-03: the owner's score is one half of the final score). Empty means "not set": an owner's 0 counts as not set (Dane, 2026-11-04, "8A"). The database keeps it (`tasks_owner_points`, `tasks_owner_points_set`): whenever the owner's own change names the points, even the number already shown, that number is the owner's score; a vote or an AI rating never touches it, and nobody writes it directly. Tasks that existed before it got their points as they stood, votes' average included (Dane, "7A"). It is one of the three parts of the final score. |
 | `position` | Where the task sits in its list, so members can put tasks in their own order. |
@@ -1162,8 +1163,9 @@ Row-level security is on from the migration that made the table: every
 signed-in member reads every proposal; a member adds, changes and deletes
 only their own; signed-out visitors read nothing. Making a proposal scores
 `made_a_proposal` for the member who made it (the `proposals_score`
-trigger); changing and deleting one are not scored yet. `check:tasks-rls`
-proves each rule.
+trigger); changing and deleting one are scored too (`changed_a_proposal`,
+WC-193, and `deleted_a_proposal`, WC-194). `check:tasks-rls` proves each
+rule.
 
 A proposal may say which project it is about (WC-333). Its owner picks it on
 the Proposals page, and that project's page lists it in the Proposals pod.

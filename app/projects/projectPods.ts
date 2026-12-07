@@ -2,14 +2,16 @@
  * The six pods on a project's own page (WC-205), in Dane's order: what each one
  * is for, and why it is empty today. The Discussion pod opens the project's
  * discussion board and says how many threads it has (WC-317,
- * `discussionPodLine`). The Proposals pod lists the project's proposals
- * (WC-333). The other four are not filled yet, so each says why it is empty
- * rather than showing a blank (engineering rule 7). Dane chose "page first" on WC-205: the links that fill
+ * `discussionPodLine`). The Development pod lists the project's tasks (WC-332,
+ * `developmentTasks`) and the Proposals pod its proposals (WC-333). The other
+ * three are not linked to projects yet, so each says why it is empty rather than
+ * showing a blank (engineering rule 7). Dane chose "page first" on WC-205: the links that fill
  * these pods come as their own tickets. A plain module with its own test
  * (projectPods.test.ts), so the order and the wording are checked.
  */
 
 import { threadCountWords } from "../../core/projectThreads.ts";
+import { TASK_PRIORITIES, type TaskPriority } from "../../core/tasks.ts";
 
 export interface ProjectPod {
   /** A short key, used for the pod's id on the page. */
@@ -37,8 +39,8 @@ export const PROJECT_PODS: readonly ProjectPod[] = [
   {
     key: "development",
     title: "Development",
-    purpose: "The most recent and most important tasks for this project; choose one to see its key details and a link to its page.",
-    emptyBecause: "No tasks are linked to projects yet: a task has no project field.",
+    purpose: "The most important and newest tasks for this project; choose one to open its page.",
+    emptyBecause: "No tasks are linked to this project yet.",
   },
   {
     key: "participation",
@@ -50,7 +52,7 @@ export const PROJECT_PODS: readonly ProjectPod[] = [
     key: "reporting",
     title: "Reporting",
     purpose: "Numbers for this project, such as the tasks finished and the discussion it has drawn.",
-    emptyBecause: "Nothing is counted here yet.",
+    emptyBecause: "Nothing is counted here yet: project reporting has not been built.",
   },
   {
     key: "proposals",
@@ -68,4 +70,18 @@ export function discussionBoardHref(projectId: string): string {
 /** What the Discussion pod says: how many threads the project has, or that it has none yet. */
 export function discussionPodLine(threadCount: number): string {
   return threadCount === 0 ? PROJECT_PODS[0].emptyBecause : `${threadCountWords(threadCount)} so far.`;
+}
+
+/** How many tasks the Development pod lists. */
+export const DEVELOPMENT_POD_LIMIT = 10;
+
+/** The tasks the Development pod lists: Urgent first down to Low, newest first within a priority. */
+export function developmentTasks<T extends { priority: TaskPriority; createdAt: string }>(tasks: readonly T[]): T[] {
+  return [...tasks]
+    .sort(
+      (a, b) =>
+        TASK_PRIORITIES.indexOf(a.priority) - TASK_PRIORITIES.indexOf(b.priority) ||
+        Date.parse(b.createdAt) - Date.parse(a.createdAt),
+    )
+    .slice(0, DEVELOPMENT_POD_LIMIT);
 }
