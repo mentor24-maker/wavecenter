@@ -1012,6 +1012,19 @@ try {
     check('past 20 emails an hour the notice lookup refuses with WC429', noticeLimited.status >= 400 && noticeLimited.json?.code === 'WC429', `HTTP ${noticeLimited.status} ${noticeLimited.json?.code ?? ''}`);
     const noticeOutsider = await notice({ key: SERVICE }, outsider.id);
     check('a sender who is not in the chat gets no addresses', noticeOutsider.status === 200 && JSON.stringify(noticeOutsider.json) === '[]', `HTTP ${noticeOutsider.status} ${JSON.stringify(noticeOutsider.json)?.replace(/[^@\s"]+@/g, '…@')}`);
+    // The allowance counts email addresses, not notices, and is shared with the Message form.
+    const logNotice = (sender, recipients) => call('/rest/v1/chat_notices', { method: 'POST', key: SERVICE, body: { chat_id: raced[0].json, sender_id: sender, recipients } });
+    const logged = await logNotice(outsider.id, 18); // with the one email already sent above: 19 of 20
+    const lastOne = await call('/rest/v1/rpc/chat_member_emails', { method: 'POST', key: SERVICE, body: { chat: raced[0].json, sender: outsider.id } });
+    const overOne = await call('/rest/v1/rpc/chat_member_emails', { method: 'POST', key: SERVICE, body: { chat: raced[0].json, sender: outsider.id } });
+    check('a notice counts one per address emailed: the 20th email goes, the 21st is refused with WC429',
+      logged.status < 300 && lastOne.status === 200 && JSON.stringify(lastOne.json) === JSON.stringify([a.email]) && overOne.status >= 400 && overOne.json?.code === 'WC429',
+      `log HTTP ${logged.status}, 20th HTTP ${lastOne.status}, 21st HTTP ${overOne.status} ${overOne.json?.code ?? ''}`);
+    const usedUp = await logNotice(b.id, 20);
+    const messageAfterNotices = await lookup({ key: SERVICE }, viewerRow?.id, b.id);
+    check('chat notices use up the Message form’s allowance too: its lookup refuses with WC429',
+      usedUp.status < 300 && messageAfterNotices.status >= 400 && messageAfterNotices.json?.code === 'WC429',
+      `log HTTP ${usedUp.status}, lookup HTTP ${messageAfterNotices.status} ${messageAfterNotices.json?.code ?? ''}`);
     const noticeTable = await call('/rest/v1/chat_notices?select=id', { token: a.token });
     check('no member reads the chat notice log', noticeTable.status >= 400 || noticeTable.json?.length === 0, `HTTP ${noticeTable.status}`);
   }

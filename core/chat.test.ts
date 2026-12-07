@@ -513,5 +513,7 @@ test('the notice lookup is service-only, checks chat membership, and is rate lim
   assert.match(sql, /cm\.member_id = sender/);
   assert.match(sql, /cm\.member_id <> sender/);
   assert.match(sql, /errcode = 'WC429'/);
+  assert.match(sql, /pg_advisory_xact_lock\(hashtext\(sender::text\)\)/);
+  assert.match(sql, /sum\(n\.recipients\)/);
   assert.match(sql, /alter table public\.chat_notices enable row level security;/);
 });

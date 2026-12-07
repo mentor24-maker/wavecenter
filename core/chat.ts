@@ -378,16 +378,10 @@ export async function sendChatNotice(
   }
   if (to.length === 0) return unsent('WaveCenter found no email address to send it to.');
   const email = chatNoticeEmail(input.senderName.trim() || 'An anonymous WaveCenter member', input.chatId);
-  let sent = 0;
-  let failure: string | null = null;
-  for (const address of to) {
-    try {
-      await mailer.send({ to: address, ...email });
-      sent += 1;
-    } catch (err) {
-      failure = err instanceof Error ? err.message : String(err);
-    }
-  }
+  const results = await Promise.allSettled(to.map((address) => mailer.send({ to: address, ...email })));
+  const sent = results.filter((r) => r.status === 'fulfilled').length;
+  const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+  const failure = failed ? (failed.reason instanceof Error ? failed.reason.message : String(failed.reason)) : null;
   if (failure) {
     return { sent, problem: `Your message was sent, but ${sent === 0 ? 'the notice was not emailed' : `the notice reached only ${sent} of ${to.length}`}: ${failure}` };
   }
