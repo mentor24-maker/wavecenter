@@ -1292,6 +1292,17 @@ h4.site-heading { font-size: 1.1rem; }
 .site-completed-tasks-rows { margin: 0.4rem 0; }
 .site-completed-tasks-rows li { overflow-wrap: anywhere; }
 /* The Latest members module (WC-263): the newest members, as Home's Latest members box shows them. */
+.site-poll { text-align: left; }
+.site-poll fieldset { border: 0; margin: 0; padding: 0; }
+.site-poll legend { font-weight: 700; padding: 0; margin-bottom: 0.4rem; overflow-wrap: anywhere; }
+.site-poll-choice { display: flex; gap: 0.5rem; align-items: baseline; padding: 0.2rem 0; overflow-wrap: anywhere; }
+.site-poll-results { list-style: none; margin: 0.4rem 0; padding: 0; }
+.site-poll-results li { padding: 0.3rem 0; overflow-wrap: anywhere; }
+.site-poll-bar { height: 0.6rem; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.site-poll-bar span { display: block; height: 100%; background: #214c71; }
+.poll-answers { border: 0; padding: 0; margin: 0.6rem 0; }
+.poll-answer-row { display: flex; gap: 0.3rem; margin-bottom: 0.3rem; }
+.poll-answer-row input { flex: 1; min-width: 0; }
 .site-latest { text-align: left; }
 .site-latest-members { margin: 0.4rem 0; }
 .site-latest-members li { overflow-wrap: anywhere; }

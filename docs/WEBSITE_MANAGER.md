@@ -33,7 +33,7 @@ It is small enough to read in an afternoon and port in slices.
 on many pages (with its lesson from `docs/SAVED_SECTIONS.md`: one flag, one
 meaning), and the one-panel-per-module settings doctrine.
 
-**Drops, for now:** blog, CRM, forms, polls, merch, email templates, themes,
+**Drops, for now:** blog, CRM, forms, merch, email templates, themes,
 custom domains and the media library. Each can return as its own ticket when
 Dane asks for it.
 
@@ -428,3 +428,27 @@ pods. Now add them to the containers around them." Asked which box the
 - No migration: the database checks only the sections' count and size.
 - Not yet: per-screen styles, shadows, background pictures, gradients, and
   border or padding for a whole section.
+
+## Built in WC-336: a Poll module
+
+Dane: "Add a poll module to the website builder. This will also need to
+include a results page. After a user takes a poll, then they an see the
+results of it."
+
+- **Add module → Poll**: a question and 2 to 10 answers, which the panel
+  adds, removes and reorders. A blank question or answer, or too few or too
+  many answers, is refused on save.
+- A signed-in member votes once. The results (count, percentage and a bar for
+  each answer, their own marked, and the total) then take the poll's place on
+  the same page; that is the "results page". A visitor who is not signed in
+  sees the question and answers with "Sign in to vote", and no results.
+- A poll is one module on one page. A saved section holding a poll, reused on
+  two pages, is two polls with their own votes.
+- Each answer has its own id, so rewording it keeps its votes. Removing an
+  answer hides its votes; they are not counted in the shares.
+- Votes are in `site_poll_votes`
+  (`supabase/migrations/20261207150000_site_poll_votes.sql`), with the rules
+  repeated by the database. Totals come from `site_poll_totals`: counts only.
+  The rules are `core/sitePolls.ts`.
+- Not yet: votes from signed-out visitors, changing a vote, points for
+  voting, closing or exporting a poll.

@@ -51,6 +51,13 @@ export async function readPublishedSitePage(supabase: Client, slug: string): Pro
   return data ? fromRow(data) : null;
 }
 
+/** The published page with this id, or null (WC-336: where a vote is cast). A failed read throws. */
+export async function readPublishedSitePageById(supabase: Client, id: string): Promise<SitePage | null> {
+  const { data, error } = await supabase.from("site_pages").select(COLUMNS).eq("id", id).eq("is_published", true).maybeSingle();
+  if (error) throw new Error(`The database refused to read this page: ${error.message}`);
+  return data ? fromRow(data) : null;
+}
+
 /**
  * The page a signed-in member sees at `/` (WC-301): the published home page,
  * or null when no page is marked. Read with the member's own session, never

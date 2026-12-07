@@ -884,6 +884,7 @@ export const SITE_MODULE_TYPES = [
   { key: 'working_tasks', label: 'Currently working tasks' },
   { key: 'latestMembers', label: 'Latest members' },
   { key: 'timeline', label: 'Timeline slider' },
+  { key: 'poll', label: 'Poll' },
 ] as const;
 
 export type SiteModuleType = (typeof SITE_MODULE_TYPES)[number]['key'];
@@ -999,6 +1000,66 @@ export function siteTimelineKeeps(mergedAt: string | null | undefined, since: Da
   if (since === null) return true;
   const when = mergedAt ? new Date(mergedAt).getTime() : NaN;
   return Number.isFinite(when) && when >= since.getTime();
+}
+
+/**
+ * The Poll module (WC-336): a question with 2 to 10 answers that a signed-in
+ * member votes on once, then sees the results in its place. The voting rules
+ * are core/sitePolls.ts. Each answer keeps an id of its own, so rewording an
+ * answer later does not move its votes.
+ */
+export const SITE_POLL_ANSWERS_MIN = 2;
+export const SITE_POLL_ANSWERS_MAX = 10;
+export const SITE_POLL_QUESTION_MAX = 200;
+export const SITE_POLL_ANSWER_MAX = 120;
+
+export interface SitePollAnswer { id: string; text: string }
+export interface SitePollSettings { question: string; answers: SitePollAnswer[] }
+
+/** A fresh answer id, unlike any of `answers`. */
+export function newSitePollAnswerId(answers: readonly { id: string }[] = []): string {
+  const taken = new Set(answers.map((a) => a.id));
+  for (;;) {
+    const id = `answer-${globalThis.crypto.randomUUID().slice(0, 8)}`;
+    if (!taken.has(id)) return id;
+  }
+}
+
+/** A new poll's placeholder question and two answers. */
+function newPollSettings(): SitePollSettings {
+  const first = { id: newSitePollAnswerId(), text: 'First answer' };
+  return { question: 'Your question?', answers: [first, { id: newSitePollAnswerId([first]), text: 'Second answer' }] };
+}
+
+/**
+ * Whatever is stored as a poll's settings, tidied: never throws. At most
+ * SITE_POLL_ANSWERS_MAX answers; an answer's id that is missing, badly formed
+ * or used twice becomes "answer-<n>", the same on every read. Settings never
+ * saved are blank, so nothing is invented that members could vote for.
+ */
+function pollSettings(s: Record<string, unknown>): SitePollSettings {
+  const raw = (Array.isArray(s.answers) ? s.answers : []).filter(isEntry).slice(0, SITE_POLL_ANSWERS_MAX);
+  const taken = new Set<string>();
+  const kept = raw.map((a) => (typeof a.id === 'string' && SECTION_ID.test(a.id) && !taken.has(a.id) ? (taken.add(a.id), a.id) : null));
+  let n = 0;
+  const answers = raw.map((a, i) => {
+    let id = kept[i];
+    if (id === null) {
+      do id = `answer-${++n}`; while (taken.has(id));
+      taken.add(id);
+    }
+    return { id, text: text(a.text, SITE_POLL_ANSWER_MAX) };
+  });
+  return { question: text(s.question, SITE_POLL_QUESTION_MAX), answers };
+}
+
+/** What is wrong with a poll's settings as sent, in words for a person, or null. */
+function pollProblem(s: Record<string, unknown>): string | null {
+  if (typeof s.question !== 'string' || !s.question.trim()) return 'A poll needs a question.';
+  if (!Array.isArray(s.answers) || s.answers.length < SITE_POLL_ANSWERS_MIN) return `A poll needs at least ${SITE_POLL_ANSWERS_MIN} answers.`;
+  if (s.answers.length > SITE_POLL_ANSWERS_MAX) return `A poll can have at most ${SITE_POLL_ANSWERS_MAX} answers, and this one has ${s.answers.length}.`;
+  const blank = s.answers.findIndex((a) => !isEntry(a) || typeof a.text !== 'string' || !a.text.trim());
+  return blank < 0 ? null : `Answer ${blank + 1} of the poll is blank. Type its words or remove it.`;
 }
 
 export interface SiteButtonSettings {
@@ -1288,7 +1349,8 @@ export type SiteModule =
   | (SiteModuleBase & { type: 'completed_tasks'; settings: SiteCompletedTasksSettings })
   | (SiteModuleBase & { type: 'working_tasks'; settings: SiteWorkingTasksSettings })
   | (SiteModuleBase & { type: 'latestMembers'; settings: SiteLatestMembersSettings })
-  | (SiteModuleBase & { type: 'timeline'; settings: SiteTimelineSettings });
+  | (SiteModuleBase & { type: 'timeline'; settings: SiteTimelineSettings })
+  | (SiteModuleBase & { type: 'poll'; settings: SitePollSettings });
 
 const BUTTON_COLOR = '#214c71';
 const BUTTON_TEXT_COLOR = '#ffffff';
@@ -1457,6 +1519,8 @@ function settingsOf(type: SiteModuleType, value: unknown): SiteModule['settings'
         heading: s.heading === undefined ? SITE_TIMELINE_HEADING : text(s.heading, SITE_HEADING_MAX),
         timeframe: isTimelineTimeframe(s.timeframe) ? s.timeframe : 'all',
       };
+    case 'poll':
+      return pollSettings(s);
   }
 }
 
@@ -1514,7 +1578,7 @@ export function siteModulesInLayout(modules: readonly SiteModule[], layout: Site
  */
 export function siteModuleProblem(module: unknown): string | null {
   if (!isEntry(module)) return 'A module was not readable.';
-  if (!isModuleType(module.type)) return `"${shown(String(module.type))}" is not a kind of module WaveCenter has (heading, text, picture, button, leaderboard, recently completed tasks, latest members or timeline slider).`;
+  if (!isModuleType(module.type)) return `"${shown(String(module.type))}" is not a kind of module WaveCenter has (heading, text, picture, button, leaderboard, recently completed tasks, latest members, timeline slider or poll).`;
   const s = isEntry(module.settings) ? module.settings : {};
   if (module.type === 'image' && s.url !== undefined && siteImageUrl(s.url) === null) {
     return `The picture address "${shown(String(s.url))}" cannot be used. A picture's address must be a secure web address, starting with https://.`;
@@ -1524,6 +1588,7 @@ export function siteModuleProblem(module: unknown): string | null {
   }
   const styleProblem = siteModuleStyleProblem(module.style);
   if (styleProblem) return styleProblem;
+  if (module.type === 'poll') return pollProblem(s);
   if (module.type === 'timeline' && s.timeframe !== undefined && !isTimelineTimeframe(s.timeframe)) {
     return `"${shown(String(s.timeframe))}" is not a timeframe the timeline slider has. Choose ${SITE_TIMELINE_TIMEFRAMES.map((t) => t.label).join(', ').replace(/, ([^,]*)$/, ' or $1')}.`;
   }
@@ -1578,6 +1643,8 @@ export function newSiteModule(type: SiteModuleType, cell: string, sections: read
       return { id, cell, type, settings: { heading: SITE_LATEST_MEMBERS_HEADING } };
     case 'timeline':
       return { id, cell, type, settings: { heading: SITE_TIMELINE_HEADING, timeframe: 'all' } };
+    case 'poll':
+      return { id, cell, type, settings: newPollSettings() };
   }
 }
 
@@ -1696,6 +1763,7 @@ export function siteModuleDrawsLive(module: SiteModule): boolean {
     case 'working_tasks':
     case 'latestMembers':
     case 'timeline':
+    case 'poll':
       return true;
   }
 }
