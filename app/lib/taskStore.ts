@@ -10,6 +10,7 @@
  * a failed database call into a thrown error. Every value it writes was
  * decided and checked in core.
  */
+import { CoreError } from "../../core/tool.ts";
 import type { NewTaskRow, Task, TaskRowChanges, TaskStore } from "../../core/tasks.ts";
 import type { supabaseForRequest } from "./supabase";
 
@@ -20,6 +21,7 @@ const COLUMNS: Record<keyof NewTaskRow, string> = {
   notes: "notes",
   status: "status",
   parentTaskId: "parent_task_id",
+  projectId: "project_id",
   points: "points",
   position: "position",
   priority: "priority",
@@ -42,6 +44,7 @@ export function fromRow(row: any): Task {
     ownerId: row.owner_id,
     status: row.status,
     parentTaskId: row.parent_task_id,
+    projectId: row.project_id ?? null,
     points: row.points,
     ownerPoints: row.owner_points ?? null,
     position: row.position,
@@ -61,7 +64,11 @@ export function fromRow(row: any): Task {
  */
 export const TOOL_HEADER = "x-wavecenter-tool";
 
-function failed(what: string, error: { message: string }): never {
+function failed(what: string, error: { message: string; code?: string }): never {
+  // The project picked was deleted before the save reached the database.
+  if (error.code === "23503" && /project_id/.test(error.message)) {
+    throw new CoreError("That project no longer exists, so nothing was saved. Reload the page and choose again.");
+  }
   throw new Error(`The database refused to ${what}: ${error.message}`);
 }
 

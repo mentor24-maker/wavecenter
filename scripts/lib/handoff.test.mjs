@@ -16,7 +16,7 @@ const LOCAL = 'http://mac-mini.local:4180';
 /** A fake service-role database over core's memory store, answering the reads the lane makes. */
 function fakeDb(store, agentsOn = ['member-1']) {
   const snake = (t) => ({
-    id: t.id, title: t.title, notes: t.notes, owner_id: t.ownerId, status: t.status, parent_task_id: t.parentTaskId,
+    id: t.id, title: t.title, notes: t.notes, owner_id: t.ownerId, status: t.status, parent_task_id: t.parentTaskId, project_id: t.projectId,
     points: t.points, position: t.position, priority: t.priority, agent_selected: t.agentSelected,
     agent_ticket_url: t.agentTicketUrl, tool: t.tool, created_at: t.createdAt, updated_at: t.updatedAt, completed_at: t.completedAt,
   });
