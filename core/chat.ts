@@ -325,3 +325,71 @@ export async function unreadChats(store: ChatReadStore, memberId: string): Promi
   }
   return counts;
 }
+
+/** Where a chat's members open it (compare `commHref` in app/comm/commMode.ts). */
+export function chatUrl(chatId: string): string {
+  return `https://app.wavecenter.com/comm/${encodeURIComponent(chatId)}`;
+}
+
+/**
+ * The "Send Notice" email (WC-325): who sent a chat message and where to
+ * answer it. It holds no message text, so a notice never carries a
+ * conversation into an inbox. `sender` is what `senderName` in
+ * core/messages.ts gives, so an anonymous member stays anonymous.
+ */
+export function chatNoticeEmail(sender: string, chatId: string): { subject: string; text: string } {
+  return {
+    subject: `${sender} sent you a chat message in WaveCenter`,
+    text:
+      `${sender} just sent you a chat message in WaveCenter.\n\n` +
+      `To read it and answer while the chat is live, open it here: ${chatUrl(chatId)}\n\n--\n` +
+      `Replies to this email are not read, and ${sender} does not see your email address.`,
+  };
+}
+
+/** Where the server finds the other members' addresses for a chat notice. Server only; never reaches a browser. */
+export interface ChatNoticeBook {
+  /** The addresses of the chat's other members; empty when `senderId` is not in the chat. Throws, with a plain-words CoreError for a refusal such as the hourly limit. */
+  otherMemberEmails(chatId: string, senderId: string): Promise<string[]>;
+}
+
+/** What happened to a notice: how many went, and, if any did not, why in plain words. */
+export type ChatNoticeOutcome = { sent: number; problem: string | null };
+
+/**
+ * Email every other member of chat `chatId` a notice that `senderName` sent a
+ * chat message. Call it only after the message is saved. It never throws: a
+ * notice that cannot go out is reported in `problem`, in plain words, and the
+ * message stays sent (engineering rule 6: never "sent" when it was not).
+ */
+export async function sendChatNotice(
+  book: ChatNoticeBook | null,
+  mailer: { send(email: { to: string; subject: string; text: string }): Promise<void> } | null,
+  input: { chatId: string; senderId: string; senderName: string },
+): Promise<ChatNoticeOutcome> {
+  const unsent = (why: string) => ({ sent: 0, problem: `Your message was sent, but the notice was not emailed: ${why}` });
+  if (!mailer) return unsent('WaveCenter has no email service set up yet.');
+  if (!book) return unsent('WaveCenter cannot look up members’ email addresses yet.');
+  let to: string[];
+  try {
+    to = await book.otherMemberEmails(input.chatId, input.senderId);
+  } catch (err) {
+    return unsent(err instanceof CoreError ? err.message : 'WaveCenter could not look up the other members’ email addresses.');
+  }
+  if (to.length === 0) return unsent('WaveCenter found no email address to send it to.');
+  const email = chatNoticeEmail(input.senderName.trim() || 'An anonymous WaveCenter member', input.chatId);
+  let sent = 0;
+  let failure: string | null = null;
+  for (const address of to) {
+    try {
+      await mailer.send({ to: address, ...email });
+      sent += 1;
+    } catch (err) {
+      failure = err instanceof Error ? err.message : String(err);
+    }
+  }
+  if (failure) {
+    return { sent, problem: `Your message was sent, but ${sent === 0 ? 'the notice was not emailed' : `the notice reached only ${sent} of ${to.length}`}: ${failure}` };
+  }
+  return { sent, problem: null };
+}

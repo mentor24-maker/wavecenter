@@ -997,6 +997,24 @@ try {
   check('a member of the chat reads both messages, saved trimmed, and both members', JSON.stringify(chatReadB.json) === JSON.stringify([{ sender_id: b.id, body: 'Hello A', tool: TOOL }, { sender_id: a.id, body: 'Hello B', tool: TOOL }])
       && (membersB.json ?? []).map((m) => m.member_id).sort().join() === [a.id, b.id].sort().join(),
     `messages ${JSON.stringify(chatReadB.json)}, members ${JSON.stringify(membersB.json)}`);
+  {
+    // Send Notice (20261206190000_chat_notice_emails.sql, WC-325): the other
+    // members' addresses, for the server's service key only, and only for a
+    // sender who is in the chat.
+    const notice = (opts, sender) => call('/rest/v1/rpc/chat_member_emails', { method: 'POST', ...opts, body: { chat: chatId, sender } });
+    const noticeA = await notice({ token: a.token }, a.id);
+    const noticeAnon = await notice({}, a.id);
+    check('no member’s session and no signed-out visitor may look a chat’s addresses up', noticeA.status >= 400 && noticeAnon.status >= 400 && ![noticeA, noticeAnon].some((r) => JSON.stringify(r.json ?? '').includes('@')), `member HTTP ${noticeA.status}, signed out HTTP ${noticeAnon.status}`);
+    const noticeServer = await call('/rest/v1/rpc/chat_member_emails', { method: 'POST', key: SERVICE, body: { chat: raced[0].json, sender: outsider.id } });
+    check('the service key gets the other member’s address, not the sender’s own', noticeServer.status === 200 && JSON.stringify(noticeServer.json) === JSON.stringify([a.email]), `HTTP ${noticeServer.status} ${JSON.stringify(noticeServer.json)?.replace(/[^@\s"]+@/g, '…@')}`);
+    // A has already sent 20 or more messages this hour by now, so the limit refuses A.
+    const noticeLimited = await notice({ key: SERVICE }, a.id);
+    check('past 20 emails an hour the notice lookup refuses with WC429', noticeLimited.status >= 400 && noticeLimited.json?.code === 'WC429', `HTTP ${noticeLimited.status} ${noticeLimited.json?.code ?? ''}`);
+    const noticeOutsider = await notice({ key: SERVICE }, outsider.id);
+    check('a sender who is not in the chat gets no addresses', noticeOutsider.status === 200 && JSON.stringify(noticeOutsider.json) === '[]', `HTTP ${noticeOutsider.status} ${JSON.stringify(noticeOutsider.json)?.replace(/[^@\s"]+@/g, '…@')}`);
+    const noticeTable = await call('/rest/v1/chat_notices?select=id', { token: a.token });
+    check('no member reads the chat notice log', noticeTable.status >= 400 || noticeTable.json?.length === 0, `HTTP ${noticeTable.status}`);
+  }
   const outChats = await call(`/rest/v1/chats?id=in.(${chatId},${chatTask.json})&select=id`, { token: outsider.token });
   const outMembers = await call(`/rest/v1/chat_members?chat_id=in.(${chatId},${chatTask.json})&select=member_id`, { token: outsider.token });
   const outMessages = await call(`/rest/v1/chat_messages?chat_id=eq.${chatId}&select=body`, { token: outsider.token });

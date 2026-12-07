@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { CHAT_BODY_MAX, CHAT_MEMBERS_MAX, addChatMember, addChatMemberProblem, chatMessageProblem, chatOthers, isGroupChat, chatSubject, chatsAboutTask, countUnread, isInChat, isUnreadChatMessage, listChatMessages, listChats, markChatRead, sendChatMessage, startChat, startChatProblem, unreadBadge, unreadChats } from './chat.ts';
+import { CHAT_BODY_MAX, CHAT_MEMBERS_MAX, chatNoticeEmail, sendChatNotice, addChatMember, addChatMemberProblem, chatMessageProblem, chatOthers, isGroupChat, chatSubject, chatsAboutTask, countUnread, isInChat, isUnreadChatMessage, listChatMessages, listChats, markChatRead, sendChatMessage, startChat, startChatProblem, unreadBadge, unreadChats } from './chat.ts';
 import { MemoryChatStore } from './memoryChatStore.ts';
 import { MemoryEngagementStore } from './memoryEngagementStore.ts';
+import { CoreError } from './tool.ts';
 
 const TOOL = 'wavecenter';
 const MIGRATION = readFileSync(new URL('../supabase/migrations/20261112120000_chats.sql', import.meta.url), 'utf8');
@@ -468,4 +469,49 @@ test('the database repeats the add rules in the same words and order, one add at
   assert.match(code, /revoke execute on function public\.add_chat_member\(uuid, uuid\) from public, anon;/);
   assert.match(code, /grant execute on function public\.add_chat_member\(uuid, uuid\) to authenticated;/);
   assert.doesNotMatch(code, /create table|grant (insert|update|delete)|record_engagement/i, 'no new table, no direct writes, not scored');
+});
+
+// --- Send Notice (WC-325) ---------------------------------------------------
+
+test('a chat notice names the sender and links the chat, and holds no message text', () => {
+  const mail = chatNoticeEmail('Lee', 'chat-1');
+  assert.equal(mail.subject, 'Lee sent you a chat message in WaveCenter');
+  assert.match(mail.text, /https:\/\/app\.wavecenter\.com\/comm\/chat-1/);
+  assert.match(chatNoticeEmail('An anonymous WaveCenter member', 'c').text, /^An anonymous WaveCenter member just sent/);
+});
+
+test('sendChatNotice emails every other member and reports how many went', async () => {
+  const sent: string[] = [];
+  const out = await sendChatNotice(
+    { otherMemberEmails: async () => ['a@x.test', 'b@x.test'] },
+    { send: async (e) => void sent.push(e.to) },
+    { chatId: 'c', senderId: 's', senderName: 'Lee' },
+  );
+  assert.deepEqual(sent, ['a@x.test', 'b@x.test']);
+  assert.deepEqual(out, { sent: 2, problem: null });
+});
+
+test('sendChatNotice says in plain words when the notice did not go, never as sent', async () => {
+  const mailer = { send: async () => {} };
+  const input = { chatId: 'c', senderId: 's', senderName: 'Lee' };
+  assert.match((await sendChatNotice({ otherMemberEmails: async () => ['a@x.test'] }, null, input)).problem ?? '', /^Your message was sent, but the notice was not emailed: .*no email service/);
+  assert.match((await sendChatNotice(null, mailer, input)).problem ?? '', /cannot look up/);
+  assert.match((await sendChatNotice({ otherMemberEmails: async () => [] }, mailer, input)).problem ?? '', /no email address/);
+  const limited = await sendChatNotice({ otherMemberEmails: async () => { throw new CoreError('You have sent 20 emails in the last hour.'); } }, mailer, input);
+  assert.match(limited.problem ?? '', /20 emails/);
+  assert.equal(limited.sent, 0);
+  const refused = await sendChatNotice({ otherMemberEmails: async () => ['a@x.test', 'b@x.test'] }, { send: async (e) => { if (e.to === 'b@x.test') throw new Error('Brevo said no.'); } }, input);
+  assert.equal(refused.sent, 1);
+  assert.match(refused.problem ?? '', /reached only 1 of 2: Brevo said no/);
+});
+
+test('the notice lookup is service-only, checks chat membership, and is rate limited', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/20261206190000_chat_notice_emails.sql', import.meta.url), 'utf8');
+  assert.match(sql, /revoke execute on function public\.chat_member_emails\(uuid, uuid\) from public, anon, authenticated;/);
+  assert.match(sql, /grant execute on function public\.chat_member_emails\(uuid, uuid\) to service_role;/);
+  assert.doesNotMatch(sql, /grant execute on function public\.chat_member_emails\(uuid, uuid\) to [^;]*authenticated/);
+  assert.match(sql, /cm\.member_id = sender/);
+  assert.match(sql, /cm\.member_id <> sender/);
+  assert.match(sql, /errcode = 'WC429'/);
+  assert.match(sql, /alter table public\.chat_notices enable row level security;/);
 });
