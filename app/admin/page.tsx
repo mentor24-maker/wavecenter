@@ -3,9 +3,10 @@ import { redirect } from "next/navigation";
 import { mayManageScoring } from "../../core/game.ts";
 import { mayOpenAdmin, ROLES } from "../../core/members.ts";
 import { RATING_LANE_INTERVAL_MINUTES, RATING_MODELS, RATING_RUN_MAX_TASKS } from "../../core/aiTaskRater.ts";
+import { pointsRatioLine } from "../../core/pointsRatio.ts";
 import { mayManageWebsite } from "../../core/website.ts";
 import { newestRatingPass } from "../lib/aiTaskRating";
-import { headerPoints, supabaseScoringPhaseStore } from "../lib/engagementStore";
+import { headerPoints, readLeaderboard, supabaseScoringPhaseStore } from "../lib/engagementStore";
 import { headerName } from "../lib/memberProfileStore";
 import { myRole, readRolesAndPermissions } from "../lib/memberRoleStore";
 import { currentUser, SIGN_IN_CHECK_FAILED, supabaseForRequest } from "../lib/supabase";
@@ -32,6 +33,9 @@ import ScoringPhase from "./ScoringPhase";
  * (docs/GLOBULAR_SCORING_ALGORITHM.md); the website never calls the AI.
  * Above them, a role with "Manage website" gets a Website link to the website
  * manager, `/admin/website` (WC-206).
+ * First on the page, for every signed-in member whatever their role, one
+ * line: "Task points ÷ automatic points" for all members together
+ * (core/pointsRatio.ts, WC-330).
  * Signed-out visitors are sent to sign in.
  */
 
@@ -54,7 +58,7 @@ export default async function Admin() {
     );
   }
 
-  const [name, points, role, phase, ratingPass] = await Promise.all([
+  const [name, points, role, phase, ratingPass, ratio] = await Promise.all([
     headerName(supabase, user),
     headerPoints(supabase, user.id),
     Promise.all([myRole(supabase, user.id), readRolesAndPermissions(supabase)]).then(
@@ -70,6 +74,10 @@ export default async function Admin() {
       (value) => ({ value, error: null }),
       (err: unknown) => ({ value: null, error: err instanceof Error ? err.message : String(err) }),
     ),
+    readLeaderboard(supabase).then(
+      (members) => ({ line: pointsRatioLine(members), error: null }),
+      (err: unknown) => ({ line: null, error: err instanceof Error ? err.message : String(err) }),
+    ),
   ]);
   const isAdmin = role.error === null && mayOpenAdmin(role.value);
   const mayScore = isAdmin && mayManageScoring({ role: role.value, grants: role.grants });
@@ -80,6 +88,13 @@ export default async function Admin() {
       <SiteHeader name={name} isAdmin={isAdmin} points={points} />
       <main>
         <h1>Admin</h1>
+        {ratio.error !== null ? (
+          <p className="error" role="alert">
+            Task points ÷ automatic points could not be loaded: {ratio.error}. Try reloading the page.
+          </p>
+        ) : (
+          <p className="note">{ratio.line}</p>
+        )}
         {mayWebsite && (
           <div className="panel">
             <h2>
