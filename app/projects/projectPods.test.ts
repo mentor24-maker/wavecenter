@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { discussionBoardHref, discussionPodLine, PROJECT_PODS } from "./projectPods.ts";
+import { developmentTasks, discussionBoardHref, discussionPodLine, PROJECT_PODS } from "./projectPods.ts";
 
 test("a project page has Dane's six pods, in his order", () => {
   assert.deepEqual(
@@ -25,4 +25,22 @@ test("the Discussion pod leads to the project's board and counts its threads", (
   assert.equal(discussionPodLine(0), "No threads yet: start the first one.");
   assert.equal(discussionPodLine(1), "1 thread so far.");
   assert.equal(discussionPodLine(4), "4 threads so far.");
+});
+
+test("the Development pod lists the most important tasks first, newest first within a priority, ten at most", () => {
+  const task = (id: string, priority: "urgent" | "high" | "normal" | "low", day: number) => ({
+    id,
+    priority,
+    createdAt: `2026-12-${String(day).padStart(2, "0")}T12:00:00Z`,
+  });
+  const some = [task("low", "low", 9), task("old-high", "high", 1), task("urgent", "urgent", 1), task("new-high", "high", 5), task("normal", "normal", 8)];
+  assert.deepEqual(developmentTasks(some).map((t) => t.id), ["urgent", "new-high", "old-high", "normal", "low"]);
+  const many = Array.from({ length: 12 }, (_, i) => task(`t${i}`, "normal", i + 1));
+  assert.equal(developmentTasks(many).length, 10);
+  assert.equal(developmentTasks(many)[0].id, "t11");
+});
+
+test("the Development pod no longer says a task has no project field", () => {
+  const pod = PROJECT_PODS.find((p) => p.key === "development");
+  assert.equal(pod?.emptyBecause, "No tasks are linked to this project yet.");
 });
