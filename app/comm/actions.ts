@@ -10,13 +10,18 @@
  * and keeps what was typed (engineering rule 6).
  */
 import { revalidatePath } from "next/cache";
-import { addChatMember, listChats, markChatRead, sendChatMessage, startChat, unreadChats } from "../../core/chat.ts";
+import { addChatMember, listChats, markChatRead, sendChatMessage, sendChatNotice, startChat, unreadChats } from "../../core/chat.ts";
+import { senderName } from "../../core/messages.ts";
 import { CoreError, WAVECENTER_TOOL } from "../../core/tool.ts";
+import { serviceChatNoticeBook } from "../lib/chatNoticeBook";
 import { supabaseChatStore } from "../lib/chatStore";
+import { brevoMailer } from "../lib/mailer";
+import { supabaseMemberProfileStore } from "../lib/memberProfileStore";
 import { currentUser, supabaseForRequest } from "../lib/supabase";
 
 export type ChatStartResult = { ok: true; id: string } | { ok: false; error: string };
-export type ChatSendResult = { ok: true } | { ok: false; error: string };
+/** `notice` is set only when a notice was asked for and did not go out: the message itself was sent. */
+export type ChatSendResult = { ok: true; notice?: string } | { ok: false; error: string };
 export type ChatAddResult = { ok: true } | { ok: false; error: string };
 export type ChatReadResult = { ok: true } | { ok: false; error: string };
 export type ChatUnreadResult = { ok: true; chats: number; memberId: string } | { ok: false; error: string };
@@ -67,19 +72,36 @@ export async function startChatWith(otherMemberIds: string | string[], taskId: s
   }
 }
 
-/** Send `body` in chat `chatId` as the signed-in member. */
-export async function sendChat(chatId: string, body: string): Promise<ChatSendResult> {
+/**
+ * Send `body` in chat `chatId` as the signed-in member. With `sendNotice`
+ * (the Sync window's checkbox, WC-325) the other members are then emailed a
+ * short notice, with no message text. The message is saved first and never
+ * resent; a notice that cannot go out comes back in `notice`, in plain words.
+ */
+export async function sendChat(chatId: string, body: string, sendNotice = false): Promise<ChatSendResult> {
+  let notice: string | undefined;
   try {
     const me = await signedIn("the message was not sent");
     if (!me.ok) return me;
     await sendChatMessage(me.store, { senderId: me.memberId, chatId, body }, WAVECENTER_TOOL);
+    if (sendNotice === true) {
+      try {
+        const supabase = await supabaseForRequest();
+        const from = senderName(supabase ? await supabaseMemberProfileStore(supabase, me.memberId).get().catch(() => null) : null);
+        const outcome = await sendChatNotice(serviceChatNoticeBook(), brevoMailer(), { chatId, senderId: me.memberId, senderName: from });
+        notice = outcome.problem ?? undefined;
+      } catch (err) {
+        console.error("chat: could not send a notice:", err);
+        notice = "Your message was sent, but the notice was not emailed.";
+      }
+    }
   } catch (err) {
     if (err instanceof CoreError) return { ok: false, error: err.message };
     console.error("chat: could not send a message:", err);
     return { ok: false, error: "Could not send the message. Nothing was saved; try again." };
   }
   revalidatePath("/comm");
-  return { ok: true };
+  return notice ? { ok: true, notice } : { ok: true };
 }
 
 /**
