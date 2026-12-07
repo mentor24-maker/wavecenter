@@ -1,4 +1,4 @@
-## 2026-12-06 — Add social media settings to the user profile (#PR)
+## 2026-12-06 — Add social media settings to the user profile (#289)
 
 Members can now list their social media sites on their profile page. Under
 "Social media" a member picks a site (X, Instagram, Facebook, LinkedIn,
