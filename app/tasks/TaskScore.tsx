@@ -74,7 +74,7 @@ export default function TaskScore({ score, rating, error }: { score: Score | nul
               {rating && (
                 <span className="note">
                   {" "}
-                  · {aiScoreSum(rating)} (scope × difficulty × (relevance + demand) ÷ 5).
+                  · {aiScoreSum(rating)} (scope × difficulty × (relevance + demand) × 4).
                   Rated by {rating.models.map((m) => m.model).join(" and ")} on{" "}
                   <time dateTime={rating.createdAt}>{fullDate(rating.createdAt)}</time>.
                 </span>

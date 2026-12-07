@@ -130,8 +130,19 @@ Dane's sketch said "a 5-point scale (or whatever)". Five is kept:
 
 ## The formula
 
-> **AI score = S × D × (R + M) ÷ 5**, rounded to a whole number, a half
+> **AI score = S × D × (R + M) × 4**, rounded to a whole number, a half
 > rounding up, and never less than 1.
+
+**Scale change, 2026-12-06 (WC-328).** The formula first read "÷ 5" and ran
+1 to 50. Task points were averaging about 7 against about 13 automatic
+(granular) points per task, so the creative work earned less than the clicks
+ around it. Dane: "I think the proportion should probably be at least 10:1
+in terms of Task oriented vs granular." and, on the numbers being editable:
+"The proportion really is fairly arbitrary for now. We just need to be in the
+right range." Every task point value is multiplied by 20 (`TASK_POINTS_SCALE`
+in `core/taskFactors.ts`): "÷ 5" becomes "× 4", the AI score runs 8 to
+1,000, and the numbers in the rest of this document are the new ones. The
+reasoning about the factors is unchanged.
 
 Then:
 
@@ -139,16 +150,15 @@ Then:
 
 - **Scope times difficulty is the work.** Multiplying, not adding, because
   they compound: a big easy task and a small hard task are both moderate,
-  but a big hard task is far more than either. It runs from 1 to 25.
+  but a big hard task is far more than either. It runs from 1 to 25 before the next factor multiplies it.
 - **Relevance plus demand is how much that work is worth to the project.**
-  Divided by 5, it is a multiplier from 0.4 (a taste matter nobody is
-  waiting for) to 2 (blocking foundation work). A typical task (3 and 3)
-  is 1.2. Added, not multiplied, so a task wanted urgently but off-mission,
+  Times 4, it is a multiplier from 8 (a taste matter nobody is waiting
+  for) to 40 (blocking foundation work). A typical task (3 and 3) is 24. Added, not multiplied, so a task wanted urgently but off-mission,
   or on-mission but not wanted yet, still counts for something.
-- **The AI score runs from 1 to 50.** That matches the owner's points on
-  the task list today, where the biggest tasks are 50 ("Create basic game
-  layer management", "Create Proposals process"). The two halves of the
-  final score are on the same scale, so neither drowns the other.
+- **The AI score runs from 8 to 1,000.** It first ran 1 to 50, to match the
+  owner's points on the task list then (the biggest tasks were 50). Both
+  halves of the final score moved to the new scale together, so neither
+  drowns the other: every owner's score was multiplied by 20 too.
 - **Never less than 1.** A finished task always earns something. This
   follows Dane's granular rule, "I want a floor of 1 point. Every single
   action scores something" (2026-11-02,
@@ -162,9 +172,9 @@ A quick feel for the numbers:
 
 | Task | S | D | R | M | AI score |
 |---|---|---|---|---|---|
-| Change a word | 1 | 1 | 1 | 1 | 0.4, so **1** |
-| A typical new feature | 3 | 3 | 3 | 3 | 10.8, so **11** |
-| A whole system, foundation, blocking | 5 | 5 | 5 | 5 | **50** |
+| Change a word | 1 | 1 | 1 | 1 | **8** |
+| A typical new feature | 3 | 3 | 3 | 3 | **216** |
+| A whole system, foundation, blocking | 5 | 5 | 5 | 5 | **1,000** |
 
 ## Worked examples on real WaveCenter tasks
 
@@ -173,7 +183,7 @@ this document's own (Claude's), made by hand with the tests above, to show
 the formula at work. They are not stored anywhere. The owner's score is
 each task's points today.
 
-**1. "Create basic game layer management."** (owner's score 50) "Build a
+**1. "Create basic game layer management."** (owner's score 1,000, was 50) "Build a
 foundational substrate for the WaveCenter platform based on this game
 layer. [...] nothing happens within WaveCenter that isn't tracked and
 scored."
@@ -181,39 +191,39 @@ scored."
 - S = 5 (a whole system), D = 4 (every feature has to report to it; many
   moving parts), R = 5 (the game layer substrate itself), M = 4 (the
   scoring tasks after it wait on it).
-- AI score = 5 × 4 × (5 + 4) ÷ 5 = 36.
-- Final = (36 + 50) ÷ 2 = **43**.
+- AI score = 5 × 4 × (5 + 4) × 4 = 720.
+- Final = (720 + 1,000) ÷ 2 = **860**.
 
 **2. "Set up a proper registration/login process, including Google Oauth
-login, and any others that don't require red tape."** (owner's score 30)
+login, and any others that don't require red tape."** (owner's score 600, was 30)
 
 - S = 3 (new sign-up and sign-in screens), D = 3 (an outside service:
   Google sign-in), R = 3 (members need it to do anything), M = 4 (no new
   member can join without it).
-- AI score = 3 × 3 × (3 + 4) ÷ 5 = 12.6, so 13.
-- Final = (13 + 30) ÷ 2 = 21.5, so **22**.
+- AI score = 3 × 3 × (3 + 4) × 4 = 252.
+- Final = (252 + 600) ÷ 2 = **426**.
 
-**3. "Create a user-facing game dashboard."** (owner's score 20)
+**3. "Create a user-facing game dashboard."** (owner's score 400, was 20)
 "Includes leaderboard, rankings, contribution types, etc."
 
 - S = 4 (a new section with several parts), D = 3 (rankings need real
   thought about fairness), R = 4 (the game layer), M = 3 (members would
   notice it soon).
-- AI score = 4 × 3 × (4 + 3) ÷ 5 = 16.8, so 17.
-- Final = (17 + 20) ÷ 2 = 18.5, so **19**.
+- AI score = 4 × 3 × (4 + 3) × 4 = 336.
+- Final = (336 + 400) ÷ 2 = **368**.
 
-**4. "Use the other version of the header background."** (owner's score 5)
+**4. "Use the other version of the header background."** (owner's score 100, was 5)
 "There are two versions of the the background image. Use the other one with
 the dark colors on the left."
 
 - S = 1, D = 1, R = 1 (taste), M = 2 (Dane asked for it).
-- AI score = 1 × 1 × (1 + 2) ÷ 5 = 0.6, so 1.
-- Final = (1 + 5) ÷ 2 = **3**.
+- AI score = 1 × 1 × (1 + 2) × 4 = 12.
+- Final = (12 + 100) ÷ 2 = **56**.
 
 What the examples show: the owner and the AI broadly agree on which tasks
 are big, and the AI is more cautious at the top. On these four, the final
-score pulls a little below the owner's own number. Whether the 50 at the top
-of the AI's scale is right is question 5.
+score pulls a little below the owner's own number. Whether the top of the AI's
+scale is right is question 5.
 
 ## The later step: the others' score (not built yet)
 
@@ -228,9 +238,9 @@ owner, others."
 - **With no other member's score yet**, the others' part is left out and
   final stays the average of AI and owner, so a task is never stuck.
 
-A worked example, on example 3 above: the AI says 17 and the owner 20. Three
-other members say 15, 20 and 25; the others' score is 20. Final =
-(17 + 20 + 20) ÷ 3 = 19.
+A worked example: the AI says 336 and the owner 400. Three other members say
+300, 400 and 500; the others' score is 400. Final = (336 + 400 + 400) ÷ 3 =
+378.67, which rounds to 379.
 
 This step has no ticket yet. It is filed once Dane says "now", together
 with what happens to today's votes (question 2).
@@ -372,8 +382,11 @@ rate the tasks that are already on the list is question 4.
      values stay wrong forever", #142). Members' finished-task totals would
      change.
    - **C. New tasks only.**
-5. **Is 50 the right top of the scale?** The AI score runs from 1 to 50,
-   to match the biggest tasks on the list today.
+5. **Is 50 the right top of the scale?** *Answered 2026-12-06 (WC-328):
+   Dane chose to multiply the whole task scale by 20, so the AI score runs
+   from 8 to 1,000 and the formula is "× 4" ("The proportion really is
+   fairly arbitrary for now. We just need to be in the right range."). The
+   original options, kept for the record:*
    - **A. Keep 50** (proposed).
    - **B. A larger top, such as 100**, leaving room above today's biggest
      tasks. The formula's "÷ 5" becomes "÷ 2.5".

@@ -102,6 +102,7 @@ import { memberPermissions, setMemberRole } from '../core/members.ts';
 import { addTeamMember, createTeam, deleteTeam, removeTeamMember, updateTeam } from '../core/teams.ts';
 import { createMeeting, deleteMeeting, respondToMeeting, setMeetingInvites, updateMeeting } from '../core/meetings.ts';
 import { loadProfile, saveProfile } from '../core/profiles.ts';
+import { loadSocialLinks, saveSocialLinks } from '../core/socialLinks.ts';
 import { attachFile, commentFilePath, deleteTaskWithFiles, filePath, removeCommentWithFiles, removeFile } from '../core/files.ts';
 import { approveTask, createTask, deleteTask, updateTask } from '../core/tasks.ts';
 import { setPoints } from '../core/points.ts';
@@ -3726,7 +3727,7 @@ try {
   // null, alike. Never the privacy setting; never signed out.
   {
     const profileOf = (who, member) => call('/rest/v1/rpc/member_profile', { method: 'POST', token: who?.token, body: { member } });
-    const keysOk = (j) => j !== null && typeof j === 'object' && Object.keys(j).every((k) => ['avatar', 'display_name', 'bio'].includes(k));
+    const keysOk = (j) => j !== null && typeof j === 'object' && Object.keys(j).every((k) => ['avatar', 'display_name', 'bio', 'social_links'].includes(k));
     const pubA = await profileOf(b, a.id);
     check('a member sees a Public member\'s avatar, name and bio, and nothing else (no privacy setting, no id)',
       pubA.status === 200 && keysOk(pubA.json) && pubA.json.avatar === 'sun' && pubA.json.display_name === 'A' && pubA.json.bio === 'A’s bio',
@@ -3743,6 +3744,78 @@ try {
       `private ${privB.status} ${JSON.stringify(privB.json)}, self ${privSelf.status} ${JSON.stringify(privSelf.json)}, unknown ${nobody.status} ${JSON.stringify(nobody.json)}`);
     const profAnon = await profileOf(null, a.id);
     check('a signed-out visitor cannot read a member\'s profile', profAnon.status >= 400, `HTTP ${profAnon.status} ${JSON.stringify(profAnon.json)}`);
+  }
+
+  // member_social_links (WC-326): a member's links are their own whatever the
+  // profile's visibility; others see a link only through member_profile(),
+  // only when the profile is Public AND the link is switched on.
+  {
+    const store = (who) => ({
+      list: async () => {
+        const r = await call(`/rest/v1/member_social_links?owner_id=eq.${who.id}&select=site,url,shown&order=position`, { token: who.token });
+        if (r.status >= 300) throw new Error(`member_social_links read failed: HTTP ${r.status} ${JSON.stringify(r.json)}`);
+        return r.json;
+      },
+      replace: async (links, tool) => {
+        const r = await call('/rest/v1/rpc/save_social_links', { method: 'POST', token: who.token, body: { links, tool } });
+        if (r.status >= 300) throw new Error(`save_social_links refused: ${r.json?.message ?? r.status}`);
+        return r.json;
+      },
+    });
+    const profileOf = (who, member) => call('/rest/v1/rpc/member_profile', { method: 'POST', token: who?.token, body: { member } });
+    const savedA = await saveSocialLinks(store(a), [
+      { site: 'github', url: 'https://github.com/a-shown', shown: true },
+      { site: 'other', url: 'https://example.com/a-hidden', shown: false },
+    ], TOOL);
+    check('A saves two links through core and reads them back in order, the second still hidden',
+      savedA.length === 2 && savedA[0].shown === true && savedA[1].shown === false && JSON.stringify((await loadSocialLinks(store(a))).map((l) => [l.site, l.url, l.shown])) === JSON.stringify(savedA.map((l) => [l.site, l.url, l.shown])), JSON.stringify(savedA));
+    const replaced = await saveSocialLinks(store(a), [
+      { site: 'github', url: 'https://github.com/a-shown', shown: true },
+      { site: 'other', url: 'https://example.com/a-hidden', shown: false },
+      { site: 'x', url: 'https://x.com/a', shown: false },
+    ], TOOL);
+    const afterReplace = await admin(`/rest/v1/member_social_links?owner_id=eq.${a.id}&select=id`);
+    check('saving again replaces the list rather than adding to it', replaced.length === 3 && afterReplace.json?.length === 3, `rows ${afterReplace.json?.length}`);
+
+    const seenByB = await profileOf(b, a.id);
+    check('another member sees only the link A switched on, and only its site and address',
+      seenByB.status === 200 && seenByB.json?.social_links?.length === 1 && seenByB.json.social_links[0].site === 'github' && seenByB.json.social_links[0].url === 'https://github.com/a-shown' && Object.keys(seenByB.json.social_links[0]).length === 2, `HTTP ${seenByB.status} ${JSON.stringify(seenByB.json)}`);
+
+    // Anonymous and Private members' switched-on links stay hidden.
+    const anonLink = await admin('/rest/v1/member_social_links', { method: 'POST', body: { owner_id: outsider.id, site: 'x', url: 'https://x.com/anon', shown: true } });
+    const privLink = await admin('/rest/v1/member_social_links', { method: 'POST', body: { owner_id: b.id, site: 'x', url: 'https://x.com/priv', shown: true } });
+    const anonSeen = await profileOf(a, outsider.id);
+    const privSeen = await profileOf(a, b.id);
+    check('a switched-on link is still hidden on an Anonymous profile (no social_links at all) and a Private one (nothing)',
+      anonLink.status < 300 && privLink.status < 300 && anonSeen.status === 200 && anonSeen.json && !('social_links' in anonSeen.json) && privSeen.status === 200 && privSeen.json === null,
+      `anonymous ${JSON.stringify(anonSeen.json)}, private ${JSON.stringify(privSeen.json)}`);
+
+    const tableB = await call('/rest/v1/member_social_links?select=owner_id', { token: b.token });
+    check('B reads only B’s own links, never A’s', tableB.status === 200 && tableB.json.length === 1 && tableB.json[0].owner_id === b.id, `sees ${JSON.stringify(tableB.json)}`);
+    const editA = await call(`/rest/v1/member_social_links?owner_id=eq.${a.id}`, { method: 'PATCH', token: b.token, prefer: 'return=representation', body: { url: 'https://evil.example' } });
+    const delA = await call(`/rest/v1/member_social_links?owner_id=eq.${a.id}`, { method: 'DELETE', token: b.token, prefer: 'return=representation' });
+    const forgeA = await call('/rest/v1/member_social_links', { method: 'POST', token: b.token, body: { owner_id: a.id, site: 'x', url: 'https://x.com/forged' } });
+    const stillA = await admin(`/rest/v1/member_social_links?owner_id=eq.${a.id}&select=url`);
+    check('B cannot change, delete or forge A’s links',
+      (editA.status >= 400 || editA.json?.length === 0) && (delA.status >= 400 || delA.json?.length === 0) && forgeA.status >= 400
+        && stillA.json?.length === 3 && !stillA.json.some((r) => /evil|forged/.test(r.url)),
+      `edit ${editA.status}, delete ${delA.status}, forge ${forgeA.status}, A has ${JSON.stringify(stillA.json)}`);
+    const saveB = await call('/rest/v1/rpc/save_social_links', { method: 'POST', token: b.token, body: { links: [], tool: TOOL } });
+    const stillA2 = await admin(`/rest/v1/member_social_links?owner_id=eq.${a.id}&select=id`);
+    check('B saving B’s own list (empty) leaves A’s links alone', saveB.status < 300 && stillA2.json?.length === 3, `HTTP ${saveB.status}, A has ${stillA2.json?.length}`);
+
+    const badUrl = await call('/rest/v1/rpc/save_social_links', { method: 'POST', token: a.token, body: { links: [{ site: 'x', url: 'http://x.com/a', shown: true }], tool: TOOL } });
+    const badSite = await call('/rest/v1/rpc/save_social_links', { method: 'POST', token: a.token, body: { links: [{ site: 'myspace', url: 'https://myspace.com/a', shown: true }], tool: TOOL } });
+    const tooMany = await call('/rest/v1/rpc/save_social_links', { method: 'POST', token: a.token, body: { links: Array.from({ length: 21 }, (_, i) => ({ site: 'x', url: `https://x.com/${i}`, shown: false })), tool: TOOL } });
+    const afterBad = await admin(`/rest/v1/member_social_links?owner_id=eq.${a.id}&select=id`);
+    check('the database refuses an address that is not https, an unknown site and a 21st link, and a refused save leaves A’s list as it was',
+      badUrl.status >= 400 && badSite.status >= 400 && tooMany.status >= 400 && afterBad.json?.length === 3,
+      `url ${badUrl.status}, site ${badSite.status}, too many ${tooMany.status}, A has ${afterBad.json?.length}`);
+    const capSave = await call('/rest/v1/rpc/save_social_links', { method: 'POST', token: a.token, body: { links: [{ site: 'x', url: 'Https://x.com/a', shown: false }], tool: TOOL } });
+    check('the database refuses a capital "Https://" address (core lowercases the scheme before saving)', capSave.status >= 400, `HTTP ${capSave.status}`);
+    const anonSave = await call('/rest/v1/rpc/save_social_links', { method: 'POST', body: { links: [], tool: TOOL } });
+    const anonRead = await call('/rest/v1/member_social_links?select=owner_id');
+    check('a signed-out visitor can neither save nor read links', anonSave.status >= 400 && (anonRead.status >= 400 || anonRead.json?.length === 0), `save ${anonSave.status}, read ${anonRead.status} ${JSON.stringify(anonRead.json)}`);
   }
 
   const evoObj = await call(`/storage/v1/object/authenticated/${EVO_BUCKET}/${evoPath}`, { token: b.token });
@@ -4130,14 +4203,14 @@ try {
   check('the server saves a whole AI rating pass with the service key', ratedByServer.status === 200 && typeof ratingId === 'string', `HTTP ${ratedByServer.status} ${JSON.stringify(ratedByServer.json)}`);
   const ratingSeen = await call(`/rest/v1/ai_task_ratings?task_id=eq.${taskB}&select=id,scope,difficulty,relevance,demand,ai_score,fingerprint,ai_task_model_ratings(model,difficulty,scope_reason)`, { token: a.token });
   const seenPass = ratingSeen.json?.[0];
-  // Averages 3, 2.5, 3.5, 4: 3 × 2.5 × (3.5 + 4) ÷ 5 = 11.25, so 11.
+  // Averages 3, 2.5, 3.5, 4: 3 × 2.5 × (3.5 + 4) × 4 = 225 (core's aiScore, TASK_POINTS_SCALE 20).
   check('a member reads the AI rating pass of another member’s task: the averages, the AI score, and each model’s part',
-    ratingSeen.status === 200 && seenPass?.id === ratingId && seenPass.ai_score === 11 && Number(seenPass.difficulty) === 2.5 && Number(seenPass.relevance) === 3.5
+    ratingSeen.status === 200 && seenPass?.id === ratingId && seenPass.ai_score === 225 && Number(seenPass.difficulty) === 2.5 && Number(seenPass.relevance) === 3.5
       && seenPass.ai_task_model_ratings?.length === 2 && seenPass.ai_task_model_ratings.every((m) => m.scope_reason === ratingReasons.scope_reason),
     `HTTP ${ratingSeen.status} ${JSON.stringify(ratingSeen.json)}`);
   shown = await taskOf(taskB);
-  check('an AI rating sets the task’s points to the final score: owner 5, AI 11, others 8 make 8, and leaves the owner’s score alone',
-    shown?.points === 8 && shown?.owner_points === 5, JSON.stringify(shown));
+  check('an AI rating sets the task’s points to the final score: owner 5, AI 225, others 8 make 79, and leaves the owner’s score alone',
+    shown?.points === 79 && shown?.owner_points === 5, JSON.stringify(shown));
   const secondPass = await recordRating(ratingPass({ fingerprint: 'sha256:rls-check-2' }));
   const newest = await call(`/rest/v1/ai_task_ratings?task_id=eq.${taskB}&select=id&order=created_at.desc,seq.desc&limit=1`, { token: a.token });
   check('a second pass adds a record, and newest first puts it on top', secondPass.status === 200 && newest.json?.[0]?.id === secondPass.json, `HTTP ${secondPass.status}, newest ${JSON.stringify(newest.json)}`);
@@ -4192,18 +4265,18 @@ try {
   // locked when the AI rates it again; reopening gives it its final score.
   const scored = await createTask(a.store, { title: 'A’s task the AI rates', points: 6 }, TOOL, 'admin');
   await recordRating(ratingPass({ task: scored.id, fingerprint: 'sha256:rls-final' }));
-  check('owner 6 and AI 11 make 8.5, so 9 points: the same rule as core', (await taskOf(scored.id))?.points === 9, JSON.stringify(await taskOf(scored.id)));
-  const sameNumber = await setPoints(a.store, scored.id, 9, TOOL);
-  check('the owner typing the 9 already shown makes their score 9, and the final score 10',
-    sameNumber.task.ownerPoints === 9 && sameNumber.task.points === 10 && (await taskOf(scored.id))?.owner_points === 9, JSON.stringify(await taskOf(scored.id)));
+  check('owner 6 and AI 225 make 115.5, so 116 points: the same rule as core', (await taskOf(scored.id))?.points === 116, JSON.stringify(await taskOf(scored.id)));
+  const sameNumber = await setPoints(a.store, scored.id, 116, TOOL);
+  check('the owner typing the 116 already shown makes their score 116, and the final score 171',
+    sameNumber.task.ownerPoints === 116 && sameNumber.task.points === 171 && (await taskOf(scored.id))?.owner_points === 116, JSON.stringify(await taskOf(scored.id)));
   await updateTask(a.store, scored.id, { status: 'done' }, TOOL);
   const fives = { scope: 5, difficulty: 5, relevance: 5, demand: 5 };
   await recordRating(ratingPass({ task: scored.id, fingerprint: 'sha256:rls-final-2' }, [{ ...opusPart, ...fives }]));
   await castVote(voteStore(b), scored.id, { points: 40 }, TOOL);
-  check('a done task’s points stay locked when the AI rates it again and a member votes', (await taskOf(scored.id))?.points === 10, JSON.stringify(await taskOf(scored.id)));
+  check('a done task’s points stay locked when the AI rates it again and a member votes', (await taskOf(scored.id))?.points === 171, JSON.stringify(await taskOf(scored.id)));
   await updateTask(a.store, scored.id, { status: 'todo' }, TOOL);
-  check('reopened, it takes its final score: owner 9, AI 50, others 40 make 33',
-    (await taskOf(scored.id))?.points === 33, JSON.stringify(await taskOf(scored.id)));
+  check('reopened, it takes its final score: owner 116, AI 1000, others 40 make 385',
+    (await taskOf(scored.id))?.points === 385, JSON.stringify(await taskOf(scored.id)));
   await deleteTask(a.store, scored.id, TOOL);
 
   // The AI sets the points of one owner's tasks (WC-266,
@@ -4230,8 +4303,8 @@ try {
     await castVote(voteStore(b), open.id, { points: 20 }, TOOL);
     const finishedBefore = await row(finished.id);
     const othersBefore = await taskOf(taskB);
-    check('before the backfill: the done task is locked at its owner’s 7; the open one is owner 30, AI 11, others 20, so 20',
-      finishedBefore?.points === 7 && (await row(open.id))?.points === 20, JSON.stringify([finishedBefore, await row(open.id)]));
+    check('before the backfill: the done task is locked at its owner’s 7; the open one is owner 30, AI 225, others 20, so 92',
+      finishedBefore?.points === 7 && (await row(open.id))?.points === 92, JSON.stringify([finishedBefore, await row(open.id)]));
 
     const upToDate = [finished.id, open.id, unrated.id, taskB];
     const byMember = await backfill(a.id, upToDate, ANON, a.token);
@@ -4251,14 +4324,14 @@ try {
     const openAfter = await row(open.id);
     check('the server’s backfill reports the two rated tasks it changed, with their points and owner’s score before',
       first.status === 200 && changed.length === 2
-        && changed.some((c) => c.task_id === finished.id && c.before_points === 7 && c.after_points === 11 && c.owner_points_before === 7 && c.status === 'done')
-        && changed.some((c) => c.task_id === open.id && c.before_points === 20 && c.after_points === 16 && c.owner_points_before === 30),
+        && changed.some((c) => c.task_id === finished.id && c.before_points === 7 && c.after_points === 225 && c.owner_points_before === 7 && c.status === 'done')
+        && changed.some((c) => c.task_id === open.id && c.before_points === 92 && c.after_points === 123 && c.owner_points_before === 30),
       `HTTP ${first.status} ${JSON.stringify(first.json)}`);
-    check('the done task now holds the AI score, 11, its owner’s score cleared, marked by the backfill, still done on the same date',
-      finishedAfter?.points === 11 && finishedAfter.owner_points === null && finishedAfter.tool === 'ai-rating-backfill' && finishedAfter.status === 'done'
+    check('the done task now holds the AI score, 225, its owner’s score cleared, marked by the backfill, still done on the same date',
+      finishedAfter?.points === 225 && finishedAfter.owner_points === null && finishedAfter.tool === 'ai-rating-backfill' && finishedAfter.status === 'done'
         && finishedAfter.completed_at === finishedBefore.completed_at && finishedAfter.updated_at === finishedBefore.updated_at,
       JSON.stringify([finishedBefore, finishedAfter]));
-    check('the open task leaves its owner out: AI 11 and others 20 make 16', openAfter?.points === 16 && openAfter.owner_points === null, JSON.stringify(openAfter));
+    check('the open task leaves its owner out: AI 225 and others 20 make 123 (122.5 rounds up)', openAfter?.points === 123 && openAfter.owner_points === null, JSON.stringify(openAfter));
     const unratedAfter = await row(unrated.id);
     check('a task the AI has not rated keeps its points and owner’s score', unratedAfter?.points === 4 && unratedAfter.owner_points === 4, JSON.stringify(unratedAfter));
     const staleAfter = await row(stale.id);
@@ -4272,9 +4345,9 @@ try {
     check('a second backfill changes nothing', second.status === 200 && Array.isArray(second.json) && second.json.length === 0, `HTTP ${second.status} ${JSON.stringify(second.json)}`);
     const touchedAgain = await updateTask(a.store, open.id, { title: 'A’s open task the backfill set, renamed' }, TOOL);
     check('the triggers are back on after it: a later change still moves the task’s “last changed” time and keeps the owner’s score out',
-      touchedAgain.updatedAt !== openAfter.updated_at && (await row(open.id))?.points === 16 && (await row(open.id))?.owner_points === null, JSON.stringify(await row(open.id)));
+      touchedAgain.updatedAt !== openAfter.updated_at && (await row(open.id))?.points === 123 && (await row(open.id))?.owner_points === null, JSON.stringify(await row(open.id)));
     await updateTask(a.store, open.id, { status: 'done' }, TOOL);
-    check('finishing the open task later keeps it at 16: the owner’s old 30 does not come back', (await row(open.id))?.points === 16, JSON.stringify(await row(open.id)));
+    check('finishing the open task later keeps it at 123: the owner’s old 30 does not come back', (await row(open.id))?.points === 123, JSON.stringify(await row(open.id)));
 
     for (const t of [finished, open, unrated, stale]) await deleteTask(a.store, t.id, TOOL);
   }
@@ -4365,8 +4438,8 @@ try {
   if (goneC.status < 300) users.splice(users.indexOf(c.id), 1);
   shown = await taskOf(taskB);
   check('a member who has voted can have their account deleted', goneC.status < 300, `HTTP ${goneC.status} ${JSON.stringify(goneC.json)}`);
-  // With C: others 8 and 2 make 5; owner 5, AI 11, others 5 make 7. Without: 8.
-  check('their vote leaves the final score with them', withC?.points === 7 && withC?.priority === 'normal' && shown?.points === 8 && shown?.priority === 'high', `with C ${JSON.stringify(withC)}, after ${JSON.stringify(shown)}`);
+  // With C: others 8 and 2 make 5; owner 5, AI 225, others 5 make 78. Without: 79.
+  check('their vote leaves the final score with them', withC?.points === 78 && withC?.priority === 'normal' && shown?.points === 79 && shown?.priority === 'high', `with C ${JSON.stringify(withC)}, after ${JSON.stringify(shown)}`);
   check('and the owner earns nothing for it', bBeforeC === await countOf(b), `B had ${bBeforeC} engagements`);
 
   // Rescoring past points (20261103160000_rescore_past_points.sql): only a

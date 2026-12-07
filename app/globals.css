@@ -346,7 +346,7 @@ button:disabled, input:disabled, select:disabled { opacity: 0.5; cursor: default
 .task .col-created { font-size: 0.85rem; white-space: nowrap; }
 .task .col-points { display: flex; align-items: center; gap: 0.3rem; margin: 0; }
 .task .col-points .unit { display: none; font-size: 0.85rem; }
-.task .points { width: 100%; min-width: 3.5rem; padding: 0.25rem 0.4rem; }
+.task .points { width: 100%; min-width: 4.5rem; padding: 0.25rem 0.4rem; }
 .task select { width: 100%; min-width: 0; padding: 0.25rem 0.4rem; font-size: 0.9rem; }
 .task .col-parent .note { font-size: 0.85rem; }
 .task .col-actions { display: flex; align-items: center; gap: 0.15rem; }
@@ -416,7 +416,7 @@ button.icon-button.danger:hover:not(:disabled) { color: var(--error); background
   .task .col-priority { margin-left: 1.5rem; flex: 0 1 7rem; }
   .task .col-points { flex: 0 0 auto; }
   .task .col-points .unit { display: inline; }
-  .task .points { width: 4rem; }
+  .task .points { width: 5rem; }
   .task .col-parent { flex: 1 1 10rem; min-width: 0; max-width: 16rem; }
   .task .full { flex-basis: 100%; }
   .task .badge { white-space: normal; }

@@ -21,8 +21,8 @@ async function setup(points = 10) {
   return { tasks, ratings, votes, task, rate };
 }
 
-// 3 × 2 × (5 + 5) ÷ 5 = 12.
-const TWELVE: TaskFactors = { scope: 3, difficulty: 2, relevance: 5, demand: 5 };
+// 1 × 1 × (1 + 2) × 4 = 12.
+const TWELVE: TaskFactors = { scope: 1, difficulty: 1, relevance: 1, demand: 2 };
 
 test('the final score is the average of the AI score and the owner’s, a half rounding up, as in the design’s worked examples', () => {
   for (const { task, parts, final } of FINAL_SCORE_EXAMPLES) assert.equal(finalScore(parts), final, task);
@@ -67,7 +67,7 @@ test('an AI rating sets the task’s points to the average of the AI score and t
   const stored = await tasks.get(task.id);
   assert.deepEqual([stored?.points, stored?.ownerPoints, stored?.tool], [11, 10, 'ai-rater']);
   await rate({ scope: 1, difficulty: 1, relevance: 1, demand: 1 });
-  assert.equal((await tasks.get(task.id))?.points, 6, 'the newest rating counts: AI 1 and owner 10 make 5.5, so 6');
+  assert.equal((await tasks.get(task.id))?.points, 9, 'the newest rating counts: AI 8 and owner 10 make 9');
 });
 
 test('the owner changing their score moves the final score, even to the number already shown', async () => {
@@ -83,9 +83,9 @@ test('the owner changing their score moves the final score, even to the number a
 
 test('all three parts average once other members vote', async () => {
   const { tasks, votes, task, rate } = await setup(20);
-  await rate({ scope: 4, difficulty: 3, relevance: 4, demand: 3 }); // 17
+  await rate({ scope: 1, difficulty: 2, relevance: 1, demand: 1 }); // 1 × 2 × (1 + 1) × 4 = 16
   for (const [member, points] of [['a', 15], ['b', 20], ['c', 25]] as const) await castVote(votes.as(member), task.id, { points }, 'wavecenter');
-  assert.equal((await tasks.get(task.id))?.points, 19, 'AI 17, owner 20, others 20 make 19');
+  assert.equal((await tasks.get(task.id))?.points, 19, 'AI 16, owner 20, others 20 make 18.67, so 19');
 });
 
 test('a done task’s points do not move when the AI rates it, a member votes, or anything else changes', async () => {

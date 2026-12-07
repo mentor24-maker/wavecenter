@@ -146,7 +146,7 @@ test('a run asks every model, saves the pass whole with its version, fingerprint
   const result = await run({ store, rater: r });
   assert.deepEqual(r.calls.map((c) => c.model).sort(), [...RATING_MODELS].sort());
   assert.equal(result.rated.length, 1);
-  assert.equal(result.rated[0].aiScore, 36);
+  assert.equal(result.rated[0].aiScore, 720);
   assert.equal(result.rated[0].need, 'unrated');
   const [saved] = store.rows;
   assert.equal(saved.models.length, 2);

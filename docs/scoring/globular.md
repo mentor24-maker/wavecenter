@@ -77,7 +77,7 @@ So for every task:
 
 1. **AI score.** The AI rates the task on four factors, scope, difficulty,
    relevance and demand, each 1 to 5. A formula turns the four ratings into
-   one number of points, 1 to 50. Members do not rate factors.
+   one number of points, 8 to 1,000. Members do not rate factors.
 2. **Owner's score.** The points the task's creator gives it.
 3. **Final score** = the average of the AI score and the owner's score,
    a whole number, a half rounding up. This is the task's points.
@@ -86,6 +86,16 @@ So for every task:
    forward on 2026-11-04: "Since the voting is working, the final score is
    going to be the average of three scores: Owner's score, AI score,
    Average of other users' scores". Today's votes are the others' score.
+
+**The scale (2026-12-06, WC-328).** Task points were averaging about 7
+against about 13 granular points per task, so the formula's scale was
+multiplied by 20: "÷ 5" became "× 4", the AI score runs 8 to 1,000, and every
+stored owner's score, task's points and points vote was multiplied by 20 once.
+Dane: "I think the proportion should probably be at least 10:1 in terms of
+Task oriented vs granular." and "The proportion really is fairly arbitrary
+for now. We just need to be in the right range." Old ratings keep their
+factors and reasons; only each stored AI score was worked out again with the
+new formula. The old values sit in side columns until Dane has looked.
 
 **This replaces two earlier ideas.** Until 2026-11-04 members' votes
 replaced the owner's points; now they are the others' score, one of three

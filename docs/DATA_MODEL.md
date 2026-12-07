@@ -898,6 +898,27 @@ exactly those rows, so an Anonymous or Private row has no link and its id
 is nowhere on the page. Evolution cards follow the same rule but stay
 unlinked for now: `evolution_credits()` sends no id.
 
+### Social media links: `member_social_links`
+
+A member lists their social media sites on `/profile` (WC-326; Dane's
+choices on the ticket: "1. A" a fixed list of sites, "2. B" each link has its
+own show/hide switch). One row per link in `member_social_links`
+(`20261206200000_member_social_links.sql`), owned by the member, with
+row-level security on from the start: a member reads and changes only their
+own rows. A link holds a site (X, Instagram, Facebook, LinkedIn, YouTube,
+TikTok, GitHub, Mastodon, Bluesky, Threads or Other website), an `https://`
+address, a `shown` switch (off until the member turns it on) and the tool
+that saved it. At most 20 links a member. The rules live in
+`core/socialLinks.ts`; the table repeats them as checks.
+
+`save_social_links(links, tool)` replaces the member's whole list in one
+step, so a save is all or nothing. Other members never read the table.
+`member_profile(member)` sends `social_links` (site and address only) for a
+**Public** profile and only for the links switched on; an Anonymous profile
+sends none and a Private one sends nothing at all. So a link is seen only
+when the profile is Public **and** the link is switched on. No points are
+earned for links.
+
 ### The AI's task ratings: `ai_task_ratings` and `ai_task_model_ratings`
 
 From the globular design Dane approved (`docs/GLOBULAR_SCORING_ALGORITHM.md`,
@@ -905,8 +926,15 @@ From the globular design Dane approved (`docs/GLOBULAR_SCORING_ALGORITHM.md`,
 number from 1 to 5: **scope** (how much there is to do), **difficulty** (how
 hard it is to get right), **relevance** (how closely it serves the mission)
 and **demand** (how much it is wanted). The formula turns the four into the
-task's **AI score**: S × D × (R + M) ÷ 5, rounded to a whole number with a
-half rounding up, and never less than 1, so it runs from 1 to 50. Members
+task's **AI score**: S × D × (R + M) × 4, rounded to a whole number with a
+half rounding up, and never less than 1, so it runs from 8 to 1,000. (Until
+2026-12-06 the formula was ÷ 5 and ran 1 to 50: WC-328 multiplied every task
+point by 20, `TASK_POINTS_SCALE` in `core/taskFactors.ts`. Its migration
+worked each stored `ai_score` out again with the new formula, multiplied
+every owner's score, task's points and points vote by 20 once, and kept the
+old values in `points_before_scale` and `owner_points_before_scale` on
+`tasks` and `points_before_scale` on `task_votes`, with `points_scaled_at`
+marking each row done so a second run changes nothing.) Members
 do not rate factors (Dane's rule, 2026-11-03).
 
 Two models rate every task, separately (the design, "Which models"). One
