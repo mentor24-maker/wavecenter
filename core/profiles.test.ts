@@ -87,11 +87,16 @@ test('cardCredit links to a profile only where a Public name shows (WC-238)', ()
 });
 
 test('shownProfile: Public shows avatar, name and bio; Anonymous the avatar alone; nothing for Private or nobody', () => {
-  assert.deepEqual(shownProfile({ avatar: 'sun', displayName: 'Dane', bio: ' Builder ' }), { avatar: '☀️', avatarLabel: 'Sun', name: 'Dane', bio: 'Builder' });
-  assert.deepEqual(shownProfile({ avatar: 'moon', displayName: null, bio: null }), { avatar: '🌙', avatarLabel: 'Moon', name: null, bio: null });
+  assert.deepEqual(shownProfile({ avatar: 'sun', displayName: 'Dane', bio: ' Builder ' }), { avatar: '☀️', avatarLabel: 'Sun', name: 'Dane', bio: 'Builder', socialLinks: [] });
+  assert.deepEqual(shownProfile({ avatar: 'moon', displayName: null, bio: null }), { avatar: '🌙', avatarLabel: 'Moon', name: null, bio: null, socialLinks: [] });
   assert.equal(shownProfile(null), null);
   assert.equal(shownProfile({ avatar: null, displayName: 'X', bio: 'Y' }), null);
   assert.equal(shownProfile({ avatar: 'nope', displayName: null, bio: null })?.avatar, '👤');
+});
+
+test('shownProfile passes on only the clean https links the database sent (WC-326)', () => {
+  const shown = shownProfile({ avatar: 'sun', displayName: 'Dane', bio: null, socialLinks: [{ site: 'github', url: 'https://github.com/d' }, { site: 'x', url: 'javascript:1' }] });
+  assert.deepEqual(shown?.socialLinks, [{ site: 'github', label: 'GitHub', url: 'https://github.com/d' }]);
 });
 
 test('isMemberId accepts a UUID and nothing else', () => {

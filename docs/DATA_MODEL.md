@@ -898,6 +898,27 @@ exactly those rows, so an Anonymous or Private row has no link and its id
 is nowhere on the page. Evolution cards follow the same rule but stay
 unlinked for now: `evolution_credits()` sends no id.
 
+### Social media links: `member_social_links`
+
+A member lists their social media sites on `/profile` (WC-326; Dane's
+choices on the ticket: "1. A" a fixed list of sites, "2. B" each link has its
+own show/hide switch). One row per link in `member_social_links`
+(`20261206200000_member_social_links.sql`), owned by the member, with
+row-level security on from the start: a member reads and changes only their
+own rows. A link holds a site (X, Instagram, Facebook, LinkedIn, YouTube,
+TikTok, GitHub, Mastodon, Bluesky, Threads or Other website), an `https://`
+address, a `shown` switch (off until the member turns it on) and the tool
+that saved it. At most 20 links a member. The rules live in
+`core/socialLinks.ts`; the table repeats them as checks.
+
+`save_social_links(links, tool)` replaces the member's whole list in one
+step, so a save is all or nothing. Other members never read the table.
+`member_profile(member)` sends `social_links` (site and address only) for a
+**Public** profile and only for the links switched on; an Anonymous profile
+sends none and a Private one sends nothing at all. So a link is seen only
+when the profile is Public **and** the link is switched on. No points are
+earned for links.
+
 ### The AI's task ratings: `ai_task_ratings` and `ai_task_model_ratings`
 
 From the globular design Dane approved (`docs/GLOBULAR_SCORING_ALGORITHM.md`,

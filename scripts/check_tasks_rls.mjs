@@ -102,6 +102,7 @@ import { memberPermissions, setMemberRole } from '../core/members.ts';
 import { addTeamMember, createTeam, deleteTeam, removeTeamMember, updateTeam } from '../core/teams.ts';
 import { createMeeting, deleteMeeting, respondToMeeting, setMeetingInvites, updateMeeting } from '../core/meetings.ts';
 import { loadProfile, saveProfile } from '../core/profiles.ts';
+import { loadSocialLinks, saveSocialLinks } from '../core/socialLinks.ts';
 import { attachFile, commentFilePath, deleteTaskWithFiles, filePath, removeCommentWithFiles, removeFile } from '../core/files.ts';
 import { approveTask, createTask, deleteTask, updateTask } from '../core/tasks.ts';
 import { setPoints } from '../core/points.ts';
@@ -3552,7 +3553,7 @@ try {
   // null, alike. Never the privacy setting; never signed out.
   {
     const profileOf = (who, member) => call('/rest/v1/rpc/member_profile', { method: 'POST', token: who?.token, body: { member } });
-    const keysOk = (j) => j !== null && typeof j === 'object' && Object.keys(j).every((k) => ['avatar', 'display_name', 'bio'].includes(k));
+    const keysOk = (j) => j !== null && typeof j === 'object' && Object.keys(j).every((k) => ['avatar', 'display_name', 'bio', 'social_links'].includes(k));
     const pubA = await profileOf(b, a.id);
     check('a member sees a Public member\'s avatar, name and bio, and nothing else (no privacy setting, no id)',
       pubA.status === 200 && keysOk(pubA.json) && pubA.json.avatar === 'sun' && pubA.json.display_name === 'A' && pubA.json.bio === 'A’s bio',
@@ -3569,6 +3570,76 @@ try {
       `private ${privB.status} ${JSON.stringify(privB.json)}, self ${privSelf.status} ${JSON.stringify(privSelf.json)}, unknown ${nobody.status} ${JSON.stringify(nobody.json)}`);
     const profAnon = await profileOf(null, a.id);
     check('a signed-out visitor cannot read a member\'s profile', profAnon.status >= 400, `HTTP ${profAnon.status} ${JSON.stringify(profAnon.json)}`);
+  }
+
+  // member_social_links (WC-326): a member's links are their own whatever the
+  // profile's visibility; others see a link only through member_profile(),
+  // only when the profile is Public AND the link is switched on.
+  {
+    const store = (who) => ({
+      list: async () => {
+        const r = await call(`/rest/v1/member_social_links?owner_id=eq.${who.id}&select=site,url,shown&order=position`, { token: who.token });
+        if (r.status >= 300) throw new Error(`member_social_links read failed: HTTP ${r.status} ${JSON.stringify(r.json)}`);
+        return r.json;
+      },
+      replace: async (links, tool) => {
+        const r = await call('/rest/v1/rpc/save_social_links', { method: 'POST', token: who.token, body: { links, tool } });
+        if (r.status >= 300) throw new Error(`save_social_links refused: ${r.json?.message ?? r.status}`);
+        return r.json;
+      },
+    });
+    const profileOf = (who, member) => call('/rest/v1/rpc/member_profile', { method: 'POST', token: who?.token, body: { member } });
+    const savedA = await saveSocialLinks(store(a), [
+      { site: 'github', url: 'https://github.com/a-shown', shown: true },
+      { site: 'other', url: 'https://example.com/a-hidden', shown: false },
+    ], TOOL);
+    check('A saves two links through core and reads them back in order, the second still hidden',
+      savedA.length === 2 && savedA[0].shown === true && savedA[1].shown === false && JSON.stringify((await loadSocialLinks(store(a))).map((l) => [l.site, l.url, l.shown])) === JSON.stringify(savedA.map((l) => [l.site, l.url, l.shown])), JSON.stringify(savedA));
+    const replaced = await saveSocialLinks(store(a), [
+      { site: 'github', url: 'https://github.com/a-shown', shown: true },
+      { site: 'other', url: 'https://example.com/a-hidden', shown: false },
+      { site: 'x', url: 'https://x.com/a', shown: false },
+    ], TOOL);
+    const afterReplace = await admin(`/rest/v1/member_social_links?owner_id=eq.${a.id}&select=id`);
+    check('saving again replaces the list rather than adding to it', replaced.length === 3 && afterReplace.json?.length === 3, `rows ${afterReplace.json?.length}`);
+
+    const seenByB = await profileOf(b, a.id);
+    check('another member sees only the link A switched on, and only its site and address',
+      seenByB.status === 200 && seenByB.json?.social_links?.length === 1 && seenByB.json.social_links[0].site === 'github' && seenByB.json.social_links[0].url === 'https://github.com/a-shown' && Object.keys(seenByB.json.social_links[0]).length === 2, `HTTP ${seenByB.status} ${JSON.stringify(seenByB.json)}`);
+
+    // Anonymous and Private members' switched-on links stay hidden.
+    const anonLink = await admin('/rest/v1/member_social_links', { method: 'POST', body: { owner_id: outsider.id, site: 'x', url: 'https://x.com/anon', shown: true } });
+    const privLink = await admin('/rest/v1/member_social_links', { method: 'POST', body: { owner_id: b.id, site: 'x', url: 'https://x.com/priv', shown: true } });
+    const anonSeen = await profileOf(a, outsider.id);
+    const privSeen = await profileOf(a, b.id);
+    check('a switched-on link is still hidden on an Anonymous profile (no social_links at all) and a Private one (nothing)',
+      anonLink.status < 300 && privLink.status < 300 && anonSeen.status === 200 && anonSeen.json && !('social_links' in anonSeen.json) && privSeen.status === 200 && privSeen.json === null,
+      `anonymous ${JSON.stringify(anonSeen.json)}, private ${JSON.stringify(privSeen.json)}`);
+
+    const tableB = await call('/rest/v1/member_social_links?select=owner_id', { token: b.token });
+    check('B reads only B’s own links, never A’s', tableB.status === 200 && tableB.json.length === 1 && tableB.json[0].owner_id === b.id, `sees ${JSON.stringify(tableB.json)}`);
+    const editA = await call(`/rest/v1/member_social_links?owner_id=eq.${a.id}`, { method: 'PATCH', token: b.token, prefer: 'return=representation', body: { url: 'https://evil.example' } });
+    const delA = await call(`/rest/v1/member_social_links?owner_id=eq.${a.id}`, { method: 'DELETE', token: b.token, prefer: 'return=representation' });
+    const forgeA = await call('/rest/v1/member_social_links', { method: 'POST', token: b.token, body: { owner_id: a.id, site: 'x', url: 'https://x.com/forged' } });
+    const stillA = await admin(`/rest/v1/member_social_links?owner_id=eq.${a.id}&select=url`);
+    check('B cannot change, delete or forge A’s links',
+      (editA.status >= 400 || editA.json?.length === 0) && (delA.status >= 400 || delA.json?.length === 0) && forgeA.status >= 400
+        && stillA.json?.length === 3 && !stillA.json.some((r) => /evil|forged/.test(r.url)),
+      `edit ${editA.status}, delete ${delA.status}, forge ${forgeA.status}, A has ${JSON.stringify(stillA.json)}`);
+    const saveB = await call('/rest/v1/rpc/save_social_links', { method: 'POST', token: b.token, body: { links: [], tool: TOOL } });
+    const stillA2 = await admin(`/rest/v1/member_social_links?owner_id=eq.${a.id}&select=id`);
+    check('B saving B’s own list (empty) leaves A’s links alone', saveB.status < 300 && stillA2.json?.length === 3, `HTTP ${saveB.status}, A has ${stillA2.json?.length}`);
+
+    const badUrl = await call('/rest/v1/rpc/save_social_links', { method: 'POST', token: a.token, body: { links: [{ site: 'x', url: 'http://x.com/a', shown: true }], tool: TOOL } });
+    const badSite = await call('/rest/v1/rpc/save_social_links', { method: 'POST', token: a.token, body: { links: [{ site: 'myspace', url: 'https://myspace.com/a', shown: true }], tool: TOOL } });
+    const tooMany = await call('/rest/v1/rpc/save_social_links', { method: 'POST', token: a.token, body: { links: Array.from({ length: 21 }, (_, i) => ({ site: 'x', url: `https://x.com/${i}`, shown: false })), tool: TOOL } });
+    const afterBad = await admin(`/rest/v1/member_social_links?owner_id=eq.${a.id}&select=id`);
+    check('the database refuses an address that is not https, an unknown site and a 21st link, and a refused save leaves A’s list as it was',
+      badUrl.status >= 400 && badSite.status >= 400 && tooMany.status >= 400 && afterBad.json?.length === 3,
+      `url ${badUrl.status}, site ${badSite.status}, too many ${tooMany.status}, A has ${afterBad.json?.length}`);
+    const anonSave = await call('/rest/v1/rpc/save_social_links', { method: 'POST', body: { links: [], tool: TOOL } });
+    const anonRead = await call('/rest/v1/member_social_links?select=owner_id');
+    check('a signed-out visitor can neither save nor read links', anonSave.status >= 400 && (anonRead.status >= 400 || anonRead.json?.length === 0), `save ${anonSave.status}, read ${anonRead.status} ${JSON.stringify(anonRead.json)}`);
   }
 
   const evoObj = await call(`/storage/v1/object/authenticated/${EVO_BUCKET}/${evoPath}`, { token: b.token });
