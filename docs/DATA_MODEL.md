@@ -1263,7 +1263,8 @@ would make a loop, and the page lists the topic's sub-topics.
 
 Each topic has its own discussion board (WC-317, 2026-12-01). The
 Discussion pod on the topic's page opens it and says how many threads it
-has.
+has. The Reporting pod there counts its threads, its replies and the
+different members who posted (WC-334).
 
 **`project_threads`**: one thread under one topic.
 

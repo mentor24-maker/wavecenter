@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { developmentTasks, discussionBoardHref, discussionPodLine, PROJECT_PODS, TEAM_PODS, teamDiscussionBoardHref } from "./projectPods.ts";
+import { developmentTasks, discussionBoardHref, discussionPodLine, PROJECT_PODS, reportingPodLine, TEAM_PODS, teamDiscussionBoardHref } from "./projectPods.ts";
 
 test("a project page has Dane's six pods, in his order", () => {
   assert.deepEqual(
@@ -25,6 +25,14 @@ test("the Discussion pod leads to the project's board and counts its threads", (
   assert.equal(discussionPodLine(0), "No threads yet: start the first one.");
   assert.equal(discussionPodLine(1), "1 thread so far.");
   assert.equal(discussionPodLine(4), "4 threads so far.");
+});
+
+test("the Reporting pod gives the discussion's numbers, or says why it has none", () => {
+  assert.equal(
+    reportingPodLine({ threads: 0, replies: 0, posters: 0 }),
+    "No discussion yet: once a thread is started, its numbers show here. Tasks and proposals are not counted here yet.",
+  );
+  assert.equal(reportingPodLine({ threads: 2, replies: 5, posters: 3 }), "2 threads, 5 replies, 3 members posting.");
 });
 
 test("a team page has the same six pods in the same order, worded for teams (WC-327)", () => {
