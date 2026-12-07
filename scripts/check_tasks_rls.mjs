@@ -3284,6 +3284,65 @@ try {
     }
   }
 
+  // Quizzes (20261207160000_site_quizzes.sql, WC-337): only a website manager
+  // reads or adds an answer key; no page may hold a right answer; an attempt is
+  // made only by take_site_quiz, once, and nobody writes or reads another's.
+  // The test page is removed at the end, attempts and all.
+  {
+    let pageId = null;
+    let keyId = null;
+    const tag = randomUUID().slice(0, 8);
+    const keys = (who, opts = {}) => call(`/rest/v1/site_quiz_keys${opts.method ? '' : `?id=eq.${keyId}&select=answers`}`, { token: who?.token, ...opts });
+    const take = (who, choices, module = 'quiz-1') => call('/rest/v1/rpc/take_site_quiz', { method: 'POST', token: who?.token, body: { page: pageId, module, choices } });
+    const read = (who) => call(`/rest/v1/site_quiz_attempts?page_id=eq.${pageId}&select=member_id,score,total`, { token: who?.token });
+    try {
+      const memberKey = await keys(b, { method: 'POST', body: { answers: { q1: 'true' } } });
+      const made = await keys(a, { method: 'POST', prefer: 'return=representation', body: { answers: { q1: 'true', q2: 'b' } } });
+      keyId = made.json?.[0]?.id ?? null;
+      const hidden = await keys(b);
+      const anonKey = await keys(null);
+      check('only a website manager adds or reads a quiz answer key',
+        Boolean(keyId) && memberKey.status >= 400 && hidden.json?.length === 0 && anonKey.status >= 400,
+        `member add HTTP ${memberKey.status}, manager add HTTP ${made.status}, member read ${JSON.stringify(hidden.json)}, anon HTTP ${anonKey.status}`);
+      const quiz = (extra = {}) => ({ id: 'quiz-1', type: 'quiz', cell: 'main', settings: { title: 'Q', keyId, questions: [
+        { id: 'q1', kind: 'truefalse', text: 'T?', answers: [], ...extra },
+        { id: 'q2', kind: 'choice', text: 'C?', answers: [{ id: 'a', text: 'A' }, { id: 'b', text: 'B' }] },
+      ] } });
+      const page = await call('/rest/v1/site_pages', { method: 'POST', token: a.token, prefer: 'return=representation', body: { name: `RLS quiz ${tag}`, slug: `rls-quiz-${tag}` } });
+      pageId = page.json?.[0]?.id ?? null;
+      check('WC-337 test page was made', Boolean(pageId), `HTTP ${page.status} ${JSON.stringify(page.json)}`);
+      const put = (body) => admin(`/rest/v1/site_pages?id=eq.${pageId}`, { method: 'PATCH', body });
+      const leaked = await put({ layout_sections: [{ id: 's', layout: 'single', modules: [quiz({ correct: 'true' })] }] });
+      check('the database refuses a page that holds a right answer', leaked.status >= 400, `HTTP ${leaked.status}`);
+      await put({ layout_sections: [{ id: 's', layout: 'single', modules: [quiz()] }] });
+      const right = { q1: 'true', q2: 'a' };
+      const onDraft = await take(b, right);
+      await put({ is_published: true });
+      const anon = await take(null, right);
+      const partial = await take(b, { q1: 'true' });
+      const notAnAnswer = await take(b, { q1: 'true', q2: 'zz' });
+      const noQuiz = await take(b, right, 'quiz-2');
+      check('no attempt is taken on a draft, signed out, part answered, with an answer that is not there, or for no quiz',
+        [onDraft, anon, partial, notAnAnswer, noQuiz].every((r) => r.status >= 400),
+        [onDraft, anon, partial, notAnAnswer, noQuiz].map((r) => r.status).join(', '));
+      const forged = await call('/rest/v1/site_quiz_attempts', { method: 'POST', token: b.token, body: { page_id: pageId, module_id: 'quiz-1', member_id: b.id, choices: right, answers: right, score: 2, total: 2, tool: 'wavecenter' } });
+      const first = await take(b, right);
+      const again = await take(b, { q1: 'true', q2: 'b' });
+      await call(`/rest/v1/site_quiz_attempts?page_id=eq.${pageId}`, { method: 'PATCH', token: b.token, body: { score: 2 } });
+      await call(`/rest/v1/site_quiz_attempts?page_id=eq.${pageId}`, { method: 'DELETE', token: b.token });
+      const own = await read(b);
+      check('the database marks a member\u2019s one attempt; they cannot record, change or delete a score',
+        forged.status >= 400 && first.status < 300 && again.status === 409 && own.json?.length === 1 && own.json[0].score === 1 && own.json[0].total === 2,
+        `forged HTTP ${forged.status}, first HTTP ${first.status} ${JSON.stringify(first.json)}, again HTTP ${again.status}, own ${JSON.stringify(own.json)}`);
+      const others = await read(a);
+      const anonRead = await read(null);
+      check('nobody reads another member\u2019s attempt, not even a website manager', others.status === 200 && others.json?.length === 0 && anonRead.status >= 400, `A ${JSON.stringify(others.json)}, anon HTTP ${anonRead.status}`);
+    } finally {
+      if (pageId) await admin(`/rest/v1/site_pages?id=eq.${pageId}`, { method: 'DELETE' });
+      if (keyId) await admin(`/rest/v1/site_quiz_keys?id=eq.${keyId}`, { method: 'DELETE' });
+    }
+  }
+
   // A page's sections (20261124140000_site_pages_sections.sql, WC-208): only a
   // role with site.edit (A) saves them, the change time is stamped, and the
   // database holds them to a list of at most 50 sections and 200000 bytes,

@@ -22,6 +22,7 @@
  */
 import { STARTING_ROLE_PERMISSIONS, mayDo, roleOf, type MemberRoleStore, type RoleKey } from './members.ts';
 import { safeHref } from './richText.ts';
+import { newSiteQuizSettings, sealSiteQuizKeys, siteQuizProblem, siteQuizSettings, type SiteQuizKeyStore, type SiteQuizSettings } from './siteQuizzes.ts';
 import { CoreError, requireTool } from './tool.ts';
 
 /** The most a page's name and its address may hold. The migration checks the same. */
@@ -78,6 +79,8 @@ export interface SitePageStore {
 /** What making a page needs: the pages, the actor's role, and the grants the database holds (the starting ones if not given). */
 export interface SitePageDeps {
   pages: SitePageStore;
+  /** Where quiz answer keys go (WC-337). Needed only to save sections holding a quiz. */
+  quizKeys?: SiteQuizKeyStore;
   roles: MemberRoleStore;
   grants?: Readonly<Record<string, readonly string[]>>;
 }
@@ -557,11 +560,13 @@ export async function saveSitePageSections(
   }
   const page = (await deps.pages.list()).find((p) => p.id === change.id);
   if (!page) throw new CoreError('This page was not found. It may have been deleted. Nothing was saved.');
-  const saved = await deps.pages.update(page.id, { sections }, named);
-  if (!saved || saved.id !== page.id || JSON.stringify(saved.sections) !== JSON.stringify(sections)) {
+  // Quiz answers are saved apart and never in the page (WC-337).
+  const { sealed, open } = await sealSiteQuizKeys(deps.quizKeys, sections, named);
+  const saved = await deps.pages.update(page.id, { sections: sealed }, named);
+  if (!saved || saved.id !== page.id || JSON.stringify(saved.sections) !== JSON.stringify(sealed)) {
     throw new CoreError('The sections did not save. The page is as it was; try again.');
   }
-  return saved;
+  return { ...saved, sections: open(saved.sections) };
 }
 
 
@@ -618,6 +623,7 @@ export interface SiteSavedSectionDeps {
   savedSections: SiteSavedSectionStore;
   roles: MemberRoleStore;
   grants?: Readonly<Record<string, readonly string[]>>;
+  quizKeys?: SiteQuizKeyStore;
 }
 
 /** What deleting a saved section needs besides: the pages, to turn every page that follows it into a plain copy first (WC-246). */
@@ -744,11 +750,12 @@ export async function saveReusableSection(
   await requireSavedManager(deps, change.actorId, 'save reusable sections');
   const name = cleanSavedName(change.name, await deps.savedSections.list());
   const section = cleanContent(change.section);
-  const saved = await deps.savedSections.insert({ name, section, tool: named });
-  if (!saved || saved.name !== name || JSON.stringify(saved.section) !== JSON.stringify(section)) {
+  const { sealed: [stored], open } = await sealSiteQuizKeys(deps.quizKeys, [section], named);
+  const saved = await deps.savedSections.insert({ name, section: stored, tool: named });
+  if (!saved || saved.name !== name || JSON.stringify(saved.section) !== JSON.stringify(stored)) {
     throw new CoreError('The reusable section did not save. Nothing was made; try again.');
   }
-  return saved;
+  return { ...saved, section: open([saved.section])[0] };
 }
 
 /**
@@ -768,11 +775,12 @@ export async function changeSavedSection(
   const original = (await deps.savedSections.list()).find((s) => s.id === change.id);
   if (!original) throw new CoreError('This saved section was not found. It may have been deleted. Nothing was saved.');
   const section = cleanContent(change.section);
-  const saved = await deps.savedSections.update(original.id, { section }, named);
-  if (!saved || saved.id !== original.id || JSON.stringify(saved.section) !== JSON.stringify(section)) {
+  const { sealed: [stored], open } = await sealSiteQuizKeys(deps.quizKeys, [section], named);
+  const saved = await deps.savedSections.update(original.id, { section: stored }, named);
+  if (!saved || saved.id !== original.id || JSON.stringify(saved.section) !== JSON.stringify(stored)) {
     throw new CoreError(`The change to "${original.name}" did not save. Every page still shows it as it was; try again.`);
   }
-  return saved;
+  return { ...saved, section: open([saved.section])[0] };
 }
 
 /**
@@ -885,6 +893,7 @@ export const SITE_MODULE_TYPES = [
   { key: 'latestMembers', label: 'Latest members' },
   { key: 'timeline', label: 'Timeline slider' },
   { key: 'poll', label: 'Poll' },
+  { key: 'quiz', label: 'Quiz' },
 ] as const;
 
 export type SiteModuleType = (typeof SITE_MODULE_TYPES)[number]['key'];
@@ -1350,7 +1359,8 @@ export type SiteModule =
   | (SiteModuleBase & { type: 'working_tasks'; settings: SiteWorkingTasksSettings })
   | (SiteModuleBase & { type: 'latestMembers'; settings: SiteLatestMembersSettings })
   | (SiteModuleBase & { type: 'timeline'; settings: SiteTimelineSettings })
-  | (SiteModuleBase & { type: 'poll'; settings: SitePollSettings });
+  | (SiteModuleBase & { type: 'poll'; settings: SitePollSettings })
+  | (SiteModuleBase & { type: 'quiz'; settings: SiteQuizSettings });
 
 const BUTTON_COLOR = '#214c71';
 const BUTTON_TEXT_COLOR = '#ffffff';
@@ -1521,6 +1531,8 @@ function settingsOf(type: SiteModuleType, value: unknown): SiteModule['settings'
       };
     case 'poll':
       return pollSettings(s);
+    case 'quiz':
+      return siteQuizSettings(s);
   }
 }
 
@@ -1578,7 +1590,7 @@ export function siteModulesInLayout(modules: readonly SiteModule[], layout: Site
  */
 export function siteModuleProblem(module: unknown): string | null {
   if (!isEntry(module)) return 'A module was not readable.';
-  if (!isModuleType(module.type)) return `"${shown(String(module.type))}" is not a kind of module WaveCenter has (heading, text, picture, button, leaderboard, recently completed tasks, latest members, timeline slider or poll).`;
+  if (!isModuleType(module.type)) return `"${shown(String(module.type))}" is not a kind of module WaveCenter has (heading, text, picture, button, leaderboard, recently completed tasks, latest members, timeline slider, poll or quiz).`;
   const s = isEntry(module.settings) ? module.settings : {};
   if (module.type === 'image' && s.url !== undefined && siteImageUrl(s.url) === null) {
     return `The picture address "${shown(String(s.url))}" cannot be used. A picture's address must be a secure web address, starting with https://.`;
@@ -1589,6 +1601,7 @@ export function siteModuleProblem(module: unknown): string | null {
   const styleProblem = siteModuleStyleProblem(module.style);
   if (styleProblem) return styleProblem;
   if (module.type === 'poll') return pollProblem(s);
+  if (module.type === 'quiz') return siteQuizProblem(s);
   if (module.type === 'timeline' && s.timeframe !== undefined && !isTimelineTimeframe(s.timeframe)) {
     return `"${shown(String(s.timeframe))}" is not a timeframe the timeline slider has. Choose ${SITE_TIMELINE_TIMEFRAMES.map((t) => t.label).join(', ').replace(/, ([^,]*)$/, ' or $1')}.`;
   }
@@ -1645,6 +1658,8 @@ export function newSiteModule(type: SiteModuleType, cell: string, sections: read
       return { id, cell, type, settings: { heading: SITE_TIMELINE_HEADING, timeframe: 'all' } };
     case 'poll':
       return { id, cell, type, settings: newPollSettings() };
+    case 'quiz':
+      return { id, cell, type, settings: newSiteQuizSettings() };
   }
 }
 
@@ -1764,6 +1779,7 @@ export function siteModuleDrawsLive(module: SiteModule): boolean {
     case 'latestMembers':
     case 'timeline':
     case 'poll':
+    case 'quiz':
       return true;
   }
 }

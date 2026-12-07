@@ -1,10 +1,12 @@
 import Link from "next/link";
-import { resolveSiteSections, type SiteSavedSection } from "../../../../../core/website.ts";
+import { openSiteQuizKeys } from "../../../../../core/siteQuizzes.ts";
+import { resolveSiteSections, type SiteSavedSection, type SiteSection } from "../../../../../core/website.ts";
 import SiteHeader from "../../../../SiteHeader";
 import { readLeaderboardTop } from "../../../../lib/engagementStore";
 import { readTimelineModule } from "../../../../lib/evolutionReads";
 import { readLatestMembers } from "../../../../lib/memberRoleStore";
 import { listSavedSections } from "../../../../lib/sitePageStore";
+import { supabaseSiteQuizKeyStore } from "../../../../lib/siteQuizStore";
 import { readCurrentlyWorkingModule, readRecentlyCompletedModule } from "../../../../lib/taskReads";
 import { currentUser, supabaseForRequest } from "../../../../lib/supabase";
 import { loadSitePage } from "../loadPage";
@@ -15,6 +17,26 @@ async function readSavedSections(): Promise<SiteSavedSection[] | string> {
   const supabase = await supabaseForRequest();
   if (!supabase) return "this copy of WaveCenter has no database settings";
   return listSavedSections(supabase).catch((err: unknown) => (err instanceof Error ? err.message : String(err)));
+}
+
+/**
+ * The page's and the saved sections' quizzes with their right answers put back
+ * (WC-337), which only a website manager can read; or why they could not be.
+ */
+async function openQuizzes(sections: SiteSection[], saved: SiteSavedSection[]) {
+  const supabase = await supabaseForRequest();
+  if (!supabase) return { sections, saved, problem: null };
+  const keys = supabaseSiteQuizKeyStore(supabase);
+  try {
+    const [opened, originals] = await Promise.all([
+      openSiteQuizKeys(keys, sections),
+      openSiteQuizKeys(keys, saved.map((o) => o.section)),
+    ]);
+    return { sections: opened, saved: saved.map((o, i) => ({ ...o, section: originals[i] })), problem: null };
+  } catch (err) {
+    console.error("website: the quiz answers could not be read:", err);
+    return { sections, saved, problem: "The right answers of this page's quizzes could not be read, so they show none marked. Reload before saving; marking them again by hand replaces the saved answers." };
+  }
 }
 
 /**
@@ -57,16 +79,18 @@ export default async function EditSitePage({ params }: { params: Promise<{ id: s
   const saved = load.ok ? await readSavedSections() : [];
   const savedList = typeof saved === "string" ? [] : saved;
   const moduleData = load.ok ? await readEditorModuleData() : undefined;
+  const quizzes = load.ok ? await openQuizzes(load.page.sections, savedList) : undefined;
 
   return (
     <>
       <SiteHeader {...load.header} />
       <main>
-        {load.ok ? (
+        {load.ok && quizzes?.problem && <p className="error" role="alert">{quizzes.problem}</p>}
+        {load.ok && quizzes ? (
           <SectionEditor
-            page={{ ...load.page, sections: resolveSiteSections(load.page.sections, savedList) }}
+            page={{ ...load.page, sections: resolveSiteSections(quizzes.sections, quizzes.saved) }}
             pages={load.pages}
-            saved={savedList}
+            saved={quizzes.saved}
             savedProblem={typeof saved === "string" ? saved : null}
             leaderboard={moduleData?.leaderboard}
             completed={moduleData?.completed}
@@ -78,7 +102,7 @@ export default async function EditSitePage({ params }: { params: Promise<{ id: s
           <>
             <p className="note"><Link href="/admin/website">← Website</Link></p>
             <h1>Edit sections</h1>
-            <p className={load.kind} role={load.kind === "note" ? "status" : "alert"}>{load.problem}</p>
+            {!load.ok && <p className={load.kind} role={load.kind === "note" ? "status" : "alert"}>{load.problem}</p>}
           </>
         )}
       </main>

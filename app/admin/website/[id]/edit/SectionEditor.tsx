@@ -57,6 +57,7 @@ import type { CurrentlyWorking } from "../../../../../core/currentlyWorking.ts";
 import type { RecentlyCompleted } from "../../../../../core/recentlyCompleted.ts";
 import type { SiteTimeline } from "../../../../tasks/evolutionView";
 import { SITE_POLLS_PREVIEW } from "../../../../../core/sitePolls.ts";
+import { SITE_QUIZZES_PREVIEW } from "../../../../../core/siteQuizzes.ts";
 import SiteModuleView from "../../SiteModuleView";
 import DevicePreview from "./DevicePreview";
 import ModulePanel from "./ModulePanel";
@@ -528,7 +529,7 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
                                   <button type="button" disabled={locked} onClick={() => removeModule(i, m.id)} aria-label={`Remove ${name}`}>Remove</button>
                                 </span>
                               </div>
-                              <SiteModuleView module={m} leaderboard={leaderboard} completed={completed} working={working} latestMembers={latestMembers} timeline={timeline} polls={SITE_POLLS_PREVIEW} />
+                              <SiteModuleView module={m} leaderboard={leaderboard} completed={completed} working={working} latestMembers={latestMembers} timeline={timeline} polls={SITE_POLLS_PREVIEW} quizzes={SITE_QUIZZES_PREVIEW} />
                             </div>
                           );
                         })}
@@ -624,7 +625,7 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
 
       {problems > 0 && (
         <p className="error" role="alert">
-          {problems === 1 ? "1 module has" : `${problems} modules have`} an address that cannot be saved, marked in red. Fix it, or Save will refuse.
+          {problems === 1 ? "1 module has" : `${problems} modules have`} something that cannot be saved, marked in red. Fix it, or Save will refuse.
         </p>
       )}
       {error && <p className="error" role="alert">{error}</p>}

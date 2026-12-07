@@ -67,7 +67,7 @@ export default async function PublicSitePage({ params }: { params: Promise<{ slu
   ]);
   const page = ("page" in read ? read.page : null) ?? null;
   // Shared with `/` (WC-301), so a page reads the same at both addresses.
-  const { leaderboard, completed, working, latestMembers, timeline, polls } = await readSiteModules(supabase, page, { memberId: user?.id ?? null, checkFailed });
+  const { leaderboard, completed, working, latestMembers, timeline, polls, quizzes } = await readSiteModules(supabase, page, { memberId: user?.id ?? null, checkFailed });
 
   return (
     <>
@@ -90,7 +90,7 @@ export default async function PublicSitePage({ params }: { params: Promise<{ slu
             <p className="note" role="status">This page has nothing on it yet.</p>
           </>
         ) : (
-          <SiteSections sections={read.page.sections} leaderboard={leaderboard} completed={completed} working={working} latestMembers={latestMembers} timeline={timeline} polls={polls} />
+          <SiteSections sections={read.page.sections} leaderboard={leaderboard} completed={completed} working={working} latestMembers={latestMembers} timeline={timeline} polls={polls} quizzes={quizzes} />
         )}
       </main>
     </>
