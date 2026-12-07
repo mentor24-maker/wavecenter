@@ -41,6 +41,10 @@ proportion really is fairly arbitrary for now. We just need to be in the
 right range." The multiplier is one number in the code,
 `TASK_POINTS_SCALE` in `core/taskFactors.ts`.
 
+To watch the proportion, the Admin page (`/admin`) shows every signed-in
+member one line, "Task points ÷ automatic points": all members' finished
+task points divided by all members' engagement points (WC-330).
+
 ## Scores grow with the complexity of the engagement
 
 Dane, 2026-11-02, asking for this wiki:
