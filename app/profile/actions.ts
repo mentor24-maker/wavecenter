@@ -15,9 +15,10 @@
  */
 import { revalidatePath } from "next/cache";
 import { saveProfile, type MemberProfile, type ProfileInput } from "../../core/profiles.ts";
+import { saveSocialLinks, type SocialLink, type SocialLinkInput } from "../../core/socialLinks.ts";
 import { CoreError, WAVECENTER_TOOL } from "../../core/tool.ts";
 import { EMAIL_CHANGE_ERRORS, emailChangeFailure, emailChangeProblem } from "../auth/authErrors";
-import { supabaseMemberProfileStore } from "../lib/memberProfileStore";
+import { supabaseMemberProfileStore, supabaseSocialLinkStore } from "../lib/memberProfileStore";
 import { requestOrigin } from "../lib/requestOrigin";
 import { currentUser, supabaseForRequest } from "../lib/supabase";
 
@@ -45,6 +46,38 @@ export async function saveMyProfile(input: ProfileInput): Promise<ProfileSaveRes
   }
   revalidatePath("/profile");
   return { ok: true, profile };
+}
+
+export type SocialLinksSaveResult = { ok: true; links: SocialLink[] } | { ok: false; error: string };
+
+/**
+ * Save the signed-in member's whole list of social media links (WC-326)
+ * through core's saveSocialLinks. Same promise as saveMyProfile: `ok: true`
+ * only after the database confirmed what it holds; anything else is a plain
+ * message and nothing is called saved.
+ */
+export async function saveMySocialLinks(input: SocialLinkInput[]): Promise<SocialLinksSaveResult> {
+  let links: SocialLink[];
+  try {
+    const supabase = await supabaseForRequest();
+    if (!supabase) return { ok: false, error: "This copy of WaveCenter has no database settings, so nothing can be saved." };
+    const { user, checkFailed } = await currentUser(supabase);
+    if (!user) {
+      return {
+        ok: false,
+        error: checkFailed
+          ? "WaveCenter could not check that you are signed in, so your links were not saved. Try again in a minute."
+          : "You are signed out, so your links were not saved. Reload the page and log in again.",
+      };
+    }
+    links = await saveSocialLinks(supabaseSocialLinkStore(supabase, user.id), input, WAVECENTER_TOOL);
+  } catch (err) {
+    if (err instanceof CoreError) return { ok: false, error: err.message };
+    console.error("profile: could not save social links:", err);
+    return { ok: false, error: "Could not save your social media links. Nothing was saved; try again." };
+  }
+  revalidatePath("/profile");
+  return { ok: true, links };
 }
 
 export type EmailChangeResult =

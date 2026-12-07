@@ -102,6 +102,22 @@ function ProfileCard({ profile }: { profile: ProfileShown }) {
       ) : (
         <p className="note">{profile.name ? "This member has not written a bio." : "This member shows only their avatar."}</p>
       )}
+      <h2>Social media</h2>
+      {profile.socialLinks.length > 0 ? (
+        <ul className="member-profile-links">
+          {profile.socialLinks.map((l, i) => (
+            <li key={i}>
+              {l.label}:{" "}
+              <a href={l.url} target="_blank" rel="noopener noreferrer">{l.url}</a>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="note">
+          No social media links are shown. This member has not added any, or has not chosen to show them: links show
+          only on a Public profile, and only the ones the member switched on.
+        </p>
+      )}
     </section>
   );
 }

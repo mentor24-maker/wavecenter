@@ -13,6 +13,7 @@
  * Like the AI agents switch (core/agents.ts), the profile is reached through
  * a store a client supplies, and every change names its tool.
  */
+import { shownSocialLinks, type SocialLinkShown } from './socialLinks.ts';
 import { CoreError, requireTool } from './tool.ts';
 
 /**
@@ -200,6 +201,8 @@ export interface ProfileReply {
   avatar: string | null;
   displayName: string | null;
   bio: string | null;
+  /** The links the member shows (WC-326), as the database sent them; only a Public profile sends any. */
+  socialLinks?: unknown;
 }
 
 /** What another member's profile page shows of them. */
@@ -212,6 +215,8 @@ export interface ProfileShown {
   name: string | null;
   /** The Public bio, or null when there is none or it may not be shown. */
   bio: string | null;
+  /** The social media links the member shows; empty when none, or the profile is not Public. */
+  socialLinks: SocialLinkShown[];
 }
 
 /**
@@ -235,5 +240,6 @@ export function shownProfile(reply: ProfileReply | null): ProfileShown | null {
     avatarLabel: credit.avatarLabel,
     name: credit.name,
     bio: reply.bio?.trim() || null,
+    socialLinks: shownSocialLinks(reply.socialLinks),
   };
 }
