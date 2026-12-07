@@ -3,7 +3,8 @@ import { redirect } from "next/navigation";
 import { mayOpenAdmin } from "../../core/members.ts";
 import { loadProfile, type MemberProfile } from "../../core/profiles.ts";
 import { headerPoints } from "../lib/engagementStore";
-import { supabaseMemberProfileStore } from "../lib/memberProfileStore";
+import { loadSocialLinks, type SocialLink } from "../../core/socialLinks.ts";
+import { supabaseMemberProfileStore, supabaseSocialLinkStore } from "../lib/memberProfileStore";
 import { myRole } from "../lib/memberRoleStore";
 import { currentUser, SIGN_IN_CHECK_FAILED, supabaseForRequest } from "../lib/supabase";
 import SiteHeader from "../SiteHeader";
@@ -11,6 +12,7 @@ import { signedOutProfilePage } from "../auth/authErrors";
 import EmailForm from "./EmailForm";
 import PrivacySummary from "./PrivacySummary";
 import ProfileForm from "./ProfileForm";
+import SocialLinksForm from "./SocialLinksForm";
 
 type Read<T> = { value: T; error: null } | { value: null; error: string };
 
@@ -68,6 +70,8 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
     readError = err instanceof Error ? err.message : String(err);
   }
 
+  const links = await read<SocialLink[]>(() => loadSocialLinks(supabaseSocialLinkStore(supabase, user.id)));
+
   return (
     <>
       <SiteHeader name={profile?.displayName?.trim() || (user.email ?? "you")} isAdmin={isAdmin} points={points} />
@@ -92,6 +96,16 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
               <ProfileForm initial={profile} />
             </div>
           </>
+        )}
+        <h2>Social media</h2>
+        {links.error !== null || links.value === null ? (
+          <p className="error" role="alert">
+            Your social media links could not be loaded: {links.error}. Nothing is shown so nothing wrong is saved over them; try reloading the page.
+          </p>
+        ) : (
+          <div className="panel">
+            <SocialLinksForm initial={links.value} profileVisibility={profile?.visibility ?? null} />
+          </div>
         )}
         <h2>Email address</h2>
         {emailLink === "expired" && (
