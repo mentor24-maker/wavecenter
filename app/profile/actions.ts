@@ -14,7 +14,7 @@
  * the save fails with it.
  */
 import { revalidatePath } from "next/cache";
-import { getContactSettings, saveContactSettings } from "../../core/contactSettings.ts";
+import { getContactSettings, saveContactSettings, shouldDing } from "../../core/contactSettings.ts";
 import { saveProfile, type MemberProfile, type ProfileInput } from "../../core/profiles.ts";
 import { saveSocialLinks, type SocialLink, type SocialLinkInput } from "../../core/socialLinks.ts";
 import { CoreError, WAVECENTER_TOOL } from "../../core/tool.ts";
@@ -119,6 +119,28 @@ export async function saveMyContactDing(contactId: string, dingOnMessage: boolea
       saved,
       error: err instanceof CoreError ? err.message : "Could not save that setting; try again.",
     };
+  }
+}
+
+export type ContactDingCheck = { ok: true; ring: boolean } | { ok: false; error: string };
+
+/**
+ * Should a chat message from `senderId` ring for the signed-in member
+ * (WC-344)? The header asks as each message arrives, so a switch changed on
+ * Your profile counts from the next message. A failed read says so.
+ */
+export async function checkContactDing(senderId: string): Promise<ContactDingCheck> {
+  try {
+    const supabase = await supabaseForRequest();
+    if (!supabase) return { ok: false, error: "This copy of WaveCenter has no database settings." };
+    const { user, checkFailed } = await currentUser(supabase);
+    if (!user) {
+      return { ok: false, error: checkFailed ? "WaveCenter could not check that you are signed in." : "You are signed out." };
+    }
+    return { ok: true, ring: await shouldDing(supabaseContactSettingsStore(supabase, user.id), user.id, senderId) };
+  } catch (err) {
+    console.error("profile: could not check a contact's ding:", err);
+    return { ok: false, error: "Your contact settings could not be read." };
   }
 }
 

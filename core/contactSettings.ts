@@ -50,6 +50,17 @@ export async function getContactSettings(store: ContactSettingsStore, memberId: 
   return (await store.get(contact)) ?? { contactId: contact, ...DEFAULT_CONTACT_SETTINGS };
 }
 
+/**
+ * Whether a message from `senderId` should ring for this member (WC-344): only
+ * when someone else sent it and the member switched that contact's ding on.
+ * Settings that cannot be read are thrown, never answered as "off".
+ */
+export async function shouldDing(store: ContactSettingsStore, memberId: string, senderId: unknown): Promise<boolean> {
+  if (typeof senderId !== 'string' || !senderId.trim()) return false;
+  if (senderId.trim().toLowerCase() === memberId.toLowerCase()) return false;
+  return (await getContactSettings(store, memberId, senderId)).dingOnMessage;
+}
+
 /** Save the signed-in member's settings for one contact, on behalf of `tool`. */
 export async function saveContactSettings(
   store: ContactSettingsStore,
