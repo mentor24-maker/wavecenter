@@ -369,6 +369,7 @@ Row-level security was on from the moment the table was made: a member reads
 and writes only the rows they own. **The contact cannot read them, and
 neither can an admin.** A row about yourself is refused, and nothing deletes
 a row from the app (off is a value). Rules are in `core/contactSettings.ts`.
+The member switches them on Your profile, under "Your contacts" (WC-343).
 
 A later setting is one more column, added to the trigger's "did it change".
 `ding_on_message` is a **Filter** (what reaches me). The three Dane named
