@@ -260,6 +260,16 @@ once, not twice.
 | Started a project thread | 1 | 1 | 2 | 1 | 3 | **7** | Opens a discussion the other members read and reply to; a few times a week, and its starter can delete it while nobody else has replied, so it loops. Same as adding a forum topic. (`supabase/migrations/20261201190000_score_forum_threads_and_replies.sql`) |
 | Replied in a project thread | 1 | 1 | 2 | 0 | 3 | **6** | Others read it in the thread; paired with deleting it, so it loops. Same as posting a comment. (`supabase/migrations/20261201190000_score_forum_threads_and_replies.sql`) |
 
+### Private contact settings
+
+A member's settings for each contact (WC-342) are private. Switching one
+earns a point; its factors and reasons are stored on its row by the
+migration that wires it. The engagement does not name the contact.
+
+| Action | Now | E | V | R | F | Proposed | Why |
+|---|---|---|---|---|---|---|---|
+| Changed a contact setting | 1 | 0 | 0 | 0 | 3 | **1** | A private switch that does nothing for anyone else, and it flips back and forth. Same as switching the AI agents on or off. (`supabase/migrations/20261208120000_member_contact_settings.sql`) |
+
 ### Why each factor got its score
 
 The "Why" lines above cover all four factors at once. Below, each action's
@@ -441,6 +451,10 @@ action's by the migration that wires it; a test keeps the two in step). On the A
 | Replied in a project thread | Value | 2 | The other members read it in the thread. |
 | Replied in a project thread | Rarity | 0 | Members can reply many times a day. |
 | Replied in a project thread | Farm risk | 3 | Its writer can delete it, so reply-and-delete loops. |
+| Changed a contact setting | Effort | 0 | One click on a switch. |
+| Changed a contact setting | Value | 0 | A private setting: it does nothing for anyone else. |
+| Changed a contact setting | Rarity | 0 | Settings can be switched many times a day, once for every contact. |
+| Changed a contact setting | Farm risk | 3 | A switch that flips back and forth, so it loops. |
 
 ## Scoring an action added later
 

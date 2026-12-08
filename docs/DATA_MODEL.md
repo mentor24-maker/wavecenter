@@ -355,6 +355,31 @@ oneself earns nothing. Members read their messages in Comm, under Async
 (`/comm?mode=async`, WC-234); they were first shown on Profile > Messages
 (#172), and Profile now points to Comm.
 
+### Private contact settings: `member_contact_settings`
+
+A member's own settings for each of their contacts (WC-342; a contact is
+every other member, for now). One row per (`member_id`, `contact_id`), with
+the `tool` that last changed it. **No row means every setting is off.**
+
+| Column | What it holds |
+|---|---|
+| `ding_on_message` | "Hear a ding when you receive a message from them". Off to start. |
+
+Row-level security was on from the moment the table was made: a member reads
+and writes only the rows they own. **The contact cannot read them, and
+neither can an admin.** A row about yourself is refused, and nothing deletes
+a row from the app (off is a value). Rules are in `core/contactSettings.ts`.
+
+A later setting is one more column, added to the trigger's "did it change".
+`ding_on_message` is a **Filter** (what reaches me). The three Dane named
+next (see my name, see my bio, may message me) are **Masks** (what the
+contact may see or do); they are not built, and a Mask will also need
+something that enforces it where the contact reads, without letting them
+read this table.
+
+Switching a setting is an engagement (`changed_a_contact_setting`), recorded
+by the `member_contact_settings_score` trigger in the same save.
+
 ### Chats: `chats`, `chat_members` and `chat_messages`
 
 Live chat between members (Dane, 2026-11-12: "So two WaveCenter users could

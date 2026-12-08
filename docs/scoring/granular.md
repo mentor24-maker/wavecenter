@@ -18,7 +18,7 @@ later never rewrites what someone already earned (`docs/DATA_MODEL.md`,
 "The game layer"). The one way past points move is a rescore, which adds
 correction rows instead ([Rescoring past points](#rescoring-past-points)).
 
-44 actions are listed on a fresh database, and all 44 earn points today.
+45 actions are listed on a fresh database, and all 45 earn points today.
 The first 40 came from the app itself and two sweeps of it;
 the second sweep of the app on 2026-11-22 (WC-188,
 `supabase/migrations/20261122140000_scoring_actions_sweep_2.sql`) found
@@ -86,6 +86,13 @@ The opening message is part of starting the thread, so a new thread earns
 one point, not two. A refused save and a write made with the service key
 (nobody signed in) earn nothing; editing or deleting a post or a thread is
 not scored yet.
+
+### Private contact settings
+
+"Changed a contact setting" (`changed_a_contact_setting`, WC-342) counts
+when a member switches one of their private settings for a contact; saving
+it unchanged or a service-key write earns nothing. 1 point (E 0, V 0, R 0,
+F 3). The engagement does not name the contact.
 
 ## Rescoring past points
 

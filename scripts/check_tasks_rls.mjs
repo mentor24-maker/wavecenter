@@ -929,6 +929,41 @@ try {
     starredPointsA = sa6.reduce((sum, e) => sum + e.points, 0);
   }
 
+  // Private contact settings (20261208120000_member_contact_settings.sql,
+  // WC-342): a member reads and writes only the rows they own; the contact
+  // and an admin (A) read none of another member's; no row about oneself; a
+  // switch scores once, an unchanged or service-key save not at all.
+  {
+    const table = '/rest/v1/member_contact_settings';
+    const put = (who, row) => call(`${table}?on_conflict=member_id,contact_id`, { method: 'POST', token: who.token, prefer: 'return=representation,resolution=merge-duplicates', body: { tool: TOOL, ...row } });
+    const scored = async (member) => (await admin(`/rest/v1/engagements?member_id=eq.${member.id}&kind=eq.changed_a_contact_setting&select=points,tool,task_id`)).json ?? [];
+    const off = await put(b, { member_id: b.id, contact_id: a.id, ding_on_message: false });
+    const none = await scored(b);
+    const on = await put(b, { member_id: b.id, contact_id: a.id, ding_on_message: true });
+    const same = await put(b, { member_id: b.id, contact_id: a.id, ding_on_message: true });
+    const once = await scored(b);
+    check('switching a contact setting records exactly one point; a first save that is off and an unchanged save record none',
+      [off, on, same].every((r) => r.status < 300) && none.length === 0 && once.length === 1 && once[0].points === 1 && once[0].tool === TOOL && once[0].task_id === null,
+      `HTTP ${[off, on, same].map((r) => r.status).join(',')}, before ${none.length}, after ${JSON.stringify(once)}`);
+    const own = await call(`${table}?select=contact_id,ding_on_message`, { token: b.token });
+    const contactReads = await call(`${table}?member_id=eq.${b.id}&select=contact_id`, { token: a.token });
+    const anonReads = await call(`${table}?select=contact_id`);
+    check('a member reads their own contact settings; the contact, who is an admin here, and a signed-out visitor read none of them',
+      own.json?.length === 1 && own.json[0].ding_on_message === true && contactReads.status === 200 && contactReads.json?.length === 0 && (anonReads.status >= 400 || anonReads.json?.length === 0),
+      `own ${JSON.stringify(own.json)}, contact ${JSON.stringify(contactReads.json)}, anon HTTP ${anonReads.status}`);
+    const forged = await put(a, { member_id: b.id, contact_id: a.id, ding_on_message: false });
+    const edited = await call(`${table}?member_id=eq.${b.id}`, { method: 'PATCH', token: a.token, prefer: 'return=representation', body: { ding_on_message: false } });
+    const wiped = await call(`${table}?member_id=eq.${b.id}`, { method: 'DELETE', token: a.token, prefer: 'return=representation' });
+    const still = (await admin(`${table}?member_id=eq.${b.id}&select=ding_on_message`)).json ?? [];
+    check('nobody else adds, changes or deletes a member’s contact settings',
+      forged.status >= 400 && (edited.status >= 400 || edited.json?.length === 0) && (wiped.status >= 400 || wiped.json?.length === 0) && still.length === 1 && still[0].ding_on_message === true,
+      `add HTTP ${forged.status}, change HTTP ${edited.status}, delete HTTP ${wiped.status}, now ${JSON.stringify(still)}`);
+    const self = await put(b, { member_id: b.id, contact_id: b.id, ding_on_message: true });
+    check('a member cannot make a contact-settings row about themselves', self.status >= 400, `HTTP ${self.status} ${self.json?.message ?? ''}`);
+    const svc = await admin(`${table}?member_id=eq.${b.id}`, { method: 'PATCH', prefer: 'return=representation', body: { ding_on_message: false } });
+    check('a service-key change to a contact setting earns nothing', svc.status < 300 && svc.json?.length === 1 && (await scored(b)).length === 1, `HTTP ${svc.status}`);
+  }
+
   // One member may have 20 messages emailed an hour, counting every message
   // they saved in that hour; past that the lookup
   // refuses with WC429 and the message stays saved. B (a viewer) sends 20 to
@@ -4053,7 +4088,7 @@ try {
   check('deleting a task deletes its comments', Array.isArray(cascaded.json) && cascaded.json.length === 0, JSON.stringify(cascaded.json));
 
   // Messages, chat messages, started chats, added projects, added project tags, made proposals, changed proposals, deleted proposals, Home box changes, stars, added token sizes, changed token sizes, deleted token sizes, made and published pages, and started project threads and replies were checked above, so this reads every other kind.
-  const ledgerA = await call(`/rest/v1/engagements?kind=not.in.(${MESSAGE_KIND},${CHAT_KIND},started_a_chat,added_a_project,added_a_project_tag,made_a_proposal,changed_a_proposal,deleted_a_proposal,changed_a_home_box,starred_a_message,${TOKEN_SIZE_KIND},${TOKEN_CHANGE_KIND},${TOKEN_DELETE_KIND},${PAGE_KINDS.join(',')},${PROJECT_KINDS.join(',')})&select=member_id,kind,points,tool,task_id&order=created_at`, { token: a.token });
+  const ledgerA = await call(`/rest/v1/engagements?kind=not.in.(${MESSAGE_KIND},${CHAT_KIND},started_a_chat,added_a_project,added_a_project_tag,made_a_proposal,changed_a_proposal,deleted_a_proposal,changed_a_home_box,starred_a_message,changed_a_contact_setting,${TOKEN_SIZE_KIND},${TOKEN_CHANGE_KIND},${TOKEN_DELETE_KIND},${PAGE_KINDS.join(',')},${PROJECT_KINDS.join(',')})&select=member_id,kind,points,tool,task_id&order=created_at`, { token: a.token });
   const kindsA = Array.isArray(ledgerA.json) ? ledgerA.json.map((e) => e.kind) : ledgerA.json;
   console.log(`\nA's engagements, oldest first: ${JSON.stringify(kindsA)}`);
   const expected = [
