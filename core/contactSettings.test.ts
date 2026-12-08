@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { getContactSettings, saveContactSettings } from './contactSettings.ts';
+import { getContactSettings, saveContactSettings, shouldDing } from './contactSettings.ts';
 import { MemoryContactSettingsStore } from './memoryContactSettingsStore.ts';
 import { MemoryEngagementStore } from './memoryEngagementStore.ts';
 
@@ -35,6 +35,22 @@ test('a failed engagement leaves the setting unsaved', async () => {
   ledger.failInsert = true;
   await assert.rejects(saveContactSettings(store, 'dane', 'kim', { dingOnMessage: true }, TOOL));
   assert.deepEqual(await store.list(), []);
+});
+
+test('a message rings only for another member whose ding is on, and a change counts at once', async () => {
+  const { store } = setup();
+  assert.equal(await shouldDing(store, 'dane', 'kim'), false);
+  await saveContactSettings(store, 'dane', 'kim', { dingOnMessage: true }, TOOL);
+  assert.equal(await shouldDing(store, 'dane', 'kim'), true);
+  assert.equal(await shouldDing(store, 'dane', 'lee'), false);
+  assert.equal(await shouldDing(store, 'dane', 'dane'), false);
+  assert.equal(await shouldDing(store, 'dane', null), false);
+  await saveContactSettings(store, 'dane', 'kim', { dingOnMessage: false }, TOOL);
+  assert.equal(await shouldDing(store, 'dane', 'kim'), false);
+  store.get = async () => {
+    throw new Error('the database is down');
+  };
+  await assert.rejects(shouldDing(store, 'dane', 'kim'), /database is down/);
 });
 
 test('nobody sets anything about themselves, for no contact, with no tool, or with a value that is not on or off', async () => {

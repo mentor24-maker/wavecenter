@@ -4,9 +4,11 @@
  * "Your contacts" on /profile (WC-343): pick another member, then switch
  * their settings, which are private to you. The switch saves as soon as it is
  * clicked and moves only to what the server reports the database holds, so a
- * failed save never looks saved (engineering rule 6).
+ * failed save never looks saved (engineering rule 6). Beside the ding, a
+ * button plays the bell, and says if the browser will not (WC-344).
  */
 import { useState, useTransition } from "react";
+import { playBell } from "../lib/bell";
 import { saveMyContactDing } from "./actions";
 
 const UNREACHABLE =
@@ -17,6 +19,14 @@ export default function ContactSettingsForm({ contacts, dingOn }: { contacts: { 
   const [contactId, setContactId] = useState("");
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
+  const [bellProblem, setBellProblem] = useState<string | null>(null);
+
+  async function tryBell() {
+    setBellProblem(null);
+    const rang = await playBell();
+    if (rang === "blocked") setBellProblem("Your browser blocked the bell. Allow sound for this site, then try again.");
+    if (rang === "failed") setBellProblem("This browser could not play the bell.");
+  }
 
   const show = (id: string, value: boolean) =>
     setOn((before) => {
@@ -70,6 +80,12 @@ export default function ContactSettingsForm({ contacts, dingOn }: { contacts: { 
             <input type="checkbox" checked={on.has(contactId)} disabled={pending} onChange={(e) => switchDing(e.target.checked)} />
             <span>Hear a ding when you receive a message from them</span>
           </label>
+          <p className="note">
+            The bell rings for their chat messages while WaveCenter is open. Browsers block sound until you have clicked
+            on the page, so after opening or reloading WaveCenter, click anywhere once.
+          </p>
+          <button type="button" onClick={tryBell}>Play the bell</button>
+          {bellProblem && <p className="error" role="alert">{bellProblem}</p>}
         </fieldset>
       )}
       {pending && <p className="note" role="status">Saving…</p>}
