@@ -75,7 +75,7 @@ function draw(plainHref: string, text: string, done: (url: string) => void) {
 
 /** Show `count` unread messages on the tab's icon. 0, or a count that is not one, puts the plain icon back. */
 export function showUnreadOnFavicon(count: number): void {
-  clearTimeout(leaving);
+  keepFavicon();
   wanted = faviconText(count);
   const text = wanted;
   if (!text) return restore();
@@ -102,8 +102,16 @@ export function showUnreadOnFavicon(count: number): void {
 }
 
 /**
+ * A page's header has arrived: call off the last one's leaving at once. Its own
+ * count may take longer than LEAVE_MS, and the number stays until it answers.
+ */
+export function keepFavicon(): void {
+  clearTimeout(leaving);
+}
+
+/**
  * The header is going away. Put the plain icon back unless another page's
- * header asks for a number first; after signing out none does.
+ * header arrives first; after signing out none does.
  */
 export function leaveFavicon(): void {
   clearTimeout(leaving);

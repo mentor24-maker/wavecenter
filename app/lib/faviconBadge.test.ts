@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { faviconText, leaveFavicon, showUnreadOnFavicon } from './faviconBadge.ts';
+import { faviconText, keepFavicon, leaveFavicon, showUnreadOnFavicon } from './faviconBadge.ts';
 
 test('the circle says the number up to 9, then 9+, and nothing at 0', () => {
   assert.equal(faviconText(0), null);
@@ -60,8 +60,9 @@ test('the icon link follows the count and gets its own address back', async (t) 
   // Moving between pages keeps the number; signing out takes it off.
   showUnreadOnFavicon(4);
   finish();
+  // The next header arrives, and its count is slow: no blink while it is asked.
   leaveFavicon();
-  showUnreadOnFavicon(4);
+  keepFavicon();
   t.mock.timers.tick(5000);
   assert.equal(href, 'data:4');
   leaveFavicon();

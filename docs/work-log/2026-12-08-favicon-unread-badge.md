@@ -8,3 +8,7 @@ the number, and with nothing unread the plain icon comes back.
 It counts messages, while the Comm link in the header counts chats, so the two
 numbers can differ. If the count cannot be read the tab shows the plain icon
 rather than a guess. Nothing in the database changed.
+
+Review found one flaw before this shipped: on a slow connection the red circle
+blinked off for a few seconds on each page change. The next page now keeps the
+old number until its own count arrives.

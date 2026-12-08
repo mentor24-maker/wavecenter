@@ -36,7 +36,7 @@ import { unreadBadge } from "../core/chat.ts";
 import { unreadChatCount } from "./comm/actions";
 import { CHAT_UNREAD_EVENT } from "./comm/chatView";
 import { playBell, unlockBell } from "./lib/bell";
-import { leaveFavicon, showUnreadOnFavicon } from "./lib/faviconBadge";
+import { keepFavicon, leaveFavicon, showUnreadOnFavicon } from "./lib/faviconBadge";
 import { listenToTable, type LiveSettings } from "./lib/realtimeClient";
 import { checkContactDing } from "./profile/actions";
 
@@ -121,7 +121,10 @@ export default function ChatLink({ liveUrl, liveKey }: { liveUrl: string | null;
   useEffect(() => {
     if (count.state !== "loading") showUnreadOnFavicon(count.state === "ok" ? count.messages : 0);
   }, [count]);
-  useEffect(() => leaveFavicon, []);
+  useEffect(() => {
+    keepFavicon();
+    return leaveFavicon;
+  }, []);
 
   // Listen once the member is known: the filter needs their id. The listen
   // follows these strings only, so a page reload does not rejoin it.
