@@ -14,10 +14,12 @@
  * the save fails with it.
  */
 import { revalidatePath } from "next/cache";
+import { getContactSettings, saveContactSettings } from "../../core/contactSettings.ts";
 import { saveProfile, type MemberProfile, type ProfileInput } from "../../core/profiles.ts";
 import { saveSocialLinks, type SocialLink, type SocialLinkInput } from "../../core/socialLinks.ts";
 import { CoreError, WAVECENTER_TOOL } from "../../core/tool.ts";
 import { EMAIL_CHANGE_ERRORS, emailChangeFailure, emailChangeProblem } from "../auth/authErrors";
+import { supabaseContactSettingsStore } from "../lib/contactSettingsStore";
 import { supabaseMemberProfileStore, supabaseSocialLinkStore } from "../lib/memberProfileStore";
 import { requestOrigin } from "../lib/requestOrigin";
 import { currentUser, supabaseForRequest } from "../lib/supabase";
@@ -78,6 +80,46 @@ export async function saveMySocialLinks(input: SocialLinkInput[]): Promise<Socia
   }
   revalidatePath("/profile");
   return { ok: true, links };
+}
+
+/** `saved` is what the database holds after a failed save, or null when that could not be read either. */
+export type ContactDingSaveResult = { ok: true; dingOnMessage: boolean } | { ok: false; error: string; saved: boolean | null };
+
+/**
+ * Switch the ding for one of the signed-in member's contacts (WC-343) through
+ * core's saveContactSettings. `ok: true` only after the database confirmed it.
+ * A failed save reads the setting back, so the switch can show what is really
+ * saved.
+ */
+export async function saveMyContactDing(contactId: string, dingOnMessage: boolean): Promise<ContactDingSaveResult> {
+  let reread: (() => Promise<boolean>) | null = null;
+  try {
+    const supabase = await supabaseForRequest();
+    if (!supabase) return { ok: false, saved: null, error: "This copy of WaveCenter has no database settings, so nothing can be saved." };
+    const { user, checkFailed } = await currentUser(supabase);
+    if (!user) {
+      return {
+        ok: false,
+        saved: null,
+        error: checkFailed
+          ? "WaveCenter could not check that you are signed in, so the setting was not saved. Try again in a minute."
+          : "You are signed out, so the setting was not saved. Reload the page and log in again.",
+      };
+    }
+    const store = supabaseContactSettingsStore(supabase, user.id);
+    reread = async () => (await getContactSettings(store, user.id, contactId)).dingOnMessage;
+    const settings = await saveContactSettings(store, user.id, contactId, { dingOnMessage }, WAVECENTER_TOOL);
+    revalidatePath("/profile");
+    return { ok: true, dingOnMessage: settings.dingOnMessage };
+  } catch (err) {
+    if (!(err instanceof CoreError)) console.error("profile: could not save a contact setting:", err);
+    const saved = reread ? await reread().catch(() => null) : null;
+    return {
+      ok: false,
+      saved,
+      error: err instanceof CoreError ? err.message : "Could not save that setting; try again.",
+    };
+  }
 }
 
 export type EmailChangeResult =

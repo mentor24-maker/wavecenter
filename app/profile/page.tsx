@@ -1,14 +1,19 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import type { ContactSettings } from "../../core/contactSettings.ts";
 import { mayOpenAdmin } from "../../core/members.ts";
-import { loadProfile, type MemberProfile } from "../../core/profiles.ts";
+import { AVATARS, loadProfile, type MemberProfile } from "../../core/profiles.ts";
+import { chatPartnerOptions } from "../comm/chatView";
+import { supabaseContactSettingsStore } from "../lib/contactSettingsStore";
 import { headerPoints } from "../lib/engagementStore";
 import { loadSocialLinks, type SocialLink } from "../../core/socialLinks.ts";
 import { supabaseMemberProfileStore, supabaseSocialLinkStore } from "../lib/memberProfileStore";
-import { myRole } from "../lib/memberRoleStore";
+import { listMembers, myRole } from "../lib/memberRoleStore";
 import { currentUser, SIGN_IN_CHECK_FAILED, supabaseForRequest } from "../lib/supabase";
+import { shownName } from "../members/memberView";
 import SiteHeader from "../SiteHeader";
 import { signedOutProfilePage } from "../auth/authErrors";
+import ContactSettingsForm from "./ContactSettingsForm";
 import EmailForm from "./EmailForm";
 import PrivacySummary from "./PrivacySummary";
 import ProfileForm from "./ProfileForm";
@@ -29,6 +34,8 @@ async function read<T>(load: () => Promise<T>): Promise<Read<T>> {
  * may see them (core/profiles.ts). A member who has never saved one sees the
  * anonymous default, and the page says so. Below it, a short note on how
  * WaveCenter treats privacy, shown whatever happens to the profile itself.
+ * "Your contacts" (WC-343) lists every other member and holds the member's
+ * private settings for each, starting with the ding (core/contactSettings.ts).
  * Messages lived here until WC-234 (Dane's "C") moved them into Comm's
  * Async mode; a line under the form points there. Beside the profile form,
  * "Email address" lets the member change the address they sign in with
@@ -72,6 +79,19 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
 
   const links = await read<SocialLink[]>(() => loadSocialLinks(supabaseSocialLinkStore(supabase, user.id)));
 
+  const [members, contactSettings] = await Promise.all([
+    read(() => listMembers(supabase)),
+    read<ContactSettings[]>(() => supabaseContactSettingsStore(supabase, user.id).list()),
+  ]);
+  // The avatar goes with the name, to help tell anonymous members apart.
+  const contacts = chatPartnerOptions(
+    (members.value ?? []).map((m) => {
+      const symbol = AVATARS.find((a) => a.id === m.avatar)?.symbol ?? "👤";
+      return { memberId: m.memberId, name: `${shownName(m)} ${symbol}` };
+    }),
+    user.id,
+  );
+
   return (
     <>
       <SiteHeader name={profile?.displayName?.trim() || (user.email ?? "you")} isAdmin={isAdmin} points={points} />
@@ -105,6 +125,26 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
         ) : (
           <div className="panel">
             <SocialLinksForm initial={links.value} profileVisibility={profile?.visibility ?? null} />
+          </div>
+        )}
+        <h2>Your contacts</h2>
+        {members.error !== null ? (
+          <p className="error" role="alert">
+            Your contacts could not be loaded: {members.error}. Nothing has been lost; try reloading the page.
+          </p>
+        ) : contactSettings.error !== null || contactSettings.value === null ? (
+          <p className="error" role="alert">
+            Your contact settings could not be loaded: {contactSettings.error}. No switch is shown so none shows the wrong
+            setting; try reloading the page.
+          </p>
+        ) : contacts.length === 0 ? (
+          <p className="note" role="status">There are no other members yet, so you have no contacts to set anything for.</p>
+        ) : (
+          <div className="panel">
+            <ContactSettingsForm
+              contacts={contacts}
+              dingOn={contactSettings.value.filter((s) => s.dingOnMessage).map((s) => s.contactId)}
+            />
           </div>
         )}
         <h2>Email address</h2>
