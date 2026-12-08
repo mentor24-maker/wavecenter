@@ -37,17 +37,56 @@ export function bellWav(): ArrayBuffer {
 
 /** One player for the whole visit: some browsers allow sound per player, once a click has used it. */
 let player: HTMLAudioElement | null = null;
+let unlocked = false;
+/** Counts real rings, so a silent unlock that finishes late never stops one. */
+let rings = 0;
+
+function thePlayer(): HTMLAudioElement {
+  player ??= new Audio(URL.createObjectURL(new Blob([bellWav()], { type: "audio/wav" })));
+  return player;
+}
+
+/**
+ * Call from inside a click or key press. Safari (and every iPhone browser)
+ * allows sound one player at a time, and only once that player was played
+ * during a gesture, so play the bell's own player silently here. Without this
+ * only "Play the bell" would unlock it. A refusal leaves the next gesture to
+ * try again.
+ */
+export async function unlockBell(): Promise<void> {
+  if (unlocked) return;
+  try {
+    const bell = thePlayer();
+    if (!bell.paused) return;
+    const before = rings;
+    bell.muted = true;
+    await bell.play();
+    unlocked = true;
+    if (before !== rings) return;
+    bell.pause();
+    bell.currentTime = 0;
+    bell.muted = false;
+  } catch {
+    // Nothing to say: a ring that is blocked says so itself.
+  }
+}
 
 /** What came of trying to ring: it rang, the browser blocked it, or it could not be played at all. */
 export type Rang = "rang" | "blocked" | "failed";
 
 export async function playBell(): Promise<Rang> {
   try {
-    player ??= new Audio(URL.createObjectURL(new Blob([bellWav()], { type: "audio/wav" })));
-    player.currentTime = 0;
-    await player.play();
+    const bell = thePlayer();
+    rings += 1;
+    bell.muted = false;
+    bell.currentTime = 0;
+    await bell.play();
+    unlocked = true;
     return "rang";
   } catch (err) {
-    return err instanceof Error && err.name === "NotAllowedError" ? "blocked" : "failed";
+    const name = err instanceof Error ? err.name : "";
+    // Cut short by another ring or a pause, not refused.
+    if (name === "AbortError") return "rang";
+    return name === "NotAllowedError" ? "blocked" : "failed";
   }
 }

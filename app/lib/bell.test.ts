@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bellWav } from './bell.ts';
+import { bellWav, playBell, unlockBell } from './bell.ts';
 
 test('the bell is a short WAV that starts and ends silent', () => {
   const buffer = bellWav();
@@ -13,4 +13,39 @@ test('the bell is a short WAV that starts and ends silent', () => {
   assert.ok(seconds > 0.2 && seconds < 1);
   assert.equal(view.getInt16(44, true), 0);
   assert.ok(Math.abs(view.getInt16(buffer.byteLength - 2, true)) < 50);
+});
+
+// One test, in order: the player and what it has learned live for the whole visit.
+test('a gesture unlocks the one player silently, without cutting off a ring', async () => {
+  const calls: string[] = [];
+  let refuse: string | null = 'NotAllowedError';
+  let made = 0;
+  class FakeAudio {
+    paused = true;
+    muted = false;
+    currentTime = 0;
+    constructor() { made += 1; }
+    async play() {
+      if (refuse) throw Object.assign(new Error(refuse), { name: refuse });
+      calls.push(this.muted ? 'play muted' : 'play');
+    }
+    pause() { calls.push('pause'); }
+  }
+  Object.assign(globalThis, { Audio: FakeAudio });
+
+  await unlockBell(); // refused: the next gesture tries again
+  assert.equal(await playBell(), 'blocked');
+  refuse = 'AbortError';
+  assert.equal(await playBell(), 'rang');
+  refuse = 'NotSupportedError';
+  assert.equal(await playBell(), 'failed');
+
+  refuse = null;
+  // The gesture on "Play the bell": the unlock starts first, the ring follows at once.
+  await Promise.all([unlockBell(), playBell()]);
+  assert.deepEqual(calls, ['play muted', 'play']);
+
+  await unlockBell(); // already unlocked: nothing more is played
+  assert.equal(calls.length, 2);
+  assert.equal(made, 1);
 });

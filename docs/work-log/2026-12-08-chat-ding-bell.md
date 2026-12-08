@@ -6,8 +6,10 @@ bell, whichever page you are on. Nothing else rings: not your own messages,
 not older unread ones when a page loads, not Async messages or task comments.
 
 Web browsers refuse to play sound until you have clicked on a page, so Your
-profile says that and has a **Play the bell** button. If the bell is blocked,
-or your settings cannot be read, a line under the menu says so.
+profile says that and has a **Play the bell** button. Any click or key press
+now unlocks the sound, including the stricter way Safari and iPhones need. If
+the bell is blocked, or your settings cannot be read, a line under the menu
+says so.
 
 This is the first working piece of the member privacy system: a Filter, which
 controls what reaches you.
