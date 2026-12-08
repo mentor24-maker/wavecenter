@@ -1,4 +1,4 @@
-## 2026-12-07 — Add a setting to hear a bell on receiving messages in Comm
+## 2026-12-07 — Add a setting to hear a bell on receiving messages in Comm (#302)
 
 Dane asked for a bell when messages arrive, as the first piece of a wider
 privacy system, and for an interview before anything was built. He answered
