@@ -58,14 +58,14 @@ function asRenamed<T extends { kind: string; name?: string; description?: string
 const LATER_ACTION_MIGRATIONS = ['20261112120000_chats.sql'];
 
 /** Actions added after both sweeps, each listed at 1 point with its factors left for an admin to score, by the migration that wires it. */
-const NEW_ACTION_MIGRATIONS = ['20261124150000_score_made_a_page.sql', '20261201190000_score_forum_threads_and_replies.sql'];
+const NEW_ACTION_MIGRATIONS = ['20261124150000_score_made_a_page.sql', '20261201190000_score_forum_threads_and_replies.sql', '20261208120000_member_contact_settings.sql'];
 
 /**
  * The new-action migrations that also store each action's factors and
  * reasons, as the document gives them (the projects' two, WC-318); its points
  * stay at 1 until an admin puts the formula's value live.
  */
-const NEW_ACTION_FACTOR_MIGRATIONS = ['20261201190000_score_forum_threads_and_replies.sql'];
+const NEW_ACTION_FACTOR_MIGRATIONS = ['20261201190000_score_forum_threads_and_replies.sql', '20261208120000_member_contact_settings.sql'];
 
 const SWEEP_2_SQL = readFileSync(new URL('../supabase/migrations/20261122140000_scoring_actions_sweep_2.sql', import.meta.url), 'utf8');
 
@@ -800,7 +800,7 @@ test('each new action\'s migration stores the factors and reasons the document g
   const rows = documentRows();
   const reasons = documentReasons();
   const filled = newActionFactorRows();
-  assert.deepEqual(filled.map((r) => r.kind), ['started_a_project_thread', 'replied_in_a_project_thread']);
+  assert.deepEqual(filled.map((r) => r.kind), ['started_a_project_thread', 'replied_in_a_project_thread', 'changed_a_contact_setting']);
   for (const r of filled) {
     const doc = rows.find((d) => d.kind === r.kind);
     assert.deepEqual(doc?.factors, r.factors, `${r.kind}: the document's table`);
@@ -811,7 +811,7 @@ test('each new action\'s migration stores the factors and reasons the document g
   for (const file of NEW_ACTION_FACTOR_MIGRATIONS) {
     const code = readFileSync(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8').replace(/--.*$/gm, '');
     assert.doesNotMatch(code, /\bset\b[^;]*\bpoints\s*=/i, `${file} changes no points`);
-    assert.equal(code.match(/and effort is null and value is null and rarity is null and farm_risk is null;/g)?.length, 2, `${file} never overwrites an admin's scores`);
+    assert.equal(code.match(/and effort is null and value is null and rarity is null and farm_risk is null;/g)?.length, file.includes('contact_settings') ? 1 : 2, `${file} never overwrites an admin's scores`);
     for (const col of ['effort_reason', 'value_reason', 'rarity_reason', 'farm_risk_reason']) {
       assert.doesNotMatch(code, new RegExp(String.raw`\b${col} = '`), `${file} sets ${col} only through coalesce`);
     }

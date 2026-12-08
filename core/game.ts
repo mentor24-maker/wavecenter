@@ -76,6 +76,7 @@ export const ENGAGEMENT_KINDS = [
   'published_a_page',
   'started_a_project_thread',
   'replied_in_a_project_thread',
+  'changed_a_contact_setting',
 ] as const;
 export type EngagementKind = (typeof ENGAGEMENT_KINDS)[number];
 
@@ -265,6 +266,9 @@ export const STARTING_SCORING_RULES: readonly (ScoringRule & { kind: EngagementK
   // formula's value live; their factors and reasons are in the document.
   { kind: 'started_a_project_thread', name: 'Started a project thread', description: "Started a new thread on a project's discussion board.", criteria: 'A new thread is saved with its opening message.', points: 1, position: 43 },
   { kind: 'replied_in_a_project_thread', name: 'Replied in a project thread', description: "Posted a reply in a thread on a project's discussion board.", criteria: 'A reply is saved in a thread. The opening message counts as starting the thread, not as a reply.', points: 1, position: 44 },
+  // Private per-contact settings (WC-342,
+  // supabase/migrations/20261208120000_member_contact_settings.sql).
+  { kind: 'changed_a_contact_setting', name: 'Changed a contact setting', description: 'Switched one of your private settings for a contact.', criteria: 'A setting for a contact is switched. Saving it unchanged does not count.', points: 1, position: 45 },
 ];
 
 /** Returns the kind if it is one WaveCenter knows, or throws a message a person can read. */
@@ -534,6 +538,10 @@ export const SCORING_TRIGGERS: Record<EngagementKind, ScoringTrigger> = {
   replied_in_a_project_thread: {
     fn: 'replyToThread', file: 'core/projectThreads.ts', database: 'project_posts_score',
     test: 'each reply records one engagement for its writer, naming the tool; a refused or failed one, an edit, a delete, or a service-key one, records none', testFile: 'core/projectThreads.test.ts',
+  },
+  changed_a_contact_setting: {
+    fn: 'saveContactSettings', file: 'core/contactSettings.ts', database: 'member_contact_settings_score',
+    test: 'switching a contact setting records one engagement for the member, naming the tool; an unchanged or refused save records none', testFile: 'core/contactSettings.test.ts',
   },
 };
 
