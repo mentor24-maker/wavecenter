@@ -49,3 +49,25 @@ test('a gesture unlocks the one player silently, without cutting off a ring', as
   assert.equal(calls.length, 2);
   assert.equal(made, 1);
 });
+
+test('only a real gesture counts, and a silent play never stops later ones trying', async () => {
+  // The player from the test above is kept; a blocked ring forgets that it was unlocked.
+  let played = 0;
+  let refuse = true;
+  const proto = Object.getPrototypeOf(new Audio('')) as { play: () => Promise<void> };
+  proto.play = async () => {
+    if (refuse) throw Object.assign(new Error('no'), { name: 'NotAllowedError' });
+    played += 1;
+  };
+  assert.equal(await playBell(), 'blocked');
+  refuse = false;
+
+  const activation = { isActive: false };
+  Object.defineProperty(globalThis.navigator, 'userActivation', { value: activation, configurable: true });
+  assert.equal(await unlockBell(), false); // a scroll, or Escape
+  assert.equal(played, 0);
+  activation.isActive = true;
+  assert.equal(await unlockBell(), true);
+  assert.equal(await unlockBell(), true);
+  assert.equal(played, 2); // tried again: no ring has been heard yet
+});

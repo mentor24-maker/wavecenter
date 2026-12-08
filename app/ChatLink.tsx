@@ -22,8 +22,9 @@
  * server as each message arrives (`checkContactDing`), and only a message
  * that arrives live is asked about, so old unread ones never ring. Settings
  * that cannot be read, or a browser that blocks the sound, are said beside
- * the link. Any click or key press unlocks the sound (`unlockBell`) and takes
- * down the "blocked" line.
+ * the link. A click or key press unlocks the sound (`unlockBell`), and takes
+ * down the "blocked" line only if that worked. A message from a contact whose
+ * ding is off leaves the line as it is.
  */
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -42,11 +43,14 @@ const BLOCKED = "A message arrived, but your browser blocked the bell. Click any
 /** The gestures a browser counts as the member asking for sound. A finger counts when it lifts. */
 const GESTURES = ["click", "keydown", "touchend"] as const;
 
-/** Ring for a new message if its sender's ding is on. Returns what to say on screen, or null. */
-async function ding(senderId: string): Promise<string | null> {
+/**
+ * Ring for a new message if its sender's ding is on. Returns the problem to
+ * say on screen, null if it rang, or undefined if there was nothing to ring.
+ */
+async function ding(senderId: string): Promise<string | null | undefined> {
   const check = await checkContactDing(senderId).catch(() => ({ ok: false as const, error: "WaveCenter could not be reached." }));
   if (!check.ok) return `A message arrived, but the bell could not check whether to ring. ${check.error}`;
-  if (!check.ring) return null;
+  if (!check.ring) return undefined;
   const rang = await playBell();
   if (rang === "blocked") return BLOCKED;
   if (rang === "failed") return "A message arrived, but this browser could not play the bell.";
@@ -61,11 +65,13 @@ export default function ChatLink({ liveUrl, liveKey }: { liveUrl: string | null;
   const asking = useRef(0);
   const [bellProblem, setBellProblem] = useState<string | null>(null);
   const dings = useRef(0);
+  const said = useRef(0);
 
   useEffect(() => {
     const gesture = () => {
-      void unlockBell();
-      setBellProblem((problem) => (problem === BLOCKED ? null : problem));
+      void unlockBell().then((unlocked) => {
+        if (unlocked) setBellProblem((problem) => (problem === BLOCKED ? null : problem));
+      });
     };
     // Capture, so a control that stops the event still counts.
     GESTURES.forEach((type) => document.addEventListener(type, gesture, true));
@@ -123,10 +129,12 @@ export default function ChatLink({ liveUrl, liveKey }: { liveUrl: string | null;
         const { id, sender_id: sender } = change.new;
         if (typeof id !== "string" || typeof sender !== "string" || heard.has(id)) return;
         heard.add(id);
-        // Only the newest message's answer is shown: an older one arriving late is stale.
         const mine = ++dings.current;
         void ding(sender).then((problem) => {
-          if (mine === dings.current) setBellProblem(problem);
+          // A ding that is off says nothing, and an older ring arriving late is stale.
+          if (problem === undefined || mine < said.current) return;
+          said.current = mine;
+          setBellProblem(problem);
         });
       },
       onState: (state) => {

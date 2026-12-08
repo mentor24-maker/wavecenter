@@ -50,24 +50,31 @@ function thePlayer(): HTMLAudioElement {
  * Call from inside a click or key press. Safari (and every iPhone browser)
  * allows sound one player at a time, and only once that player was played
  * during a gesture, so play the bell's own player silently here. Without this
- * only "Play the bell" would unlock it. A refusal leaves the next gesture to
- * try again.
+ * only "Play the bell" would unlock it.
+ *
+ * Browsers allow a silent play with no gesture at all, so it proves nothing
+ * alone: a scroll or an Escape key is ignored (`userActivation`), and only an
+ * audible ring stops later gestures trying again. Answers whether this
+ * gesture let the player play.
  */
-export async function unlockBell(): Promise<void> {
-  if (unlocked) return;
+export async function unlockBell(): Promise<boolean> {
+  if (unlocked) return true;
+  if (globalThis.navigator?.userActivation?.isActive === false) return false;
   try {
     const bell = thePlayer();
-    if (!bell.paused) return;
+    if (!bell.paused) return !bell.muted;
     const before = rings;
     bell.muted = true;
     await bell.play();
-    unlocked = true;
-    if (before !== rings) return;
+    // A real ring started meanwhile: leave it playing, and let it answer.
+    if (before !== rings) return false;
     bell.pause();
     bell.currentTime = 0;
     bell.muted = false;
+    return true;
   } catch {
     // Nothing to say: a ring that is blocked says so itself.
+    return false;
   }
 }
 
@@ -87,6 +94,7 @@ export async function playBell(): Promise<Rang> {
     const name = err instanceof Error ? err.name : "";
     // Cut short by another ring or a pause, not refused.
     if (name === "AbortError") return "rang";
+    if (name === "NotAllowedError") unlocked = false;
     return name === "NotAllowedError" ? "blocked" : "failed";
   }
 }
