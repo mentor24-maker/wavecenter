@@ -25,6 +25,10 @@
  * the link. A click or key press unlocks the sound (`unlockBell`), and takes
  * down the "blocked" line only if that worked. A message from a contact whose
  * ding is off leaves the line as it is.
+ *
+ * The browser tab's icon follows the same answers (WC-345): a red circle with
+ * the number of unread messages (not chats), and the plain icon at 0 or when
+ * they could not be counted (app/lib/faviconBadge.ts).
  */
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -32,6 +36,7 @@ import { unreadBadge } from "../core/chat.ts";
 import { unreadChatCount } from "./comm/actions";
 import { CHAT_UNREAD_EVENT } from "./comm/chatView";
 import { playBell, unlockBell } from "./lib/bell";
+import { keepFavicon, leaveFavicon, showUnreadOnFavicon } from "./lib/faviconBadge";
 import { listenToTable, type LiveSettings } from "./lib/realtimeClient";
 import { checkContactDing } from "./profile/actions";
 
@@ -57,7 +62,7 @@ async function ding(senderId: string): Promise<string | null | undefined> {
   return null;
 }
 
-type Count = { state: "loading" } | { state: "ok"; chats: number } | { state: "failed"; error: string };
+type Count = { state: "loading" } | { state: "ok"; chats: number; messages: number } | { state: "failed"; error: string };
 
 export default function ChatLink({ liveUrl, liveKey }: { liveUrl: string | null; liveKey: string | null }) {
   const [count, setCount] = useState<Count>({ state: "loading" });
@@ -88,7 +93,7 @@ export default function ChatLink({ liveUrl, liveKey }: { liveUrl: string | null;
           // Only the newest answer counts: an older one arriving late is stale.
           if (gone || mine !== asking.current) return;
           if (r.ok) {
-            setCount({ state: "ok", chats: r.chats });
+            setCount({ state: "ok", chats: r.chats, messages: r.messages });
             setMe(r.memberId);
           } else {
             setCount({ state: "failed", error: r.error });
@@ -110,6 +115,15 @@ export default function ChatLink({ liveUrl, liveKey }: { liveUrl: string | null;
       clearTimeout(timer);
       window.removeEventListener(CHAT_UNREAD_EVENT, soon);
     };
+  }, []);
+
+  // While the first count is being asked, the icon is left as the last page had it.
+  useEffect(() => {
+    if (count.state !== "loading") showUnreadOnFavicon(count.state === "ok" ? count.messages : 0);
+  }, [count]);
+  useEffect(() => {
+    keepFavicon();
+    return leaveFavicon;
   }, []);
 
   // Listen once the member is known: the filter needs their id. The listen
