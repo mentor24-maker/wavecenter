@@ -24,7 +24,7 @@ export type ChatStartResult = { ok: true; id: string } | { ok: false; error: str
 export type ChatSendResult = { ok: true; notice?: string } | { ok: false; error: string };
 export type ChatAddResult = { ok: true } | { ok: false; error: string };
 export type ChatReadResult = { ok: true } | { ok: false; error: string };
-export type ChatUnreadResult = { ok: true; chats: number; memberId: string } | { ok: false; error: string };
+export type ChatUnreadResult = { ok: true; chats: number; messages: number; memberId: string } | { ok: false; error: string };
 
 type Signed = { ok: true; store: ReturnType<typeof supabaseChatStore>; memberId: string } | { ok: false; error: string };
 
@@ -150,7 +150,8 @@ export async function markChatReadNow(chatId: string): Promise<ChatReadResult> {
 
 /**
  * How many of the signed-in member's chats have unread messages, for the
- * header's Chat badge, and the member's own id, which the badge's live
+ * header's Chat badge; how many unread messages those chats hold, for the
+ * tab icon's number (WC-345); and the member's own id, which the badge's live
  * listen filters on. A failed read says so, never 0.
  */
 export async function unreadChatCount(): Promise<ChatUnreadResult> {
@@ -158,7 +159,8 @@ export async function unreadChatCount(): Promise<ChatUnreadResult> {
     const me = await signedIn("unread chats cannot be counted");
     if (!me.ok) return me;
     const counts = await unreadChats(me.store, me.memberId);
-    return { ok: true, chats: counts.size, memberId: me.memberId };
+    const messages = [...counts.values()].reduce((sum, n) => sum + n, 0);
+    return { ok: true, chats: counts.size, messages, memberId: me.memberId };
   } catch (err) {
     if (err instanceof CoreError) return { ok: false, error: err.message };
     console.error("chat: could not count unread chats:", err);
