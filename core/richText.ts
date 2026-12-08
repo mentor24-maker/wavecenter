@@ -320,6 +320,40 @@ export function richTextPlain(body: string): string {
     .join('\n');
 }
 
+/**
+ * A message's words for a plain-text email: no marks, but nothing lost. Lists
+ * keep their "- " or number, blank lines stay, and a link shows its address
+ * after its words, because an email has nowhere else to keep it.
+ */
+export function richTextEmail(body: string): string {
+  const inline = (nodes: RichInline[]): string =>
+    nodes
+      .map((n) => {
+        if (n.type === 'text') return n.text;
+        const words = inline(n.children);
+        if (n.type !== 'link') return words;
+        const bare = words.replace(/^mailto:/i, '');
+        const address = n.href.replace(/^mailto:/i, '');
+        // A bare address is already showing it.
+        return bare === address || `${bare}/` === address || safeHref(words) === n.href ? words : `${words} (${n.href})`;
+      })
+      .join('');
+  return body
+    .replace(/\r\n?/g, '\n')
+    .split(/\n[ \t]*\n/)
+    .map((chunk) =>
+      parseRichText(chunk)
+        .map((b) =>
+          b.type === 'paragraph'
+            ? inline(b.children)
+            : b.items.map((item, i) => `${b.ordered ? `${b.start + i}.` : '-'} ${inline(item)}`).join('\n'),
+        )
+        .join('\n'),
+    )
+    .filter((chunk) => chunk !== '')
+    .join('\n\n');
+}
+
 /** What the search box looks in: the shown words, then the address of every link, so a comment is found by what it links to. */
 export function richTextSearchable(body: string): string {
   const hrefs: string[] = [];
@@ -443,4 +477,10 @@ export function applyLink(edit: TextEdit, url: string): TextEdit | null {
   const text = `[${words}](${url.trim().replace(/\(/g, '%28').replace(/\)/g, '%29')})`;
   const at = from + text.length;
   return { value: value.slice(0, from) + text + value.slice(to), start: at, end: at };
+}
+
+/** Put `words` (an emoji, say) where the cursor is, over anything selected, with the cursor after them. */
+export function insertAtCursor(edit: TextEdit, words: string): TextEdit {
+  const at = edit.start + words.length;
+  return { value: edit.value.slice(0, edit.start) + words + edit.value.slice(edit.end), start: at, end: at };
 }

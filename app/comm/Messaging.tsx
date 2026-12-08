@@ -28,8 +28,10 @@
  */
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
-import { messageProblem, type MarkChange } from "../../core/messages.ts";
+import { BODY_MAX, messageProblem, type MarkChange } from "../../core/messages.ts";
 import { sendMemberMessage } from "../members/actions";
+import CommentEditor from "../tasks/CommentEditor";
+import RichText from "../tasks/RichText";
 import { markMyMessage } from "./messageActions";
 import {
   DEFAULT_MESSAGE_SORT,
@@ -174,10 +176,11 @@ function SendMessage({ recipients, blocked, draft }: { recipients: Recipient[]; 
               Subject
               <input type="text" value={subject} maxLength={200} disabled={pending} onChange={(e) => setSubject(e.target.value)} />
             </label>
-            <label>
-              Message
-              <textarea rows={5} value={body} autoFocus={draft !== null} maxLength={10000} disabled={pending} onChange={(e) => setBody(e.target.value)} />
-            </label>
+            {/* Not a <label>: the editor has buttons of its own, and a click on the heading would press the first. */}
+            <div className="message-field">
+              <span aria-hidden="true">Message</span>
+              <CommentEditor label="Message" value={body} autoFocus={draft !== null} maxLength={BODY_MAX} disabled={pending} onChange={setBody} emojis />
+            </div>
             {pending && <p className="note" role="status">Sending…</p>}
             {message && (
               <p className={message.kind === "error" ? "error" : "note"} role={message.kind === "error" ? "alert" : "status"}>{message.text}</p>
@@ -357,7 +360,7 @@ function MessageTable({
                           <span className="subject">{m.subject}</span>
                           {m.trashed && <span className="note"> (in your trash)</span>}
                         </summary>
-                        <p className="message-body">{m.body}</p>
+                        <RichText body={m.body} className="message-body" />
                       </details>
                       {rowError[m.id] && <p className="error" role="alert">{rowError[m.id]}</p>}
                     </td>

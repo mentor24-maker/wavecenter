@@ -9,7 +9,8 @@
  */
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { MAX_COMMENT_LENGTH } from "../../core/comments.ts";
-import { applyFormat, applyLink, type RichFormat, type TextEdit } from "../../core/richText.ts";
+import { applyFormat, applyLink, insertAtCursor, type RichFormat, type TextEdit } from "../../core/richText.ts";
+import EmojiPicker from "../comm/EmojiPicker";
 import RichText from "./RichText";
 
 const BUTTONS: { format: RichFormat; label: string; title: string; shown: ReactNode }[] = [
@@ -27,6 +28,7 @@ export default function CommentEditor({
   autoFocus,
   maxLength = MAX_COMMENT_LENGTH,
   disabled = false,
+  emojis = false,
 }: {
   label: string;
   value: string;
@@ -37,6 +39,8 @@ export default function CommentEditor({
   maxLength?: number;
   /** While true (a save is running), the box and its toolbar take no changes. */
   disabled?: boolean;
+  /** Offer the emoji picker in the toolbar (Comm's Async messages). */
+  emojis?: boolean;
 }) {
   const box = useRef<HTMLTextAreaElement>(null);
   const [preview, setPreview] = useState(false);
@@ -110,6 +114,7 @@ export default function CommentEditor({
         <button type="button" aria-label="Link" title="Link (Ctrl or ⌘ + K)" disabled={disabled || preview} onClick={link}>
           Link
         </button>
+        {emojis && <EmojiPicker disabled={disabled || preview} onPick={(emoji) => commit(insertAtCursor(current(), emoji))} />}
         <button type="button" className="link preview-toggle" aria-pressed={preview} onClick={() => setPreview(!preview)}>
           {preview ? "Back to writing" : "Preview"}
         </button>

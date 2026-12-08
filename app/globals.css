@@ -738,6 +738,20 @@ dialog.message-form .buttons { display: flex; gap: 1rem; align-items: center; }
 .message-compose label { display: flex; flex-direction: column; gap: 0.25rem; font-weight: 600; }
 .message-compose input, .message-compose select, .message-compose textarea { font-weight: 400; width: 100%; }
 .message-compose .buttons { display: flex; gap: 1rem; align-items: center; }
+.message-compose .message-field { display: flex; flex-direction: column; gap: 0.25rem; }
+.message-compose .message-field > span { font-weight: 600; }
+.message-compose .message-field textarea { min-height: 7rem; }
+/* WC-346: the emoji button beside Comm's message boxes, and its small picker. */
+.emoji-picker { position: relative; display: inline-flex; justify-content: center; }
+.emoji-picker > button { padding: 0.15rem 0.55rem; text-decoration: none; }
+.emoji-list { position: absolute; z-index: 6; top: 100%; right: 0; display: grid; grid-template-columns: repeat(8, 2.1rem); gap: 0.1rem; max-height: 14rem; overflow-y: auto; margin-top: 0.25rem; padding: 0.4rem; background: var(--surface); border: 1px solid var(--line); border-radius: 0.4rem; box-shadow: 0 4px 12px rgb(0 0 0 / 0.15); }
+/* In the editor's toolbar it hangs from the toolbar's left edge, so it never runs off a phone's screen. */
+.comment-editor .toolbar { position: relative; }
+.comment-editor .emoji-picker { position: static; }
+.comment-editor .emoji-list { right: auto; left: 0; }
+.emoji-list button, .comment-editor .toolbar .emoji-list button:not(.link) { min-width: 0; width: 2.1rem; height: 2.1rem; padding: 0; font-size: 1.2rem; line-height: 1; background: transparent; border: 1px solid transparent; }
+.emoji-list button:hover, .emoji-list button:focus-visible { border-color: var(--accent); }
+@media (max-width: 30rem) { .emoji-list { grid-template-columns: repeat(6, 2.1rem); } }
 /* The Messages table in Comm's Async mode (WC-180, moved from Your profile in WC-234): the Members table's look,
    scrolling sideways in a narrow column rather than squashing. A starred
    message's star is amber (5.0:1 on white); a trashed row, shown only with
@@ -747,7 +761,12 @@ table.messages { min-width: 34rem; }
 table.messages td.sent { white-space: nowrap; }
 table.messages summary { cursor: pointer; }
 table.messages .subject { font-weight: 600; overflow-wrap: anywhere; }
-table.messages .message-body { white-space: pre-wrap; margin: 0.4rem 0 0.2rem; overflow-wrap: anywhere; }
+table.messages .message-body { margin: 0.4rem 0 0.2rem; overflow-wrap: anywhere; }
+table.messages .message-body p, table.messages .message-body li { white-space: pre-wrap; }
+table.messages .message-body p, table.messages .message-body ul, table.messages .message-body ol { margin: 0 0 0.4rem; }
+table.messages .message-body ul, table.messages .message-body ol { padding-left: 1.5rem; }
+table.messages .message-body > :last-child { margin-bottom: 0; }
+table.messages .message-body a { color: var(--accent); }
 table.messages .error { margin: 0.25rem 0 0; }
 table.messages tr.trashed > td { opacity: 0.7; }
 .star-mark, button.icon-button.starred { color: #a16207; }

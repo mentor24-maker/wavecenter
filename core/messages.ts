@@ -21,6 +21,7 @@
  * through WaveCenter, so nobody's address is shown (Dane's "A", 2026-11-01).
  */
 import { mayDo, roleOf, STARTING_ROLE_PERMISSIONS, type MemberRoleStore } from './members.ts';
+import { richTextEmail } from './richText.ts';
 import { CoreError, requireTool } from './tool.ts';
 
 /**
@@ -60,13 +61,14 @@ export function senderName(profile: { displayName: string | null; visibility: st
 /**
  * The email for a message: the sender is named in the subject and the first
  * line, and the footer says replies to the email go nowhere and where to
- * answer instead.
+ * answer instead. The message's formatting marks (core/richText.ts) are left
+ * out, so an inbox never shows `**` or `[](…)`.
  */
 export function messageEmail(sender: string, subject: string, body: string): { subject: string; text: string } {
   return {
     subject: `Message from ${sender}: ${subject}`,
     text:
-      `${sender} sent you this message through WaveCenter:\n\n${body}\n\n--\n` +
+      `${sender} sent you this message through WaveCenter:\n\n${richTextEmail(body)}\n\n--\n` +
       `Replies to this email are not read, and ${sender} does not see your email address. ` +
       `To answer, open Comm in WaveCenter and use Send Message: ${REPLY_URL}`,
   };

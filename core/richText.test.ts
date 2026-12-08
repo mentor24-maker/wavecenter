@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyFormat, applyLink, parseInline, parseRichText, richTextPlain, richTextSearchable, safeHref } from './richText.ts';
+import { applyFormat, applyLink, insertAtCursor, parseInline, richTextEmail, parseRichText, richTextPlain, richTextSearchable, safeHref } from './richText.ts';
 
 const text = (t: string) => ({ type: 'text', text: t });
 
@@ -235,4 +235,14 @@ test('applyLink keeps chosen spaces outside the link', () => {
 test('search finds a toolbar link by the address as typed, brackets and all', () => {
   const linked = applyLink({ value: 'wiki', start: 0, end: 4 }, 'https://en.wikipedia.org/wiki/Foo_(bar)')!.value;
   assert.ok(richTextSearchable(linked).includes('https://en.wikipedia.org/wiki/Foo_(bar)'));
+});
+
+test('insertAtCursor types over the selection and leaves the cursor after it', () => {
+  assert.deepEqual(insertAtCursor({ value: 'ab cd', start: 2, end: 2 }, '👍'), { value: 'ab👍 cd', start: 4, end: 4 });
+  assert.deepEqual(insertAtCursor({ value: 'ab cd', start: 3, end: 5 }, '🎉'), { value: 'ab 🎉', start: 5, end: 5 });
+});
+
+test('richTextEmail leaves plain words as typed and never repeats an address', () => {
+  assert.equal(richTextEmail('Hi,\n\nsnake_case and 2 * 3. <script>'), 'Hi,\n\nsnake_case and 2 * 3. <script>');
+  assert.equal(richTextEmail('[https://x.com](https://x.com) mailto:a@b.co'), 'https://x.com mailto:a@b.co');
 });
