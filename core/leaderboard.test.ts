@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ANONYMOUS_MEMBER, LEADERBOARD_TOP, leaderboardTopAccess, rankLeaderboard, topOfLeaderboard, type LeaderboardEntry } from './leaderboard.ts';
+import { grandTotal, yourGrandTotal, ANONYMOUS_MEMBER, LEADERBOARD_TOP, leaderboardTopAccess, rankLeaderboard, topOfLeaderboard, type LeaderboardEntry } from './leaderboard.ts';
 
 const entry = (over: Partial<LeaderboardEntry>): LeaderboardEntry => ({
   you: false, avatar: 'wave', displayName: null, granular: 0, globular: 0, tasks: 0, ...over,
@@ -136,4 +136,18 @@ test('leaderboard module: a signed-in member reads the board', () => {
 test('leaderboard module: no database settings says so', () => {
   assert.equal(leaderboardTopAccess({ signedIn: false, checkFailed: false }, false), 'no-database');
   assert.equal(leaderboardTopAccess({ signedIn: true, checkFailed: false }, false), 'no-database');
+});
+
+test('the grand total is Granular + Globular, the same Total the board shows', () => {
+  const mine = { you: true, avatar: null, displayName: null, granular: 7, globular: 25, tasks: 1 };
+  assert.equal(grandTotal(mine), 32);
+  assert.equal(rankLeaderboard([mine])[0].total, grandTotal(mine));
+  assert.equal(grandTotal({ granular: 7, globular: 0 }), 7);
+});
+
+test('your grand total comes from your own row, and is unknown without one', () => {
+  const other = { you: false, avatar: null, displayName: null, granular: 100, globular: 100, tasks: 3 };
+  const mine = { ...other, you: true, granular: 2, globular: 3 };
+  assert.equal(yourGrandTotal([other, mine]), 5);
+  assert.equal(yourGrandTotal([other]), null);
 });

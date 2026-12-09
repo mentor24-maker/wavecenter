@@ -236,7 +236,10 @@ Your own **My Points** page (Game → My Points) shows your points, what you
 did to earn them and your finished tasks.
 
 When you earn points, small coloured discs, called **tokens**, float up to
-your point total in the header. Bigger earnings show bigger discs.
+your point total in the header. Bigger earnings show bigger discs. The number
+in the header is your **Total**, the same as on the leaderboard: your
+**Granular** points (from actions) plus your **Globular** points (from your
+finished tasks).
 
 Points are the game layer's measure of contribution. In the whitepaper's
 words ("The Economy"), "no one is paid in USD or any other fiat currency":

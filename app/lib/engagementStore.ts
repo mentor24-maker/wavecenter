@@ -28,7 +28,7 @@
 import type {
   Engagement, EngagementLedger, FactorReasons, RescoreStore, ScoringFactors, ScoringPhase, ScoringPhaseStore, ScoringRule, ScoringRuleStore,
 } from "../../core/game.ts";
-import { leaderboardTopAccess, rankLeaderboard, topOfLeaderboard, type LeaderboardEntry, type LeaderboardTop, type LeaderboardVisitor } from "../../core/leaderboard.ts";
+import { yourGrandTotal, leaderboardTopAccess, rankLeaderboard, topOfLeaderboard, type LeaderboardEntry, type LeaderboardTop, type LeaderboardVisitor } from "../../core/leaderboard.ts";
 import type { Earning, TokenSize } from "../../core/tokens.ts";
 import { CoreError } from "../../core/tool.ts";
 import { SIGN_IN_CHECK_FAILED, type supabaseForRequest } from "./supabase";
@@ -262,15 +262,19 @@ export async function headerCatchUp(supabase: Client, memberId: string): Promise
 }
 
 /**
- * For the header: the signed-in member's point total, the same one My Points
- * shows, and what to play since their last visit. A failed read never becomes
- * 0; it comes back as the reason, so the header can say the total could not
- * be loaded (engineering rule 6).
+ * For the header: the signed-in member's grand total, Granular + Globular,
+ * the same Total the Game leaderboard shows for them (WC-347), and what to
+ * play since their last visit. It is read from `leaderboard()` itself, one
+ * read for both parts, so there is never a partial total. A failed read never
+ * becomes 0; it comes back as the reason, so the header can say the total
+ * could not be loaded (engineering rule 6).
  */
 export async function headerPoints(supabase: Client, memberId: string): Promise<HeaderPoints> {
   const catchUp = headerCatchUp(supabase, memberId);
   try {
-    return { value: await supabaseEngagementLedger(supabase, memberId).total(), error: null, catchUp: await catchUp };
+    const value = yourGrandTotal(await readLeaderboard(supabase));
+    if (value === null) throw new Error("The database's leaderboard has no row for you.");
+    return { value, error: null, catchUp: await catchUp };
   } catch (err) {
     await catchUp;
     return { value: null, error: err instanceof Error ? err.message : String(err), catchUp: null };
