@@ -31,7 +31,8 @@ import TokenAnimation from "./TokenAnimation";
  * WC-182): the member's next steps, their chats with a new message and their
  * open tasks, each a link to where they act on it.
  * The bar's content is as wide as every page's main body, so the two line up.
- * `points` is the member's point total (app/lib/engagementStore.ts
+ * `points` is the member's grand total, Granular + Globular, the leaderboard's
+ * Total (app/lib/engagementStore.ts
  * `headerPoints`), shown beside the name as a link to My Points
  * (`Name · 1,234 points | Log out`); a failed read says so, never 0. The
  * total is drawn by TokenAnimation, which floats a spinning disc up to it and

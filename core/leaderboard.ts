@@ -72,6 +72,20 @@ function points(value: number): number {
   return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
 }
 
+/** A member's grand total: Granular + Globular, what the board ranks by and the top bar shows. */
+export function grandTotal(entry: Pick<LeaderboardEntry, 'granular' | 'globular'>): number {
+  return points(entry.granular) + points(entry.globular);
+}
+
+/**
+ * The grand total of the member looking at the board, from their own row.
+ * Null when the board has no such row: unknown, never 0.
+ */
+export function yourGrandTotal(entries: readonly LeaderboardEntry[]): number | null {
+  const mine = entries.find((entry) => entry.you);
+  return mine ? grandTotal(mine) : null;
+}
+
 /**
  * Rank `entries` by Total, highest first. Members with the same Total share a
  * rank and the next rank skips past them (1, 2, 2, 4). Among a tie, named
@@ -91,7 +105,7 @@ export function rankLeaderboard(entries: readonly LeaderboardEntry[]): Leaderboa
         granular,
         globular,
         tasks: points(entry.tasks),
-        total: granular + globular,
+        total: grandTotal(entry),
         rank: 0,
         avatarSymbol: shown.avatar ?? NEUTRAL.symbol,
         avatarLabel: shown.avatarLabel ?? NEUTRAL.label,
