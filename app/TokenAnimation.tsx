@@ -219,7 +219,7 @@ export default function TokenAnimation({ points }: { points: HeaderPoints }) {
   return (
     <>
       {shown !== null ? (
-        <Link ref={target} href="/game" className={landed ? "quiet points counting" : "quiet points"} title="Your points: open My Points">
+        <Link ref={target} href="/game" className={landed ? "quiet points counting" : "quiet points"} title="Your total points: open My Points">
           {label(shown)}
         </Link>
       ) : (

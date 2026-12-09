@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { isWired, mayManageScoring, summarizeScoringRuleVotes, type Engagement, type ScoringPhase, type ScoringRule, type ScoringRuleVoteSummary } from "../../core/game.ts";
 import { scoreFinishedTasks } from "../../core/score.ts";
 import type { Task } from "../../core/tasks.ts";
-import { headerCatchUp, supabaseEngagementLedger, supabaseScoringPhaseStore } from "../lib/engagementStore";
+import { headerPoints, supabaseEngagementLedger, supabaseScoringPhaseStore } from "../lib/engagementStore";
 import { finalWhen } from "../lib/scoringPhaseText";
 import { readFinishedTasks } from "../lib/taskStore";
 import { readScoreBreakdowns } from "../lib/taskReads";
@@ -90,7 +90,7 @@ export default async function Game() {
   }
 
   const ledger = supabaseEngagementLedger(supabase, user.id);
-  const [name, isAdmin, rules, total, latest, finished, role, lists, catchUp, phase, ruleVotes] = await Promise.all([
+  const [name, isAdmin, rules, total, latest, finished, role, lists, points, phase, ruleVotes] = await Promise.all([
     headerName(supabase, user),
     headerIsAdmin(supabase, user.id),
     read(() => ledger.rules()),
@@ -99,7 +99,7 @@ export default async function Game() {
     read(() => readFinishedTasks(supabase, user.id)),
     read(() => myRole(supabase, user.id)),
     read(() => readRolesAndPermissions(supabase)),
-    headerCatchUp(supabase, user.id),
+    headerPoints(supabase, user.id),
     read(() => supabaseScoringPhaseStore(supabase).phase()),
     read(async () => summarizeScoringRuleVotes(await supabaseScoringRuleVoteStore(supabase, user.id).all(), user.id)),
   ]);
@@ -112,7 +112,7 @@ export default async function Game() {
 
   return (
     <>
-      <SiteHeader name={name} isAdmin={isAdmin} points={{ ...total, catchUp }} />
+      <SiteHeader name={name} isAdmin={isAdmin} points={points} />
       <main>
         <h1>Game</h1>
         <GameMenu current="points" mayManage={mayManage} />
