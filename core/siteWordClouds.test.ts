@@ -103,6 +103,7 @@ test('the AI question carries the words as data, in order', () => {
 
 test('the AI answer is cut to whole weights from 1 to 10, one per word', () => {
   assert.deepEqual(readSiteWordCloudWeights('Here: [3, 7.6, 0, 12]', 4), { weights: [3, 8, 1, 10] });
+  assert.deepEqual(readSiteWordCloudWeights('Weights [1-10]: [5, 8, 2]', 3), { weights: [5, 8, 2] });
   assert.deepEqual(readSiteWordCloudWeights('```json\n[5]\n```', 1), { weights: [5] });
 });
 
