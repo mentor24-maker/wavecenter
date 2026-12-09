@@ -42,9 +42,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState, useTransition, type FormEvent, type KeyboardEvent } from "react";
 import { CHAT_BODY_MAX, CHAT_MEMBERS_MAX, chatMessageProblem, startChatProblem, unreadBadge, type ChatMessage } from "../../core/chat.ts";
+import { insertAtCursor } from "../../core/richText.ts";
 import { listenToTable, type LiveSettings, type LiveState } from "../lib/realtimeClient";
 import { addToChat, markChatReadNow, sendChat, startChatWith } from "./actions";
 import { useCommDates } from "./CommDates";
+import EmojiPicker from "./EmojiPicker";
 import {
   A_TASK,
   addableMembers,
@@ -399,6 +401,7 @@ export function Conversation({
   const [pending, startTransition] = useTransition();
   const sending = useRef(false);
   const box = useRef<HTMLDivElement>(null);
+  const typing = useRef<HTMLTextAreaElement>(null);
 
   const [query, setQuery] = useState("");
   const searching = searchable && isSearching(query);
@@ -493,11 +496,25 @@ export function Conversation({
     }
   }
 
+  // Type the emoji where the cursor was, and go back to the box.
+  function addEmoji(emoji: string) {
+    const el = typing.current;
+    if (!el) return;
+    const next = insertAtCursor({ value: text, start: el.selectionStart, end: el.selectionEnd }, emoji);
+    // The box's own length limit does not see what a button adds.
+    if (next.value.length <= el.maxLength) setText(next.value);
+    requestAnimationFrame(() => {
+      el.focus();
+      if (next.value.length <= el.maxLength) el.setSelectionRange(next.start, next.end);
+    });
+  }
+
   const sendForm = (
     <form className="chat-send" onSubmit={send}>
       <label className="sr-only" htmlFor={`chat-box-${chat.id}`}>Message {chat.otherName}</label>
       <textarea
         id={`chat-box-${chat.id}`}
+        ref={typing}
         rows={2}
         value={text}
         maxLength={CHAT_BODY_MAX + 200}
@@ -511,6 +528,7 @@ export function Conversation({
             <input type="checkbox" checked={notice} onChange={(e) => setNotice(e.target.checked)} /> Send Notice
           </label>
         )}
+        <EmojiPicker onPick={addEmoji} />
         <button type="submit" disabled={pending}>{pending ? "Sending…" : "Send"}</button>
       </div>
       <p className="note chat-hint">Enter sends; Shift+Enter makes a new line.</p>

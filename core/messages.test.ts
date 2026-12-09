@@ -481,3 +481,10 @@ test('the marks table turns on row-level security in the migration that makes it
   assert.match(sql, /alter table public\.message_marks enable row level security/);
   assert.doesNotMatch(sql, /for (insert|update|delete|all)/);
 });
+
+test('the email copy of a formatted message carries no raw marks, and keeps its lines, lists and links', () => {
+  const body = '**Hello** _there_ 🎉\n\n- one\n- *two*\n\n1. first\n\nSee [the plan](https://x.com/plan) or https://y.org';
+  const { text } = messageEmail('Dane', 'Plans', body);
+  assert.ok(text.includes('Hello there 🎉\n\n- one\n- two\n\n1. first\n\nSee the plan (https://x.com/plan) or https://y.org\n\n--'), text);
+  assert.doesNotMatch(text, /\*|_there_|\]\(/);
+});

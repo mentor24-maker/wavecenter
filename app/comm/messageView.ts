@@ -5,6 +5,7 @@
  * (messageView.test.ts), modelled on the Members table's (memberView.ts).
  */
 import { SUBJECT_MAX } from "../../core/messages.ts";
+import { richTextSearchable } from "../../core/richText.ts";
 
 /** The fields of a message the filters and sorts look at. */
 export interface ViewMessage {
@@ -88,7 +89,7 @@ export function matches(m: ViewMessage, f: MessageFilter): boolean {
   if (f.direction === "received" && m.direction === "to") return false;
   if (f.direction === "sent" && m.direction === "from") return false;
   const t = f.text.trim().toLowerCase();
-  if (t && ![m.other, m.subject, m.body].some((s) => s.toLowerCase().includes(t))) return false;
+  if (t && ![m.other, m.subject, richTextSearchable(m.body)].some((s) => s.toLowerCase().includes(t))) return false;
   return true;
 }
 
