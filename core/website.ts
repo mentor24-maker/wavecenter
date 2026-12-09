@@ -23,7 +23,7 @@
 import { STARTING_ROLE_PERMISSIONS, mayDo, roleOf, type MemberRoleStore, type RoleKey } from './members.ts';
 import { safeHref } from './richText.ts';
 import { newSiteQuizSettings, sealSiteQuizKeys, siteQuizProblem, siteQuizSettings, type SiteQuizKeyStore, type SiteQuizSettings } from './siteQuizzes.ts';
-import { newSiteWordCloudSettings, siteWordCloudProblem, siteWordCloudSettings, type SiteWordCloudSettings } from './siteWordClouds.ts';
+import { newSiteWordCloudSettings, siteWordCloudProblem, siteWordCloudSettings, type SiteWordCloudSettings, type SiteWordCloudWord } from './siteWordClouds.ts';
 import { CoreError, requireTool } from './tool.ts';
 
 /** The most a page's name and its address may hold. The migration checks the same. */
@@ -1451,6 +1451,28 @@ export function withSiteImageUrl(sections: readonly SiteSection[], moduleId: str
   const isIt = (m: SiteModule) => m.id === moduleId && m.type === 'image';
   return sections.map((s) => (isLinkedSiteSection(s) || !s.modules.some(isIt) ? s
     : { ...s, modules: s.modules.map((m) => (isIt(m) ? { ...m, settings: { ...m.settings, url } } as SiteModule : m)) }));
+}
+
+/**
+ * The page's sections with word-cloud module `moduleId`'s weights set from an
+ * AI answer (WC-349). The answer arrives after the manager may have edited
+ * anything, so it is applied to the page as it is then: a word gets its new
+ * weight only when it is still there with the same id AND the same text it
+ * was asked about; every other word, module and section is returned
+ * untouched. Nothing changes when the module is gone, is not a word cloud,
+ * or sits in a section locked to its original.
+ */
+export function withSiteWordCloudWeights(
+  sections: readonly SiteSection[], moduleId: string,
+  asked: readonly { id: string; text: string }[], weights: readonly number[],
+): SiteSection[] {
+  const isIt = (m: SiteModule) => m.id === moduleId && m.type === 'wordCloud';
+  const fill = (words: readonly SiteWordCloudWord[]) => words.map((w) => {
+    const at = asked.findIndex((a) => a.id === w.id && a.text === w.text);
+    return at >= 0 && Number.isInteger(weights[at]) ? { ...w, weight: weights[at] } : w;
+  });
+  return sections.map((s) => (isLinkedSiteSection(s) || !s.modules.some(isIt) ? s
+    : { ...s, modules: s.modules.map((m) => (m.type === 'wordCloud' && m.id === moduleId ? { ...m, settings: { ...m.settings, words: fill(m.settings.words) } } : m)) }));
 }
 
 /**
