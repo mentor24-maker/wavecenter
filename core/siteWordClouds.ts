@@ -266,10 +266,14 @@ export function siteWordCloudWeightPrompt(words: readonly string[]): { system: s
 
 /** The weights in the model's answer, one per word, or why the answer cannot be used. */
 export function readSiteWordCloudWeights(answer: string, count: number): { weights: number[] } | { problem: string } {
-  const start = answer.indexOf('[');
   const end = answer.lastIndexOf(']');
-  let list: unknown;
-  try { list = start >= 0 && end > start ? JSON.parse(answer.slice(start, end + 1)) : null; } catch { list = null; }
+  // Try each '[' in turn, so a note like "Weights [1-10]: [5, 8, 2]" still finds the real list.
+  let list: unknown = null;
+  for (let start = answer.indexOf('['); start >= 0 && start < end; start = answer.indexOf('[', start + 1)) {
+    let tried: unknown;
+    try { tried = JSON.parse(answer.slice(start, end + 1)); } catch { continue; }
+    if (Array.isArray(tried)) { list = tried; break; }
+  }
   if (!Array.isArray(list) || list.length !== count || list.some((n) => typeof n !== 'number' || !Number.isFinite(n))) {
     return { problem: 'The AI did not answer with one weight for every word, so the weights were left as they were. Try again.' };
   }

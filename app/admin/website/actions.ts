@@ -14,6 +14,7 @@
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { openSiteQuizKeys } from "../../../core/siteQuizzes.ts";
+import { SITE_WORD_CLOUD_WORDS_MAX, SITE_WORD_CLOUD_WORD_MAX } from "../../../core/siteWordClouds.ts";
 import { roleOf } from "../../../core/members.ts";
 import { CoreError, WAVECENTER_TOOL } from "../../../core/tool.ts";
 import {
@@ -263,8 +264,8 @@ export async function suggestWordCloudWeights(words: string[]): Promise<WordClou
     if (!mayManageWebsite(await roleOf(who.deps.roles, who.actorId), who.deps.grants)) {
       return { ok: false, error: "Your role may not manage the website, so no weights were suggested." };
     }
-    if (!Array.isArray(words) || words.length === 0 || words.length > 100 || words.some((w) => typeof w !== "string" || !w.trim() || w.length > 40)) {
-      return { ok: false, error: "Give every word some text first (up to 100 words), then ask again. The weights were left as they were." };
+    if (!Array.isArray(words) || words.length === 0 || words.length > SITE_WORD_CLOUD_WORDS_MAX || words.some((w) => typeof w !== "string" || !w.trim() || w.length > SITE_WORD_CLOUD_WORD_MAX)) {
+      return { ok: false, error: `Give every word some text first (up to ${SITE_WORD_CLOUD_WORDS_MAX} words), then ask again. The weights were left as they were.` };
     }
     return await suggestWeights(words);
   } catch (err) {

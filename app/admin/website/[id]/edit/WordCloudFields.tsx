@@ -14,7 +14,7 @@ import {
   type SiteWordCloudSettings, type SiteWordCloudWord,
 } from "../../../../../core/siteWordClouds.ts";
 
-export default function WordCloudFields({ settings: s, disabled, onChange, onWeightsSuggested }: {
+export default function WordCloudFields({ settings: s, disabled: parentDisabled, onChange, onWeightsSuggested }: {
   settings: SiteWordCloudSettings;
   disabled: boolean;
   onChange: (change: Partial<SiteWordCloudSettings>) => void;
@@ -27,6 +27,8 @@ export default function WordCloudFields({ settings: s, disabled, onChange, onWei
   const [asking, setAsking] = useState(false);
   const [aiProblem, setAiProblem] = useState<string | null>(null);
   const [aiDone, setAiDone] = useState(false);
+  // While the AI is answering, every field is locked so no edit can be overwritten when the answer lands.
+  const disabled = parentDisabled || asking;
   const font = SITE_WORD_CLOUD_FONTS.find((f) => f.name === s.font) ?? SITE_WORD_CLOUD_FONTS[0];
 
   const choose = <K extends "rotation" | "spacing" | "arrangement">(key: K, label: string, options: readonly { key: string; label: string }[]) => (
@@ -48,12 +50,18 @@ export default function WordCloudFields({ settings: s, disabled, onChange, onWei
     setAsking(true);
     setAiProblem(null);
     setAiDone(false);
-    const asked = s.words;
-    const result = await suggestWordCloudWeights(asked.map((w) => w.text));
-    setAsking(false);
-    if (!result.ok) return setAiProblem(result.error);
-    onWeightsSuggested(asked.map((w) => ({ id: w.id, text: w.text })), result.weights);
-    setAiDone(true);
+    try {
+      const asked = s.words;
+      const result = await suggestWordCloudWeights(asked.map((w) => w.text));
+      if (!result.ok) return setAiProblem(result.error);
+      // Applied to the page as it is now, only to words still as asked.
+      onWeightsSuggested(asked.map((w) => ({ id: w.id, text: w.text })), result.weights);
+      setAiDone(true);
+    } catch {
+      setAiProblem("The AI could not be reached, so the weights were left as they were. Try again in a moment.");
+    } finally {
+      setAsking(false);
+    }
   }
 
   function addPasted(replace: boolean) {
@@ -112,7 +120,7 @@ export default function WordCloudFields({ settings: s, disabled, onChange, onWei
         ))}
         <button type="button" disabled={disabled || s.words.length >= SITE_WORD_CLOUD_WORDS_MAX}
           onClick={() => onChange({ words: [...s.words, { id: newSiteWordCloudWordId(s.words), text: "", weight: SITE_WORD_CLOUD_WEIGHT_PLAIN }] })}>Add word</button>
-        <button type="button" disabled={disabled || asking || s.words.length === 0 || s.words.some((w) => !w.text.trim())} onClick={suggest}>
+        <button type="button" disabled={disabled || s.words.length === 0 || s.words.some((w) => !w.text.trim())} onClick={suggest}>
           {asking ? "Asking the AI…" : "Suggest weights with AI"}
         </button>
         {aiDone && <p className="note" role="status">The AI filled in the weights. Change any you like, then Save.</p>}
