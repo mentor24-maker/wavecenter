@@ -1,4 +1,4 @@
-## 2026-12-08 — Create a word cloud module
+## 2026-12-08 — Create a word cloud module (#309)
 
 The website builder has a new module, **Word cloud**, beside Poll and Quiz.
 You type words (or paste a list), give each a weight from 1 to 10 that sets its
