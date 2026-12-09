@@ -13,3 +13,9 @@ billed request. The key never reaches the browser.
 
 Until the key `ANTHROPIC_API_KEY` is added to Doppler and the site redeployed,
 the button answers "AI suggestions are not set up yet".
+
+Review round 2: the AI's answer used to be put back onto the page as it was
+when the button was clicked, so anything changed elsewhere on the page during
+the wait (another module, a section moved) was undone when the answer landed.
+Now the answer is applied to the page as it is at that moment, and only to
+words that are still there with the same text.

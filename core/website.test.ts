@@ -16,7 +16,7 @@ import {
   SITE_ADDRESS_MAX, SITE_HEADING_MAX, SITE_IMAGE_WIDTH_MIN, SITE_TEXT_MAX, newSiteModule, normalizeSiteModules, siteButtonHref, siteImageUrl, siteImageWidth, siteModuleProblem, siteModulesInLayout, siteModulesProblem,
   publicSitePage, sitePageHasContent, sitePagePath, siteModuleDrawsLive, siteSectionStyle,
   SITE_DESKTOP_MIN_WIDTH, SITE_DEVICES, SITE_PHONE_MAX_WIDTH, sitePageHasContentOn, siteSectionClasses, siteSectionShowsOn,
-  SITE_IMAGES_BUCKET, SITE_IMAGE_UPLOAD_MAX_BYTES, SITE_IMAGE_UPLOAD_TYPES, planSiteImageUpload, siteImagePath, siteImageUploadProblem, withSiteImageUrl,
+  SITE_IMAGES_BUCKET, SITE_IMAGE_UPLOAD_MAX_BYTES, SITE_IMAGE_UPLOAD_TYPES, planSiteImageUpload, siteImagePath, siteImageUploadProblem, withSiteImageUrl, withSiteWordCloudWeights,
   SITE_COMPLETED_TASKS_HEADING, SITE_WORKING_TASKS_HEADING, SITE_LATEST_MEMBERS_HEADING, SITE_LEADERBOARD_HEADING, SITE_MODULE_TYPES, latestMembersAccess,
   SITE_MODULE_ALIGNMENTS, SITE_MODULE_BORDER_MAX, SITE_MODULE_RADIUS_MAX, SITE_MODULE_SPACE_MAX, SITE_MODULE_STYLE_DEFAULT,
   normalizeSiteModuleStyle, siteModuleStyle, siteModuleStyleOf, siteModuleStyleProblem, withSiteModuleStyle,
@@ -1148,6 +1148,30 @@ test('an upload that finishes late sets only its own picture, on the page as it 
   assert.deepEqual(withSiteImageUrl(edited, 'h', url), edited);
   const locked = edited.map((s) => (s.id === 's1' ? { ...s, savedSectionId: 'o1', linked: true } : s));
   assert.equal(urlOf(pic(withSiteImageUrl(locked, 'pic', url))), 'https://old.example/a.png');
+});
+
+test('AI word-cloud weights are applied to the page as it is when they land, only to words still as asked (WC-349)', () => {
+  const cloud = (id: string, words: { id: string; text: string; weight: number }[]) =>
+    ({ id, cell: 'main', type: 'wordCloud', settings: { ...(newSiteModule('wordCloud', 'main') as Extract<SiteModule, { type: 'wordCloud' }>).settings, words } }) as SiteModule;
+  const section = (id: string, modules: SiteModule[], extra = {}) => ({ id, layout: 'one', modules, ...extra }) as unknown as SiteSection;
+  const wordsOf = (s: SiteSection[], sid: string) => {
+    const m = s.find((x) => x.id === sid)?.modules[0];
+    return m?.type === 'wordCloud' ? m.settings.words : [];
+  };
+  const page = [
+    section('s1', [cloud('c', [{ id: 'a', text: 'one', weight: 5 }, { id: 'b', text: 'two', weight: 5 }, { id: 'c', text: 'three', weight: 5 }])]),
+    section('s2', [cloud('d', [{ id: 'a', text: 'one', weight: 5 }])]),
+  ];
+  const asked = [{ id: 'a', text: 'one' }, { id: 'b', text: 'two' }, { id: 'c', text: 'three' }];
+  // Meanwhile: word b was retyped, word c removed, and the sections were reordered.
+  const edited = page.map((s) => (s.id === 's1' ? section('s1', [cloud('c', [{ id: 'a', text: 'one', weight: 5 }, { id: 'b', text: 'twos', weight: 5 }])]) : s)).reverse();
+  const after = withSiteWordCloudWeights(edited, 'c', asked, [9, 2, 7]);
+  assert.deepEqual(after.map((s) => s.id), ['s2', 's1'], 'the reorder is kept');
+  assert.deepEqual(wordsOf(after, 's1').map((w) => [w.text, w.weight]), [['one', 9], ['twos', 5]], 'the retyped word keeps its weight; the removed one is not brought back');
+  assert.equal(after[0], edited[0], 'another section is the same object');
+  assert.deepEqual(withSiteWordCloudWeights(edited, 'gone', asked, [9, 2, 7]), edited, 'a removed module changes nothing');
+  const locked = edited.map((s) => (s.id === 's1' ? { ...s, savedSectionId: 'o1', linked: true } : s));
+  assert.deepEqual(wordsOf(withSiteWordCloudWeights(locked, 'c', asked, [9, 2, 7]), 's1').map((w) => w.weight), [5, 5], 'a locked section is never changed');
 });
 
 test('the site-images bucket is public to read, its limits match core, and only Manage website may add to it', () => {

@@ -14,10 +14,12 @@ import {
   type SiteWordCloudSettings, type SiteWordCloudWord,
 } from "../../../../../core/siteWordClouds.ts";
 
-export default function WordCloudFields({ settings: s, disabled, onChange }: {
+export default function WordCloudFields({ settings: s, disabled, onChange, onWeightsSuggested }: {
   settings: SiteWordCloudSettings;
   disabled: boolean;
   onChange: (change: Partial<SiteWordCloudSettings>) => void;
+  /** The AI's weights for the words asked about; the editor applies them to the page as it is when they land (core withSiteWordCloudWeights). */
+  onWeightsSuggested: (asked: readonly { id: string; text: string }[], weights: readonly number[]) => void;
 }) {
   const id = useId();
   const [pasted, setPasted] = useState("");
@@ -50,8 +52,7 @@ export default function WordCloudFields({ settings: s, disabled, onChange }: {
     const result = await suggestWordCloudWeights(asked.map((w) => w.text));
     setAsking(false);
     if (!result.ok) return setAiProblem(result.error);
-    // Fill by position, and only the words that are still the ones asked about.
-    onChange({ words: s.words.map((w, i) => (asked[i]?.id === w.id ? { ...w, weight: result.weights[i] } : w)) });
+    onWeightsSuggested(asked.map((w) => ({ id: w.id, text: w.text })), result.weights);
     setAiDone(true);
   }
 

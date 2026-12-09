@@ -30,7 +30,7 @@ import WordCloudFields from "./WordCloudFields";
 const UNREACHABLE = "Could not reach WaveCenter, so the picture was not uploaded. Check your connection and try again; the picture is as it was.";
 
 export default function ModulePanel({
-  module: m, where, cells, cellName, disabled, onChange, onPictureUploaded, onClose,
+  module: m, where, cells, cellName, disabled, onChange, onPictureUploaded, onWeightsSuggested, onClose,
 }: {
   module: SiteModule;
   /** Which section it is in, in words ("Section 2"). */
@@ -46,6 +46,8 @@ export default function ModulePanel({
    * elsewhere on the page are kept.
    */
   onPictureUploaded: (url: string) => void;
+  /** The AI's weights for a word cloud's words (WC-349), applied by the editor to the page as it is when they land. */
+  onWeightsSuggested: (asked: readonly { id: string; text: string }[], weights: readonly number[]) => void;
   onClose: () => void;
 }) {
   const id = useId();
@@ -248,7 +250,7 @@ export default function ModulePanel({
 
       {m.type === "quiz" && <QuizQuestions questions={m.settings.questions} disabled={disabled} onChange={(questions) => set({ questions })} />}
 
-      {m.type === "wordCloud" && <WordCloudFields settings={m.settings} disabled={disabled} onChange={set} />}
+      {m.type === "wordCloud" && <WordCloudFields settings={m.settings} disabled={disabled} onChange={set} onWeightsSuggested={onWeightsSuggested} />}
 
       {m.type === "text" && (
         <CommentEditor label="Text" value={m.settings.body} maxLength={SITE_TEXT_MAX} autoFocus disabled={disabled}
