@@ -25,6 +25,7 @@ import {
 import CommentEditor from "../../../../tasks/CommentEditor";
 import { startSiteImageUpload } from "../../actions";
 import StyleFields from "./StyleFields";
+import WordCloudFields from "./WordCloudFields";
 
 const UNREACHABLE = "Could not reach WaveCenter, so the picture was not uploaded. Check your connection and try again; the picture is as it was.";
 
@@ -246,6 +247,8 @@ export default function ModulePanel({
       {m.type === "poll" && <PollAnswers answers={m.settings.answers} disabled={disabled} onChange={(answers) => set({ answers })} />}
 
       {m.type === "quiz" && <QuizQuestions questions={m.settings.questions} disabled={disabled} onChange={(questions) => set({ questions })} />}
+
+      {m.type === "wordCloud" && <WordCloudFields settings={m.settings} disabled={disabled} onChange={set} />}
 
       {m.type === "text" && (
         <CommentEditor label="Text" value={m.settings.body} maxLength={SITE_TEXT_MAX} autoFocus disabled={disabled}

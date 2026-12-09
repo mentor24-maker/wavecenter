@@ -43,6 +43,9 @@
  * Submit button for a member who has not taken it, their score and marks for
  * one who has. Its right answers are never drawn from the module.
  *
+ * A Word cloud (WC-348) is drawn by app/site/SiteWordCloud.tsx from its own
+ * settings; nothing is read for it.
+ *
  * A Timeline slider (WC-264) draws Home's Evolution scroller, the same
  * component (app/tasks/Evolution.tsx), with the cards the page read on the
  * server (`timeline`, app/lib/evolutionReads.ts readTimelineModule) that fall
@@ -64,6 +67,7 @@ import { timelineCards, timelineEmptyNote, type SiteTimeline } from "../../tasks
 import RichText from "../../tasks/RichText";
 import SitePoll from "../../site/SitePoll";
 import SiteQuiz from "../../site/SiteQuiz";
+import SiteWordCloud from "../../site/SiteWordCloud";
 
 /** Where the full leaderboard is. */
 const FULL_LEADERBOARD = "/game/leaderboard";
@@ -157,6 +161,8 @@ function ModuleBody({ module: m, live = false, leaderboard, completed, working, 
       return <SitePoll moduleId={m.id} settings={m.settings} polls={polls} live={live} />;
     case "quiz":
       return <SiteQuiz moduleId={m.id} settings={m.settings} quizzes={quizzes} live={live} />;
+    case "wordCloud":
+      return siteModuleDrawsLive(m) ? <SiteWordCloud settings={m.settings} /> : empty("Empty word cloud: add words in the panel.");
   }
 }
 

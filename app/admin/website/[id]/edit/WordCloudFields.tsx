@@ -1,0 +1,107 @@
+"use client";
+
+/**
+ * The Word cloud's fields in the module panel (WC-348): font and look, then
+ * the words with their weights, added, removed, reordered or pasted in bulk.
+ * The limits and the paste rules are core's (core/siteWordClouds.ts).
+ */
+import { useId, useState } from "react";
+import {
+  SITE_WORD_CLOUD_ARRANGEMENTS, SITE_WORD_CLOUD_COLORS_MAX, SITE_WORD_CLOUD_FONTS, SITE_WORD_CLOUD_ROTATIONS, SITE_WORD_CLOUD_SPACINGS,
+  SITE_WORD_CLOUD_WEIGHT_MAX, SITE_WORD_CLOUD_WEIGHT_MIN, SITE_WORD_CLOUD_WEIGHT_PLAIN, SITE_WORD_CLOUD_WORDS_MAX, SITE_WORD_CLOUD_WORD_MAX,
+  newSiteWordCloudWordId, parseSiteWordCloudWords, siteWordCloudFontWeight,
+  type SiteWordCloudSettings, type SiteWordCloudWord,
+} from "../../../../../core/siteWordClouds.ts";
+
+export default function WordCloudFields({ settings: s, disabled, onChange }: {
+  settings: SiteWordCloudSettings;
+  disabled: boolean;
+  onChange: (change: Partial<SiteWordCloudSettings>) => void;
+}) {
+  const id = useId();
+  const [pasted, setPasted] = useState("");
+  const [pasteProblem, setPasteProblem] = useState<string | null>(null);
+  const font = SITE_WORD_CLOUD_FONTS.find((f) => f.name === s.font) ?? SITE_WORD_CLOUD_FONTS[0];
+
+  const choose = <K extends "rotation" | "spacing" | "arrangement">(key: K, label: string, options: readonly { key: string; label: string }[]) => (
+    <>
+      <label htmlFor={`${id}-${key}`}>{label}</label>
+      <select id={`${id}-${key}`} value={s[key]} disabled={disabled} onChange={(e) => onChange({ [key]: e.target.value })}>
+        {options.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
+      </select>
+    </>
+  );
+  const change = (word: SiteWordCloudWord) => onChange({ words: s.words.map((w) => (w.id === word.id ? word : w)) });
+  const move = (i: number, by: -1 | 1) => {
+    const words = [...s.words];
+    [words[i], words[i + by]] = [words[i + by], words[i]];
+    onChange({ words });
+  };
+
+  function addPasted(replace: boolean) {
+    const read = parseSiteWordCloudWords(pasted);
+    if ("problem" in read) return setPasteProblem(`${read.problem} No words were added.`);
+    const words = replace ? [] : [...s.words];
+    if (words.length + read.words.length > SITE_WORD_CLOUD_WORDS_MAX) {
+      return setPasteProblem(`That would make ${words.length + read.words.length} words, and a cloud holds at most ${SITE_WORD_CLOUD_WORDS_MAX}. No words were added.`);
+    }
+    for (const w of read.words) words.push({ id: newSiteWordCloudWordId(words), ...w });
+    onChange({ words });
+    setPasted("");
+    setPasteProblem(null);
+  }
+
+  return (
+    <>
+      <div className="section-fields module-fields">
+        <label htmlFor={`${id}-font`}>Font</label>
+        <select id={`${id}-font`} value={s.font} disabled={disabled}
+          onChange={(e) => onChange({ font: e.target.value, fontWeight: siteWordCloudFontWeight(e.target.value, s.fontWeight) })}>
+          {SITE_WORD_CLOUD_FONTS.map((f) => <option key={f.name} value={f.name}>{f.name}</option>)}
+        </select>
+        <label htmlFor={`${id}-weight`}>Thickness</label>
+        <select id={`${id}-weight`} value={s.fontWeight} disabled={disabled || font.weights.length < 2} onChange={(e) => onChange({ fontWeight: Number(e.target.value) })}>
+          {font.weights.map((w) => <option key={w} value={w}>{w}{w === 400 ? " (normal)" : w === 700 ? " (bold)" : ""}</option>)}
+        </select>
+        <span>Word colours</span>
+        <span>
+          {s.colors.map((c, i) => (
+            <input key={i} type="color" value={c} disabled={disabled} aria-label={`Word colour ${i + 1}`}
+              onChange={(e) => onChange({ colors: s.colors.map((x, j) => (j === i ? e.target.value.toLowerCase() : x)) })} />
+          ))}{" "}
+          <button type="button" disabled={disabled || s.colors.length >= SITE_WORD_CLOUD_COLORS_MAX} onClick={() => onChange({ colors: [...s.colors, "#18324a"] })}>Add colour</button>{" "}
+          <button type="button" disabled={disabled || s.colors.length <= 1} onClick={() => onChange({ colors: s.colors.slice(0, -1) })}>Remove colour</button>
+        </span>
+        {choose("rotation", "Turned words", SITE_WORD_CLOUD_ROTATIONS)}
+        {choose("spacing", "Spacing", SITE_WORD_CLOUD_SPACINGS)}
+        {choose("arrangement", "Arrangement", SITE_WORD_CLOUD_ARRANGEMENTS)}
+      </div>
+
+      <fieldset className="poll-answers word-cloud-words">
+        <legend>Words and weights</legend>
+        {s.words.length === 0 && <p className="note">No words yet. Add one, or paste a list below.</p>}
+        {s.words.map((w, i) => (
+          <div key={w.id} className="poll-answer-row word-cloud-row">
+            <input type="text" maxLength={SITE_WORD_CLOUD_WORD_MAX} value={w.text} disabled={disabled} aria-label={`Word ${i + 1}`}
+              onChange={(e) => change({ ...w, text: e.target.value })} />
+            {/* 0 stands for an emptied box; saving refuses it in words. */}
+            <input type="number" min={SITE_WORD_CLOUD_WEIGHT_MIN} max={SITE_WORD_CLOUD_WEIGHT_MAX} step={1} value={w.weight || ""} disabled={disabled}
+              aria-label={`Weight of word ${i + 1}`} onChange={(e) => change({ ...w, weight: Number(e.target.value) })} />
+            <button type="button" disabled={disabled || i === 0} onClick={() => move(i, -1)} aria-label={`Move word ${i + 1} up`}>↑</button>
+            <button type="button" disabled={disabled || i === s.words.length - 1} onClick={() => move(i, 1)} aria-label={`Move word ${i + 1} down`}>↓</button>
+            <button type="button" disabled={disabled} onClick={() => onChange({ words: s.words.filter((x) => x.id !== w.id) })} aria-label={`Remove word ${i + 1}`}>Remove</button>
+          </div>
+        ))}
+        <button type="button" disabled={disabled || s.words.length >= SITE_WORD_CLOUD_WORDS_MAX}
+          onClick={() => onChange({ words: [...s.words, { id: newSiteWordCloudWordId(s.words), text: "", weight: SITE_WORD_CLOUD_WEIGHT_PLAIN }] })}>Add word</button>
+        <p className="note">A weight runs from {SITE_WORD_CLOUD_WEIGHT_MIN} (smallest) to {SITE_WORD_CLOUD_WEIGHT_MAX} (largest). Up to {SITE_WORD_CLOUD_WORDS_MAX} words.</p>
+
+        <label htmlFor={`${id}-paste`}>Paste many words, one per line (add a comma and a weight if you like: Ideas, 7)</label>
+        <textarea id={`${id}-paste`} rows={4} value={pasted} disabled={disabled} onChange={(e) => setPasted(e.target.value)} />
+        <button type="button" disabled={disabled || !pasted.trim()} onClick={() => addPasted(false)}>Add these words</button>{" "}
+        <button type="button" disabled={disabled || !pasted.trim()} onClick={() => addPasted(true)}>Replace all with these</button>
+        {pasteProblem && <p className="error" role="alert">{pasteProblem}</p>}
+      </fieldset>
+    </>
+  );
+}

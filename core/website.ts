@@ -23,6 +23,7 @@
 import { STARTING_ROLE_PERMISSIONS, mayDo, roleOf, type MemberRoleStore, type RoleKey } from './members.ts';
 import { safeHref } from './richText.ts';
 import { newSiteQuizSettings, sealSiteQuizKeys, siteQuizProblem, siteQuizSettings, type SiteQuizKeyStore, type SiteQuizSettings } from './siteQuizzes.ts';
+import { newSiteWordCloudSettings, siteWordCloudProblem, siteWordCloudSettings, type SiteWordCloudSettings } from './siteWordClouds.ts';
 import { CoreError, requireTool } from './tool.ts';
 
 /** The most a page's name and its address may hold. The migration checks the same. */
@@ -894,6 +895,7 @@ export const SITE_MODULE_TYPES = [
   { key: 'timeline', label: 'Timeline slider' },
   { key: 'poll', label: 'Poll' },
   { key: 'quiz', label: 'Quiz' },
+  { key: 'wordCloud', label: 'Word cloud' },
 ] as const;
 
 export type SiteModuleType = (typeof SITE_MODULE_TYPES)[number]['key'];
@@ -1360,7 +1362,8 @@ export type SiteModule =
   | (SiteModuleBase & { type: 'latestMembers'; settings: SiteLatestMembersSettings })
   | (SiteModuleBase & { type: 'timeline'; settings: SiteTimelineSettings })
   | (SiteModuleBase & { type: 'poll'; settings: SitePollSettings })
-  | (SiteModuleBase & { type: 'quiz'; settings: SiteQuizSettings });
+  | (SiteModuleBase & { type: 'quiz'; settings: SiteQuizSettings })
+  | (SiteModuleBase & { type: 'wordCloud'; settings: SiteWordCloudSettings });
 
 const BUTTON_COLOR = '#214c71';
 const BUTTON_TEXT_COLOR = '#ffffff';
@@ -1533,6 +1536,8 @@ function settingsOf(type: SiteModuleType, value: unknown): SiteModule['settings'
       return pollSettings(s);
     case 'quiz':
       return siteQuizSettings(s);
+    case 'wordCloud':
+      return siteWordCloudSettings(s);
   }
 }
 
@@ -1590,7 +1595,7 @@ export function siteModulesInLayout(modules: readonly SiteModule[], layout: Site
  */
 export function siteModuleProblem(module: unknown): string | null {
   if (!isEntry(module)) return 'A module was not readable.';
-  if (!isModuleType(module.type)) return `"${shown(String(module.type))}" is not a kind of module WaveCenter has (heading, text, picture, button, leaderboard, recently completed tasks, latest members, timeline slider, poll or quiz).`;
+  if (!isModuleType(module.type)) return `"${shown(String(module.type))}" is not a kind of module WaveCenter has (heading, text, picture, button, leaderboard, recently completed tasks, latest members, timeline slider, poll, quiz or word cloud).`;
   const s = isEntry(module.settings) ? module.settings : {};
   if (module.type === 'image' && s.url !== undefined && siteImageUrl(s.url) === null) {
     return `The picture address "${shown(String(s.url))}" cannot be used. A picture's address must be a secure web address, starting with https://.`;
@@ -1602,6 +1607,7 @@ export function siteModuleProblem(module: unknown): string | null {
   if (styleProblem) return styleProblem;
   if (module.type === 'poll') return pollProblem(s);
   if (module.type === 'quiz') return siteQuizProblem(s);
+  if (module.type === 'wordCloud') return siteWordCloudProblem(s);
   if (module.type === 'timeline' && s.timeframe !== undefined && !isTimelineTimeframe(s.timeframe)) {
     return `"${shown(String(s.timeframe))}" is not a timeframe the timeline slider has. Choose ${SITE_TIMELINE_TIMEFRAMES.map((t) => t.label).join(', ').replace(/, ([^,]*)$/, ' or $1')}.`;
   }
@@ -1660,6 +1666,8 @@ export function newSiteModule(type: SiteModuleType, cell: string, sections: read
       return { id, cell, type, settings: newPollSettings() };
     case 'quiz':
       return { id, cell, type, settings: newSiteQuizSettings() };
+    case 'wordCloud':
+      return { id, cell, type, settings: newSiteWordCloudSettings() };
   }
 }
 
@@ -1781,6 +1789,8 @@ export function siteModuleDrawsLive(module: SiteModule): boolean {
     case 'poll':
     case 'quiz':
       return true;
+    case 'wordCloud':
+      return module.settings.words.some((x) => x.text.trim() !== '');
   }
 }
 

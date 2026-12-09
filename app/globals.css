@@ -1330,6 +1330,16 @@ h4.site-heading { font-size: 1.1rem; }
 .poll-answers { border: 0; padding: 0; margin: 0.6rem 0; }
 .poll-answer-row { display: flex; gap: 0.3rem; margin-bottom: 0.3rem; }
 .poll-answer-row input { flex: 1; min-width: 0; }
+/* The Word cloud module (WC-348). Word sizes are in cqw, a share of this box's width, so every screen draws the same lines. */
+.site-word-cloud { display: inline-block; width: 100%; max-width: 640px; container-type: inline-size; }
+.site-word-cloud ul { list-style: none; margin: 0; padding: 0; }
+.site-word-cloud li { display: inline-block; vertical-align: middle; line-height: 1.15; overflow-wrap: anywhere; text-transform: none; letter-spacing: normal; }
+.site-word-cloud li.upright { writing-mode: vertical-rl; }
+.word-cloud-row input[type="number"] { flex: 0 0 4.5rem; }
+.word-cloud-words { min-width: 0; }
+.word-cloud-words label { display: block; }
+.word-cloud-words textarea { width: 100%; }
+.word-cloud-row button { padding-inline: 0.6rem; }
 .site-latest { text-align: left; }
 .site-latest-members { margin: 0.4rem 0; }
 .site-latest-members li { overflow-wrap: anywhere; }

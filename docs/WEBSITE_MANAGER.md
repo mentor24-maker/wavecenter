@@ -479,3 +479,23 @@ This is the first of two slices; quizzes are now built.
   (`supabase/migrations/20261207160000_site_quizzes.sql`). The rules are
   `core/siteQuizzes.ts`.
 - Not built: part marks, long written answers, retakes, time limits, a pass mark, points, and a results screen for managers.
+
+## Built in WC-348: a Word cloud module
+
+Dane: "Create a word cloud module". On the AI weights he asked for, he chose
+(2026-12-08) to build the cloud now and add them in a later ticket.
+
+- **Add module → Word cloud**: 1 to 100 words (40 characters each), each with a
+  weight from 1 to 10 that sets its size. Words are added, removed and
+  reordered in the panel, or pasted one per line as `word, weight` (no weight
+  means 5). A new cloud starts with five placeholder words.
+- A font from a fixed list of 20 Google fonts, loaded from Google Fonts on the
+  page that uses it; up to 6 colours the words take in turn; a thickness the
+  font has; some words upright or all level; spacing; and heaviest in the
+  middle or in the order listed. Background, border, padding, margin and
+  alignment are every module's Style group.
+- The same words and settings draw the same cloud everywhere. Word sizes are a
+  share of the cloud's width (at most 640 pixels), so a phone shows the same
+  arrangement, smaller.
+- The rules are `core/siteWordClouds.ts`. No table: it is saved in the page.
+- Not built: AI suggesting the weights, clicking words, members adding words.
