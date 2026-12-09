@@ -6,6 +6,7 @@
  * The limits and the paste rules are core's (core/siteWordClouds.ts).
  */
 import { useId, useState } from "react";
+import { suggestWordCloudWeights } from "../../actions";
 import {
   SITE_WORD_CLOUD_ARRANGEMENTS, SITE_WORD_CLOUD_COLORS_MAX, SITE_WORD_CLOUD_FONTS, SITE_WORD_CLOUD_ROTATIONS, SITE_WORD_CLOUD_SPACINGS,
   SITE_WORD_CLOUD_WEIGHT_MAX, SITE_WORD_CLOUD_WEIGHT_MIN, SITE_WORD_CLOUD_WEIGHT_PLAIN, SITE_WORD_CLOUD_WORDS_MAX, SITE_WORD_CLOUD_WORD_MAX,
@@ -21,6 +22,9 @@ export default function WordCloudFields({ settings: s, disabled, onChange }: {
   const id = useId();
   const [pasted, setPasted] = useState("");
   const [pasteProblem, setPasteProblem] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [aiProblem, setAiProblem] = useState<string | null>(null);
+  const [aiDone, setAiDone] = useState(false);
   const font = SITE_WORD_CLOUD_FONTS.find((f) => f.name === s.font) ?? SITE_WORD_CLOUD_FONTS[0];
 
   const choose = <K extends "rotation" | "spacing" | "arrangement">(key: K, label: string, options: readonly { key: string; label: string }[]) => (
@@ -37,6 +41,19 @@ export default function WordCloudFields({ settings: s, disabled, onChange }: {
     [words[i], words[i + by]] = [words[i + by], words[i]];
     onChange({ words });
   };
+
+  async function suggest() {
+    setAsking(true);
+    setAiProblem(null);
+    setAiDone(false);
+    const asked = s.words;
+    const result = await suggestWordCloudWeights(asked.map((w) => w.text));
+    setAsking(false);
+    if (!result.ok) return setAiProblem(result.error);
+    // Fill by position, and only the words that are still the ones asked about.
+    onChange({ words: s.words.map((w, i) => (asked[i]?.id === w.id ? { ...w, weight: result.weights[i] } : w)) });
+    setAiDone(true);
+  }
 
   function addPasted(replace: boolean) {
     const read = parseSiteWordCloudWords(pasted);
@@ -94,6 +111,11 @@ export default function WordCloudFields({ settings: s, disabled, onChange }: {
         ))}
         <button type="button" disabled={disabled || s.words.length >= SITE_WORD_CLOUD_WORDS_MAX}
           onClick={() => onChange({ words: [...s.words, { id: newSiteWordCloudWordId(s.words), text: "", weight: SITE_WORD_CLOUD_WEIGHT_PLAIN }] })}>Add word</button>
+        <button type="button" disabled={disabled || asking || s.words.length === 0 || s.words.some((w) => !w.text.trim())} onClick={suggest}>
+          {asking ? "Asking the AI…" : "Suggest weights with AI"}
+        </button>
+        {aiDone && <p className="note" role="status">The AI filled in the weights. Change any you like, then Save.</p>}
+        {aiProblem && <p className="error" role="alert">{aiProblem}</p>}
         <p className="note">A weight runs from {SITE_WORD_CLOUD_WEIGHT_MIN} (smallest) to {SITE_WORD_CLOUD_WEIGHT_MAX} (largest). Up to {SITE_WORD_CLOUD_WORDS_MAX} words.</p>
 
         <label htmlFor={`${id}-paste`}>Paste many words, one per line (add a comma and a weight if you like: Ideas, 7)</label>

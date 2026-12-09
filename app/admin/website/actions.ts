@@ -14,11 +14,13 @@
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { openSiteQuizKeys } from "../../../core/siteQuizzes.ts";
+import { roleOf } from "../../../core/members.ts";
 import { CoreError, WAVECENTER_TOOL } from "../../../core/tool.ts";
 import {
-  SITE_IMAGES_BUCKET, addSitePage, changeSavedSection, planSiteImageUpload, changeSitePage, deleteSavedSection, deleteSitePage, renameSavedSection, saveReusableSection, saveSitePageSections, setSiteHomePage,
+  SITE_IMAGES_BUCKET, addSitePage, mayManageWebsite, changeSavedSection, planSiteImageUpload, changeSitePage, deleteSavedSection, deleteSitePage, renameSavedSection, saveReusableSection, saveSitePageSections, setSiteHomePage,
   type SitePage, type SitePageDeps, type SiteSavedSection, type SiteSavedSectionStore,
 } from "../../../core/website.ts";
+import { suggestWeights } from "../../lib/anthropicWeights";
 import { readRolesAndPermissions, supabaseMemberRoleStore } from "../../lib/memberRoleStore";
 import { supabaseSavedSectionStore, supabaseSitePageStore } from "../../lib/sitePageStore";
 import { supabaseSiteQuizKeyStore } from "../../lib/siteQuizStore";
@@ -244,5 +246,29 @@ export async function startSiteImageUpload(name: string, type: string, sizeBytes
     if (err instanceof CoreError) return { ok: false, error: err.message };
     console.error("website: could not start a picture upload:", err);
     return { ok: false, error: "Could not upload the picture. The picture is as it was; try again." };
+  }
+}
+
+export type WordCloudWeightResult = { ok: true; weights: number[] } | { ok: false; error: string };
+
+/**
+ * AI weights for a Word cloud's words (WC-349). Only a member who may manage
+ * the website can ask (each ask is billed). Saves nothing: the screen fills
+ * the weight boxes and the maker's Save stores them.
+ */
+export async function suggestWordCloudWeights(words: string[]): Promise<WordCloudWeightResult> {
+  try {
+    const who = await acting("no weights were suggested");
+    if (!who.ok) return who;
+    if (!mayManageWebsite(await roleOf(who.deps.roles, who.actorId), who.deps.grants)) {
+      return { ok: false, error: "Your role may not manage the website, so no weights were suggested." };
+    }
+    if (!Array.isArray(words) || words.length === 0 || words.length > 100 || words.some((w) => typeof w !== "string" || !w.trim() || w.length > 40)) {
+      return { ok: false, error: "Give every word some text first (up to 100 words), then ask again. The weights were left as they were." };
+    }
+    return await suggestWeights(words);
+  } catch (err) {
+    console.error("website: could not suggest word cloud weights:", err);
+    return { ok: false, error: "Could not suggest weights. The weights were left as they were; try again." };
   }
 }
