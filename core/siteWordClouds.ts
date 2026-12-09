@@ -216,14 +216,15 @@ export interface SiteWordCloudDrawnWord { id: string; text: string; size: number
  * The words as they are drawn, in drawing order. A word keeps the colour of
  * its place in the list. Blank words are left out. "Heaviest in the middle"
  * starts with the heaviest and adds the next ones after and before it in
- * turn. When words are turned upright it is every third one drawn, never one
- * of the heaviest.
+ * turn. When words are turned upright, the first heaviest word stays level and
+ * every third of the others, as drawn, is turned, whatever their weights.
  */
 export function siteWordCloudLayout(settings: SiteWordCloudSettings): SiteWordCloudDrawnWord[] {
   const listed = settings.words
-    .filter((w) => w.text.trim() !== '')
-    .map((w, i) => ({ ...w, color: settings.colors[i % settings.colors.length] }));
+    .map((w, i) => ({ ...w, color: settings.colors[i % settings.colors.length] }))
+    .filter((w) => w.text.trim() !== '');
   const heaviest = Math.max(0, ...listed.map((w) => w.weight));
+  const lead = listed.find((w) => w.weight === heaviest);
   let ordered = listed;
   if (settings.arrangement === 'middle') {
     ordered = [];
@@ -233,12 +234,13 @@ export function siteWordCloudLayout(settings: SiteWordCloudSettings): SiteWordCl
       else ordered.unshift(w);
     }
   }
-  return ordered.map((w, i) => ({
+  const turned = new Set(settings.rotation === 'some' ? ordered.filter((w) => w !== lead).filter((_, i) => i % 3 === 0) : []);
+  return ordered.map((w) => ({
     id: w.id,
     text: w.text,
     size: siteWordCloudSize(w.weight),
     color: w.color,
-    upright: settings.rotation === 'some' && i % 3 === 1 && w.weight < heaviest,
+    upright: turned.has(w),
   }));
 }
 

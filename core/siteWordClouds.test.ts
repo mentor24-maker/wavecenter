@@ -63,6 +63,23 @@ test('the layout is the same every time, heaviest in the middle or as listed', (
   assert.ok(siteWordCloudLayout(settings()).every((w) => !w.upright));
 });
 
+test('words of one weight are still turned, the first one staying level', () => {
+  for (const count of [2, 3, 5]) {
+    for (const arrangement of ['middle', 'listed'] as const) {
+      const words = Array.from({ length: count }, (_, i) => ({ id: `w${i}`, text: `word${i}`, weight: 5 }));
+      const drawn = siteWordCloudLayout(settings({ words, arrangement, rotation: 'some' }));
+      assert.ok(drawn.some((w) => w.upright), `${count} ${arrangement}`);
+      assert.equal(drawn.find((w) => w.id === 'w0')!.upright, false);
+    }
+  }
+});
+
+test('a blank word does not shift the colours of the words after it', () => {
+  const words = ['a', '', 'c'].map((text, i) => ({ id: `w${i}`, text, weight: 5 }));
+  const drawn = siteWordCloudLayout(settings({ words, colors: ['#000001', '#000002', '#000003'], arrangement: 'listed' }));
+  assert.deepEqual(drawn.map((w) => w.color), ['#000001', '#000003']);
+});
+
 test('pasted words are one per line with an optional weight', () => {
   assert.deepEqual(parseSiteWordCloudWords('Ideas, 7\r\n\nShare\nsalt, pepper\n'), {
     words: [{ text: 'Ideas', weight: 7 }, { text: 'Share', weight: 5 }, { text: 'salt, pepper', weight: 5 }],

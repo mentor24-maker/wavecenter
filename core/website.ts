@@ -1587,6 +1587,12 @@ export function siteModulesInLayout(modules: readonly SiteModule[], layout: Site
 }
 
 
+/** Every kind of module there is, named in a sentence: "heading, text, … or word cloud". */
+function moduleKindsInWords(): string {
+  const names = SITE_MODULE_TYPES.map((t) => t.label.toLowerCase());
+  return `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`;
+}
+
 /**
  * What is wrong with one module as typed, in words for a person, or null when
  * it may be saved. Only what the tidy-up would otherwise silently clear is
@@ -1595,7 +1601,7 @@ export function siteModulesInLayout(modules: readonly SiteModule[], layout: Site
  */
 export function siteModuleProblem(module: unknown): string | null {
   if (!isEntry(module)) return 'A module was not readable.';
-  if (!isModuleType(module.type)) return `"${shown(String(module.type))}" is not a kind of module WaveCenter has (heading, text, picture, button, leaderboard, recently completed tasks, latest members, timeline slider, poll, quiz or word cloud).`;
+  if (!isModuleType(module.type)) return `"${shown(String(module.type))}" is not a kind of module WaveCenter has (${moduleKindsInWords()}).`;
   const s = isEntry(module.settings) ? module.settings : {};
   if (module.type === 'image' && s.url !== undefined && siteImageUrl(s.url) === null) {
     return `The picture address "${shown(String(s.url))}" cannot be used. A picture's address must be a secure web address, starting with https://.`;
