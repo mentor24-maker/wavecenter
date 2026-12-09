@@ -37,7 +37,7 @@ function emptyWords(sections: readonly SiteSection[], device: SiteDevice, label:
   if (sitePageHasContentOn(sections, device)) return null;
   if (sections.length === 0) return "This page has no sections yet, so there is nothing to preview. Add a section below.";
   if (sitePageHasContent(sections)) return `Every section with something in it is hidden on a ${label.toLowerCase()}, so a ${label.toLowerCase()} shows an empty page.`;
-  return "Nothing on this page shows to a visitor yet: add a heading, text, a picture, a button, a leaderboard, the recently completed tasks, the currently working tasks, the latest members, a timeline slider, a poll or a quiz below.";
+  return "Nothing on this page shows to a visitor yet: add a heading, text, a picture, a button, a leaderboard, the recently completed tasks, the currently working tasks, the latest members, a timeline slider, a poll, a quiz or a word cloud below.";
 }
 
 export default function DevicePreview({ sections, device, leaderboard, completed, working, latestMembers, timeline }: {

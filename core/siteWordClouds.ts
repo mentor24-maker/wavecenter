@@ -1,0 +1,251 @@
+/**
+ * The Word cloud module's rules (WC-348): words with a weight from 1 to 10
+ * that sets each one's size, a Google font from a fixed list, and the cloud's
+ * colours, thickness, turned words and spacing. The cloud lives in the page's
+ * sections like any other module; there is no table.
+ *
+ * Only a font named in SITE_WORD_CLOUD_FONTS and "#rrggbb" colours ever reach
+ * a page, so nothing typed can put CSS on it or make it load another address.
+ *
+ * The drawing is the same on every load and in every view: nothing is random,
+ * and every size is a share of the cloud's own width (SITE_WORD_CLOUD_WIDTH),
+ * so a narrow screen shows the same lines, smaller.
+ *
+ * Not built: AI suggesting the weights (Dane, 2026-12-08: build the cloud
+ * first, add that in a later ticket).
+ */
+
+export const SITE_WORD_CLOUD_WORDS_MAX = 100;
+export const SITE_WORD_CLOUD_WORD_MAX = 40;
+export const SITE_WORD_CLOUD_WEIGHT_MIN = 1;
+export const SITE_WORD_CLOUD_WEIGHT_MAX = 10;
+export const SITE_WORD_CLOUD_COLORS_MAX = 6;
+/** The weight a pasted word with none of its own gets. */
+export const SITE_WORD_CLOUD_WEIGHT_PLAIN = 5;
+
+/** The width, in pixels, the sizes below are measured against: the widest a cloud is drawn. */
+export const SITE_WORD_CLOUD_WIDTH = 640;
+const SIZE_SMALLEST = 18;
+const SIZE_LARGEST = 80;
+
+const ALL = [100, 200, 300, 400, 500, 600, 700, 800, 900];
+
+/** The Google fonts a cloud may use, each with the thicknesses it comes in. */
+export const SITE_WORD_CLOUD_FONTS: readonly { name: string; weights: readonly number[] }[] = [
+  { name: 'Anton', weights: [400] },
+  { name: 'Bangers', weights: [400] },
+  { name: 'Bebas Neue', weights: [400] },
+  { name: 'Caveat', weights: [400, 500, 600, 700] },
+  { name: 'Comfortaa', weights: [300, 400, 500, 600, 700] },
+  { name: 'Dancing Script', weights: [400, 500, 600, 700] },
+  { name: 'Fredoka', weights: [300, 400, 500, 600, 700] },
+  { name: 'Inter', weights: ALL },
+  { name: 'Lato', weights: [100, 300, 400, 700, 900] },
+  { name: 'Lobster', weights: [400] },
+  { name: 'Merriweather', weights: [300, 400, 500, 600, 700, 800, 900] },
+  { name: 'Montserrat', weights: ALL },
+  { name: 'Open Sans', weights: [300, 400, 500, 600, 700, 800] },
+  { name: 'Oswald', weights: [200, 300, 400, 500, 600, 700] },
+  { name: 'Pacifico', weights: [400] },
+  { name: 'Permanent Marker', weights: [400] },
+  { name: 'Playfair Display', weights: [400, 500, 600, 700, 800, 900] },
+  { name: 'Poppins', weights: ALL },
+  { name: 'Raleway', weights: ALL },
+  { name: 'Roboto', weights: ALL },
+];
+
+const FONT_PLAIN = 'Montserrat';
+const COLORS_PLAIN = ['#214c71', '#c2571a', '#2a7f62'];
+
+export const SITE_WORD_CLOUD_ROTATIONS = [
+  { key: 'none', label: 'All words level' },
+  { key: 'some', label: 'Some words turned upright' },
+] as const;
+export const SITE_WORD_CLOUD_SPACINGS = [
+  { key: 'tight', label: 'Tight' },
+  { key: 'normal', label: 'Normal' },
+  { key: 'loose', label: 'Loose' },
+] as const;
+export const SITE_WORD_CLOUD_ARRANGEMENTS = [
+  { key: 'middle', label: 'Heaviest in the middle' },
+  { key: 'listed', label: 'In the order listed' },
+] as const;
+
+export type SiteWordCloudRotation = (typeof SITE_WORD_CLOUD_ROTATIONS)[number]['key'];
+export type SiteWordCloudSpacing = (typeof SITE_WORD_CLOUD_SPACINGS)[number]['key'];
+export type SiteWordCloudArrangement = (typeof SITE_WORD_CLOUD_ARRANGEMENTS)[number]['key'];
+
+export interface SiteWordCloudWord { id: string; text: string; weight: number }
+export interface SiteWordCloudSettings {
+  words: SiteWordCloudWord[];
+  font: string;
+  /** The words take these "#rrggbb" colours in turn. */
+  colors: string[];
+  fontWeight: number;
+  rotation: SiteWordCloudRotation;
+  spacing: SiteWordCloudSpacing;
+  arrangement: SiteWordCloudArrangement;
+}
+
+const WORD_ID = /^[A-Za-z0-9_-]{1,40}$/;
+const COLOR = /^#[0-9a-f]{6}$/i;
+
+const isEntry = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+const oneOf = <K extends string>(list: readonly { key: K }[], value: unknown, plain: K): K => list.find((x) => x.key === value)?.key ?? plain;
+const fontNamed = (name: unknown) => SITE_WORD_CLOUD_FONTS.find((f) => f.name === name);
+const tidyWord = (value: unknown) => (typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '');
+
+/** The thickness the font has that is closest to `wanted` (the heavier of two equally close). */
+export function siteWordCloudFontWeight(font: string, wanted: unknown): number {
+  const weights = (fontNamed(font) ?? fontNamed(FONT_PLAIN)!).weights;
+  const n = typeof wanted === 'number' && Number.isFinite(wanted) ? wanted : 700;
+  return weights.reduce((best, w) => (Math.abs(w - n) <= Math.abs(best - n) ? w : best), weights[0]);
+}
+
+function weightOf(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return SITE_WORD_CLOUD_WEIGHT_PLAIN;
+  return Math.min(Math.max(Math.round(value), SITE_WORD_CLOUD_WEIGHT_MIN), SITE_WORD_CLOUD_WEIGHT_MAX);
+}
+
+/** A word id unlike any of these. */
+export function newSiteWordCloudWordId(words: readonly { id: string }[] = []): string {
+  const taken = new Set(words.map((w) => w.id));
+  for (;;) {
+    const id = `word-${globalThis.crypto.randomUUID().slice(0, 8)}`;
+    if (!taken.has(id)) return id;
+  }
+}
+
+/** A new cloud: a few placeholder words of different weights, so it is visibly a cloud. */
+export function newSiteWordCloudSettings(): SiteWordCloudSettings {
+  const words: SiteWordCloudWord[] = [];
+  for (const [text, weight] of [['Community', 10], ['Ideas', 7], ['Together', 5], ['Create', 4], ['Share', 2]] as const) {
+    words.push({ id: newSiteWordCloudWordId(words), text, weight });
+  }
+  return { words, font: FONT_PLAIN, colors: [...COLORS_PLAIN], fontWeight: 700, rotation: 'none', spacing: 'normal', arrangement: 'middle' };
+}
+
+/** Whatever is stored as a cloud's settings, tidied: never throws, and never invents a word. */
+export function siteWordCloudSettings(s: Record<string, unknown>): SiteWordCloudSettings {
+  const taken = new Set<string>();
+  let n = 0;
+  const words = (Array.isArray(s.words) ? s.words : []).filter(isEntry).slice(0, SITE_WORD_CLOUD_WORDS_MAX).map((w) => {
+    let id = typeof w.id === 'string' && WORD_ID.test(w.id) && !taken.has(w.id) ? w.id : '';
+    while (!id || taken.has(id)) id = `word-${++n}`;
+    taken.add(id);
+    return { id, text: tidyWord(w.text).slice(0, SITE_WORD_CLOUD_WORD_MAX).trim(), weight: weightOf(w.weight) };
+  });
+  const font = fontNamed(s.font)?.name ?? FONT_PLAIN;
+  const colors = (Array.isArray(s.colors) ? s.colors : [])
+    .filter((c): c is string => typeof c === 'string' && COLOR.test(c))
+    .map((c) => c.toLowerCase())
+    .slice(0, SITE_WORD_CLOUD_COLORS_MAX);
+  return {
+    words,
+    font,
+    colors: colors.length ? colors : [...COLORS_PLAIN],
+    fontWeight: siteWordCloudFontWeight(font, s.fontWeight),
+    rotation: oneOf(SITE_WORD_CLOUD_ROTATIONS, s.rotation, 'none'),
+    spacing: oneOf(SITE_WORD_CLOUD_SPACINGS, s.spacing, 'normal'),
+    arrangement: oneOf(SITE_WORD_CLOUD_ARRANGEMENTS, s.arrangement, 'middle'),
+  };
+}
+
+const shown = (value: unknown) => {
+  const words = String(value);
+  return words.length > 60 ? `${words.slice(0, 57)}…` : words;
+};
+
+/** What is wrong with a cloud's settings as sent, in words for a person, or null. */
+export function siteWordCloudProblem(s: Record<string, unknown>): string | null {
+  const words = Array.isArray(s.words) ? s.words : [];
+  if (words.length === 0) return 'A word cloud needs at least one word.';
+  if (words.length > SITE_WORD_CLOUD_WORDS_MAX) return `A word cloud can have at most ${SITE_WORD_CLOUD_WORDS_MAX} words, and this one has ${words.length}.`;
+  for (const [i, w] of words.entries()) {
+    const text = isEntry(w) ? tidyWord(w.text) : '';
+    if (!text) return `Word ${i + 1} of the word cloud is blank. Type it or remove it.`;
+    if (text.length > SITE_WORD_CLOUD_WORD_MAX) return `"${shown(text)}" is too long for a word cloud: at most ${SITE_WORD_CLOUD_WORD_MAX} characters.`;
+    const weight = (w as Record<string, unknown>).weight;
+    if (typeof weight !== 'number' || !Number.isInteger(weight) || weight < SITE_WORD_CLOUD_WEIGHT_MIN || weight > SITE_WORD_CLOUD_WEIGHT_MAX) {
+      return `The weight of "${shown(text)}" must be a whole number from ${SITE_WORD_CLOUD_WEIGHT_MIN} to ${SITE_WORD_CLOUD_WEIGHT_MAX}.`;
+    }
+  }
+  if (s.font !== undefined && !fontNamed(s.font)) return `"${shown(s.font)}" is not one of the fonts a word cloud can use. Choose one from the list.`;
+  if (s.colors !== undefined) {
+    if (!Array.isArray(s.colors) || s.colors.length < 1 || s.colors.length > SITE_WORD_CLOUD_COLORS_MAX) {
+      return `A word cloud needs from 1 to ${SITE_WORD_CLOUD_COLORS_MAX} colours.`;
+    }
+    const bad = s.colors.find((c) => typeof c !== 'string' || !COLOR.test(c));
+    if (bad !== undefined) return `"${shown(bad)}" is not a colour a word cloud can use. A colour looks like #214c71.`;
+  }
+  return null;
+}
+
+/**
+ * Words pasted in bulk, one per line, each optionally followed by a comma and
+ * its weight ("Ideas, 7"). Blank lines are skipped. A line that cannot be
+ * taken is named, and then none are.
+ */
+export function parseSiteWordCloudWords(pasted: string): { words: { text: string; weight: number }[] } | { problem: string } {
+  const words: { text: string; weight: number }[] = [];
+  for (const [i, line] of pasted.split(/\r\n?|\n/).entries()) {
+    if (!line.trim()) continue;
+    const weighted = /^(.*),\s*(-?\d+(?:\.\d+)?)\s*$/.exec(line);
+    const text = tidyWord(weighted ? weighted[1] : line);
+    const weight = weighted ? Number(weighted[2]) : SITE_WORD_CLOUD_WEIGHT_PLAIN;
+    if (!text) return { problem: `Line ${i + 1} has a weight but no word.` };
+    if (text.length > SITE_WORD_CLOUD_WORD_MAX) return { problem: `Line ${i + 1} is too long: a word can be at most ${SITE_WORD_CLOUD_WORD_MAX} characters.` };
+    if (!Number.isInteger(weight) || weight < SITE_WORD_CLOUD_WEIGHT_MIN || weight > SITE_WORD_CLOUD_WEIGHT_MAX) {
+      return { problem: `Line ${i + 1}: the weight must be a whole number from ${SITE_WORD_CLOUD_WEIGHT_MIN} to ${SITE_WORD_CLOUD_WEIGHT_MAX}.` };
+    }
+    words.push({ text, weight });
+  }
+  return words.length ? { words } : { problem: 'There are no words to add. Type or paste one word per line.' };
+}
+
+/** A weight's text size in pixels on a cloud SITE_WORD_CLOUD_WIDTH wide. */
+export function siteWordCloudSize(weight: number): number {
+  const w = Math.min(Math.max(weight, SITE_WORD_CLOUD_WEIGHT_MIN), SITE_WORD_CLOUD_WEIGHT_MAX);
+  const share = (w - SITE_WORD_CLOUD_WEIGHT_MIN) / (SITE_WORD_CLOUD_WEIGHT_MAX - SITE_WORD_CLOUD_WEIGHT_MIN);
+  return Math.round(SIZE_SMALLEST + share * (SIZE_LARGEST - SIZE_SMALLEST));
+}
+
+export interface SiteWordCloudDrawnWord { id: string; text: string; size: number; color: string; upright: boolean }
+
+/**
+ * The words as they are drawn, in drawing order. A word keeps the colour of
+ * its place in the list. Blank words are left out. "Heaviest in the middle"
+ * starts with the heaviest and adds the next ones after and before it in
+ * turn. When words are turned upright, the first heaviest word stays level and
+ * every third of the others, as drawn, is turned, whatever their weights.
+ */
+export function siteWordCloudLayout(settings: SiteWordCloudSettings): SiteWordCloudDrawnWord[] {
+  const listed = settings.words
+    .map((w, i) => ({ ...w, color: settings.colors[i % settings.colors.length] }))
+    .filter((w) => w.text.trim() !== '');
+  const heaviest = Math.max(0, ...listed.map((w) => w.weight));
+  const lead = listed.find((w) => w.weight === heaviest);
+  let ordered = listed;
+  if (settings.arrangement === 'middle') {
+    ordered = [];
+    // sort is stable, so equal weights keep the list's order.
+    for (const [i, w] of [...listed].sort((a, b) => b.weight - a.weight).entries()) {
+      if (i % 2) ordered.push(w);
+      else ordered.unshift(w);
+    }
+  }
+  const turned = new Set(settings.rotation === 'some' ? ordered.filter((w) => w !== lead).filter((_, i) => i % 3 === 0) : []);
+  return ordered.map((w) => ({
+    id: w.id,
+    text: w.text,
+    size: siteWordCloudSize(w.weight),
+    color: w.color,
+    upright: turned.has(w),
+  }));
+}
+
+/** Where the chosen font is loaded from: always Google Fonts, always a name from the list. */
+export function siteWordCloudFontUrl(font: string, fontWeight: number): string {
+  const name = fontNamed(font)?.name ?? FONT_PLAIN;
+  return `https://fonts.googleapis.com/css2?family=${name.replace(/ /g, '+')}:wght@${siteWordCloudFontWeight(name, fontWeight)}&display=swap`;
+}
