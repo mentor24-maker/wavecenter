@@ -1,4 +1,4 @@
-## 2026-12-08 — Add AI weight suggestions to the Word cloud module (#PR)
+## 2026-12-08 — Add AI weight suggestions to the Word cloud module (#310)
 
 The Word cloud panel now has a "Suggest weights with AI" button. Click it and
 every word gets a size from 1 to 10 based on the AI's own reading of the
