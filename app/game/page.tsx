@@ -123,15 +123,12 @@ export default async function Game() {
 
         <div className="pods">
           <section className="pod pod-points" aria-labelledby="pod-points">
-            <h2 id="pod-points">Your points</h2>
-            {total.error !== null ? (
-              <p className="error" role="alert">Your points total could not be loaded: {total.error}. Try reloading the page.</p>
-            ) : (
-              <p className="pod-big">
-                <b>{total.value.toLocaleString("en-US")}</b> {total.value === 1 ? "point" : "points"}
-              </p>
-            )}
+            <h2 id="pod-points">Total points</h2>
+            <TotalPoints granular={total} finished={finished} />
             <PhaseLine phase={phase} />
+            <p className="note">
+              <Link href="/game/how-points-work">Explain how points work</Link>
+            </p>
           </section>
 
           <FinishedTasks finished={finished} breakdowns={breakdowns} />
@@ -139,6 +136,37 @@ export default async function Game() {
           <History latest={latest} rules={rules.value ?? []} />
         </div>
       </main>
+    </>
+  );
+}
+
+/**
+ * The first box's number: granular (the ledger total) plus globular (the points
+ * on the member's finished tasks), the same split the leaderboard uses. If
+ * either part could not be read the box says which, and shows no total, so a
+ * total never silently leaves a part out (engineering rules 6 and 7).
+ */
+function TotalPoints({ granular, finished }: { granular: Read<number>; finished: Read<Task[]> }) {
+  const n = (value: number) => value.toLocaleString("en-US");
+  const globular = finished.error === null ? scoreFinishedTasks(finished.value).total : null;
+  const problems = [
+    granular.error !== null && `Your granular points could not be loaded: ${granular.error}.`,
+    finished.error !== null && `Your globular points could not be loaded: ${finished.error}.`,
+  ].filter((m): m is string => m !== false);
+  return (
+    <>
+      {granular.error === null && globular !== null && (
+        <p className="pod-big">
+          <b>{n(granular.value + globular)}</b>
+        </p>
+      )}
+      <p className="pod-parts">
+        <span>Granular: {granular.error === null ? n(granular.value) : "not loaded"}</span>
+        <span>Globular: {globular !== null ? n(globular) : "not loaded"}</span>
+      </p>
+      {problems.map((m) => (
+        <p key={m} className="error" role="alert">{m} Try reloading the page.</p>
+      ))}
     </>
   );
 }
