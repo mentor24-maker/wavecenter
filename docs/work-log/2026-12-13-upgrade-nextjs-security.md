@@ -1,4 +1,4 @@
-## 2026-12-13 — Upgrade Next.js to 16.5.1 to close a known security warning (WC-353)
+## 2026-12-13 — Upgrade Next.js to 16.5.1 to close a known security warning (#312)
 
 WaveCenter's web framework, Next.js, was on version 16.4.3. Its own check
 listed seven known problems fixed in later releases: cache mix-ups between
