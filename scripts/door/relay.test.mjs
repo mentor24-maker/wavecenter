@@ -69,7 +69,7 @@ async function run(argv, fake, gh, configOver = {}) {
     config: {
       apiUrl: fake?.baseUrl ?? 'http://127.0.0.1:9', pageUrl: 'http://mac-mini.local:4180', prefix: 'WC', project: 'wavecenter',
       queueList: '0', operatorId: DANE, operatorName: 'Dane', mergeWords: ['merge', 'ship it'], loopTags: [], githubRepo: REPO,
-      preMergeCommand: ['node', '../scripts/pre_merge.mjs'],
+      preMergeCommand: ['node', 'scripts/pre_merge.mjs'],
       ...configOver,
     },
   });
@@ -110,7 +110,7 @@ test('a ticket that passes every gate prints "would merge", naming the pre-merge
     const l = lineFor(r.out, 'WC-1');
     assert.equal(l.status, 'ready to launch');
     assert.equal(l.outcome, 'would-merge');
-    assert.match(l.detail, /^would first run the pre-merge step `node \.\.\/scripts\/pre_merge\.mjs` for abcdef123456 \(not run in a dry run\), then merge PR #1 \(open, 1 check\(s\) green, no conflicts\); then "Live" because no "Next slice:" line in the description "Ticket 1"$/);
+    assert.match(l.detail, /^would first run the pre-merge step `node scripts\/pre_merge\.mjs` for abcdef123456 \(not run in a dry run\), then merge PR #1 \(open, 1 check\(s\) green, no conflicts\); then "Live" because no "Next slice:" line in the description "Ticket 1"$/);
     assert.equal(r.err[0], 'relay — DRY RUN, nothing will be written: 1 "Ready to launch", 0 "Needs your input" in list 0');
     assert.equal(r.err.at(-2), 'relay done: 1 ticket(s) looked at, nothing written (dry run).');
     // The old relay's last line, so the log reads the same after the switch (WC-294).

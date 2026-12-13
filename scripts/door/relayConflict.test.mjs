@@ -116,7 +116,7 @@ async function run(argv, fake, gh, git, nowIso = '2026-11-29T11:31:00.000Z') {
     config: {
       apiUrl: fake.baseUrl, pageUrl: 'http://mac-mini.local:4180', prefix: 'WC', project: 'wavecenter',
       queueList: '0', operatorId: DANE, operatorName: 'Dane', mergeWords: ['merge'], loopTags: [], githubRepo: REPO,
-      preMergeCommand: ['node', '../scripts/pre_merge.mjs'],
+      preMergeCommand: ['node', 'scripts/pre_merge.mjs'],
     },
   });
   assert.ok(![...out, ...err].some((l) => l.includes(TOKEN)), 'the token is never printed');
