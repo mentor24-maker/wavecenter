@@ -370,12 +370,34 @@ test('verdict --commit that is not 40 hex is refused (exit 2) before anything is
   } finally { await fake.close(); }
 });
 
+test('verdict with a hand-written "Reviewed commit:" line is refused with or without --commit (exit 2)', async () => {
+  for (const args of [passArgs('--body-file', '-'), ['verdict', '--task', 'WC-7', '--fail', '--if-status', 'In review', '--body-file', '-']]) {
+    const fake = await fakeTracker({ ticket: IN_REVIEW });
+    try {
+      const r = await run(args, fake, { stdin: `ok\nReviewed commit: ${OTHER}\n`, prView: headAt(HEAD) });
+      assert.equal(r.code, 2);
+      assert.match(r.err, /has its own "Reviewed commit:" line/);
+      assert.equal(fake.requests.length, 0);
+    } finally { await fake.close(); }
+  }
+});
+
+test('a bad --commit id points at the PR branch, not the worktree HEAD', async () => {
+  const fake = await fakeTracker({ ticket: IN_REVIEW });
+  try {
+    const r = await run(passArgs('--commit', 'abc', '--body-file', '-'), fake, { stdin: 'ok\n', prView: headAt(HEAD) });
+    assert.equal(r.code, 2);
+    assert.match(r.err, /origin\/<pr-branch>/);
+    assert.doesNotMatch(r.err, /rev-parse HEAD/);
+  } finally { await fake.close(); }
+});
+
 test('verdict --commit with a note that has its own "Reviewed commit:" line is refused (exit 2)', async () => {
   const fake = await fakeTracker({ ticket: IN_REVIEW });
   try {
     const r = await run(passArgs('--commit', HEAD, '--body-file', '-'), fake, { stdin: `ok\nReviewed commit: ${OTHER}\n`, prView: headAt(HEAD) });
     assert.equal(r.code, 2);
-    assert.match(r.err, /already has its own "Reviewed commit:" line/);
+    assert.match(r.err, /has its own "Reviewed commit:" line/);
     assert.equal(fake.requests.length, 0);
   } finally { await fake.close(); }
 });

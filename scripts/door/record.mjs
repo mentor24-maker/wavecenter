@@ -150,7 +150,7 @@ const REVIEWED_COMMIT_LINE = /^\s*Reviewed commit:/im;
  */
 export function readReviewedCommit(raw) {
   const text = String(raw ?? '').trim();
-  if (!COMMIT_ID.test(text)) return { problem: `"${text}" is not a 40-character commit id (run \`git rev-parse HEAD\` in the reviewed worktree)` };
+  if (!COMMIT_ID.test(text)) return { problem: `"${text}" is not a 40-character commit id (run \`git fetch\`, then \`git rev-parse origin/<pr-branch>\`: the PR branch's commit, not the worktree HEAD after a merge of main)` };
   return { commit: text.toLowerCase() };
 }
 
@@ -257,8 +257,8 @@ export function roundLines(trail) {
 /** `verdict`: guarded on the status, the fourth send-back refused, posted, read back through the gate. */
 export async function runVerdict({ id, passed, ifStatus = null, note = '', commit = null, fourthRoundAnyway = false, tracker, out, err, prView = githubPrView }) {
   if (commit && !passed) { err('NOTHING WRITTEN: --commit goes on --pass only; a send-back names no commit.'); return 2; }
-  if (commit && REVIEWED_COMMIT_LINE.test(String(note ?? ''))) {
-    err('NOTHING WRITTEN: the note already has its own "Reviewed commit:" line. Drop it: --commit writes that line.');
+  if (REVIEWED_COMMIT_LINE.test(String(note ?? ''))) {
+    err('NOTHING WRITTEN: the note has its own "Reviewed commit:" line. Drop it: --commit writes that line, checked against the pull request.');
     return 2;
   }
   const before = await tracker.getTicket(id);

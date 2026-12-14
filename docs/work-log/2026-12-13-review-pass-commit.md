@@ -17,3 +17,9 @@ unchanged.
 - The review skill now tells the reviewer to pass the pull request's own head (`git rev-parse origin/<branch>`), not the worktree's HEAD. After merging `main` into the review folder, HEAD is a local commit GitHub has never seen, so the door would have wrongly said "something was pushed after the review".
 - A PASS on a ticket read back with no comments now stops with exit 1 and writes nothing, instead of being treated as "no pull request recorded".
 - The command's usage text and `docs/LOOP_ENGINEERING.md` now show `--commit`.
+
+### Review round 2 fixes
+
+- The "not a 40-character commit id" message still told the reviewer to run `git rev-parse HEAD`, the command round 1 ruled out. It now says to run `git fetch` and then `git rev-parse origin/<pr-branch>`.
+- A review note that carries its own hand-typed `Reviewed commit:` line is now refused on every verdict, not only when `--commit` is given, so an unchecked commit line can never be posted.
+- Correction to the PR's first description: the Mini's review lane runs the Spirality plugin's `loop-review` skill, not this repository's copy. This pull request makes a PASS with a commit possible in WaveCenter's own command; the skill edit here is not what the Mini lane reads today.
