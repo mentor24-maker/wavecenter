@@ -35,7 +35,7 @@
  *       posts it, moves the ticket into his status and assigns him; both
  *       read back. Exit 3: --if-status did not match. See move.mjs.
  *   pr-opened --task WC-<n> --pr <url|number> [--repo owner/name] [--if-missing] [--human-hours <N>] [--body-file <f|->]
- *   verdict --task WC-<n> --pass|--fail --if-status "In review" [--body-file <f|->] [--no-guard] [--fourth-round-anyway]
+ *   verdict --task WC-<n> --pass|--fail --if-status "In review" [--commit <40-hex>] [--body-file <f|->] [--no-guard] [--fourth-round-anyway]
  *       recording a pull request and a review verdict (WC-284), each read
  *       back, with the lines and exit codes of today's commands of the same
  *       names (pr-opened: 4 the PR body has no link to the ticket; verdict:
@@ -81,7 +81,7 @@ import { QUEUE_COMMANDS, QUEUE_USAGE, runQueue, runWaiting } from './queue.mjs';
 import { WRITE_COMMANDS, WRITE_USAGE, checkBody, runWriteCommand } from './write.mjs';
 import { FILE_COMMANDS, FILE_USAGE, checkFiling, readTags, runFileTicket } from './file.mjs';
 import { MOVE_COMMANDS, MOVE_USAGE, danesStatusRefusal, readStatus, runAsk, runStatus } from './move.mjs';
-import { RECORD_COMMANDS, RECORD_USAGE, readHumanHours, readPr, runPrOpened, runVerdict } from './record.mjs';
+import { RECORD_COMMANDS, RECORD_USAGE, readHumanHours, readPr, readReviewedCommit, runPrOpened, runVerdict } from './record.mjs';
 import { CLAIM_COMMANDS, CLAIM_USAGE, gitCommonDir, lockDirFor, markerFileIn, readLock, runClaim, runPassReconcile } from './claim.mjs';
 import { LANE_COMMANDS, LANE_NAME, LANE_USAGE, pauseVerdict, runPassTimeout, runPauseCheck, runSettings, runWipCheck, unknownWip } from './lanes.mjs';
 import { RELAY_COMMANDS, RELAY_USAGE, runGh, runRelay } from './relay.mjs';
@@ -365,6 +365,7 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
     let humanHours = null;
     let passed;
     let ifStatus = null;
+    let commit = null;
     if (cmd === 'pr-opened') {
       const prArg = option(argv, 'pr');
       if (prArg === undefined || prArg === true) return usage('name the pull request with --pr <url|number>.');
@@ -397,6 +398,12 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
         if (s.problem) { err(`${cmd}: --if-status ${s.problem} Nothing was written.`); return 2; }
         ifStatus = s.status;
       }
+      if (argv.includes('--commit')) {
+        const rawCommit = option(argv, 'commit');
+        const c = readReviewedCommit(rawCommit === true ? '' : rawCommit);
+        if (c.problem) { err(`--commit: ${c.problem}. Nothing was written.`); return 2; }
+        commit = c.commit;
+      }
     }
     let body = '';
     const file = option(argv, 'body-file');
@@ -421,7 +428,7 @@ export async function runDoorCommand(argv, { env = process.env, out = console.lo
     if (cmd === 'pr-opened') {
       return runPrOpened({ id: read.id, pr, humanHours, ifMissing: argv.includes('--if-missing'), extra: body, tracker, door, out, err, ...(prView ? { prView } : {}) });
     }
-    return runVerdict({ id: read.id, passed, ifStatus, note: body, fourthRoundAnyway: argv.includes('--fourth-round-anyway'), tracker, out, err });
+    return runVerdict({ id: read.id, passed, ifStatus, note: body, commit, fourthRoundAnyway: argv.includes('--fourth-round-anyway'), tracker, out, err, ...(prView ? { prView } : {}) });
   }
 
   if (MOVE_COMMANDS.includes(cmd)) {

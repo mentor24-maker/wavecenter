@@ -31,7 +31,7 @@
  *       hours, nothing written; 4 the PR body has no link back to the ticket,
  *       nothing written, and the exact line to add is printed.
  *
- *   verdict --task WC-<n> --pass|--fail --if-status "In review" [--body-file <f|->] [--no-guard] [--fourth-round-anyway]
+ *   verdict --task WC-<n> --pass|--fail --if-status "In review" [--commit <40-hex>] [--body-file <f|->] [--no-guard] [--fourth-round-anyway]
  *       `Task WC-<n>: verdict PASSED recorded as comment <c>, verified through the Ready-to-launch gate itself.`
  *       `Task WC-<n>: verdict sent back (round <r>) recorded as comment <c>, ...`
  *       Records the verdict only. The review pass then moves the ticket
@@ -42,6 +42,13 @@
  *       send-back with no reason; 3 the ticket is no longer in --if-status
  *       (it moved while it was reviewed), or the send-back would be the
  *       fourth (three rounds mean the spec is wrong: ask Dane instead).
+ *       `--commit` (WC-355) is the commit the review read; a PASS on a ticket
+ *       with a recorded PR must carry it (exit 2 otherwise), and it is
+ *       written as a `Reviewed commit: <id>` line, which the relay's merge
+ *       gate reads. A bad id, a note with its own such line, `--commit` on a
+ *       send-back or on a ticket with no PR: exit 2. The PR's head on GitHub
+ *       is not that commit (pushed since the review): exit 3. Nothing
+ *       written in any of those.
  */
 import { spawnSync } from 'node:child_process';
 import { recordedPr, sendBacks, trailOf } from './read.mjs';
@@ -54,7 +61,7 @@ export const RECORD_COMMANDS = Object.freeze(['pr-opened', 'verdict']);
 
 export const RECORD_USAGE = `  pr-opened --task WC-<n> --pr <url|number> [--repo owner/name] [--if-missing] [--human-hours <N>] [--body-file <f|->]
                                                       record the PR on its ticket, read back
-  verdict --task WC-<n> --pass|--fail --if-status "In review" [--body-file <f|->] [--no-guard] [--fourth-round-anyway]
+  verdict --task WC-<n> --pass|--fail --if-status "In review" [--commit <40-hex>] [--body-file <f|->] [--no-guard] [--fourth-round-anyway]
                                                       record the review verdict, read back`;
 
 /** The most hours one pull request may claim; more means the slice was too big. */
@@ -87,9 +94,16 @@ export function prOpenedText(prUrl, extra, { humanHours = null } = {}) {
 }
 
 /** The verdict comment as posted (before the machine line). Its first line is what the board shows. */
-export function verdictText(passed, note) {
+export function verdictText(passed, note, { commit = null } = {}) {
   const tail = String(note ?? '').trim();
-  return `${passed ? 'REVIEW: PASSED' : 'REVIEW: sent back to Rework'}${tail ? ` — ${tail}` : ''}`;
+  const first = `${passed ? 'REVIEW: PASSED' : 'REVIEW: sent back to Rework'}${tail ? ` — ${tail}` : ''}`;
+  return commit ? `${first}\n\nReviewed commit: ${commit}` : first;
+}
+
+/** The commit a verdict comment names on its `Reviewed commit:` line, or null. */
+export function reviewedCommitOf(body) {
+  const m = /^\s*Reviewed commit:\s*([0-9a-f]{40})\s*$/im.exec(String(body ?? ''));
+  return m ? m[1].toLowerCase() : null;
 }
 
 /** The estimate on the newest `PR opened:` comment in the trail, or null. */
@@ -125,6 +139,21 @@ export function readPr(raw, repo) {
   return { repo: where, number, url: `https://github.com/${where}/pull/${number}` };
 }
 
+const COMMIT_ID = /^[0-9a-f]{40}$/i;
+const REVIEWED_COMMIT_LINE = /^\s*Reviewed commit:/im;
+
+/**
+ * A `--commit` value: the 40-character id of the commit the review read
+ * (WC-355). The relay merges only when the newest PASS names it
+ * (`^Reviewed commit:\s*<40 hex>`). Answers `{ commit }` (lower case) or
+ * `{ problem }`.
+ */
+export function readReviewedCommit(raw) {
+  const text = String(raw ?? '').trim();
+  if (!COMMIT_ID.test(text)) return { problem: `"${text}" is not a 40-character commit id (run \`git fetch\`, then \`git rev-parse origin/<pr-branch>\`: the PR branch's commit, not the worktree HEAD after a merge of main)` };
+  return { commit: text.toLowerCase() };
+}
+
 const escapeRe = (text) => String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
@@ -156,12 +185,12 @@ export function ticketLine(id, pageUrl) {
  * `{ ok, body, url }` or `{ ok: false, problem }`. Never a guess.
  */
 export function githubPrView(repo, number) {
-  const view = spawnSync('gh', ['pr', 'view', String(number), '--repo', repo, '--json', 'body,url'], { encoding: 'utf8' });
+  const view = spawnSync('gh', ['pr', 'view', String(number), '--repo', repo, '--json', 'body,url,headRefOid'], { encoding: 'utf8' });
   if (view.error) return { ok: false, problem: `gh could not be run (${view.error.code || view.error.message})` };
   if (view.status !== 0) return { ok: false, problem: String(view.stderr || '').trim().slice(0, 300) || `gh exited ${view.status}` };
   try {
     const json = JSON.parse(view.stdout);
-    return { ok: true, body: String(json.body ?? ''), url: json.url ?? null };
+    return { ok: true, body: String(json.body ?? ''), url: json.url ?? null, head: json.headRefOid ?? null };
   } catch {
     return { ok: false, problem: 'gh returned non-JSON' };
   }
@@ -226,7 +255,12 @@ export function roundLines(trail) {
 }
 
 /** `verdict`: guarded on the status, the fourth send-back refused, posted, read back through the gate. */
-export async function runVerdict({ id, passed, ifStatus = null, note = '', fourthRoundAnyway = false, tracker, out, err }) {
+export async function runVerdict({ id, passed, ifStatus = null, note = '', commit = null, fourthRoundAnyway = false, tracker, out, err, prView = githubPrView }) {
+  if (commit && !passed) { err('NOTHING WRITTEN: --commit goes on --pass only; a send-back names no commit.'); return 2; }
+  if (REVIEWED_COMMIT_LINE.test(String(note ?? ''))) {
+    err('NOTHING WRITTEN: the note has its own "Reviewed commit:" line. Drop it: --commit writes that line, checked against the pull request.');
+    return 2;
+  }
   const before = await tracker.getTicket(id);
   if (!before.ok) { err(`could not read ${id}: ${before.problem}. Nothing was written.`); return 1; }
   if (ifStatus) {
@@ -240,6 +274,32 @@ export async function runVerdict({ id, passed, ifStatus = null, note = '', fourt
     }
   }
   const text = String(note ?? '').trim();
+  if (passed) {
+    if (!Array.isArray(before.body?.comments)) { err(`${id} came back without its comments, so whether a pull request is recorded is unknown. Nothing was written.`); return 1; }
+    const pr = recordedPr(trailOf(before.body));
+    if (!pr && commit) { err(`NOTHING WRITTEN: ${id} has no recorded pull request, so there is no commit to review. Drop --commit.`); return 2; }
+    if (pr && !commit) {
+      err('');
+      err(`NOTHING WRITTEN: a PASS on ${id} (PR #${pr.number}) must name the commit it reviewed, or the relay refuses to merge it.`);
+      err('Run this after `git fetch`, naming the PR branch\'s commit (not the worktree HEAD after a merge of main):');
+      err(`  npm run wavecenter -- verdict --task ${id} --pass --if-status "In review" --commit "$(git rev-parse origin/<pr-branch>)" --body-file -`);
+      err('');
+      return 2;
+    }
+    if (pr) {
+      const repo = /^https:\/\/github\.com\/([^/\s]+\/[^/\s]+)\/pull\//.exec(pr.url)?.[1];
+      const view = repo ? prView(repo, pr.number) : { ok: false, problem: `the recorded address ${pr.url} is not a GitHub pull request` };
+      if (!view.ok) { err(`Could not read PR #${pr.number} from GitHub to check the commit: ${view.problem}. Nothing was written.`); return 1; }
+      if (!view.head) { err(`GitHub did not say which commit PR #${pr.number} is at, so ${commit} cannot be checked. Nothing was written.`); return 1; }
+      if (String(view.head).toLowerCase() !== commit) {
+        err('');
+        err(`NOTHING WRITTEN: PR #${pr.number} is now at ${view.head}, not the ${commit} you reviewed. Something was pushed after the review.`);
+        err(`Stand down: re-read the new commits, and review again from \`get --task ${id}\`.`);
+        err('');
+        return 3;
+      }
+    }
+  }
   if (!passed) {
     if (!Array.isArray(before.body?.comments)) { err(`${id} came back without its comments, so its send-back count is unknown. Nothing was written.`); return 1; }
     const history = trailOf(before.body);
@@ -258,7 +318,7 @@ export async function runVerdict({ id, passed, ifStatus = null, note = '', fourt
     if (!text) { err(''); err('NOTHING WRITTEN: a send-back needs a reason (--body-file -). Its first line is what the board shows.'); err(''); return 2; }
   }
 
-  const posted = await tracker.postComment(id, stamped(verdictText(passed, text)));
+  const posted = await tracker.postComment(id, stamped(verdictText(passed, text, { commit })));
   if (!posted.ok) { err(`NOT recorded: the verdict on ${id}: ${posted.problem}`); return 1; }
   const commentId = posted.body?.id;
   if (commentId == null) { err(`The verdict on ${id} was sent, but the tracker answered without its id, so it is not known to have saved.`); return 1; }
@@ -267,6 +327,10 @@ export async function runVerdict({ id, passed, ifStatus = null, note = '', fourt
   const trail = trailOf(read.body);
   if (!trail.some((c) => String(c.id) === String(commentId))) { err(''); err(`The verdict did NOT land: comment ${commentId} is not on ${id} when it is read back.`); err(''); return 1; }
   const gate = reviewGate(trail);
+  if (commit) {
+    const landed = reviewedCommitOf(trail.find((c) => String(c.id) === String(commentId))?.body);
+    if (landed !== commit) { err(''); err(`The PASS posted, but its "Reviewed commit:" line does NOT read back as ${commit} (read: ${landed ?? 'none'}).`); err(''); return 1; }
+  }
   if (passed && !gate.ok) { err(''); err(`The PASS verdict posted but does NOT read back as a pass: ${gate.why}.`); err(''); return 1; }
   if (!passed && gate.ok) { err(''); err('A send-back posted, but the newest verdict still reads as a PASS. Check the ticket by eye.'); err(''); return 1; }
   const rounds = sendBacks(trail);

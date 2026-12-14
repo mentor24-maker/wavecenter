@@ -16,7 +16,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { runDoorCommand } from './commands.mjs';
-import { readHumanHours, readPr, bodyNamesTicket, prOpenedText, verdictText, recordedHours } from './record.mjs';
+import { readHumanHours, readPr, readReviewedCommit, reviewedCommitOf, bodyNamesTicket, prOpenedText, verdictText, recordedHours } from './record.mjs';
 import { MACHINE_LINE } from './write.mjs';
 import { recordedPr, sendBacks, trailOf } from './read.mjs';
 import { reviewGate } from './waiting.mjs';
@@ -230,6 +230,12 @@ test('pr-opened usage mistakes exit 2 and ask nothing', async () => {
 
 const IN_REVIEW = { ...WC7, status: 'in review', comments: [{ id: 1, parent: null, body: 'PR opened: https://github.com/o/r/pull/12', createdAt: '2026-11-29T10:00:00Z' }] };
 
+const HEAD = 'a'.repeat(40);
+const OTHER = 'b'.repeat(40);
+/** A stand-in for `gh pr view` that answers the PR's head commit. */
+const headAt = (head) => (repo, number) => ({ ok: true, body: '', url: `https://github.com/${repo}/pull/${number}`, head });
+const passArgs = (...more) => ['verdict', '--task', 'WC-7', '--pass', '--if-status', 'In review', ...more];
+
 const sendBack = (id, why, minute) => ({ id, parent: null, body: `REVIEW: sent back to Rework — ${why}\n\n${MACHINE_LINE}`, createdAt: `2026-11-29T10:${String(minute).padStart(2, '0')}:00Z` });
 
 test('verdict needs exactly one of --pass and --fail, and --if-status unless --no-guard', async () => {
@@ -250,10 +256,11 @@ test('verdict needs exactly one of --pass and --fail, and --if-status unless --n
 test('verdict --pass records the PASS, prints today\'s line, and today\'s gate reads it as a pass', async () => {
   const fake = await fakeTracker({ ticket: IN_REVIEW });
   try {
-    const r = await run(['verdict', '--task', 'WC-7', '--pass', '--if-status', 'In review', '--body-file', '-'], fake, { stdin: 'verify green, screen checked\n' });
+    const r = await run(passArgs('--commit', HEAD, '--body-file', '-'), fake, { stdin: 'verify green, screen checked\n', prView: headAt(HEAD) });
     assert.equal(r.code, 0, r.err);
     assert.equal(r.out, 'Task WC-7: verdict PASSED recorded as comment 701, verified through the Ready-to-launch gate itself.');
-    assert.equal(writes(fake)[0].body.body, `REVIEW: PASSED — verify green, screen checked\n\n${MACHINE_LINE}`);
+    assert.equal(writes(fake)[0].body.body, `REVIEW: PASSED — verify green, screen checked\n\nReviewed commit: ${HEAD}\n\n${MACHINE_LINE}`);
+    assert.equal(reviewedCommitOf(trail(fake.ticket).at(-1).body), HEAD);
     assert.equal(fake.ticket.status, 'in review', 'verdict records only; the review pass moves the ticket with ask');
     assert.equal(reviewGate(trail(fake.ticket)).ok, true);
   } finally { await fake.close(); }
@@ -329,8 +336,138 @@ test('verdict on round 3 warns that the next send-back goes to Dane', async () =
 test('verdict exits 1 when the comment is answered but never kept', async () => {
   const fake = await fakeTracker({ ticket: IN_REVIEW, drop: 'comment' });
   try {
-    const r = await run(['verdict', '--task', 'WC-7', '--pass', '--if-status', 'In review'], fake);
+    const r = await run(passArgs('--commit', HEAD), fake, { prView: headAt(HEAD) });
     assert.equal(r.code, 1);
     assert.match(r.err, /The verdict did NOT land: comment 701 is not on WC-7/);
+  } finally { await fake.close(); }
+});
+
+// ── verdict --commit (WC-355) ───────────────────────────────────────────────
+
+test('readReviewedCommit takes exactly 40 hex characters and lower-cases them', () => {
+  assert.deepEqual(readReviewedCommit(` ${'A'.repeat(40)} `), { commit: HEAD });
+  for (const bad of ['', 'abc123', 'g'.repeat(40), 'a'.repeat(39), 'a'.repeat(41)]) assert.match(readReviewedCommit(bad).problem, /not a 40-character commit id/);
+});
+
+test('verdict --pass with no --commit on a ticket with a PR is refused (exit 2), with the exact command', async () => {
+  const fake = await fakeTracker({ ticket: IN_REVIEW });
+  try {
+    const r = await run(passArgs('--body-file', '-'), fake, { stdin: 'fine', prView: headAt(HEAD) });
+    assert.equal(r.code, 2);
+    assert.match(r.err, /a PASS on WC-7 \(PR #12\) must name the commit it reviewed/);
+    assert.match(r.err, /npm run wavecenter -- verdict --task WC-7 --pass --if-status "In review" --commit "\$\(git rev-parse origin\/<pr-branch>\)" --body-file -/);
+    assert.equal(writes(fake).length, 0);
+  } finally { await fake.close(); }
+});
+
+test('verdict --commit that is not 40 hex is refused (exit 2) before anything is asked', async () => {
+  const fake = await fakeTracker({ ticket: IN_REVIEW });
+  try {
+    const r = await run(passArgs('--commit', 'abc123'), fake);
+    assert.equal(r.code, 2);
+    assert.match(r.err, /--commit: "abc123" is not a 40-character commit id/);
+    assert.equal(fake.requests.length, 0);
+  } finally { await fake.close(); }
+});
+
+test('verdict with a hand-written "Reviewed commit:" line is refused with or without --commit (exit 2)', async () => {
+  for (const args of [passArgs('--body-file', '-'), ['verdict', '--task', 'WC-7', '--fail', '--if-status', 'In review', '--body-file', '-']]) {
+    const fake = await fakeTracker({ ticket: IN_REVIEW });
+    try {
+      const r = await run(args, fake, { stdin: `ok\nReviewed commit: ${OTHER}\n`, prView: headAt(HEAD) });
+      assert.equal(r.code, 2);
+      assert.match(r.err, /has its own "Reviewed commit:" line/);
+      assert.equal(fake.requests.length, 0);
+    } finally { await fake.close(); }
+  }
+});
+
+test('a bad --commit id points at the PR branch, not the worktree HEAD', async () => {
+  const fake = await fakeTracker({ ticket: IN_REVIEW });
+  try {
+    const r = await run(passArgs('--commit', 'abc', '--body-file', '-'), fake, { stdin: 'ok\n', prView: headAt(HEAD) });
+    assert.equal(r.code, 2);
+    assert.match(r.err, /origin\/<pr-branch>/);
+    assert.doesNotMatch(r.err, /rev-parse HEAD/);
+  } finally { await fake.close(); }
+});
+
+test('verdict --commit with a note that has its own "Reviewed commit:" line is refused (exit 2)', async () => {
+  const fake = await fakeTracker({ ticket: IN_REVIEW });
+  try {
+    const r = await run(passArgs('--commit', HEAD, '--body-file', '-'), fake, { stdin: `ok\nReviewed commit: ${OTHER}\n`, prView: headAt(HEAD) });
+    assert.equal(r.code, 2);
+    assert.match(r.err, /has its own "Reviewed commit:" line/);
+    assert.equal(fake.requests.length, 0);
+  } finally { await fake.close(); }
+});
+
+test('verdict --commit that is not the PR head is refused (exit 3): something was pushed after the review', async () => {
+  const fake = await fakeTracker({ ticket: IN_REVIEW });
+  try {
+    const r = await run(passArgs('--commit', HEAD), fake, { prView: headAt(OTHER) });
+    assert.equal(r.code, 3);
+    assert.match(r.err, new RegExp(`PR #12 is now at ${OTHER}, not the ${HEAD} you reviewed`));
+    assert.equal(writes(fake).length, 0);
+  } finally { await fake.close(); }
+});
+
+test('verdict --commit when GitHub cannot answer is exit 1 and writes nothing', async () => {
+  const fake = await fakeTracker({ ticket: IN_REVIEW });
+  try {
+    let r = await run(passArgs('--commit', HEAD), fake, { prView: () => ({ ok: false, problem: 'no network' }) });
+    assert.equal(r.code, 1);
+    assert.match(r.err, /Could not read PR #12 from GitHub to check the commit: no network\. Nothing was written\./);
+    r = await run(passArgs('--commit', HEAD), fake, { prView: headAt(null) });
+    assert.equal(r.code, 1);
+    assert.equal(writes(fake).length, 0);
+  } finally { await fake.close(); }
+});
+
+test('verdict --commit on a ticket with no recorded PR is refused (exit 2); a PASS there needs none', async () => {
+  const fake = await fakeTracker({ ticket: { ...IN_REVIEW, comments: [] } });
+  try {
+    let r = await run(passArgs('--commit', HEAD), fake, { prView: headAt(HEAD) });
+    assert.equal(r.code, 2);
+    assert.match(r.err, /has no recorded pull request/);
+    assert.equal(writes(fake).length, 0);
+    r = await run(passArgs(), fake);
+    assert.equal(r.code, 0, r.err);
+    assert.doesNotMatch(writes(fake)[0].body.body, /Reviewed commit/);
+  } finally { await fake.close(); }
+});
+
+test('verdict --pass on a ticket read back with no comments is exit 1 and writes nothing', async () => {
+  const fake = await fakeTracker({ ticket: { ...IN_REVIEW, comments: undefined } });
+  try {
+    for (const args of [passArgs(), passArgs('--commit', HEAD)]) {
+      const r = await run(args, fake, { prView: headAt(HEAD) });
+      assert.equal(r.code, 1);
+      assert.match(r.err, /came back without its comments/);
+    }
+    assert.equal(writes(fake).length, 0);
+  } finally { await fake.close(); }
+});
+
+test('verdict --fail is unchanged and refuses --commit (exit 2)', async () => {
+  const fake = await fakeTracker({ ticket: IN_REVIEW });
+  try {
+    let r = await run(['verdict', '--task', 'WC-7', '--fail', '--if-status', 'In review', '--commit', HEAD, '--body-file', '-'], fake, { stdin: 'no' });
+    assert.equal(r.code, 2);
+    assert.equal(writes(fake).length, 0);
+    r = await run(['verdict', '--task', 'WC-7', '--fail', '--if-status', 'In review', '--body-file', '-'], fake, { stdin: 'no' });
+    assert.equal(r.code, 0, r.err);
+    assert.doesNotMatch(writes(fake)[0].body.body, /Reviewed commit/);
+  } finally { await fake.close(); }
+});
+
+test('the PASS with its commit is what the relay reads: a line starting "Reviewed commit:" and 40 hex', async () => {
+  const fake = await fakeTracker({ ticket: IN_REVIEW });
+  try {
+    const r = await run(passArgs('--commit', HEAD, '--body-file', '-'), fake, { stdin: 'verify green', prView: headAt(HEAD) });
+    assert.equal(r.code, 0, r.err);
+    const body = trail(fake.ticket).at(-1).body;
+    assert.match(body, new RegExp(`^Reviewed commit:\\s*${HEAD}`, 'm'));
+    assert.match(body, /^REVIEW: PASSED — verify green/);
   } finally { await fake.close(); }
 });
