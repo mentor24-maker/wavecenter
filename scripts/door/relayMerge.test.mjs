@@ -18,7 +18,7 @@ const DANE = 1;
 const LOOP = 25;
 const RELAY_SEAT = 28;
 const REPO = 'o/r';
-const STEP = ['node', '../scripts/pre_merge.mjs'];
+const STEP = ['node', 'scripts/pre_merge.mjs'];
 
 /** A tracker that keeps state. `refuse` makes one kind of call fail: { move, moveConflict, outcome, comment, reply, outcomeSticks, get }. */
 async function fakeTracker(tickets, { refuse = {} } = {}) {
@@ -206,7 +206,7 @@ test('his word with every gate green: the pre-merge step runs, the PR merges onc
     assert.match(note.body, /Before the merge GitHub read it as open, 1 check\(s\) green, no conflicts, at commit abcdef112345, and the merge was pinned to that commit; the merge asked GitHub to delete the branch\./);
     assert.doesNotMatch(note.body, /up to date at merge time|has been deleted/, 'only what was observed');
     assert.match(note.body, /This ticket is now Live/);
-    assert.match(note.body, /pre-merge step \(`node \.\.\/scripts\/pre_merge\.mjs`\) passed first\. Its last lines of output:\n```\nDatabase: 1 migration applied and read back\.\n```/);
+    assert.match(note.body, /pre-merge step \(`node scripts\/pre_merge\.mjs`\) passed first\. Its last lines of output:\n```\nDatabase: 1 migration applied and read back\.\n```/);
 
     const writes = fake.writes().length;
     const again = await run(['relay'], fake, gh, step);
@@ -284,7 +284,7 @@ test('a failed pre-merge step merges nothing and writes one refusal; the next pa
   const { gh, merges } = fakeGh({ 3: green(3) });
   const failing = fakeStep(1, 'Database: migration 20261129_x.sql failed: relation exists\nPR #3 was NOT merged.');
   try {
-    const why = "the project's pre-merge step (`node ../scripts/pre_merge.mjs`) exited 1";
+    const why = "the project's pre-merge step (`node scripts/pre_merge.mjs`) exited 1";
     const r = await run(['relay'], fake, gh, failing);
     assert.equal(r.code, 0, r.err.join('\n'));
     assert.match(lineFor(r.out, 'WC-3').detail, new RegExp(`^${why.replace(/[().`]/g, '\\$&')} — explained in comment \\d+, marker verified "Ticket 3"$`));
@@ -350,7 +350,7 @@ test("each gate's refusal is written once across two passes, and nothing merges"
     }
     // What GitHub said goes in the note, never in the once-only reason.
     assert.match(notesOn(fake.ticket('WC-17'))[0].body, /It said:\n```\nGraphQL: Pull request is not mergeable \(request \d+A2F\)\n```/);
-    assert.match(notesOn(fake.ticket('WC-17'))[0].body, /pre-merge step \(`node \.\.\/scripts\/pre_merge\.mjs`\) had ALREADY run and passed before the merge failed, so the live site's database and emails may now be ahead of main/);
+    assert.match(notesOn(fake.ticket('WC-17'))[0].body, /pre-merge step \(`node scripts\/pre_merge\.mjs`\) had ALREADY run and passed before the merge failed, so the live site's database and emails may now be ahead of main/);
 
     const second = await run(['relay'], fake, gh, step);
     assert.equal(second.code, 0, second.err.join('\n'));
@@ -486,10 +486,10 @@ test('the pieces: merge arguments, what the step is told, and how its end is rea
   assert.deepEqual(stepEnvironment({ prNumber: 7, prUrl: null, headSha: 'abc', ticketId: 'WC-7' }),
     { LOOP_PR_NUMBER: '7', LOOP_PR_URL: '', LOOP_HEAD_SHA: 'abc', LOOP_BASE_BRANCH: '', LOOP_TICKET_ID: 'WC-7' });
   assert.deepEqual(readStepResult(STEP, { status: 0, stdout: 'a\n\nb  \r\n' }), { ok: true, tail: 'a\nb' });
-  assert.equal(readStepResult(STEP, { status: null, error: Object.assign(new Error('t'), { code: 'ETIMEDOUT' }) }, 600_000).why, "the project's pre-merge step (`node ../scripts/pre_merge.mjs`) timed out after 600 seconds");
-  assert.equal(readStepResult(STEP, { status: null, error: Object.assign(new Error('x'), { code: 'ENOENT' }) }).why, "the project's pre-merge step (`node ../scripts/pre_merge.mjs`) could not be started (ENOENT)");
+  assert.equal(readStepResult(STEP, { status: null, error: Object.assign(new Error('t'), { code: 'ETIMEDOUT' }) }, 600_000).why, "the project's pre-merge step (`node scripts/pre_merge.mjs`) timed out after 600 seconds");
+  assert.equal(readStepResult(STEP, { status: null, error: Object.assign(new Error('x'), { code: 'ENOENT' }) }).why, "the project's pre-merge step (`node scripts/pre_merge.mjs`) could not be started (ENOENT)");
   assert.doesNotMatch(readStepResult(STEP, { status: null, error: Object.assign(new Error('x'), { code: 'ENOENT' }) }).detail, /did run/);
-  assert.equal(readStepResult(STEP, { status: null, signal: 'SIGKILL' }).why, "the project's pre-merge step (`node ../scripts/pre_merge.mjs`) was stopped by SIGKILL");
+  assert.equal(readStepResult(STEP, { status: null, signal: 'SIGKILL' }).why, "the project's pre-merge step (`node scripts/pre_merge.mjs`) was stopped by SIGKILL");
   assert.match(readStepResult(STEP, { status: 3, stdout: 'x' }).detail, /did run/);
   // Ten lines with something on them, from the bottom; long output cut and said so.
   assert.equal(lastLines(Array.from({ length: 14 }, (_, i) => `line ${i}`).join('\n\n')), Array.from({ length: 10 }, (_, i) => `line ${i + 4}`).join('\n'));
@@ -571,7 +571,7 @@ test('the ticket cannot be re-read after the pre-merge step: nothing merges, exi
 });
 
 test('a preMergeCommand that is not a list of words is refused as a misconfiguration, never skipped', async () => {
-  for (const bad of ['node ../scripts/pre_merge.mjs', [], [''], { run: 'x' }]) {
+  for (const bad of ['node scripts/pre_merge.mjs', [], [''], { run: 'x' }]) {
     const fake = await fakeTracker([ticket(84, 'ready to launch', happy(84))]);
     const { gh, merges } = fakeGh({ 84: green(84) });
     const step = fakeStep();

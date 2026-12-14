@@ -283,7 +283,7 @@ export function applyMigrations({ repoDir, commit, dbUrl, run = spawnSync, deadl
  * to be the merge lane's database step before WaveCenter moved onto
  * Spirality's loop. The relay runs `scripts/apply_migrations.mjs` (since
  * WC-271 through scripts/pre_merge.mjs, configured as
- * `../scripts/pre_merge.mjs` because the relay runs it from `scripts/`) once
+ * `scripts/pre_merge.mjs`, run from the repository root) once
  * every gate says merge, and before `gh pr merge`, telling
  * it the pull request in LOOP_* variables. A non-zero exit merges nothing and
  * leaves Dane's `merge` unspent, so the relay runs it again next pass: it must

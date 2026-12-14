@@ -1,0 +1,3 @@
+## 2026-12-13 — The relay cannot merge any WaveCenter pull request because the pre-merge step's path is wrong: point it at scripts/pre_merge.mjs (#313)
+
+When Dane replied `merge`, the relay refused every time: before merging it runs a check step (the one that applies a pull request's database changes), and the setting that says where that step lives pointed at a folder outside the repository. The setting now points at `scripts/pre_merge.mjs`, and WaveCenter's own relay runs it from the repository root too, so both relays find the same file. Tests now fail if the path ever climbs out of the repository again. `spirality.project.json` is a governance file, so the PR says so.
