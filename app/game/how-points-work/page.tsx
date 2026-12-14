@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { isWired, type ScoringPhase, type ScoringRule } from "../../../core/game.ts";
-import { supabaseEngagementLedger, supabaseScoringPhaseStore } from "../../lib/engagementStore";
+import { headerPoints, supabaseEngagementLedger, supabaseScoringPhaseStore } from "../../lib/engagementStore";
 import { finalWhen } from "../../lib/scoringPhaseText";
 import { headerName } from "../../lib/memberProfileStore";
 import { headerIsAdmin } from "../../lib/memberRoleStore";
@@ -52,17 +52,18 @@ export default async function HowPointsWork() {
   }
 
   const ledger = supabaseEngagementLedger(supabase, user.id);
-  const [name, isAdmin, mayManage, rules, phase] = await Promise.all([
+  const [name, isAdmin, mayManage, points, rules, phase] = await Promise.all([
     headerName(supabase, user),
     headerIsAdmin(supabase, user.id),
     mayManageGame(supabase, user.id),
+    headerPoints(supabase, user.id),
     read(() => ledger.rules()),
     read(() => supabaseScoringPhaseStore(supabase).phase()),
   ]);
 
   return (
     <>
-      <SiteHeader name={name} isAdmin={isAdmin} />
+      <SiteHeader name={name} isAdmin={isAdmin} points={points} />
       <main>
         <h1>How points work</h1>
         <GameMenu current="points" mayManage={mayManage} />
