@@ -344,7 +344,7 @@ test('pre-merge step: the time limit fits inside the relay pass limit', async ()
 });
 
 // The relay (scripts/door/relay.mjs) runs the step with cwd set to its
-// PRE_MERGE_CWD, `scripts/`, not the repository root (review of PR #160).
+// PRE_MERGE_CWD, the repository root (WC-354; it was `scripts/` before).
 // A configured path that does not resolve from there refuses every merge.
 test('pre-merge step: the configured command resolves from the folder the relay runs it in', async () => {
   const { readFileSync, existsSync, realpathSync } = await import('node:fs');
@@ -355,6 +355,8 @@ test('pre-merge step: the configured command resolves from the folder the relay 
   const config = JSON.parse(readFileSync(new URL('../../spirality.project.json', import.meta.url), 'utf8'));
   const [program, script] = config.preMergeCommand;
   assert.equal(program, 'node');
+  assert.ok(!script.startsWith('..'), `${script} must not climb out of the repository`);
+  assert.equal(PRE_MERGE_CWD, fileURLToPath(new URL('../../', import.meta.url)).replace(/\/$/, '') + '/');
   const resolved = resolve(PRE_MERGE_CWD, script);
   assert.ok(existsSync(resolved), `${script} from ${PRE_MERGE_CWD} must exist`);
   assert.equal(realpathSync(resolved), realpathSync(fileURLToPath(new URL('../pre_merge.mjs', import.meta.url))));

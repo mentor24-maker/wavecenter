@@ -458,12 +458,13 @@ export function runGh(args) {
 export const PRE_MERGE_TIMEOUT_MS = 10 * 60 * 1000;
 
 /**
- * The folder the step runs in. The config names it `../scripts/pre_merge.mjs`,
- * written for a lane that runs one folder down from the repository; this
- * door's own folder is `scripts/`, one down as well, so the same words find
- * the same file.
+ * The folder the step runs in: the repository root. The config names the step
+ * `scripts/pre_merge.mjs`, the path from the root, which is also where the
+ * Mini's relay (Spirality's run_relay.sh) runs it, so both relays find the
+ * same file from the same words. (Until WC-354 the config said
+ * `../scripts/pre_merge.mjs`, which only resolved from `scripts/`.)
  */
-export const PRE_MERGE_CWD = fileURLToPath(new URL('..', import.meta.url));
+export const PRE_MERGE_CWD = fileURLToPath(new URL('../..', import.meta.url));
 
 /**
  * What the step is told about the merge. The variable names are the contract
