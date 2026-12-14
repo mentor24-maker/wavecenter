@@ -65,7 +65,8 @@
  *       moves the ticket into his status and assigns him. Both read back;
  *       exit 3 means --if-status did not match. See scripts/door/move.mjs.
  *   pr-opened --task WC-<n> --pr <url|number> [--human-hours <N>] [--body-file <f|->]
- *   verdict --task WC-<n> --pass|--fail --if-status "In review" [--body-file <f|->]
+ *   verdict --task WC-<n> --pass|--fail --if-status "In review" [--commit <40-hex>] [--body-file <f|->]
+ *       a PASS on a ticket with a recorded PR requires --commit (the PR head, checked on GitHub)
  *       recording a pull request and a review verdict (WC-284): `pr-opened`
  *       refuses a PR body with no link back to its ticket (exit 4) and an
  *       estimate outside 0-200 whole or half hours (exit 2); `verdict`

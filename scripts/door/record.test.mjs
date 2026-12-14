@@ -355,7 +355,7 @@ test('verdict --pass with no --commit on a ticket with a PR is refused (exit 2),
     const r = await run(passArgs('--body-file', '-'), fake, { stdin: 'fine', prView: headAt(HEAD) });
     assert.equal(r.code, 2);
     assert.match(r.err, /a PASS on WC-7 \(PR #12\) must name the commit it reviewed/);
-    assert.match(r.err, /npm run wavecenter -- verdict --task WC-7 --pass --if-status "In review" --commit "\$\(git rev-parse HEAD\)" --body-file -/);
+    assert.match(r.err, /npm run wavecenter -- verdict --task WC-7 --pass --if-status "In review" --commit "\$\(git rev-parse origin\/<pr-branch>\)" --body-file -/);
     assert.equal(writes(fake).length, 0);
   } finally { await fake.close(); }
 });
@@ -412,6 +412,18 @@ test('verdict --commit on a ticket with no recorded PR is refused (exit 2); a PA
     r = await run(passArgs(), fake);
     assert.equal(r.code, 0, r.err);
     assert.doesNotMatch(writes(fake)[0].body.body, /Reviewed commit/);
+  } finally { await fake.close(); }
+});
+
+test('verdict --pass on a ticket read back with no comments is exit 1 and writes nothing', async () => {
+  const fake = await fakeTracker({ ticket: { ...IN_REVIEW, comments: undefined } });
+  try {
+    for (const args of [passArgs(), passArgs('--commit', HEAD)]) {
+      const r = await run(args, fake, { prView: headAt(HEAD) });
+      assert.equal(r.code, 1);
+      assert.match(r.err, /came back without its comments/);
+    }
+    assert.equal(writes(fake).length, 0);
   } finally { await fake.close(); }
 });
 

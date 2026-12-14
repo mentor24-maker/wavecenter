@@ -11,3 +11,9 @@ commit against the pull request on GitHub, and refuses (writing nothing) if the
 id is malformed, if a PASS leaves it out, or if code was pushed after the
 review. The review skill passes the commit on every PASS. Send-backs are
 unchanged.
+
+### Review round 1 fixes
+
+- The review skill now tells the reviewer to pass the pull request's own head (`git rev-parse origin/<branch>`), not the worktree's HEAD. After merging `main` into the review folder, HEAD is a local commit GitHub has never seen, so the door would have wrongly said "something was pushed after the review".
+- A PASS on a ticket read back with no comments now stops with exit 1 and writes nothing, instead of being treated as "no pull request recorded".
+- The command's usage text and `docs/LOOP_ENGINEERING.md` now show `--commit`.

@@ -275,13 +275,14 @@ export async function runVerdict({ id, passed, ifStatus = null, note = '', commi
   }
   const text = String(note ?? '').trim();
   if (passed) {
+    if (!Array.isArray(before.body?.comments)) { err(`${id} came back without its comments, so whether a pull request is recorded is unknown. Nothing was written.`); return 1; }
     const pr = recordedPr(trailOf(before.body));
     if (!pr && commit) { err(`NOTHING WRITTEN: ${id} has no recorded pull request, so there is no commit to review. Drop --commit.`); return 2; }
     if (pr && !commit) {
       err('');
       err(`NOTHING WRITTEN: a PASS on ${id} (PR #${pr.number}) must name the commit it reviewed, or the relay refuses to merge it.`);
-      err('Run this in the reviewed worktree, after `git fetch` shows nothing new:');
-      err(`  npm run wavecenter -- verdict --task ${id} --pass --if-status "In review" --commit "$(git rev-parse HEAD)" --body-file -`);
+      err('Run this after `git fetch`, naming the PR branch\'s commit (not the worktree HEAD after a merge of main):');
+      err(`  npm run wavecenter -- verdict --task ${id} --pass --if-status "In review" --commit "$(git rev-parse origin/<pr-branch>)" --body-file -`);
       err('');
       return 2;
     }

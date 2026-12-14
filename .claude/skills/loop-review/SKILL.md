@@ -47,7 +47,7 @@ echo "${LOOP_RUNNER_PID:-}"
 npm run wavecenter -- queue --status "In review"                                 # FIRST LINE is the one to review
 npm run wavecenter -- get --task <id>                                            # the task, the recorded PR, the send-back count
 npm run wavecenter -- comments --task <id>                                       # the PR URL and every earlier verdict live here
-npm run wavecenter -- verdict --task <id> --pass --if-status "In review" --commit "$(git rev-parse HEAD)" --body-file -   # RECORD THE VERDICT FIRST — the gate reads this
+npm run wavecenter -- verdict --task <id> --pass --if-status "In review" --commit "$(git rev-parse origin/<branch>)" --body-file -   # RECORD THE VERDICT FIRST — the gate reads this
 npm run wavecenter -- verdict --task <id> --fail --if-status "In review" --body-file -   # ... or the send-back, same shape
 npm run wavecenter -- ask --task <id> --status "Ready to launch" --body-file -   # pass: card + status together
 npm run wavecenter -- ask --task <id> --status "Needs your input" --body-file -  # a judgment call only he can settle
@@ -149,17 +149,19 @@ look at; this is a check that runs in CI"*).
 4. **Decide — and record the verdict BEFORE you move anything.**
 
    ```bash
-   npm run wavecenter -- verdict --task <id> --pass --if-status "In review" --commit "$(git rev-parse HEAD)" --body-file -
+   npm run wavecenter -- verdict --task <id> --pass --if-status "In review" --commit "$(git rev-parse origin/<branch>)" --body-file -
    npm run wavecenter -- verdict --task <id> --fail --if-status "In review" --body-file -   # a send-back names no commit
    ```
 
-   **A PASS names the commit it reviewed (WC-355).** Run the PASS line in the
-   reviewed worktree, after `git fetch` shows nothing new, so `git rev-parse
-   HEAD` is the exact commit you read. The relay merges only when the newest
-   PASS carries a `Reviewed commit:` line; without `--commit` the door refuses
-   the PASS (exit 2). If it exits 3 with "something was pushed after the
-   review", the PR moved under you: fetch, re-review the new commits, and run
-   it again with the new head.
+   **A PASS names the commit it reviewed (WC-355).** `<branch>` is the pull
+   request's branch. Run `git fetch` first, then pass `git rev-parse
+   origin/<branch>`: the PR's head on GitHub. Do NOT use `git rev-parse HEAD`:
+   when step 2 merged `origin/main` into the review worktree, HEAD is a local
+   merge commit GitHub has never seen, and the door would refuse it. The relay
+   merges only when the newest PASS carries a `Reviewed commit:` line; without
+   `--commit` the door refuses the PASS (exit 2). If it exits 3 with "something
+   was pushed after the review", the PR moved under you: fetch, re-review the
+   new commits, and run it again with the new head.
 
    **`--if-status` is required, and it is the guard that matters.** A review
    takes minutes, and the ticket may have moved meanwhile. If the command

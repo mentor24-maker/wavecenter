@@ -59,7 +59,7 @@ npm run wavecenter -- claim --task <id>                            # loop-build'
 npm run wavecenter -- status --task <id> --status "In review"      # a machine-status move; assignees auto-cleared
 npm run wavecenter -- ask --task <id> --status "Needs your input" --body-file -   # hand it to Dane: card + status + assignment
 npm run wavecenter -- pr-opened --task <id> --pr <pr-url>          # record the PR (required; verifies both directions)
-npm run wavecenter -- verdict --task <id> --pass|--fail --if-status "In review" --body-file -   # the review verdict
+npm run wavecenter -- verdict --task <id> --pass|--fail --if-status "In review" [--commit <40-hex>] --body-file -   # the review verdict; a PASS on a ticket with a PR must carry --commit (the PR head)
 npm run wavecenter -- describe --task <id> --body-file -           # REPLACE the description (left column)
 npm run wavecenter -- comment --task <id> --body-file -            # a plain note
 npm run wavecenter -- tag --task <id> --add wont-do                # kill or park (see below)
