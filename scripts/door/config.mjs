@@ -66,6 +66,8 @@ export const SETTINGS_KEYS = Object.freeze({
   tailscaleSocket: { kind: 'asWritten', fallback: null },
   busProject: { kind: 'asWritten', fallback: null },
   applicationChecks: { kind: 'asWritten', fallback: null },
+  // Read by Spirality's loop runner (SP-465): the lanes' own Doppler key file.
+  dopplerLaneTokenFile: { kind: 'asWritten', fallback: null },
 });
 
 export class SettingsError extends Error {
