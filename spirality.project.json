@@ -8,6 +8,7 @@
   "githubRepo": "mentor24-maker/wavecenter",
   "dopplerProject": "wavecenter",
   "dopplerConfig": "dev",
+  "dopplerLaneTokenFile": "~/.config/spirality/wavecenter-lanes.doppler-token",
   "launchdPrefix": "com.wavecenter",
   "logDir": "~/loop-logs",
   "mergePhrases": [
