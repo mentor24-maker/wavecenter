@@ -185,6 +185,14 @@ fi
 # On the tracker, the relay signs in as itself: TRACKER_TOKEN_NAME names its
 # own Doppler secret (never the value), which the door reads.
 export TRACKER_TOKEN_NAME=TRACKER_TOKEN_RELAY
+# The lanes' own Doppler token (WC-358), for this pass only: the relay's door
+# and its pre-merge step then read wavecenter/dev and nothing else. Said in
+# one line; a missing file leaves the pass on the machine's own login.
+source "$REPO/scripts/lib/lane_doppler.sh"
+read_lane_doppler_token
+echo "[relay] $LANE_DOPPLER_LINE"
+if [ -n "$LANE_DOPPLER_TOKEN" ]; then export DOPPLER_TOKEN="$LANE_DOPPLER_TOKEN"; fi
+LANE_DOPPLER_TOKEN=""
 # How many checks the manifest lists, read after the pull so it is this
 # pass's manifest: "none", a number, or "unknown" when it cannot be read here.
 # Unknown sets the share aside too, so the check step still gets its time and

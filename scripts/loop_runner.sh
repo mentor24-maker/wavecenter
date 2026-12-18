@@ -172,6 +172,8 @@ trap 'rm -rf "$LOCK" "$PASS_OUT" 2>/dev/null; [ "$(cat "$SYNC_LOCK/pid" 2>/dev/n
 
 # shellcheck source=lib/claude_token.sh
 source "$REPO/scripts/lib/claude_token.sh"
+# shellcheck source=lib/lane_doppler.sh
+source "$REPO/scripts/lib/lane_doppler.sh"
 # shellcheck source=lib/back_to_main.sh
 source "$REPO/scripts/lib/back_to_main.sh"
 # A pull that changes a file the tracker server loads restarts it, so it runs the new code (SP-150).
@@ -266,12 +268,20 @@ while true; do
   fi
   LAST_REAL_PASS="$(date +%s)"
   read_model
-  read_claude_token
+  # The lanes' own Doppler token (WC-358): read first, so the Claude sign-in
+  # read below and the whole pass use it, not the machine's own Doppler login.
+  read_lane_doppler_token
+  if [ -n "$LANE_DOPPLER_TOKEN" ]; then
+    DOPPLER_TOKEN="$LANE_DOPPLER_TOKEN" read_claude_token
+  else
+    read_claude_token
+  fi
   echo "" >> "$LOG"
   # The START line names the model, so the Settings page (tracker/pipeline.mjs)
   # and the time-in-status report can tell which pass ran on what.
   echo "===== $(date "+%Y-%m-%d %H:%M:%S") START /$SKILL (model: $PASS_MODEL) =====" >> "$LOG"
   echo "[loop-runner] $(date "+%H:%M:%S") $TOKEN_LINE" >> "$LOG"
+  echo "[loop-runner] $(date "+%H:%M:%S") $LANE_DOPPLER_LINE" >> "$LOG"
   # The pass's output goes to the log as it happens AND to its own file, so
   # the sign-in check below reads this pass only, not an older one.
   # The time limit writes what the pass was running into this file when it has
@@ -284,6 +294,8 @@ while true; do
   (
     if [ -n "$CLAUDE_TOKEN" ]; then export CLAUDE_CODE_OAUTH_TOKEN="$CLAUDE_TOKEN"; fi
     CLAUDE_TOKEN=""
+    if [ -n "$LANE_DOPPLER_TOKEN" ]; then export DOPPLER_TOKEN="$LANE_DOPPLER_TOKEN"; fi
+    LANE_DOPPLER_TOKEN=""
     RUN_WITH_TIME_LIMIT_SNAPSHOT="$SNAPSHOT" \
     "$REPO/scripts/run_with_time_limit.sh" "${LOOP_PASS_LIMIT_SECONDS:-7200}" -- \
       "$CLAUDE_BIN" -p "/$SKILL" ${MODEL_ARGS[@]+"${MODEL_ARGS[@]}"} \
@@ -294,6 +306,7 @@ while true; do
   USED_TOKEN=""
   [ -n "$CLAUDE_TOKEN" ] && USED_TOKEN=yes
   CLAUDE_TOKEN=""
+  LANE_DOPPLER_TOKEN=""
   # `claude -p` exits 0 whenever it produced output, so the code is a fact
   # about the process, not a verdict on the pass. The pass's own report is.
   echo "===== $(date "+%Y-%m-%d %H:%M:%S") END /$SKILL (exit $CODE — not a verdict; the pass's report above is) =====" >> "$LOG"

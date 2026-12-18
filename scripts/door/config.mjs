@@ -38,6 +38,8 @@ export const SETTINGS_KEYS = Object.freeze({
   dopplerConfig: { kind: 'text', required: true },
   launchdPrefix: { kind: 'text', required: true },
   logDir: { kind: 'text', required: true },
+  // A file (outside the repository) holding the lanes' own Doppler service token, WC-358.
+  dopplerLaneTokenFile: { kind: 'text', fallback: null },
   operatorName: { kind: 'text', fallback: 'Dane' },
   operatorUserId: { kind: 'digits', fallback: null },
   machineUserId: { kind: 'digits', fallback: null },
