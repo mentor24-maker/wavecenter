@@ -10,6 +10,7 @@
   "dopplerConfig": "dev",
   "launchdPrefix": "com.wavecenter",
   "logDir": "~/loop-logs",
+  "dopplerLaneTokenFile": "~/.config/wavecenter/lanes.doppler-token",
   "mergePhrases": [
     "merge",
     "merge it",
