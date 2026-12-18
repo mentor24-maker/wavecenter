@@ -79,19 +79,19 @@ CLAUDE_BIN="${CLAUDE_BIN:-$(command -v claude || echo "$HOME/.local/bin/claude")
 # enters this session's environment or its log.
 export TRACKER_TOKEN_NAME="TRACKER_TOKEN_$(printf '%s' "$SKILL" | tr 'a-z-' 'A-Z_')"
 
-# One runner per skill. A stale lock (its pid gone) is announced and taken over,
-# so a reboot never leaves the loop dead behind a lock nobody holds.
-if ! mkdir "$LOCK" 2>/dev/null; then
-  OLD_PID="$(cat "$LOCK/pid" 2>/dev/null || true)"
-  if [ -n "$OLD_PID" ] && kill -0 "$OLD_PID" 2>/dev/null; then
-    echo "[loop-runner] $SKILL is already running (pid $OLD_PID, lock: $LOCK). Refusing to start a second."
-    exit 1
-  fi
-  echo "[loop-runner] found a STALE lock (pid ${OLD_PID:-unrecorded}, no such process) — clearing it and taking over." | tee -a "$LOG"
-  rm -rf "$LOCK"
-  mkdir "$LOCK" 2>/dev/null || { echo "[loop-runner] the lock could not be retaken. Stopping."; exit 1; }
-fi
-echo "$$" > "$LOCK/pid"
+# One runner per skill. A lock counts as held only when its pid is alive AND is
+# this kind of runner (scripts/lib/lock_holder.sh, WC-357); a stale one is
+# announced and taken over, so a reboot never leaves the lane dead behind a
+# lock nobody holds, even when its pid now belongs to another program.
+# shellcheck source=lib/lock_holder.sh
+source "$REPO/scripts/lib/lock_holder.sh"
+lock_acquire "$LOCK" "loop_runner\\.sh +$SKILL( |\$)" "$LOG"
+case $? in
+  0) ;;
+  1) echo "[loop-runner] $SKILL is already running (pid $LOCK_HOLDER_PID, lock: $LOCK). Refusing to start a second."
+     exit 1 ;;
+  *) echo "[loop-runner] the lock could not be taken. Stopping." >&2; exit 1 ;;
+esac
 # The pass reads this to know it is the runner's pass, not a hand-run session:
 # only a claim made under the build runner writes the claim marker that lets
 # the next pass hand back a ticket a dead pass left in Building (SP-101).
@@ -101,16 +101,7 @@ export LOOP_RUNNER_PID="$$"
 # share; each lane's own lock above is its alone). Wait up to 10 minutes
 # for another lane; a lock whose pid is gone is cleared, as above.
 SYNC_LOCK="$LOG_DIR/$SLUG-sync.lock"
-take_sync_lock() {
-  local waited=0 holder
-  until mkdir "$SYNC_LOCK" 2>/dev/null; do
-    holder="$(cat "$SYNC_LOCK/pid" 2>/dev/null || true)"
-    if [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null; then rm -rf "$SYNC_LOCK"; continue; fi
-    [ "$waited" -ge 600 ] && return 1
-    sleep 5; waited=$((waited + 5))
-  done
-  echo "$$" > "$SYNC_LOCK/pid"
-}
+take_sync_lock() { lock_acquire_waiting "$SYNC_LOCK" 600; }
 
 # The sleep between passes, in steps of WAKE_POLL seconds, so a wake file
 # ends it early. It never cuts a pass short: it only runs between passes. A

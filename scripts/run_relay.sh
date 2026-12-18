@@ -119,20 +119,19 @@ fi
 echo ""
 echo "===== $(date '+%Y-%m-%d %H:%M:%S') START relay — $REPO ====="
 
-# One relay at a time. launchd never overlaps the same job, but a pass run by
-# hand during a scheduled one would; a stale lock (its pid gone) is announced
-# and taken over so a crash never leaves the relay dead behind it.
-if ! mkdir "$LOCK" 2>/dev/null; then
-  OLD_PID="$(cat "$LOCK/pid" 2>/dev/null || true)"
-  if [ -n "$OLD_PID" ] && kill -0 "$OLD_PID" 2>/dev/null; then
-    echo "[relay] a relay pass is already running (pid $OLD_PID, lock: $LOCK). Not starting a second."
-    exit 0
-  fi
-  echo "[relay] found a STALE lock (pid ${OLD_PID:-unrecorded}, no such process) — clearing it and taking over."
-  rm -rf "$LOCK"
-  mkdir "$LOCK" 2>/dev/null || { echo "[relay] the lock could not be retaken. Stopping." >&2; exit 1; }
-fi
-echo "$$" > "$LOCK/pid"
+# One relay at a time. A lock counts as held only when its pid is alive AND is
+# this kind of runner (scripts/lib/lock_holder.sh, WC-357); a stale one is
+# announced and taken over, so a reboot never leaves the lane dead behind a
+# lock nobody holds, even when its pid now belongs to another program.
+# shellcheck source=lib/lock_holder.sh
+source "$REPO/scripts/lib/lock_holder.sh"
+lock_acquire "$LOCK" "run_relay\\.sh"
+case $? in
+  0) ;;
+  1) echo "[relay] a relay pass is already running (pid $LOCK_HOLDER_PID, lock: $LOCK). Not starting a second."
+     exit 0 ;;
+  *) echo "[relay] the lock could not be taken. Stopping." >&2; exit 1 ;;
+esac
 # A real start: the next tick counts from here, and any wake sent before now
 # is answered by this pass. A dry run writes nothing, these included.
 if [ -z "$DRY_RUN" ]; then
@@ -143,16 +142,7 @@ trap 'rm -rf "$LOCK" 2>/dev/null; [ "$(cat "$SYNC_LOCK/pid" 2>/dev/null)" = "$$"
 
 # The timid pull, under the loops' sync lock. Wait up to two minutes for the
 # other lane; a lock whose pid is gone is cleared.
-take_sync_lock() {
-  local waited=0 holder
-  until mkdir "$SYNC_LOCK" 2>/dev/null; do
-    holder="$(cat "$SYNC_LOCK/pid" 2>/dev/null || true)"
-    if [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null; then rm -rf "$SYNC_LOCK"; continue; fi
-    [ "$waited" -ge 120 ] && return 1
-    sleep 5; waited=$((waited + 5))
-  done
-  echo "$$" > "$SYNC_LOCK/pid"
-}
+take_sync_lock() { lock_acquire_waiting "$SYNC_LOCK" 120; }
 # A checkout left on a branch that has merged and gone from origin (a new
 # project's lanes run from its setup branch until it merges) goes back to main
 # first, under the same lock, so the pull below can run.
