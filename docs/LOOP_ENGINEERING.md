@@ -1,18 +1,21 @@
 # Loop Engineering on WaveCenter
 
-How WaveCenter is built: a **spec → build → review** loop, the one
-[Spirality](https://github.com/mentor24-maker/spirality) defines and runs for
-every project, pointed at WaveCenter's own queue on the tracker. Dane specs work
+How WaveCenter is built: a **spec → build → review** loop, run from
+WaveCenter's own scripts and skills, pointed at WaveCenter's own queue on the
+tracker. Dane specs work
 in plain language; agent sessions build it into pull requests and
 independently review them; Dane merges. Nothing reaches `main` without a
 passing CI check and his word.
 
-This file was written for WaveCenter by Spirality's setup wizard at
-Spirality commit `2aa0382`, from the project guide WaveCenter's setup
-produced. The rules are Spirality's; where one was learned the hard way,
-Spirality's copy and its contract,
+The rules are WaveCenter's own. This file began as Spirality's setup wizard's
+draft (Spirality commit `2aa0382`), and the loop's design came from Spirality,
+but WaveCenter and Spirality are separate (Dane, WC-278, 2026-11-28).
+WaveCenter shares only the tracker with Spirality, and reaches it through its
+API. Spirality's contract,
 [`docs/LOOP_CONTRACT.md`](https://github.com/mentor24-maker/spirality/blob/main/docs/LOOP_CONTRACT.md),
-have the history. A change to how the loop works is made in Spirality first.
+may be read for the history of why a rule exists, but it does not bind
+WaveCenter. A change to how WaveCenter's loop works is made here, in
+WaveCenter, with its own ticket.
 
 ## The three steps
 
@@ -148,10 +151,10 @@ Some pull requests leave a step that can only happen **after** they merge:
 pasting a template into a dashboard, changing a setting in a live service,
 adding a key, pointing a web address. A ticket goes `Live` when its PR
 merges, and `Live` takes it out of the open view, so a step written only in
-a doc, a merge card or a closed ticket is forgotten. The rule is Spirality's
-contract, "Work that is left after the merge gets its own ticket"
-([`docs/LOOP_CONTRACT.md`](https://github.com/mentor24-maker/spirality/blob/main/docs/LOOP_CONTRACT.md),
-under "Merge phrases"; Spirality learned it from SP-164 on 2026-11-10).
+a doc, a merge card or a closed ticket is forgotten. The rule is WaveCenter's own: work that is left after the merge gets its own
+ticket. (It was first learned in Spirality from SP-164 on 2026-11-10; its
+contract, [`docs/LOOP_CONTRACT.md`](https://github.com/mentor24-maker/spirality/blob/main/docs/LOOP_CONTRACT.md),
+under "Merge phrases", has that history.)
 
 **Why here (2026-11-28):** WC-257 went `Live` on 2026-11-27. Its live step
 (pasting the new email templates into the live service) was written only in
@@ -161,8 +164,8 @@ until Dane got an old-style email.
 
 What each step of the loop does:
 
-1. **First, try to automate it.** A manual step is a finding (Spirality's
-   doctrine). If this pull request can do the step itself, by a script,
+1. **First, try to automate it.** A manual step is a finding (WaveCenter's
+   rule, as in Spirality's doctrine it began from). If this pull request can do the step itself, by a script,
    a migration or the pre-merge step, it does, and there is no follow-up.
 2. **Otherwise, file it as its own ticket, before the hand-over.** One
    ticket per step, named for the step, filed the WaveCenter way
@@ -210,7 +213,7 @@ description.
 
 Every ticket carries three labels, so a report can tell a new feature from a
 fix-up without guessing from its name. They mean the same as the tracker's
-(Spirality's `docs/LOOP_CONTRACT.md`), and WaveCenter reads and sets them
+(first set out in Spirality's `docs/LOOP_CONTRACT.md`), and WaveCenter reads and sets them
 through its own door: `npm run wavecenter -- ticket-type --ticket WC-<n>` and
 `npm run wavecenter -- set-type --ticket WC-<n> [--type <v>] [--started-by
 <v>] [--ended <v>]` (WC-274). The door reads each write back and exits
@@ -285,7 +288,7 @@ three reasons listed and named options (respec / split / drop).
 Each lane pulls a clean `main` before every pass and signs in to the tracker
 as itself (`loop-build`, `loop-review`, `loop-intake`, `relay`). The scripts
 are in `scripts/` (`install_loop_runner.sh`, `loop_runner.sh`, `run_relay.sh`
-and their helpers), first copied from Spirality.
+and their helpers). They are WaveCenter's own and are changed here.
 
 **Which relay runs WaveCenter's merges (WC-294).** WaveCenter's own merge
 lane, `npm run wavecenter -- relay` (`scripts/door/relay.mjs`, written for
@@ -296,12 +299,13 @@ a misbehaving relay is fixed in `scripts/door/relay.mjs`.
 
 **Where the lanes' Claude sign-in comes from (WC-181).** Every pass signs in
 to Claude with `CLAUDE_CODE_OAUTH_TOKEN` from Doppler `wavecenter/dev` (the
-project and config in `spirality.project.json`) when one is stored. In
-`wavecenter/dev` that secret is a Doppler reference to Spirality's,
-`${spirality.dev.CLAUDE_CODE_OAUTH_TOKEN}`, so there is one token to rotate.
-The token is made by Dane on the Mini (`claude setup-token`, a browser login;
-it lasts about a year) and stored from Spirality's folder
-(`bash ~/WebApps/spirality/scripts/claude_token_to_doppler.sh`). With no token
+project and config in `spirality.project.json`) when one is stored. At the time of
+writing, `wavecenter/dev` holds that secret as a Doppler reference to
+Spirality's, `${spirality.dev.CLAUDE_CODE_OAUTH_TOKEN}`, so there is one token
+to rotate; whether WaveCenter gets its own value is Dane's decision, still
+open (WC-357, item 4), and this paragraph changes when he makes it. The token
+is made by Dane on the Mini (`claude setup-token`, a browser login; it lasts
+about a year) and stored in Doppler. With no token
 stored, a pass runs on the Mini's own browser sign-in, as before. Either way
 the line after each `START` in the lane's log says which one it used, and the
 token's value never appears in a log or on a command line: only the `claude`
