@@ -1,4 +1,4 @@
-## 2026-12-18 — Reinstall WaveCenter's build, intake, review and merge lanes from WaveCenter's checkout (#PR)
+## 2026-12-18 — Reinstall WaveCenter's build, intake, review and merge lanes from WaveCenter's checkout (#319)
 
 WaveCenter's build, intake, review and merge lanes had been running
 Spirality's scripts since 12/11, when Spirality's installer took them over.
