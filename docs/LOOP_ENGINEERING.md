@@ -302,9 +302,11 @@ to Claude with `CLAUDE_CODE_OAUTH_TOKEN` from Doppler `wavecenter/dev` (the
 project and config in `spirality.project.json`) when one is stored. At the time of
 writing, `wavecenter/dev` holds that secret as a Doppler reference to
 Spirality's, `${spirality.dev.CLAUDE_CODE_OAUTH_TOKEN}`, so there is one token
-to rotate; whether WaveCenter gets its own value is Dane's decision, still
-open (WC-357, item 4), and this paragraph changes when he makes it. The token
-is made by Dane on the Mini (`claude setup-token`, a browser login; it lasts
+to rotate. Dane chose WaveCenter's own token (WC-359, answer B, 2026-12-18);
+until a hand-run session stores the one he makes with `claude setup-token` as
+`CLAUDE_CODE_OAUTH_TOKEN` in `wavecenter/dev`, that secret is still the
+reference to Spirality's, and this paragraph changes once the token is stored.
+The token is made by Dane on the Mini (`claude setup-token`, a browser login; it lasts
 about a year) and stored in Doppler. With no token
 stored, a pass runs on the Mini's own browser sign-in, as before. Either way
 the line after each `START` in the lane's log says which one it used, and the
