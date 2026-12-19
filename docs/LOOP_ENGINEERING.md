@@ -307,17 +307,21 @@ the line after each `START` in the lane's log says which one it used, and the
 token's value never appears in a log or on a command line: only the `claude`
 process gets it, in its environment (`scripts/lib/claude_token.sh`).
 
-**Where the lanes run from (WC-359).** Every WaveCenter lane's launch file
-(`~/Library/LaunchAgents/com.wavecenter.<lane>.plist`) names a script in
-`/Users/daneofearth/WebApps/wavecenter/scripts/`, never one in Spirality's
-folder. From 2026-12-11 to 2026-12-18 four of them (loop-build, loop-intake,
-loop-review and relay) ran Spirality's runner, put there by Spirality's
-installer (SP-575) without WaveCenter being asked; the check is
-`plutil -extract ProgramArguments json -o - ~/Library/LaunchAgents/com.wavecenter.<lane>.plist`,
-and WaveCenter's installer put them back. Their scoped Doppler sign-in is the
-service token in `~/.config/wavecenter/lanes.doppler-token` (mode 600,
-`dopplerLaneTokenFile` in `spirality.project.json`); it reads `wavecenter/dev`
-only, and each pass's log says it used it.
+**Where the lanes run from (WC-359).** The rule: every WaveCenter lane's
+launch file (`~/Library/LaunchAgents/com.wavecenter.<lane>.plist`) names a
+script in `/Users/daneofearth/WebApps/wavecenter/scripts/`, never one in
+Spirality's folder. The check is
+`plutil -extract ProgramArguments json -o - ~/Library/LaunchAgents/com.wavecenter.<lane>.plist`.
+Since 2026-12-11 (SP-575) loop-build, loop-intake, loop-review and relay have
+run Spirality's runner, put there by Spirality's installer without WaveCenter
+being asked. Moving them back is a hand-run step after this change merges:
+`bash ~/WebApps/wavecenter/scripts/install_loop_runner.sh --install` from
+`main`, never from inside a lane (it reloads the build lane), then one checked
+pass per lane (its START and END lines and the Doppler line). Their scoped
+Doppler sign-in is the service token in `~/.config/wavecenter/lanes.doppler-token`
+(mode 600, copied there on the Mini by the WC-359 build pass; it reads
+`wavecenter/dev` only). Once a lane runs WaveCenter's runner, its log says it
+used that token.
 
 ```bash
 /Users/daneofearth/WebApps/wavecenter/scripts/install_loop_runner.sh --status     # loaded? running? last pass?
