@@ -1,4 +1,4 @@
-## 2026-12-20 — New module: Video display table
+## 2026-12-20 — New module: Video display table (#325)
 
 The website builder has a new module, **Video display table**: many videos in
 one cell, in a grid of 1 to 6 columns and rows, or a scrolling one with as
