@@ -517,4 +517,6 @@ context documents. A tool mines those docs for keywords".
 - Web pages are fetched by the server, for website managers only, and never
   from a private or local address, redirects included
   (app/lib/webPageText.ts). One page per address; no links are followed.
+- A word hyphenated over a line end is counted as one, and a very long page
+  (over 200,000 characters) says that only its first part was read.
 - Nothing but the added words is stored.

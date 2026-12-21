@@ -15,7 +15,7 @@ import { request as httpsRequest } from "node:https";
 import { BlockList, isIP } from "node:net";
 import type { Readable } from "node:stream";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
-import { SITE_WORD_CLOUD_DISCOVERY_SOURCES_MAX } from "../../core/siteWordClouds.ts";
+import { SITE_WORD_CLOUD_ADDRESS_MAX, SITE_WORD_CLOUD_DISCOVERY_SOURCES_MAX } from "../../core/siteWordClouds.ts";
 import type { RoleKey } from "../../core/members.ts";
 import { mayManageWebsite } from "../../core/website.ts";
 
@@ -24,7 +24,6 @@ const PAGE_BYTES_MAX = 3 * 1024 * 1024;
 const PAGE_TEXT_MAX = 200_000;
 const REDIRECTS_MAX = 5;
 const TIME_LIMIT_MS = 10_000;
-const ADDRESS_MAX = 2000;
 
 const refused4 = new BlockList();
 for (const [net, bits] of [
@@ -62,8 +61,8 @@ const REAL: PageReaderDeps = {
 class Refused extends Error {}
 const PRIVATE = "points to a private or local machine, so it was not read";
 
-/** The one checked address to connect to for this URL, or a refusal. */
-async function checkedAddress(url: URL, deps: PageReaderDeps): Promise<string> {
+/** The checked addresses that may be connected to for this URL, or a refusal. */
+async function checkedAddresses(url: URL, deps: PageReaderDeps): Promise<string[]> {
   if (url.protocol !== "http:" && url.protocol !== "https:") throw new Refused("is not an http or https address, so it was not read");
   if (url.username || url.password) throw new Refused("carries a user name or password, so it was not read");
   const host = url.hostname.replace(/^\[|\]$/g, "");
@@ -75,7 +74,18 @@ async function checkedAddress(url: URL, deps: PageReaderDeps): Promise<string> {
   }
   if (!addresses.length) throw new Refused("could not be found");
   if (!addresses.every(deps.allowed)) throw new Refused(PRIVATE);
-  return addresses[0];
+  return addresses;
+}
+
+/** Each checked address in turn: a host without IPv6 still reaches a site that lists IPv6 first. */
+async function getFromAny(url: URL, addresses: string[], signal: AbortSignal): Promise<IncomingMessage> {
+  for (let i = 0; ; i++) {
+    try {
+      return await get(url, addresses[i], signal);
+    } catch (err) {
+      if (signal.aborted || i >= addresses.length - 1) throw err;
+    }
+  }
 }
 
 /** One request, connected to `address` whatever the name would answer by now. */
@@ -120,7 +130,27 @@ async function body(response: IncomingMessage, signal: AbortSignal): Promise<Buf
   }
 }
 
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“", ndash: "–", mdash: "—", hellip: "…" };
+/** The named characters pages use most. Names keep their capitals: "Eacute" is not "eacute". */
+const ENTITIES: Record<string, string> = {
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“", ndash: "–", mdash: "—", hellip: "…",
+  szlig: "ß", aelig: "æ", AElig: "Æ", oelig: "œ", OElig: "Œ", oslash: "ø", Oslash: "Ø", eth: "ð", ETH: "Ð", thorn: "þ", THORN: "Þ",
+  lstrok: "ł", Lstrok: "Ł", dstrok: "đ", Dstrok: "Đ",
+  // Invisible marks inside a word: dropped, so the word stays whole.
+  shy: "", zwj: "", zwnj: "",
+};
+/** "eacute", "Ccaron" and the like are a letter and an accent. */
+const ACCENTS: Record<string, string> = {
+  grave: "\u0300", acute: "\u0301", circ: "\u0302", tilde: "\u0303", macr: "\u0304", breve: "\u0306", dot: "\u0307", uml: "\u0308",
+  ring: "\u030a", dblac: "\u030b", caron: "\u030c", cedil: "\u0327", ogon: "\u0328",
+};
+
+function named(name: string): string {
+  const known = [name, name.toLowerCase()].find((n) => Object.hasOwn(ENTITIES, n));
+  if (known !== undefined) return ENTITIES[known];
+  const accent = name.slice(1);
+  return /^[a-z]/i.test(name) && Object.hasOwn(ACCENTS, accent) ? (name[0] + ACCENTS[accent]).normalize("NFC") : " ";
+}
+
 /** Tags whose contents are not the page's words. */
 const SKIPPED = new Set(["script", "style", "noscript", "template", "svg", "nav", "footer", "iframe", "select"]);
 /** Tags that sit inside a sentence; any other ends it. */
@@ -155,15 +185,18 @@ export function htmlText(html: string): string {
         const after = found ? html.indexOf(">", found.index) : -1;
         end = after < 0 ? html.length : after + 1;
       }
-      out += INLINE.has(name) ? " " : "\n\n";
+      // An inline tag adds nothing, so "<span>W</span>elcome" stays one word; a footnote's number is kept apart.
+      out += !INLINE.has(name) ? "\n\n" : name === "sup" && /^(?:<[^>]{0,200}>)?\[?\d{1,3}\b/.test(html.slice(end, end + 210)) && /\p{L}{2}$/u.test(out) ? " " : "";
     }
     at = end;
     tag.lastIndex = end;
   }
   out += html.slice(at);
   return out.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, what: string) => {
-    if (what[0] !== "#") return ENTITIES[what.toLowerCase()] ?? " ";
+    if (what[0] !== "#") return named(what);
     const code = what[1] === "x" || what[1] === "X" ? parseInt(what.slice(2), 16) : Number(what.slice(1));
+    // The same invisible marks written as numbers.
+    if (code === 0xad || code === 0x200c || code === 0x200d) return "";
     return code <= 0x10ffff ? String.fromCodePoint(code) : " ";
   });
 }
@@ -177,7 +210,11 @@ function decoded(bytes: Buffer, contentType: string): string {
   }
 }
 
-export type WebPageText = { address: string; text: string } | { address: string; problem: string };
+/** `partial`: the page was longer than what is read, and only its first part is here. */
+export type WebPageText = { address: string; text: string; partial?: boolean } | { address: string; problem: string };
+
+/** Runs of blank space made one, so they do not count toward the limit. */
+const collapsed = (text: string) => text.replace(/[^\S\n]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 
 /** The words of one page, or why it was not read. Never throws. */
 export async function readWebPage(address: string, deps: PageReaderDeps = REAL): Promise<WebPageText> {
@@ -185,11 +222,11 @@ export async function readWebPage(address: string, deps: PageReaderDeps = REAL):
   // A name lookup takes no signal, so it races the time limit.
   const tooLong = new Promise<never>((_, reject) => signal.addEventListener("abort", () => reject(new Error("time limit"))));
   tooLong.catch(() => {});
-  const read = async (): Promise<string> => {
+  const read = async (): Promise<{ text: string; partial?: boolean }> => {
     let url: URL;
     try { url = new URL(address); } catch { throw new Refused("is not a web address"); }
     for (let hop = 0; hop <= REDIRECTS_MAX; hop++) {
-      const response = await get(url, await checkedAddress(url, deps), signal);
+      const response = await getFromAny(url, await checkedAddresses(url, deps), signal);
       try {
         const status = response.statusCode ?? 0;
         const next = response.headers.location;
@@ -204,9 +241,9 @@ export async function readWebPage(address: string, deps: PageReaderDeps = REAL):
         const kind = contentType.split(";")[0].trim().toLowerCase();
         if (!["text/html", "application/xhtml+xml", "text/plain"].includes(kind)) throw new Refused("is not a web page or plain text, so it was not read");
         const words = decoded(await body(response, signal), contentType);
-        const text = (kind === "text/plain" ? words : htmlText(words)).slice(0, PAGE_TEXT_MAX);
-        if (!text.trim()) throw new Refused("has no words to read");
-        return text;
+        const text = collapsed(kind === "text/plain" ? words : htmlText(words));
+        if (!text) throw new Refused("has no words to read");
+        return text.length > PAGE_TEXT_MAX ? { text: text.slice(0, PAGE_TEXT_MAX), partial: true } : { text };
       } finally {
         response.destroy();
       }
@@ -214,7 +251,7 @@ export async function readWebPage(address: string, deps: PageReaderDeps = REAL):
     throw new Refused("redirects too many times");
   };
   try {
-    return { address, text: await Promise.race([read(), tooLong]) };
+    return { address, ...await Promise.race([read(), tooLong]) };
   } catch (err) {
     if (err instanceof Refused) return { address, problem: err.message };
     if (signal.aborted) return { address, problem: "took too long to answer" };
@@ -233,8 +270,12 @@ export async function readWebPagesFor(
 ): Promise<WebPagesResult> {
   if (!member) return { ok: false, error: "You are signed out, so no web address was read. Reload the page and log in again." };
   if (!mayManageWebsite(member.role, member.grants)) return { ok: false, error: "Your role may not manage the website, so no web address was read." };
-  if (!Array.isArray(addresses) || addresses.length > SITE_WORD_CLOUD_DISCOVERY_SOURCES_MAX || addresses.some((a) => typeof a !== "string" || a.length > ADDRESS_MAX)) {
+  if (!Array.isArray(addresses) || addresses.length > SITE_WORD_CLOUD_DISCOVERY_SOURCES_MAX || addresses.some((a) => typeof a !== "string")) {
     return { ok: false, error: `Give at most ${SITE_WORD_CLOUD_DISCOVERY_SOURCES_MAX} web addresses. None was read.` };
   }
-  return { ok: true, pages: await Promise.all((addresses as string[]).map((a) => read(a))) };
+  // An over-long address is that one page's problem; the others are still read.
+  const one = async (a: string): Promise<WebPageText> => (a.length > SITE_WORD_CLOUD_ADDRESS_MAX
+    ? { address: `${a.slice(0, 57)}…`, problem: `is too long (over ${SITE_WORD_CLOUD_ADDRESS_MAX} characters), so it was not read` }
+    : read(a));
+  return { ok: true, pages: await Promise.all((addresses as string[]).map(one)) };
 }

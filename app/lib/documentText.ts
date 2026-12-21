@@ -38,11 +38,28 @@ async function pdfText(data: ArrayBuffer): Promise<string> {
   }
 }
 
+type DocxElement = { type: string; value?: string; children?: DocxElement[] };
+
+/** As mammoth's own extractRawText, which drops a line break and so glues the words either side of it. */
+function elementText(element: DocxElement): string {
+  if (element.type === "text") return element.value ?? "";
+  if (element.type === "tab") return "\t";
+  if (element.type === "break") return "\n";
+  return (element.children ?? []).map(elementText).join("") + (element.type === "paragraph" ? "\n\n" : "");
+}
+
 async function docxText(data: ArrayBuffer): Promise<string> {
   const { default: mammoth } = await import("mammoth");
+  let text = "";
   // mammoth reads `arrayBuffer` in a browser and `buffer` under Node (the tests).
-  const { value } = await mammoth.extractRawText({ arrayBuffer: data, buffer: data } as unknown as { arrayBuffer: ArrayBuffer });
-  return value;
+  await mammoth.convertToHtml({ arrayBuffer: data, buffer: data } as unknown as { arrayBuffer: ArrayBuffer }, {
+    // The words are taken from the document as read; nothing is left to turn into HTML.
+    transformDocument: (document: DocxElement) => {
+      text = elementText(document);
+      return { ...document, children: [] };
+    },
+  } as Parameters<typeof mammoth.convertToHtml>[1]);
+  return text;
 }
 
 /** The document's words, or why it cannot be read (said after its name). Never throws. */

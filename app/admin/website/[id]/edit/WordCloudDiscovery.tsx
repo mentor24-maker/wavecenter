@@ -31,7 +31,7 @@ export default function WordCloudDiscovery({ words, disabled: parentDisabled, on
   const [addressProblem, setAddressProblem] = useState<string | null>(null);
   const [howMany, setHowMany] = useState(String(SITE_WORD_CLOUD_DISCOVERY_DEFAULT));
   const [finding, setFinding] = useState(false);
-  const [found, setFound] = useState<{ keywords: SiteWordCloudKeyword[]; unread: string[]; read: number } | null>(null);
+  const [found, setFound] = useState<{ keywords: SiteWordCloudKeyword[]; unread: string[]; cut: string[]; read: number } | null>(null);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [addProblem, setAddProblem] = useState<string | null>(null);
   const disabled = parentDisabled || finding;
@@ -69,6 +69,7 @@ export default function WordCloudDiscovery({ words, disabled: parentDisabled, on
     setAddProblem(null);
     const texts: string[] = [];
     const unread: string[] = [];
+    const cut: string[] = [];
     try {
       // One document at a time: ten large ones at once would be hard on the browser.
       for (const file of files) {
@@ -80,14 +81,16 @@ export default function WordCloudDiscovery({ words, disabled: parentDisabled, on
         const result = await readWordCloudAddresses(addresses).catch(() => ({ ok: false as const, error: "The server could not be reached, so no web address was read." }));
         if (!result.ok) unread.push(result.error);
         else for (const page of result.pages) {
-          if ("text" in page) texts.push(page.text);
-          else unread.push(`${page.address} ${page.problem}.`);
+          if ("text" in page) {
+            texts.push(page.text);
+            if (page.partial) cut.push(`${page.address} is very long, so only its first part was read.`);
+          } else unread.push(`${page.address} ${page.problem}.`);
         }
       }
-      setFound({ keywords: siteWordCloudKeywords(texts, siteWordCloudKeywordCount(howMany)), unread, read: texts.length });
+      setFound({ keywords: siteWordCloudKeywords(texts, siteWordCloudKeywordCount(howMany)), unread, cut, read: texts.length });
     } catch (err) {
       console.error("word cloud discovery failed:", err);
-      setFound({ keywords: [], unread: [...unread, "Something went wrong while finding keywords. Try again."], read: 0 });
+      setFound({ keywords: [], unread: [...unread, "Something went wrong while finding keywords. Try again."], cut, read: 0 });
     } finally {
       setFinding(false);
     }
@@ -154,6 +157,7 @@ export default function WordCloudDiscovery({ words, disabled: parentDisabled, on
       {found && (
         <div aria-live="polite">
           {found.unread.map((p) => <p key={p} className="error" role="alert">{p}</p>)}
+          {found.cut.map((p) => <p key={p} className="note">{p}</p>)}
           {found.keywords.length === 0 ? (
             <p className="note">
               {found.read === 0

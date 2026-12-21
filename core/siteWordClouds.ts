@@ -288,6 +288,7 @@ export function readSiteWordCloudWeights(answer: string, count: number): { weigh
  */
 export const SITE_WORD_CLOUD_DISCOVERY_DEFAULT = 20;
 export const SITE_WORD_CLOUD_DISCOVERY_SOURCES_MAX = 10;
+export const SITE_WORD_CLOUD_ADDRESS_MAX = 2000;
 
 /** Common words that say nothing about a text. Apostrophes are written straight. */
 const FILLER = new Set((
@@ -308,6 +309,9 @@ const FILLER = new Set((
 
 const KEYWORD_PHRASE_WORDS = 3;
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+const bare = (word: string) => word.replace(/'s$/i, '');
+/** A site named without "https://" or "www.", such as "example.org/page". Starts only at the head of a dotted run, so it stays quick. */
+const BARE_DOMAIN = /(?<![\p{L}\p{N}.-])(?:[\p{L}\p{N}-]{1,63}\.)+(?:com|org|net|edu|gov|io|co|uk|us|ca|au|de|fr|info|app|dev|ai)(?![\p{L}\p{N}-])(?:\/\S*)?/gu;
 
 /** How many suggestions to show for what was typed in the box: 1 to 100, 20 when it holds no number. */
 export function siteWordCloudKeywordCount(typed: unknown): number {
@@ -324,11 +328,14 @@ export interface SiteWordCloudKeyword { text: string; count: number }
  * in a row that appears at least twice; a word or shorter phrase that only
  * ever appears inside a suggested longer one is left to it. Filler words, bare
  * numbers, single letters, web and email addresses and anything too long for
- * a cloud are never suggested. Capitals do not make two words.
+ * a cloud are never suggested. Capitals do not make two words, and a word
+ * hyphenated over a line end is one word. A possessive is counted as its word,
+ * but keeps its "'s" inside a phrase ("Dane's book").
  */
 export function siteWordCloudKeywords(texts: readonly string[], n: number): SiteWordCloudKeyword[] {
   const found = new Map<string, { words: number; count: number; spellings: Map<string, number> }>();
-  const count = (words: string[]) => {
+  const count = (raw: string[]) => {
+    const words = [...raw.slice(0, -1), bare(raw[raw.length - 1])];
     const text = words.join(' ');
     if (text.length > SITE_WORD_CLOUD_WORD_MAX) return;
     const key = text.toLowerCase();
@@ -340,20 +347,23 @@ export function siteWordCloudKeywords(texts: readonly string[], n: number): Site
   for (const source of texts) {
     // NFKC turns a PDF's joined letters ("ﬁ") back into the letters.
     const plain = source.normalize('NFKC').replace(/[­​]/g, '').replace(/’/g, "'")
-      .replace(/(?:https?:\/\/|www\.)\S+|[^\s@]{1,64}@[^\s@]{1,255}/gi, ' | ');
+      .replace(/(?:https?:\/\/|www\.)\S+|[^\s@]{1,64}@[^\s@]{1,255}/gi, ' | ')
+      .replace(BARE_DOMAIN, ' | ')
+      // A word split over a line end by a hyphen is put back together.
+      .replace(/(\p{L})[-\u2010][^\S\n]*\n[^\S\n]*(?=\p{Ll})/gu, '$1');
     let run: string[] = [];
     let end = 0;
     for (const match of plain.matchAll(/[\p{L}\p{M}\p{N}]+(?:['-][\p{L}\p{M}\p{N}]+)*/gu)) {
       // A phrase runs on over spaces and one line break, never over punctuation or a paragraph.
       if (!/^[^\S\n]*(?:\n[^\S\n]*)?$/.test(plain.slice(end, match.index))) run = [];
       end = match.index + match[0].length;
-      const word = match[0].replace(/'s$/i, '');
+      const word = bare(match[0]);
       const key = word.toLowerCase();
       if (word.length < 2 || word.length > SITE_WORD_CLOUD_WORD_MAX || !/\p{L}/u.test(word) || FILLER.has(key)) {
         run = [];
         continue;
       }
-      run = [...run.slice(1 - KEYWORD_PHRASE_WORDS), word];
+      run = [...run.slice(1 - KEYWORD_PHRASE_WORDS), match[0]];
       for (let size = 1; size <= run.length; size++) count(run.slice(-size));
     }
   }
@@ -363,7 +373,7 @@ export function siteWordCloudKeywords(texts: readonly string[], n: number): Site
     const words = key.split(' ');
     for (let size = 1; size < words.length; size++) {
       for (let at = 0; at + size <= words.length; at++) {
-        const part = words.slice(at, at + size).join(' ');
+        const part = bare(words.slice(at, at + size).join(' '));
         if (found.get(part)?.count === e.count) inside.add(part);
       }
     }
@@ -389,6 +399,7 @@ export function siteWordCloudAddress(typed: string): { url: string } | { problem
     return { problem: `"${shown(text)}" is not a web address.` };
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return { problem: `"${shown(text)}" is not an http or https address.` };
+  if (url.href.length > SITE_WORD_CLOUD_ADDRESS_MAX) return { problem: `"${shown(text)}" is too long: an address may be at most ${SITE_WORD_CLOUD_ADDRESS_MAX} characters.` };
   return { url: url.href };
 }
 

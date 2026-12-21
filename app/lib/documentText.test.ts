@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { crc32 } from 'node:zlib';
 import { MAX_FILE_BYTES } from '../../core/files.ts';
+import { siteWordCloudKeywords } from '../../core/siteWordClouds.ts';
 import { documentKind, readDocumentText } from './documentText.ts';
 
 const file = (name: string, bytes: Buffer, size = bytes.length) => ({
@@ -57,6 +58,17 @@ function docx(lines: string[]): Buffer {
   end.writeUInt32LE(directory.length, 12); end.writeUInt32LE(offset, 16);
   return Buffer.concat([...parts, directory, end]);
 }
+
+test('a line break inside a Word paragraph keeps the words apart', async () => {
+  const r = await readDocumentText(file('a.docx', docx(['Coral reef</w:t><w:br/><w:t>Tide pools'])));
+  assert.equal('text' in r && r.text.trim(), 'Coral reef\nTide pools');
+});
+
+test('a PDF word hyphenated over a line end is counted whole', async () => {
+  const r = await readDocumentText(file('a.pdf', pdf(['Our commu-', 'nity garden'])));
+  assert.ok('text' in r);
+  assert.ok(siteWordCloudKeywords([r.text], 20).some((k) => k.text === 'community'), r.text);
+});
 
 const problem = async (f: ReturnType<typeof file>) => { const r = await readDocumentText(f); return 'problem' in r ? r.problem : ''; };
 

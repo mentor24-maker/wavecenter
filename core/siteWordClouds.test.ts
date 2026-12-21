@@ -174,3 +174,27 @@ test('a very long run of spaces does not stall the counting', { timeout: 5000 },
   assert.equal(found([`reef${' '.repeat(200_000)}. reef`])[0][1], 2);
   assert.ok(Date.now() - at < 2000);
 });
+
+test('a word hyphenated over a line end is one word', () => {
+  assert.deepEqual(found(['commu-\nnity. commu\u2010 \r\n nity. community']), [['community', 3]]);
+  // Before a capital the hyphen is left alone: two names, not "JeanPaul".
+  assert.deepEqual(found(['Jean-\nPaul']).map(([t]) => t), ['Jean', 'Paul']);
+});
+
+test('a site named without https or www is not suggested, and a long dotted run does not stall', { timeout: 5000 }, () => {
+  assert.deepEqual(found(['example.org, sub.example.co.uk/path']), []);
+  assert.deepEqual(found(['reef.Coral']).map(([t]) => t), ['Coral', 'reef']);
+  const at = Date.now();
+  siteWordCloudKeywords(['a.'.repeat(100_000)], 5);
+  assert.ok(Date.now() - at < 2000);
+});
+
+test("a possessive keeps its 's inside a phrase", () => {
+  assert.deepEqual(found(["Dane's book. Dane's book."]), [["Dane's book", 2]]);
+  assert.deepEqual(found(["Dane's book. Dane's book. Dane."]), [['Dane', 3], ["Dane's book", 2]]);
+});
+
+test('an over-long address is refused by name', () => {
+  const r = siteWordCloudAddress(`https://example.org/${'a'.repeat(2100)}`);
+  assert.ok('problem' in r && /too long/.test(r.problem));
+});

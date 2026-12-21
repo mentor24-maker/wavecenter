@@ -13,3 +13,10 @@ short phrases in them, and you tick the ones to add to the cloud.
   PDF and `mammoth` for Word. They load only when a document is read.
 - Web pages can bring along their own furniture (Wikipedia gives "edit" and
   "Archived"), which is why you tick what you want.
+
+**After review.** An over-long web address now stops only itself, not every
+address. Words are no longer broken or glued by line breaks in Word files,
+accented letters or formatting inside a word on web pages, or hyphens at a line
+end in PDFs. A very long page says only its first part was read, a site that
+lists an unreachable address first is tried at its others, a bare
+"example.org" is no longer suggested as words, and "Dane's book" keeps its "'s".

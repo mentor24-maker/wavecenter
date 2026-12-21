@@ -9,6 +9,7 @@ let port = 0;
 const server = createServer((req, res) => {
   const path = req.url ?? '/';
   const send = (status: number, headers: Record<string, string>, body: string | Buffer = '') => { res.writeHead(status, headers); res.end(body); };
+  if (path === '/long') return send(200, { 'content-type': 'text/plain' }, `reef${' '.repeat(300_000)}tide ${'coral '.repeat(50_000)}`);
   if (path === '/page') return send(200, { 'content-type': 'text/html; charset=utf-8' }, '<html><body><nav>Menu</nav><p>Coral <b>reef</b></p><script>var hidden = 1;</script></body></html>');
   if (path === '/zipped') return send(200, { 'content-type': 'text/plain', 'content-encoding': 'gzip' }, gzipSync('tide pools'));
   if (path === '/bomb') return send(200, { 'content-type': 'text/plain', 'content-encoding': 'gzip' }, gzipSync(Buffer.alloc(4 * 1024 * 1024, 'a')));
@@ -105,4 +106,33 @@ test('only a signed-in member who may manage the website has anything read', asy
 test('markup is taken out, whatever it holds', () => {
   assert.equal(htmlText('<p title="a > b">one &amp; two&#33;</p><!-- no --><style>x{}</style>').replace(/\s+/g, ' ').trim(), 'one & two!');
   assert.equal(htmlText('<script'.repeat(100_000)).trim(), '');
+});
+
+test('an over-long address stops only itself', async () => {
+  const r = await readWebPagesFor({ role: 'admin' }, ['http://example.org', `http://example.org/${'a'.repeat(2100)}`], async (address) => ({ address, text: 'words' }));
+  assert.ok(r.ok);
+  assert.ok('text' in r.pages[0]);
+  assert.match('problem' in r.pages[1] ? r.pages[1].problem : 'READ', /too long/);
+});
+
+test('accented and invisible characters do not split a word', () => {
+  assert.equal(htmlText('caf&eacute; Qu&Eacute;bec &ccaron;a commu&shy;nity a&zwj;b&zwnj;c&#173;d').trim(), 'café QuÉbec ča community abcd');
+  assert.equal(htmlText('&constructor;x').trim(), 'x');
+});
+
+test('a tag inside a word does not split it', () => {
+  assert.equal(htmlText('<span>W</span>elcome Java<wbr>Script 1<sup>st</sup>'), 'Welcome JavaScript 1st');
+  assert.equal(htmlText('reef<sup><a href="#n">[1]</a></sup> reef<sup>2</sup>'), 'reef [1] reef 2');
+});
+
+test('a very long page says only its first part was read, and blank space does not count', async () => {
+  const r = await read('/long');
+  assert.ok('text' in r);
+  assert.equal(r.partial, true);
+  assert.ok(r.text.startsWith('reef tide coral'));
+});
+
+test('the next checked address is tried when the first cannot be reached', async () => {
+  const r = await read('/page', { resolve: async () => ['::1', '127.0.0.1'], allowed: () => true });
+  assert.ok('text' in r);
 });
