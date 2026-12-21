@@ -48,7 +48,7 @@ import {
   SITE_SAVED_SECTION_NAME_MAX, SITE_DEVICES,
   copyFollowersOf, insertSavedSection, isLinkedSiteSection, newSiteModule, newSiteSection, pagesFollowing, resolveSiteSections, siteModuleLabel,
   siteCellStyle, siteCellStyleOf, siteCellStylesInLayout, withSiteCellStyle,
-  siteModuleProblem, siteModulesInLayout, siteSectionCells, siteSectionChanges, siteSectionGrid, sortSavedSections, unlinkSiteSection, withSiteImageUrl, withSiteWordCloudWeights,
+  siteModuleProblem, siteModulesInLayout, siteSectionCells, siteSectionChanges, siteSectionGrid, sortSavedSections, unlinkSiteSectionOnPage, withSiteImageUrl, withSiteWordCloudWeights,
   type SiteDevice, type SiteLatestMembers, type SiteModule, type SiteModuleType, type SitePage, type SiteSavedSection, type SiteSection, type SiteSectionLayout,
 } from "../../../../../core/website.ts";
 import { changeReusable, deleteReusable, renameReusable, saveReusable, saveSections, type SavedSectionDeleteResult, type SavedSectionResult } from "../../actions";
@@ -479,7 +479,7 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
                 {linked ? (
                   <>
                     <span className="note">A section that follows its saved original cannot be changed here. </span>
-                    <button type="button" disabled={pending} onClick={() => edited(sections.map((x, j) => (j === i ? unlinkSiteSection(x) : x)))}>
+                    <button type="button" disabled={pending} onClick={() => edited(unlinkSiteSectionOnPage(sections, i, original))}>
                       Unlink
                     </button>
                     <span className="note"> (keeps it as a plain copy you can change)</span>
@@ -519,11 +519,11 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
                         {here.map((m, k) => {
                           const name = `${siteModuleLabel(m.type)} ${k + 1} in ${where}`;
                           return (
-                            <div key={m.id} className={`module-card${chosen === m.id ? " chosen" : ""}${siteModuleProblem(m) ? " has-problem" : ""}`}>
+                            <div key={m.id} className={`module-card${!linked && chosen === m.id ? " chosen" : ""}${siteModuleProblem(m) ? " has-problem" : ""}`}>
                               <div className="module-head">
                                 <span className="note">{siteModuleLabel(m.type)}</span>
                                 <span className="section-moves">
-                                  <button type="button" disabled={locked} aria-pressed={chosen === m.id} onClick={() => setChosen(chosen === m.id ? null : m.id)} aria-label={`Edit ${name}`}>Edit</button>{" "}
+                                  <button type="button" disabled={locked} aria-pressed={!linked && chosen === m.id} onClick={() => setChosen(chosen === m.id ? null : m.id)} aria-label={`Edit ${name}`}>Edit</button>{" "}
                                   <button type="button" disabled={locked || k === 0} onClick={() => moveModule(i, m.id, -1)} aria-label={`Move ${name} up`}>↑</button>{" "}
                                   <button type="button" disabled={locked || k === here.length - 1} onClick={() => moveModule(i, m.id, 1)} aria-label={`Move ${name} down`}>↓</button>{" "}
                                   <button type="button" disabled={locked} onClick={() => removeModule(i, m.id)} aria-label={`Remove ${name}`}>Remove</button>

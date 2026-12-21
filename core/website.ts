@@ -697,6 +697,51 @@ export function unlinkSiteSection(section: SiteSection): SiteSection {
   return section.savedSectionId ? { ...section, linked: false } : section;
 }
 
+/**
+ * The page's sections with every module of an editable section under an id of
+ * its own, so choosing, changing or uploading to one never reaches another
+ * (WC-366). Copies of one saved section carry the original's module ids until
+ * then. The first on the page keeps an id, so the poll votes and quiz answers
+ * stored under it still show; a later editable one gets "module-<n>", as a
+ * save already would (`normalizeSiteModules`). A linked section keeps its
+ * original's ids. Sections with nothing to change are returned as they are.
+ */
+export function ownSiteModuleIds(sections: readonly SiteSection[]): SiteSection[] {
+  const taken = new Set(sections.flatMap((s) => s.modules.map((m) => m.id)));
+  const seen = new Set<string>();
+  let n = 0;
+  return sections.map((s) => {
+    const locked = isLinkedSiteSection(s);
+    let changed = false;
+    const modules = s.modules.map((m) => {
+      if (locked || !seen.has(m.id)) {
+        seen.add(m.id);
+        return m;
+      }
+      let id: string;
+      do id = `module-${++n}`; while (taken.has(id));
+      taken.add(id);
+      seen.add(id);
+      changed = true;
+      return { ...m, id };
+    });
+    return changed ? { ...s, modules } : s;
+  });
+}
+
+/**
+ * The page's sections with the one at `index` unlinked. It holds what it was
+ * showing, `original`'s current content and module ids when that is known,
+ * and its modules get ids of their own where another copy already has them
+ * (`ownSiteModuleIds`).
+ */
+export function unlinkSiteSectionOnPage(sections: readonly SiteSection[], index: number, original?: SiteSavedSection): SiteSection[] {
+  return ownSiteModuleIds(sections.map((s, i) => {
+    if (i !== index) return s;
+    return unlinkSiteSection(original && isLinkedSiteSection(s) ? following(s, original) : s);
+  }));
+}
+
 /** Is this section locked to its original (so not editable in place)? */
 export function isLinkedSiteSection(section: SiteSection): boolean {
   return section.linked === true && Boolean(section.savedSectionId);
@@ -818,7 +863,7 @@ export async function renameSavedSection(
  * they were.
  */
 export function copyFollowersOf(sections: readonly SiteSection[], original: SiteSavedSection): SiteSection[] {
-  return sections.map((s) => (s.linked === true && s.savedSectionId === original.id ? unlinkSiteSection(following(s, original)) : s));
+  return ownSiteModuleIds(sections.map((s) => (s.linked === true && s.savedSectionId === original.id ? unlinkSiteSection(following(s, original)) : s)));
 }
 
 /**
