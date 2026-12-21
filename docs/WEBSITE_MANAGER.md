@@ -500,6 +500,27 @@ Dane: "Create a word cloud module". On the AI weights he asked for, he chose
 - The rules are `core/siteWordClouds.ts`. No table: it is saved in the page.
 - Not built: AI suggesting the weights, clicking words, members adding words.
 
+## Built in WC-363: Discovery in the Word cloud
+
+Dane: "upload multiple documents (pdf and docx) and add multiple URLs as
+context documents. A tool mines those docs for keywords".
+
+- The Word cloud's panel has a **Discovery** section: up to 10 PDF or Word
+  documents (10 MB each) and 10 web addresses, a "how many" box (20, up to
+  100), **Find keywords**, a ranked list with checkboxes, and **Add ticked
+  words** (added at weight 5; words already in the cloud are not added twice).
+- Keywords are counted, not guessed by AI: words and two- or three-word
+  phrases by how often they appear, without filler words or bare numbers
+  (core/siteWordClouds.ts).
+- Documents are read in the browser and never uploaded. The readers are
+  `pdfjs-dist` and `mammoth`, loaded only when a document is read.
+- Web pages are fetched by the server, for website managers only, and never
+  from a private or local address, redirects included
+  (app/lib/webPageText.ts). One page per address; no links are followed.
+- A word hyphenated over a line end is counted as one, and a very long page
+  (over 200,000 characters) says that only its first part was read.
+- Nothing but the added words is stored.
+
 ## Built in WC-361: the Video module
 
 - **Add module → Video** shows one video in a cell: a pasted YouTube address,

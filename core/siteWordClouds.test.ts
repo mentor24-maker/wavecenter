@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   SITE_WORD_CLOUD_WORDS_MAX, newSiteWordCloudSettings, parseSiteWordCloudWords, siteWordCloudFontUrl, siteWordCloudFontWeight,
+  SITE_WORD_CLOUD_WORD_MAX, addSiteWordCloudKeywords, siteWordCloudAddress, siteWordCloudHasWord, siteWordCloudKeywordCount, siteWordCloudKeywords,
   readSiteWordCloudWeights, siteWordCloudLayout, siteWordCloudProblem, siteWordCloudWeightPrompt, siteWordCloudSettings, siteWordCloudSize, type SiteWordCloudSettings,
 } from './siteWordClouds.ts';
 import { newSiteModule, normalizeSiteModules, siteModuleDrawsLive, siteModuleProblem } from './website.ts';
@@ -111,4 +112,89 @@ test('an AI answer that is not one number per word is refused', () => {
   for (const bad of ['', 'no list', '[1,2]', '[1,"2",3]', '[1,2', '[[1],[2],[3]]']) {
     assert.ok('problem' in readSiteWordCloudWeights(bad, 3), bad);
   }
+});
+
+const found = (texts: string[], n = 20) => siteWordCloudKeywords(texts, n).map((k) => [k.text, k.count]);
+
+test('keywords are counted over all the sources and ranked, the same way every time', () => {
+  const texts = ['ocean. Reef! Ocean?', 'ocean, reef, tide'];
+  assert.deepEqual(found(texts), [['ocean', 3], ['reef', 2], ['tide', 1]]);
+  assert.deepEqual(found([...texts].reverse()), found(texts));
+  assert.deepEqual(found(['zebra, apple']), [['apple', 1], ['zebra', 1]]);
+  assert.deepEqual(found(texts, 2), [['ocean', 3], ['reef', 2]]);
+});
+
+test('filler, numbers, single letters, addresses and over-long words are never suggested', () => {
+  const long = 'x'.repeat(SITE_WORD_CLOUD_WORD_MAX + 1);
+  const text = `The and of it's don’t we’re 2024 1,000 3.5 q ${long} https://example.org/path me@example.org www.example.org`;
+  assert.deepEqual(found([text]), []);
+  assert.deepEqual(found(['']), []);
+});
+
+test('capitals do not make two words, and the commonest spelling is shown', () => {
+  assert.deepEqual(found(['Reef. REEF. Reef. reef.']), [['Reef', 4]]);
+  assert.deepEqual(found(["Dane's, Dane"]), [['Dane', 2]]);
+});
+
+test('a phrase used twice stands for the words only ever seen inside it', () => {
+  assert.deepEqual(found(['Coral reef. Coral reef. Reef.']), [['reef', 3], ['Coral reef', 2]]);
+  assert.deepEqual(found(['coral, reef. coral. reef.']), [['coral', 2], ['reef', 2]]);
+  assert.deepEqual(found(['coral\n\nreef\n\ncoral\n\nreef']), [['coral', 2], ['reef', 2]]);
+  assert.deepEqual(found(['great barrier\nreef. great barrier reef.']), [['great barrier reef', 2]]);
+  const long = 'extraordinarily complicated administration';
+  assert.ok(found([`${long}. ${long}.`]).every(([text]) => String(text).length <= SITE_WORD_CLOUD_WORD_MAX));
+});
+
+test('how many: 1 to 100, 20 when the box holds no number', () => {
+  assert.deepEqual(['', 'x', '0', '7', 500, 2.6].map(siteWordCloudKeywordCount), [20, 20, 1, 7, 100, 3]);
+});
+
+test('ticked keywords join at weight 5, never twice, and never past 100', () => {
+  const words = [{ id: 'a', text: 'Reef', weight: 9 }];
+  const added = addSiteWordCloudKeywords(words, ['reef', 'tide', 'Tide']);
+  assert.ok('words' in added);
+  assert.deepEqual(added.words.map((w) => [w.text, w.weight]), [['Reef', 9], ['tide', 5]]);
+  assert.equal(siteWordCloudHasWord(words, 'REEF'), true);
+  assert.equal(siteWordCloudHasWord(words, 'tide'), false);
+  const nearly = Array.from({ length: SITE_WORD_CLOUD_WORDS_MAX - 1 }, (_, i) => ({ id: `w${i}`, text: `word${i}`, weight: 1 }));
+  assert.ok('words' in addSiteWordCloudKeywords(nearly, ['one']));
+  const over = addSiteWordCloudKeywords(nearly, ['one', 'two']);
+  assert.ok('problem' in over && /at most 100.*No words were added/.test(over.problem));
+});
+
+test('a web address is http or https; a bare one is taken as https', () => {
+  assert.deepEqual(siteWordCloudAddress(' example.org/a '), { url: 'https://example.org/a' });
+  assert.deepEqual(siteWordCloudAddress('http://localhost'), { url: 'http://localhost/' });
+  assert.deepEqual(siteWordCloudAddress('localhost:3000'), { url: 'https://localhost:3000/' });
+  for (const bad of ['ftp://example.org', 'javascript:alert(1)', 'http://', 'two words']) assert.ok('problem' in siteWordCloudAddress(bad), bad);
+});
+
+test('a very long run of spaces does not stall the counting', { timeout: 5000 }, () => {
+  const at = Date.now();
+  assert.equal(found([`reef${' '.repeat(200_000)}. reef`])[0][1], 2);
+  assert.ok(Date.now() - at < 2000);
+});
+
+test('a word hyphenated over a line end is one word', () => {
+  assert.deepEqual(found(['commu-\nnity. commu\u2010 \r\n nity. community']), [['community', 3]]);
+  // Before a capital the hyphen is left alone: two names, not "JeanPaul".
+  assert.deepEqual(found(['Jean-\nPaul']).map(([t]) => t), ['Jean', 'Paul']);
+});
+
+test('a site named without https or www is not suggested, and a long dotted run does not stall', { timeout: 5000 }, () => {
+  assert.deepEqual(found(['example.org, sub.example.co.uk/path']), []);
+  assert.deepEqual(found(['reef.Coral']).map(([t]) => t), ['Coral', 'reef']);
+  const at = Date.now();
+  siteWordCloudKeywords(['a.'.repeat(100_000)], 5);
+  assert.ok(Date.now() - at < 2000);
+});
+
+test("a possessive keeps its 's inside a phrase", () => {
+  assert.deepEqual(found(["Dane's book. Dane's book."]), [["Dane's book", 2]]);
+  assert.deepEqual(found(["Dane's book. Dane's book. Dane."]), [['Dane', 3], ["Dane's book", 2]]);
+});
+
+test('an over-long address is refused by name', () => {
+  const r = siteWordCloudAddress(`https://example.org/${'a'.repeat(2100)}`);
+  assert.ok('problem' in r && /too long/.test(r.problem));
 });
