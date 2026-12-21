@@ -62,6 +62,7 @@ import SiteModuleView from "../../SiteModuleView";
 import DevicePreview from "./DevicePreview";
 import ModulePanel from "./ModulePanel";
 import StyleFields from "./StyleFields";
+import { useVideoJobs } from "./useVideoJobs";
 
 const UNREACHABLE = "Could not reach WaveCenter, so nothing was saved. Check your connection and try again.";
 const CELL_NAMES: Record<string, string> = { main: "Main", left: "Left", center: "Middle", right: "Right" };
@@ -102,6 +103,13 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  /**
+   * Video lookups and uploads (WC-361). A save answers with the sections as
+   * they were sent, which would undo what one of these adds meanwhile, so the
+   * writes that replace the sections wait for them.
+   */
+  const video = useVideoJobs(sections, setSections, () => setNotice(null));
+  const videoBusy = video.busy;
   const id = useId();
   const [saved, setSaved] = useState(initialSaved);
   const [pick, setPick] = useState(initialSaved[0]?.id ?? "");
@@ -119,16 +127,16 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
   const unsaved = changes.length > 0;
   const full = sections.length >= SITE_SECTIONS_MAX;
 
-  // Closing the tab or reloading with unsaved sections asks first.
+  // Closing the tab or reloading with unsaved sections, or a video on its way, asks first.
   useEffect(() => {
-    if (!unsaved) return;
+    if (!unsaved && !videoBusy) return;
     const warn = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = "";
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [unsaved]);
+  }, [unsaved, videoBusy]);
 
   function edited(next: SiteSection[]) {
     setSections(next);
@@ -349,10 +357,21 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
     });
   }
 
-  /** Leaving by the back link with unsaved sections asks first. */
+  /** Leaving by the back link with unsaved sections, or a video on its way, asks first. */
   function leaving(e: MouseEvent) {
-    if (unsaved && !window.confirm(`Leave without saving? Unsaved: ${changes.join(", ")}.`)) e.preventDefault();
+    if (!unsaved && !videoBusy) return;
+    const lost = [
+      videoBusy ? "A video is still being looked up or uploaded, and would not reach the page." : "",
+      unsaved ? `Unsaved: ${changes.join(", ")}.` : "",
+    ].filter(Boolean).join(" ");
+    if (!window.confirm(`Leave without saving? ${lost}`)) e.preventDefault();
   }
+
+  /** What a video said while its panel was closed: a failure is never silent. */
+  const videoFailures = sections.flatMap((s, i) => s.modules.flatMap((m) => {
+    const bad = m.id === open?.m.id ? [] : video.messagesFor(m.id).filter((said) => said.bad);
+    return bad.length ? [{ mid: m.id, text: `Video in section ${i + 1}: ${bad.map((said) => said.text).join(" ")}` }] : [];
+  }));
 
   return (
     <section aria-label="Section editor" className={open ? "builder with-panel" : "builder"}>
@@ -489,7 +508,7 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
                     <label htmlFor={`${sid}-save-name`}>Name for the saved section</label>{" "}
                     <input id={`${sid}-save-name`} type="text" maxLength={SITE_SAVED_SECTION_NAME_MAX} value={naming.name} disabled={pending}
                       onChange={(e) => setNaming({ sectionId: s.id, name: e.target.value })} />{" "}
-                    <button type="button" disabled={pending || !naming.name.trim()} onClick={() => saveAsReusable(s, naming.name)}>Save as reusable</button>{" "}
+                    <button type="button" disabled={pending || videoBusy || !naming.name.trim()} onClick={() => saveAsReusable(s, naming.name)}>Save as reusable</button>{" "}
                     <button type="button" disabled={pending} onClick={() => setNaming(null)}>Cancel</button>
                   </>
                 ) : (
@@ -498,7 +517,7 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
                     {original && (
                       <>
                         {" "}
-                        <button type="button" disabled={pending} onClick={() => updateOriginal(s)}>Update the original &ldquo;{original.name}&rdquo;</button>
+                        <button type="button" disabled={pending || videoBusy} onClick={() => updateOriginal(s)}>Update the original &ldquo;{original.name}&rdquo;</button>
                       </>
                     )}
                   </>
@@ -614,12 +633,13 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
       </div>
 
       <div className="section-save">
-        <button type="button" disabled={pending || !unsaved} onClick={save}>{pending ? "Saving…" : "Save"}</button>{" "}
-        <button type="button" disabled={pending || !unsaved} onClick={() => { edited(page.sections); setError(null); }}>Undo unsaved changes</button>
+        <button type="button" disabled={pending || videoBusy || !unsaved} onClick={save}>{pending ? "Saving…" : "Save"}</button>{" "}
+        <button type="button" disabled={pending || (!unsaved && !videoBusy)} onClick={() => { video.dropAll(); edited(page.sections); setError(null); }}>Undo unsaved changes</button>
+        {videoBusy && <p className="note" role="status">A video is still being looked up or uploaded. Save waits until it finishes.</p>}
         {unsaved ? (
           <p className="note" role="status">Unsaved: {changes.join(", ")}.</p>
         ) : (
-          !notice && <p className="note">Everything is saved.</p>
+          !notice && !videoBusy && <p className="note">Everything is saved.</p>
         )}
       </div>
 
@@ -628,6 +648,11 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
           {problems === 1 ? "1 module has" : `${problems} modules have`} something that cannot be saved, marked in red. Fix it, or Save will refuse.
         </p>
       )}
+      {videoFailures.map((f) => (
+        <p key={f.mid} className="error" role="alert">
+          {f.text} <button type="button" onClick={() => video.dismiss(f.mid)}>Dismiss</button>
+        </p>
+      ))}
       {error && <p className="error" role="alert">{error}</p>}
       {notice && <p className="note" role="status">{notice}</p>}
       </div>
@@ -636,6 +661,11 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
         <ModulePanel key={open.m.id} module={open.m} where={`Section ${open.i + 1}`} cells={siteSectionCells(sections[open.i].layout)}
           cellName={cellName} disabled={pending} onChange={(next) => updateModule(open.i, next)}
           onPictureUploaded={(url) => { const mid = open.m.id; setSections((now) => withSiteImageUrl(now, mid, url)); setNotice(null); }}
+          video={{
+            looking: video.looking(open.m.id), uploading: video.uploading(open.m.id), messages: video.messagesFor(open.m.id),
+            lookUp: (videoId, short, replaceAll) => void video.lookUp(open.m.id, videoId, short, replaceAll),
+            upload: (file) => void video.upload(open.m.id, file),
+          }}
           onWeightsSuggested={(asked, weights) => { const mid = open.m.id; setSections((now) => withSiteWordCloudWeights(now, mid, asked, weights)); setNotice(null); }}
           onClose={() => setChosen(null)} />
       )}
