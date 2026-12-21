@@ -16,10 +16,12 @@ import {
   type SiteWordCloudSettings, type SiteWordCloudWord,
 } from "../../../../../core/siteWordClouds.ts";
 
-export default function WordCloudFields({ settings: s, disabled: parentDisabled, onChange, onWeightsSuggested }: {
+export default function WordCloudFields({ settings: s, disabled: parentDisabled, onChange, onWeightsSuggested, holdSave }: {
   settings: SiteWordCloudSettings;
   disabled: boolean;
   onChange: (change: Partial<SiteWordCloudSettings>) => void;
+  /** Holds saving while the AI is asked (WC-364); returns how to let go. */
+  holdSave: () => () => void;
   /** The AI's weights for the words asked about; the editor applies them to the page as it is when they land (core withSiteWordCloudWeights). */
   onWeightsSuggested: (asked: readonly { id: string; text: string }[], weights: readonly number[]) => void;
 }) {
@@ -52,6 +54,7 @@ export default function WordCloudFields({ settings: s, disabled: parentDisabled,
     setAsking(true);
     setAiProblem(null);
     setAiDone(false);
+    const release = holdSave();
     try {
       const asked = s.words;
       const result = await suggestWordCloudWeights(asked.map((w) => w.text));
@@ -63,6 +66,7 @@ export default function WordCloudFields({ settings: s, disabled: parentDisabled,
       setAiProblem("The AI could not be reached, so the weights were left as they were. Try again in a moment.");
     } finally {
       setAsking(false);
+      release();
     }
   }
 
