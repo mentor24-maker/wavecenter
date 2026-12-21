@@ -25,6 +25,7 @@
     ".github/workflows/"
   ],
   "autoMergeLanes": [],
+  "ownLanes": "WC-278",
   "projectLanes": [
     "loop-handoff"
   ],

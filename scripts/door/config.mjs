@@ -56,6 +56,9 @@ export const SETTINGS_KEYS = Object.freeze({
   trackerHost: { kind: 'text', fallback: '127.0.0.1' },
   trackerDataDir: { kind: 'text', fallback: null },
   preMergeCommand: { kind: 'texts', fallback: null },
+  // The decision that WaveCenter runs its own lanes (WC-369). Only Spirality's tools act on it
+  // (its installer then refuses WaveCenter's lanes), but it is checked here: blank would switch that off.
+  ownLanes: { kind: 'text', fallback: null },
   // In the format, read only by Spirality's relay and setup.
   manifestVersion: { kind: 'asWritten', fallback: null },
   workspaceId: { kind: 'asWritten', fallback: null },
