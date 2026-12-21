@@ -32,3 +32,7 @@ stop the page from saving; a refused upload's message now stays when a YouTube
 lookup finishes after it; "Undo unsaved changes" can stop an upload on a page
 with nothing else unsaved; and a file tagged only with a year is no longer
 given a date from a different year.
+
+After a fourth look: on a page holding the same reusable section twice, an
+upload to the copy you had unlinked could disappear without a message. It now
+lands on that copy.

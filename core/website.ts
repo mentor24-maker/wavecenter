@@ -1465,6 +1465,20 @@ function withSiteVideoSettings(sections: readonly SiteSection[], moduleId: strin
     : { ...s, modules: s.modules.map((m) => (m.type === 'video' && m.id === moduleId ? { ...m, settings: change(m.settings) } : m)) }));
 }
 
+/**
+ * The settings of video module `moduleId` in a section the manager can edit, or
+ * null. A linked section carries its original's module ids, so an unlinked copy
+ * on the same page can share one with it: the linked section is passed over, as
+ * it is when a result is applied.
+ */
+export function siteVideoSettingsOn(sections: readonly SiteSection[], moduleId: string): SiteVideoSettings | null {
+  for (const s of sections) {
+    if (isLinkedSiteSection(s)) continue;
+    for (const m of s.modules) if (m.type === 'video' && m.id === moduleId) return m.settings;
+  }
+  return null;
+}
+
 /** A finished upload (WC-361), applied to the page as it is when the upload lands. */
 export function withSiteVideoUpload(sections: readonly SiteSection[], moduleId: string, got: SiteVideoFound): SiteSection[] {
   return withSiteVideoSettings(sections, moduleId, (s) => siteVideoUploaded(s, got));

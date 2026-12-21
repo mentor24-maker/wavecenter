@@ -13,7 +13,7 @@ import {
   siteVideoSource, siteVideoUploadOvertaken, siteVideoUploadProblem, startSiteVideoJob,
   type SiteVideoJobs, type SiteVideoSettings,
 } from "../../../../../core/siteVideos.ts";
-import { withSiteVideoLookup, withSiteVideoUpload, type SiteSection } from "../../../../../core/website.ts";
+import { siteVideoSettingsOn, withSiteVideoLookup, withSiteVideoUpload, type SiteSection } from "../../../../../core/website.ts";
 import { lookUpYouTubeVideo, startSiteVideoUpload } from "../../actions";
 
 const UNREACHABLE = "Could not reach WaveCenter, so the video was not uploaded. Check your connection and try again; the video is as it was.";
@@ -34,13 +34,6 @@ export function videoShown(settings: SiteVideoSettings): string {
 /** "title, creator and description". */
 function inWords(names: readonly string[]): string {
   return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0] ?? "";
-}
-
-export function videoSettingsIn(sections: readonly SiteSection[], moduleId: string): SiteVideoSettings | null {
-  for (const s of sections) {
-    for (const m of s.modules) if (m.id === moduleId && m.type === "video") return m.settings;
-  }
-  return null;
 }
 
 export function useVideoJobs(sections: readonly SiteSection[], setSections: Dispatch<SetStateAction<SiteSection[]>>, onLanded: () => void) {
@@ -67,7 +60,7 @@ export function useVideoJobs(sections: readonly SiteSection[], setSections: Disp
   function say(moduleId: string, kind: Kind, message: VideoMessage | undefined) {
     setMessages((all) => ({ ...all, [moduleId]: { ...all[moduleId], [kind]: message } }));
   }
-  const settingsOf = (moduleId: string) => videoSettingsIn(sectionsNow.current, moduleId);
+  const settingsOf = (moduleId: string) => siteVideoSettingsOn(sectionsNow.current, moduleId);
 
   async function lookUp(moduleId: string, videoId: string, short: boolean, replaceAll: boolean) {
     const n = start({ moduleId, kind: "lookup", video: videoId });
@@ -138,7 +131,7 @@ export function useVideoJobs(sections: readonly SiteSection[], setSections: Disp
 
   /** The messages about the video a module shows now: the upload's, then the lookup's. */
   function messagesFor(moduleId: string): VideoMessage[] {
-    const settings = videoSettingsIn(sections, moduleId);
+    const settings = siteVideoSettingsOn(sections, moduleId);
     const said = messages[moduleId];
     if (!settings || !said) return [];
     const shown = videoShown(settings);
@@ -150,10 +143,10 @@ export function useVideoJobs(sections: readonly SiteSection[], setSections: Disp
     upload,
     messagesFor,
     /** Still waiting on something for a module that is on the page. */
-    busy: jobs.running.some((j) => videoSettingsIn(sections, j.moduleId) !== null),
+    busy: jobs.running.some((j) => siteVideoSettingsOn(sections, j.moduleId) !== null),
     uploading: (moduleId: string) => jobs.running.some((j) => j.moduleId === moduleId && j.kind === "upload"),
     looking: (moduleId: string) => {
-      const settings = videoSettingsIn(sections, moduleId);
+      const settings = siteVideoSettingsOn(sections, moduleId);
       return settings !== null && jobs.running.some((j) => j.moduleId === moduleId && j.kind === "lookup" && j.video === videoShown(settings));
     },
     /** Undo: drop whatever is still running, and its messages. */

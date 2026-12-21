@@ -6,7 +6,7 @@ import {
   isYouTubeShortsAddress, siteVideoLength, siteVideoNeedsLookup, siteVideoProblem, siteVideoSettings, siteVideoShape, siteVideoSource, siteVideoUploaded, siteVideoUploadProblem, youTubeVideoId,
   SITE_VIDEOS_BUCKET, SITE_VIDEO_UPLOAD_MAX_BYTES, SITE_VIDEO_UPLOAD_TYPE, NO_SITE_VIDEO_JOBS, dropSiteVideoJobs, endSiteVideoJob, siteVideoJobWanted, startSiteVideoJob } from './siteVideos.ts';
 import {
-  newSiteModule, newSiteSection, siteModuleDrawsLive, siteModuleProblem, withSiteVideoLookup, withSiteVideoUpload, type SiteModule, type SiteSection,
+  newSiteModule, newSiteSection, siteModuleDrawsLive, siteModuleProblem, siteVideoSettingsOn, withSiteVideoLookup, withSiteVideoUpload, type SiteModule, type SiteSection,
 } from './website.ts';
 
 const ID = 'jNQXAC9IVRw';
@@ -115,6 +115,20 @@ test('a late answer changes only its own module, as the page is by then', () => 
   const up = withSiteVideoUpload(page, 'v2', { from: 'https://x.test/a.mp4', found: {} });
   assert.equal(siteModuleDrawsLive(up[0].modules[2]), true);
   assert.equal(siteModuleDrawsLive(page[0].modules[2]), false);
+});
+
+test('an unlinked copy below a linked one with the same module id gets its own upload', () => {
+  const module = (address: string): SiteModule => ({ ...newSiteModule('video', 'main'), id: 'v1', settings: { ...newSiteVideoSettings(), address } } as SiteModule);
+  const origin = { savedSectionId: '11111111-1111-4111-8111-111111111111' };
+  const linked: SiteSection = { ...newSiteSection(), id: 's1', ...origin, linked: true, modules: [module(`https://youtu.be/${ID}`)] };
+  const copy: SiteSection = { ...linked, id: 's2', linked: false, modules: [module('https://youtu.be/aqz-KE-bpKQ')] };
+  const page = [linked, copy];
+  const at = siteVideoSettingsOn(page, 'v1');
+  assert.equal(at?.address, 'https://youtu.be/aqz-KE-bpKQ');
+  const up = withSiteVideoUpload(page, 'v1', { from: 'https://x.test/a.mp4', found: {}, addressAtStart: at?.address });
+  assert.equal(siteVideoSettingsOn(up, 'v1')?.fileUrl, 'https://x.test/a.mp4');
+  assert.equal(up[0], linked);
+  assert.equal(siteVideoSettingsOn([linked], 'v1'), null, 'a locked section has no video to change');
 });
 
 test('days, lengths and shapes', () => {
