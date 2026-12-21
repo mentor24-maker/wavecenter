@@ -19,3 +19,10 @@ Fixed after review, before it shipped: Save now waits while a video is being
 looked up or uploaded; Shorts are drawn tall; a YouTube address entered during
 an upload is kept; pasting an address again after Undo looks it up again; and a
 video YouTube will not show is now described that way.
+
+**After the second review.** An upload is now looked after by the page editor
+instead of the small settings panel, so closing the panel no longer loses
+track of it. A failed upload is reported on the page even with the panel
+closed; a second upload cannot be started over a running one; **Undo unsaved
+changes** cancels what is still on its way; and leaving the page during an
+upload asks first.

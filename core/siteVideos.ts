@@ -256,6 +256,39 @@ export function siteVideoAddressTyped(s: SiteVideoSettings, address: string): Si
   return { ...s, address, fileUrl: youTubeVideoId(address) ? '' : s.fileUrl };
 }
 
+// ── Lookups and uploads still running ────────────────────────────────────
+
+/**
+ * One lookup or upload that has not come back yet. `n` names it, so its answer
+ * can ask whether it is still wanted. A lookup also names the video asked about.
+ */
+export type SiteVideoJob = { n: number; moduleId: string; kind: 'lookup' | 'upload'; video?: string };
+
+/** What the editor is still waiting for. A result not listed here is no longer wanted. */
+export type SiteVideoJobs = { last: number; running: readonly SiteVideoJob[] };
+
+export const NO_SITE_VIDEO_JOBS: SiteVideoJobs = { last: 0, running: [] };
+
+/** A module's newest request of a kind takes over from any older one of that kind. */
+export function startSiteVideoJob(jobs: SiteVideoJobs, job: Omit<SiteVideoJob, 'n'>): { jobs: SiteVideoJobs; n: number } {
+  const n = jobs.last + 1;
+  const others = jobs.running.filter((j) => j.moduleId !== job.moduleId || j.kind !== job.kind);
+  return { jobs: { last: n, running: [...others, { ...job, n }] }, n };
+}
+
+export function siteVideoJobWanted(jobs: SiteVideoJobs, n: number): boolean {
+  return jobs.running.some((j) => j.n === n);
+}
+
+export function endSiteVideoJob(jobs: SiteVideoJobs, n: number): SiteVideoJobs {
+  return { ...jobs, running: jobs.running.filter((j) => j.n !== n) };
+}
+
+/** Undo: nothing still running may change the page. The count goes on, so an old `n` is never used again. */
+export function dropSiteVideoJobs(jobs: SiteVideoJobs): SiteVideoJobs {
+  return { ...jobs, running: [] };
+}
+
 // ── Uploading ────────────────────────────────────────────────────────────
 
 /** Why a picked file cannot be uploaded as a video, in plain words, or null: an .mp4 of at most 50 MB. */

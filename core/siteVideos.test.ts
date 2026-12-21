@@ -4,8 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import {
   mergeSiteVideoFound, newSiteVideoSettings, readMp4Facts, readYouTubeOEmbed, readYouTubeWatchPage, siteVideoAddressTyped, siteVideoDay,
   isYouTubeShortsAddress, siteVideoLength, siteVideoNeedsLookup, siteVideoProblem, siteVideoSettings, siteVideoShape, siteVideoSource, siteVideoUploaded, siteVideoUploadProblem, youTubeVideoId,
-  SITE_VIDEOS_BUCKET, SITE_VIDEO_UPLOAD_MAX_BYTES, SITE_VIDEO_UPLOAD_TYPE,
-} from './siteVideos.ts';
+  SITE_VIDEOS_BUCKET, SITE_VIDEO_UPLOAD_MAX_BYTES, SITE_VIDEO_UPLOAD_TYPE, NO_SITE_VIDEO_JOBS, dropSiteVideoJobs, endSiteVideoJob, siteVideoJobWanted, startSiteVideoJob } from './siteVideos.ts';
 import {
   newSiteModule, newSiteSection, siteModuleDrawsLive, siteModuleProblem, withSiteVideoLookup, withSiteVideoUpload, type SiteModule, type SiteSection,
 } from './website.ts';
@@ -164,4 +163,28 @@ test('a damaged file gives nothing and never throws', async () => {
     assert.deepEqual(await facts(file), {});
   }
   assert.deepEqual(await readMp4Facts(async () => { throw new Error('unreadable'); }, 100), {});
+});
+
+test('only the newest upload for a module is wanted, and other modules keep theirs', () => {
+  const first = startSiteVideoJob(NO_SITE_VIDEO_JOBS, { moduleId: 'a', kind: 'upload' });
+  const other = startSiteVideoJob(first.jobs, { moduleId: 'b', kind: 'upload' });
+  const lookup = startSiteVideoJob(other.jobs, { moduleId: 'a', kind: 'lookup', video: 'jNQXAC9IVRw' });
+  assert.equal(siteVideoJobWanted(lookup.jobs, first.n), true, 'a lookup does not stop an upload');
+  const second = startSiteVideoJob(lookup.jobs, { moduleId: 'a', kind: 'upload' });
+  assert.equal(siteVideoJobWanted(second.jobs, first.n), false);
+  assert.equal(siteVideoJobWanted(second.jobs, second.n), true);
+  assert.equal(siteVideoJobWanted(second.jobs, other.n), true);
+  const ended = endSiteVideoJob(second.jobs, second.n);
+  assert.equal(siteVideoJobWanted(ended, first.n), false, 'the older upload is still dropped after the newer one ends');
+});
+
+test('undo drops everything running, and a later job is not mistaken for a dropped one', () => {
+  const upload = startSiteVideoJob(NO_SITE_VIDEO_JOBS, { moduleId: 'a', kind: 'upload' });
+  const lookup = startSiteVideoJob(upload.jobs, { moduleId: 'b', kind: 'lookup', video: 'jNQXAC9IVRw' });
+  const undone = dropSiteVideoJobs(lookup.jobs);
+  assert.deepEqual(undone.running, []);
+  const next = startSiteVideoJob(undone, { moduleId: 'a', kind: 'upload' });
+  assert.equal(siteVideoJobWanted(next.jobs, upload.n), false);
+  assert.equal(siteVideoJobWanted(next.jobs, lookup.n), false);
+  assert.equal(siteVideoJobWanted(next.jobs, next.n), true);
 });
