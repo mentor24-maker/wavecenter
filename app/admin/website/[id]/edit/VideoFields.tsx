@@ -24,11 +24,13 @@ export type VideoWork = {
   upload: (file: File) => void;
 };
 
-export default function VideoFields({ settings, disabled, onChange, work }: {
+export default function VideoFields({ settings, disabled, onChange, work, noDescription = false }: {
   settings: SiteVideoSettings;
   disabled: boolean;
   onChange: (next: SiteVideoSettings) => void;
   work: VideoWork;
+  /** A video in a Video display table has none (WC-362). */
+  noDescription?: boolean;
 }) {
   const id = useId();
   const fileBox = useRef<HTMLInputElement>(null);
@@ -58,7 +60,7 @@ export default function VideoFields({ settings, disabled, onChange, work }: {
             if (file) work.upload(file);
           }} />{" "}
         <span className="note">Or an .mp4 from your computer, at most 50 MB.</span>
-        {source?.kind === "upload" && <span className="note"> This module plays an uploaded file. Pasting a YouTube address replaces it.</span>}
+        {source?.kind === "upload" && <span className="note"> This plays an uploaded file. Pasting a YouTube address replaces it.</span>}
         {youTubeId && (
           <>
             {" "}
@@ -78,9 +80,13 @@ export default function VideoFields({ settings, disabled, onChange, work }: {
       <label htmlFor={`${id}-date`}>Create date</label>
       <input id={`${id}-date`} type="date" value={settings.date} disabled={disabled}
         onChange={(e) => onChange({ ...settings, date: e.target.value })} />
-      <label htmlFor={`${id}-description`}>Description</label>
-      <textarea id={`${id}-description`} rows={5} maxLength={SITE_VIDEO_DESCRIPTION_MAX} value={settings.description} disabled={disabled}
-        onChange={(e) => onChange({ ...settings, description: e.target.value })} />
+      {!noDescription && (
+        <>
+          <label htmlFor={`${id}-description`}>Description</label>
+          <textarea id={`${id}-description`} rows={5} maxLength={SITE_VIDEO_DESCRIPTION_MAX} value={settings.description} disabled={disabled}
+            onChange={(e) => onChange({ ...settings, description: e.target.value })} />
+        </>
+      )}
     </>
   );
 }

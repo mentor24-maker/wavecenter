@@ -559,3 +559,25 @@ given set of already set words".
   `/shorts/…` is drawn tall.
 - Not yet: other video sites, other file types, playlists, captions, custom
   thumbnails, converting videos, clearing out old uploads.
+
+## Built in WC-362: the Video display table
+
+- **Add module → Video display table** shows many videos in one cell: a
+  heading (may be blank), 1 to 6 columns and 1 to 6 rows, and a **Scrolling**
+  switch. A new table is 3 by 2, not scrolling.
+- A fixed table shows at most columns × rows videos. The rest are kept, and
+  the panel says how many are not shown. A scrolling table has no row limit
+  and shows the chosen number of rows at once.
+- Each video is a Video module's video without a description.
+- A YouTube spot shows the still picture; the player loads when it is clicked.
+- On a phone a table shows at most 2 columns.
+- In a scrolling table every row is one height, so a long title is cut to two
+  lines (hover to read it all).
+- Rules in `core/siteVideoTables.ts`, tested in `core/siteVideoTables.test.ts`.
+  A lookup or upload names its video by id (`siteVideoTarget`), so a reorder
+  or removal while it runs is safe.
+- The table sets no limit of its own on the number of videos. A page's
+  sections may take 200,000 bytes, and a section saved as reusable has a
+  smaller limit of its own, 50,000 bytes (`SITE_SAVED_SECTION_BYTES_MAX`).
+- Playing a YouTube spot moves the keyboard's focus to the player, and a
+  focused spot draws its ring inside its edge.

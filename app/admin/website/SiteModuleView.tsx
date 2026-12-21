@@ -67,6 +67,7 @@ import { timelineCards, timelineEmptyNote, type SiteTimeline } from "../../tasks
 import RichText from "../../tasks/RichText";
 import SitePoll from "../../site/SitePoll";
 import SiteVideo from "../../site/SiteVideo";
+import SiteVideoTable from "../../site/SiteVideoTable";
 import SiteQuiz from "../../site/SiteQuiz";
 import SiteWordCloud from "../../site/SiteWordCloud";
 
@@ -131,6 +132,8 @@ function ModuleBody({ module: m, live = false, leaderboard, completed, working, 
     }
     case "video":
       return siteModuleDrawsLive(m) ? <SiteVideo settings={m.settings} /> : empty("No video yet: paste a YouTube address or upload an .mp4 in the panel.");
+    case "videoTable":
+      return siteModuleDrawsLive(m) ? <SiteVideoTable settings={m.settings} /> : empty("No videos yet: add them to the table in the panel.");
     case "button": {
       const style = { background: m.settings.color, color: m.settings.textColor, borderColor: m.settings.color };
       const label = m.settings.label || "Button";
