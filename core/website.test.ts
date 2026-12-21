@@ -881,7 +881,7 @@ test("the page's CSS draws phone and desktop at core's own widths (WC-211)", () 
 
 // WC-237: the Leaderboard module.
 test('a Leaderboard module can be added beside the other four, and starts with its plain heading', () => {
-  assert.deepEqual(SITE_MODULE_TYPES.map((t) => t.label).slice(0, 6), ['Heading', 'Text', 'Picture', 'Video', 'Button', 'Leaderboard']);
+  assert.deepEqual(SITE_MODULE_TYPES.map((t) => t.label).slice(0, 7), ['Heading', 'Text', 'Picture', 'Video', 'Video display table', 'Button', 'Leaderboard']);
   const m = newSiteModule('leaderboard', 'main');
   assert.equal(m.type, 'leaderboard');
   assert.deepEqual(m.settings, { heading: SITE_LEADERBOARD_HEADING });
@@ -916,7 +916,7 @@ test('a page saved before the Leaderboard module reads exactly as it did', () =>
 
 // WC-265: the Recently completed tasks module.
 test('a Recently completed tasks module can be added beside the others, and starts with its plain heading', () => {
-  assert.deepEqual(SITE_MODULE_TYPES.map((t) => t.label), ['Heading', 'Text', 'Picture', 'Video', 'Button', 'Leaderboard', 'Recently completed tasks', 'Currently working tasks', 'Latest members', 'Timeline slider', 'Poll', 'Quiz', 'Word cloud']);
+  assert.deepEqual(SITE_MODULE_TYPES.map((t) => t.label), ['Heading', 'Text', 'Picture', 'Video', 'Video display table', 'Button', 'Leaderboard', 'Recently completed tasks', 'Currently working tasks', 'Latest members', 'Timeline slider', 'Poll', 'Quiz', 'Word cloud']);
   const m = newSiteModule('completed_tasks', 'main');
   assert.equal(m.type, 'completed_tasks');
   assert.deepEqual(m.settings, { heading: SITE_COMPLETED_TASKS_HEADING });
@@ -929,7 +929,7 @@ test('a Recently completed tasks module can be added beside the others, and star
 
 // WC-307: the Currently working tasks module.
 test('a Currently working tasks module can be added beside the others, and starts with its plain heading', () => {
-  assert.deepEqual(SITE_MODULE_TYPES.map((t) => t.label), ['Heading', 'Text', 'Picture', 'Video', 'Button', 'Leaderboard', 'Recently completed tasks', 'Currently working tasks', 'Latest members', 'Timeline slider', 'Poll', 'Quiz', 'Word cloud']);
+  assert.deepEqual(SITE_MODULE_TYPES.map((t) => t.label), ['Heading', 'Text', 'Picture', 'Video', 'Video display table', 'Button', 'Leaderboard', 'Recently completed tasks', 'Currently working tasks', 'Latest members', 'Timeline slider', 'Poll', 'Quiz', 'Word cloud']);
   const m = newSiteModule('working_tasks', 'main');
   assert.equal(m.type, 'working_tasks');
   assert.deepEqual(m.settings, { heading: SITE_WORKING_TASKS_HEADING });
@@ -974,7 +974,7 @@ test('a Currently working tasks module saves, reads back and moves between cells
 
 // WC-263: the Latest members module.
 test('a Latest members module can be added beside the others, and starts with its plain heading', () => {
-  assert.deepEqual(SITE_MODULE_TYPES.map((t) => t.label), ['Heading', 'Text', 'Picture', 'Video', 'Button', 'Leaderboard', 'Recently completed tasks', 'Currently working tasks', 'Latest members', 'Timeline slider', 'Poll', 'Quiz', 'Word cloud']);
+  assert.deepEqual(SITE_MODULE_TYPES.map((t) => t.label), ['Heading', 'Text', 'Picture', 'Video', 'Video display table', 'Button', 'Leaderboard', 'Recently completed tasks', 'Currently working tasks', 'Latest members', 'Timeline slider', 'Poll', 'Quiz', 'Word cloud']);
   const m = newSiteModule('latestMembers', 'main');
   assert.equal(m.type, 'latestMembers');
   assert.deepEqual(m.settings, { heading: SITE_LATEST_MEMBERS_HEADING });
