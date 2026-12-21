@@ -2,7 +2,8 @@
 
 /**
  * The Word cloud's Discovery section (WC-363): documents and web addresses are
- * mined for keywords, and the ticked ones join "Words and weights". Documents
+ * mined for keywords, and the ticked ones join "Words and weights". Below them,
+ * a web search for related words (WC-365, WordCloudWebSearch.tsx). Documents
  * are read here in the browser, web pages on the server. Nothing added here is
  * stored but the words, by the page's usual Save: the sources and suggestions
  * are gone when the panel closes.
@@ -15,6 +16,7 @@ import {
   type SiteWordCloudKeyword, type SiteWordCloudWord,
 } from "../../../../../core/siteWordClouds.ts";
 import { documentProblem, readDocumentText } from "../../../../lib/documentText.ts";
+import WordCloudWebSearch from "./WordCloudWebSearch";
 
 const MAX = SITE_WORD_CLOUD_DISCOVERY_SOURCES_MAX;
 
@@ -192,6 +194,8 @@ export default function WordCloudDiscovery({ words, disabled: parentDisabled, on
           )}
         </div>
       )}
+
+      <WordCloudWebSearch words={words} howMany={howMany} disabled={parentDisabled} onAdd={onAdd} />
     </fieldset>
   );
 }
