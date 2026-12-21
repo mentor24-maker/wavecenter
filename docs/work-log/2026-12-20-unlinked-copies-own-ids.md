@@ -1,4 +1,4 @@
-## 2026-12-20 — Unlinking both copies of a saved section makes Edit open wrong one
+## 2026-12-20 — Unlinking both copies of a saved section makes Edit open wrong one (#324)
 
 A page could hold the same saved section twice. After unlinking both copies,
 clicking Edit on the lower one opened the upper one, and changes went there.
