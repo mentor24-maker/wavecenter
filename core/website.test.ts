@@ -690,41 +690,72 @@ test('a saved section carries its modules; every copy inserted gets module ids o
   assert.deepEqual(normalizeSiteSections([first, second]), [first, second], 'the page saves them as they are');
 });
 
-test('two unlinked copies of one saved section are chosen and changed apart; the upper keeps the ids its results are under (WC-366)', async () => {
+const moduleIds = (sections: SiteSection[]) => sections.map((s) => s.modules.map((m) => m.id));
+
+/** A saved section with a picture and a poll, and two linked copies of it as the editor shows them after a load. */
+async function twoLinkedCopies() {
   const deps = savedSetup();
   const section = { ...newSiteSection('single'), modules: [newSiteModule('image', 'main'), newSiteModule('poll', 'main')] };
   const original = await saveReusableSection(deps, { actorId: 'dane', name: 'Poll block', section }, TOOL);
-  const originalIds = original.section.modules.map((m) => m.id);
-  // As the editor shows two linked copies after a load: both carry the original's module ids.
   const first = insertSavedSection(original, true);
   const page = resolveSiteSections([first, insertSavedSection(original, true, [first])], [original]);
-  const idsOf = (sections: SiteSection[]) => sections.map((s) => s.modules.map((m) => m.id));
-  assert.deepEqual(idsOf(page), [originalIds, originalIds]);
+  return { deps, original, page, ids: original.section.modules.map((m) => m.id) };
+}
 
-  for (const order of [[0, 1], [1, 0]]) {
-    const both = order.reduce((now, i) => unlinkSiteSectionOnPage(now, i, original), page);
-    const [upper, lower] = idsOf(both);
-    assert.deepEqual(upper, originalIds, 'the upper copy keeps the ids');
-    assert.equal(new Set([...upper, ...lower]).size, 4, 'no id is shared');
+test('two unlinked copies of one saved section are chosen and changed apart, whichever is unlinked first (WC-366)', async () => {
+  const { original, page, ids } = await twoLinkedCopies();
+  assert.deepEqual(moduleIds(page), [ids, ids]);
+
+  for (const [first, second] of [[0, 1], [1, 0]]) {
+    const one = unlinkSiteSectionOnPage(page, first, original);
+    assert.equal(one[second], page[second]);
+    assert.deepEqual(moduleIds(one)[first], ids, 'nothing editable holds them yet, so its results stay');
+    const both = unlinkSiteSectionOnPage(one, second, original);
+    assert.equal(both[first], one[first], 'a section already editable keeps its ids, above or below');
+    assert.equal(new Set(moduleIds(both).flat()).size, 4, 'no id is shared');
     assert.deepEqual(normalizeSiteSections(both), both, 'a save keeps them as they are');
-    const uploaded = withSiteImageUrl(both, lower[0], 'https://store.example/new.png');
-    assert.equal(uploaded[0], both[0], 'an upload to the lower copy leaves the upper alone');
-    assert.notDeepEqual(uploaded[1], both[1]);
+    const uploaded = withSiteImageUrl(both, moduleIds(both)[second][0], 'https://store.example/new.png');
+    assert.equal(uploaded[first], both[first], 'an upload to one copy leaves the other alone');
+    assert.notDeepEqual(uploaded[second], both[second]);
   }
+});
 
-  // Unlinking only the lower one gives it ids of its own; the linked one is untouched.
-  const one = unlinkSiteSectionOnPage(page, 1, original);
-  assert.equal(one[0], page[0]);
-  assert.equal(new Set(idsOf(one).flat()).size, 4);
+test('unlinking a newly inserted copy above an older one does not take the older one\'s results (WC-366)', async () => {
+  const { original, page, ids } = await twoLinkedCopies();
+  const older = unlinkSiteSectionOnPage(page, 0, original)[0];
+  const inserted = insertSavedSection(original, true, [older]);
+  const after = unlinkSiteSectionOnPage([inserted, older], 0, original);
+  assert.equal(after[1], older);
+  assert.deepEqual(moduleIds(after)[1], ids);
+  assert.equal(new Set(moduleIds(after).flat()).size, 4);
+});
 
-  // Straight after a save the linked copy holds stored ids; unlinking brings back the ones results are under.
-  const stored = [insertSavedSection(original, true)];
-  assert.deepEqual(idsOf(unlinkSiteSectionOnPage(stored, 0, original)), [originalIds]);
+test('updating the original from a renamed copy keeps the ids every following page has results under (WC-366)', async () => {
+  const { deps, original, page, ids } = await twoLinkedCopies();
+  const both = unlinkSiteSectionOnPage(unlinkSiteSectionOnPage(page, 0, original), 1, original);
+  assert.notDeepEqual(moduleIds(both)[1], ids);
+  const changed = await changeSavedSection(deps, { actorId: 'dane', id: original.id, section: both[1] }, TOOL);
+  assert.deepEqual(changed.section.modules.map((m) => m.id), ids);
+});
 
-  // Deleting the saved section turns both into copies, which must not share ids either.
+test('a linked section and one unlinked below it keep the same ids, and updating the original keeps them (WC-366)', async () => {
+  const { deps, original, page, ids } = await twoLinkedCopies();
+  const lower = unlinkSiteSectionOnPage(page, 1, original)[1];
+  assert.deepEqual(moduleIds([lower]), [ids]);
+  const changed = await changeSavedSection(deps, { actorId: 'dane', id: original.id, section: lower }, TOOL);
+  assert.deepEqual(changed.section.modules.map((m) => m.id), ids);
+});
+
+test('deleting a saved section gives its followers ids of their own and leaves an editable copy\'s alone (WC-366)', async () => {
+  const { original, page, ids } = await twoLinkedCopies();
   const copies = copyFollowersOf(page, original);
-  assert.equal(new Set(idsOf(copies).flat()).size, 4);
-  assert.deepEqual(idsOf(copies)[0], originalIds);
+  assert.deepEqual(moduleIds(copies)[0], ids);
+  assert.equal(new Set(moduleIds(copies).flat()).size, 4);
+
+  const lower = unlinkSiteSectionOnPage(page, 1, original);
+  const after = copyFollowersOf(lower, original);
+  assert.equal(after[1], lower[1]);
+  assert.equal(new Set(moduleIds(after).flat()).size, 4);
 });
 
 test('saving or changing a saved section refuses a module link that is not allowed, in words; nothing is saved', async () => {
