@@ -318,16 +318,20 @@ launch file (`~/Library/LaunchAgents/com.wavecenter.<lane>.plist`) names a
 script in `/Users/daneofearth/WebApps/wavecenter/scripts/`, never one in
 Spirality's folder. The check is
 `plutil -extract ProgramArguments json -o - ~/Library/LaunchAgents/com.wavecenter.<lane>.plist`.
-Since 2026-12-11 (SP-575) loop-build, loop-intake, loop-review and relay have
-run Spirality's runner, put there by Spirality's installer without WaveCenter
-being asked. Moving them back is a hand-run step after this change merges:
+loop-build, loop-intake, loop-review and relay run WaveCenter's own runners,
+reinstalled from WaveCenter's folder on 2026-12-18. (On 2026-12-11, SP-575,
+Spirality's installer had moved them onto Spirality's runner without WaveCenter
+being asked.) Spirality's installer refuses to replace them unless it is run
+with `--take-over`. Since Spirality's PR #556 it can refuse outright, but only
+once `spirality.project.json` here carries `ownLanes`, which it does not yet
+(WC-369 adds it). To reinstall, run
 `bash ~/WebApps/wavecenter/scripts/install_loop_runner.sh --install` from
-`main`, never from inside a lane (it reloads the build lane), then one checked
+`main`, never from inside a lane (it reloads the build lane), then check one
 pass per lane (its START and END lines and the Doppler line). Their scoped
 Doppler sign-in is the service token in `~/.config/wavecenter/lanes.doppler-token`
 (mode 600, copied there on the Mini by the WC-359 build pass; it reads
-`wavecenter/dev` only). Once a lane runs WaveCenter's runner, its log says it
-used that token.
+`wavecenter/dev` only). A lane running WaveCenter's runner says in its log that
+it used that token.
 
 ```bash
 /Users/daneofearth/WebApps/wavecenter/scripts/install_loop_runner.sh --status     # loaded? running? last pass?
