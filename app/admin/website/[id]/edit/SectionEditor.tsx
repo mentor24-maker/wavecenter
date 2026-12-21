@@ -369,8 +369,8 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
 
   /** What a video said while its panel was closed: a failure is never silent. */
   const videoFailures = sections.flatMap((s, i) => s.modules.flatMap((m) => {
-    const said = m.id === open?.m.id ? null : video.message(m.id);
-    return said?.bad ? [{ mid: m.id, text: `Video in section ${i + 1}: ${said.text}` }] : [];
+    const bad = m.id === open?.m.id ? [] : video.messagesFor(m.id).filter((said) => said.bad);
+    return bad.length ? [{ mid: m.id, text: `Video in section ${i + 1}: ${bad.map((said) => said.text).join(" ")}` }] : [];
   }));
 
   return (
@@ -634,7 +634,7 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
 
       <div className="section-save">
         <button type="button" disabled={pending || videoBusy || !unsaved} onClick={save}>{pending ? "Saving…" : "Save"}</button>{" "}
-        <button type="button" disabled={pending || !unsaved} onClick={() => { video.dropAll(); edited(page.sections); setError(null); }}>Undo unsaved changes</button>
+        <button type="button" disabled={pending || (!unsaved && !videoBusy)} onClick={() => { video.dropAll(); edited(page.sections); setError(null); }}>Undo unsaved changes</button>
         {videoBusy && <p className="note" role="status">A video is still being looked up or uploaded. Save waits until it finishes.</p>}
         {unsaved ? (
           <p className="note" role="status">Unsaved: {changes.join(", ")}.</p>
@@ -662,7 +662,7 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
           cellName={cellName} disabled={pending} onChange={(next) => updateModule(open.i, next)}
           onPictureUploaded={(url) => { const mid = open.m.id; setSections((now) => withSiteImageUrl(now, mid, url)); setNotice(null); }}
           video={{
-            looking: video.looking(open.m.id), uploading: video.uploading(open.m.id), message: video.message(open.m.id),
+            looking: video.looking(open.m.id), uploading: video.uploading(open.m.id), messages: video.messagesFor(open.m.id),
             lookUp: (videoId, short, replaceAll) => void video.lookUp(open.m.id, videoId, short, replaceAll),
             upload: (file) => void video.upload(open.m.id, file),
           }}

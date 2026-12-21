@@ -21,6 +21,10 @@ const UNREACHABLE = "Could not reach WaveCenter, so the video was not uploaded. 
 /** A message about one module's video. `about` is that video, so it is not shown once the module has another. */
 export type VideoMessage = { about: string; text: string; bad: boolean };
 
+/** A module's lookup and upload each say their own thing, so neither replaces the other's. */
+type Kind = "lookup" | "upload";
+type ModuleMessages = Partial<Record<Kind, VideoMessage>>;
+
 /** The video a module plays, as one string, or "" when it has none. */
 export function videoShown(settings: SiteVideoSettings): string {
   const source = siteVideoSource(settings);
@@ -45,7 +49,7 @@ export function useVideoJobs(sections: readonly SiteSection[], setSections: Disp
   const [jobs, setJobs] = useState(NO_SITE_VIDEO_JOBS);
   const sectionsNow = useRef(sections);
   sectionsNow.current = sections;
-  const [messages, setMessages] = useState<Record<string, VideoMessage>>({});
+  const [messages, setMessages] = useState<Record<string, ModuleMessages>>({});
 
   function keep(next: SiteVideoJobs) {
     jobsNow.current = next;
@@ -55,12 +59,14 @@ export function useVideoJobs(sections: readonly SiteSection[], setSections: Disp
   function start(job: Parameters<typeof startSiteVideoJob>[1]): number {
     const started = startSiteVideoJob(jobsNow.current, job);
     keep(started.jobs);
-    setMessages((all) => Object.fromEntries(Object.entries(all).filter(([mid]) => mid !== job.moduleId)));
+    say(job.moduleId, job.kind, undefined);
     return started.n;
   }
 
   const wanted = (n: number) => siteVideoJobWanted(jobsNow.current, n);
-  const say = (moduleId: string, message: VideoMessage) => setMessages((all) => ({ ...all, [moduleId]: message }));
+  function say(moduleId: string, kind: Kind, message: VideoMessage | undefined) {
+    setMessages((all) => ({ ...all, [moduleId]: { ...all[moduleId], [kind]: message } }));
+  }
   const settingsOf = (moduleId: string) => videoSettingsIn(sectionsNow.current, moduleId);
 
   async function lookUp(moduleId: string, videoId: string, short: boolean, replaceAll: boolean) {
@@ -72,7 +78,7 @@ export function useVideoJobs(sections: readonly SiteSection[], setSections: Disp
       const found = result.ok ? result.found : {};
       setSections((now) => withSiteVideoLookup(now, moduleId, { from: videoId, found, width: result.ok ? result.found.width : undefined, height: result.ok ? result.found.height : undefined, replaceAll }));
       onLanded();
-      const note = (text: string, bad: boolean) => say(moduleId, { about: videoId, text, bad });
+      const note = (text: string, bad: boolean) => say(moduleId, "lookup", { about: videoId, text, bad });
       if (!result.ok) return note(`${result.error} The video still works; type its details by hand.`, true);
       if (result.found.unavailable) {
         return note("YouTube would not give this video's details: it may be missing, private or not allowed on other sites. Check the address.", true);
@@ -90,7 +96,7 @@ export function useVideoJobs(sections: readonly SiteSection[], setSections: Disp
     const n = start({ moduleId, kind: "upload" });
     const fail = (text: string) => {
       const now = settingsOf(moduleId);
-      if (now && wanted(n)) say(moduleId, { about: videoShown(now), text, bad: true });
+      if (now && wanted(n)) say(moduleId, "upload", { about: videoShown(now), text, bad: true });
     };
     try {
       const problem = siteVideoUploadProblem({ name: file.name, type: file.type, sizeBytes: file.size });
@@ -108,7 +114,7 @@ export function useVideoJobs(sections: readonly SiteSection[], setSections: Disp
       const now = settingsOf(moduleId);
       if (!now || !wanted(n)) return;
       if (siteVideoUploadOvertaken(now.address, at.address)) {
-        return say(moduleId, { about: videoShown(now), text: `"${file.name}" was not used, because you entered a YouTube address while it was uploading.`, bad: false });
+        return say(moduleId, "upload", { about: videoShown(now), text: `"${file.name}" was not used, because you entered a YouTube address while it was uploading.`, bad: false });
       }
       const found = { ...facts, title: facts.title ?? siteVideoFileTitle(file.name) };
       setSections((all) => withSiteVideoUpload(all, moduleId, { from: url, found, width: facts.width, height: facts.height, addressAtStart: at.address }));
@@ -118,7 +124,7 @@ export function useVideoJobs(sections: readonly SiteSection[], setSections: Disp
         facts.seconds !== undefined ? `length ${siteVideoLength(facts.seconds)}` : "",
         facts.width && facts.height ? `picture ${facts.width}×${facts.height}` : "",
       ].filter(Boolean).join(", ");
-      say(moduleId, { about: url, bad: false, text: [
+      say(moduleId, "upload", { about: url, bad: false, text: [
         `Uploaded "${file.name}"${measured ? ` (${measured})` : ""}. Then save the page.`,
         missing.length ? `The file carries no ${inWords(missing)}.` : "",
         facts.title ? "" : "The title is suggested from the file's name.",
@@ -130,17 +136,19 @@ export function useVideoJobs(sections: readonly SiteSection[], setSections: Disp
     }
   }
 
-  /** The message about the video a module shows now, if there is one. */
-  function message(moduleId: string): VideoMessage | null {
+  /** The messages about the video a module shows now: the upload's, then the lookup's. */
+  function messagesFor(moduleId: string): VideoMessage[] {
     const settings = videoSettingsIn(sections, moduleId);
     const said = messages[moduleId];
-    return settings && said && said.about === videoShown(settings) ? said : null;
+    if (!settings || !said) return [];
+    const shown = videoShown(settings);
+    return [said.upload, said.lookup].filter((m): m is VideoMessage => m?.about === shown);
   }
 
   return {
     lookUp,
     upload,
-    message,
+    messagesFor,
     /** Still waiting on something for a module that is on the page. */
     busy: jobs.running.some((j) => videoSettingsIn(sections, j.moduleId) !== null),
     uploading: (moduleId: string) => jobs.running.some((j) => j.moduleId === moduleId && j.kind === "upload"),

@@ -26,3 +26,9 @@ track of it. A failed upload is reported on the page even with the panel
 closed; a second upload cannot be started over a running one; **Undo unsaved
 changes** cancels what is still on its way; and leaving the page during an
 upload asks first.
+
+After a third review: odd invisible characters in an .mp4's details no longer
+stop the page from saving; a refused upload's message now stays when a YouTube
+lookup finishes after it; "Undo unsaved changes" can stop an upload on a page
+with nothing else unsaved; and a file tagged only with a year is no longer
+given a date from a different year.

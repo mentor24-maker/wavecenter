@@ -19,7 +19,7 @@ import type { VideoMessage } from "./useVideoJobs";
 export type VideoWork = {
   looking: boolean;
   uploading: boolean;
-  message: VideoMessage | null;
+  messages: VideoMessage[];
   lookUp: (videoId: string, short: boolean, replaceAll: boolean) => void;
   upload: (file: File) => void;
 };
@@ -34,7 +34,7 @@ export default function VideoFields({ settings, disabled, onChange, work }: {
   const fileBox = useRef<HTMLInputElement>(null);
   const source = siteVideoSource(settings);
   const youTubeId = source?.kind === "youtube" ? source.id : null;
-  const { looking, uploading, message } = work;
+  const { looking, uploading, messages } = work;
 
   function typed(address: string) {
     onChange(siteVideoAddressTyped(settings, address));
@@ -67,7 +67,7 @@ export default function VideoFields({ settings, disabled, onChange, work }: {
           </>
         )}
         {looking && <span className="note" role="status"> Looking up the video…</span>}
-        {message && <span className={message.bad ? "error" : "note"} role={message.bad ? "alert" : "status"}> {message.text}</span>}
+        {messages.map((m) => <span key={m.text} className={m.bad ? "error" : "note"} role={m.bad ? "alert" : "status"}> {m.text}</span>)}
       </span>
       <label htmlFor={`${id}-title`}>Title</label>
       <input id={`${id}-title`} type="text" maxLength={SITE_VIDEO_TITLE_MAX} value={settings.title} disabled={disabled}

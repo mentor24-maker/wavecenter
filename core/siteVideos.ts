@@ -137,12 +137,18 @@ export function siteVideoShape(s: Pick<SiteVideoSettings, 'address' | 'width' | 
 
 // ── Settings: tidy-up and problems ───────────────────────────────────────
 
+/** Cut to `max`, without the half of an emoji (or other pair) a cut can leave: the database refuses one. */
+function cut(text: string, max: number): string {
+  return text.slice(0, max).replace(/\p{Cs}/gu, '').trim();
+}
+
+// Control characters (a tag's stray NUL, say) are removed: the database refuses some, and none is a word.
 function line(value: unknown, max: number): string {
-  return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max).trim() : '';
+  return typeof value === 'string' ? cut(value.replace(/[^\P{Cc}\s]/gu, '').replace(/\s+/g, ' ').trim(), max) : '';
 }
 
 function paragraphs(value: unknown, max: number): string {
-  return typeof value === 'string' ? value.replace(/\r\n?/g, '\n').trim().slice(0, max).trim() : '';
+  return typeof value === 'string' ? cut(value.replace(/\r\n?/g, '\n').replace(/[^\P{Cc}\n\t]/gu, '').trim(), max) : '';
 }
 
 /** "YYYY-MM-DD" when the text starts with a real day written that way, else "". */
@@ -469,7 +475,9 @@ export async function readMp4Facts(read: Mp4Reader, fileSize: number): Promise<M
     const title = line(first('©nam'), SITE_VIDEO_TITLE_MAX);
     const creator = line(first('©ART', 'aART', '©aut', '©dir'), SITE_VIDEO_CREATOR_MAX);
     const description = paragraphs(first('ldes', 'desc', '©des', '©cmt'), SITE_VIDEO_DESCRIPTION_MAX);
-    const date = siteVideoDay(first('©day')) || madeAt;
+    // A date tag that is not a whole day ("2019") outranks a file made in another year: then the date is left blank.
+    const tagged = first('©day');
+    const date = siteVideoDay(tagged) || (madeAt.startsWith(tagged.slice(0, 4)) ? madeAt : '');
     Object.assign(facts, title && { title }, creator && { creator }, description && { description }, date && { date });
   } catch {
     return facts;

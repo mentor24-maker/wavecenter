@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import {
-  mergeSiteVideoFound, newSiteVideoSettings, readMp4Facts, readYouTubeOEmbed, readYouTubeWatchPage, siteVideoAddressTyped, siteVideoDay,
+  mergeSiteVideoFound, newSiteVideoSettings, readMp4Facts, readYouTubeOEmbed, readYouTubeWatchPage, siteVideoAddressTyped, siteVideoDay, siteVideoDetails,
   isYouTubeShortsAddress, siteVideoLength, siteVideoNeedsLookup, siteVideoProblem, siteVideoSettings, siteVideoShape, siteVideoSource, siteVideoUploaded, siteVideoUploadProblem, youTubeVideoId,
   SITE_VIDEOS_BUCKET, SITE_VIDEO_UPLOAD_MAX_BYTES, SITE_VIDEO_UPLOAD_TYPE, NO_SITE_VIDEO_JOBS, dropSiteVideoJobs, endSiteVideoJob, siteVideoJobWanted, startSiteVideoJob } from './siteVideos.ts';
 import {
@@ -187,4 +187,20 @@ test('undo drops everything running, and a later job is not mistaken for a dropp
   assert.equal(siteVideoJobWanted(next.jobs, upload.n), false);
   assert.equal(siteVideoJobWanted(next.jobs, lookup.n), false);
   assert.equal(siteVideoJobWanted(next.jobs, next.n), true);
+});
+
+test('control characters and a half emoji left by the cut never reach a field', () => {
+  const nul = String.fromCharCode(0);
+  const got = siteVideoDetails({ title: `My${nul} fi\u0007lm\tone`, creator: `M${nul}e`, description: `one${nul}\r\n\ttwo\u001b` });
+  assert.deepEqual([got.title, got.creator, got.description], ['My film one', 'Me', 'one\n\ttwo']);
+  const emoji = '\u{1F600}';
+  assert.equal(siteVideoDetails({ description: 'a'.repeat(4999) + emoji }).description, 'a'.repeat(4999));
+  assert.equal(siteVideoDetails({ title: 'a'.repeat(199) + emoji }).title, 'a'.repeat(199));
+  assert.equal(siteVideoDetails({ title: `hi ${emoji}` }).title, `hi ${emoji}`);
+});
+
+test('a year-only date tag is not overruled by a file made in another year', async () => {
+  const dated = (day: string) => box('moov', mvhd(CREATED), box('udta', box('meta', u32(0), box('ilst', tag('©day', day)))));
+  assert.equal((await facts(dated('2019'))).date, undefined);
+  assert.equal((await facts(dated('2020'))).date, '2020-06-15');
 });
