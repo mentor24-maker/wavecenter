@@ -526,17 +526,23 @@ test('malformed stored modules are tidied into well-formed ones, never a crash',
     { id: 's2', modules: [{ id: 'h', type: 'heading', settings: { text: 'x'.repeat(500) } }, { id: 'module-1', type: 'image', settings: { width: 1 } }] },
   ]);
   const modules: SiteModule[][] = sections.map((s) => s.modules);
+  // A repeated id takes an end of its own and still names the one it came from (WC-367).
+  const [again, third, fourth] = [modules[0][1].id, modules[1][0].id, modules[1][1].id];
+  assert.match(again, /^h-u[0-9a-f]{8}$/);
+  assert.match(third, /^h-u[0-9a-f]{8}$/);
+  assert.match(fourth, /^module-1-u[0-9a-f]{8}$/);
+  assert.notEqual(again, third);
   assert.deepEqual(modules[0], [
     { id: 'h', type: 'heading', cell: 'right', settings: { text: 'Big hello', level: 'h2', color: '#aabbcc' } },
-    { id: 'module-1', type: 'heading', cell: 'left', settings: { text: '', level: 'h2', color: '' } },
-    { id: 'module-2', type: 'text', cell: 'left', settings: { body: ('Line one\nLine two  ' + 'x'.repeat(SITE_TEXT_MAX)).slice(0, SITE_TEXT_MAX) } },
+    { id: again, type: 'heading', cell: 'left', settings: { text: '', level: 'h2', color: '' } },
+    { id: 'module-1', type: 'text', cell: 'left', settings: { body: ('Line one\nLine two  ' + 'x'.repeat(SITE_TEXT_MAX)).slice(0, SITE_TEXT_MAX) } },
     { id: 'p', type: 'image', cell: 'left', settings: { url: '', alt: '', width: 100 } },
     { id: 'b', type: 'button', cell: 'left', settings: { label: 'x'.repeat(80), href: '', color: '#214c71', textColor: '#ffffff', newTab: false } },
   ]);
   // Ids stay unique across the whole page; a cell the layout lacks becomes its first cell.
   assert.deepEqual(modules[1], [
-    { id: 'module-3', type: 'heading', cell: 'main', settings: { text: 'x'.repeat(SITE_HEADING_MAX), level: 'h2', color: '' } },
-    { id: 'module-4', type: 'image', cell: 'main', settings: { url: '', alt: '', width: 10 } },
+    { id: third, type: 'heading', cell: 'main', settings: { text: 'x'.repeat(SITE_HEADING_MAX), level: 'h2', color: '' } },
+    { id: fourth, type: 'image', cell: 'main', settings: { url: '', alt: '', width: 10 } },
   ]);
   // Already tidy stays exactly as it is, so a save reads back what it sent.
   assert.deepEqual(normalizeSiteSections(sections), sections);
@@ -756,6 +762,23 @@ test('a linked section and one unlinked below it keep the same ids, and updating
   const lower = unlinkSiteSectionOnPage(page, 1, original)[1];
   assert.deepEqual(moduleIds([lower]), [ids]);
   const changed = await changeSavedSection(deps, { actorId: 'dane', id: original.id, section: lower }, TOOL);
+  assert.deepEqual(changed.section.modules.map((m) => m.id), ids);
+});
+
+test('saving a linked copy above an unlinked one keeps a way back to the original\'s ids (WC-367)', async () => {
+  const { deps, original, page, ids } = await twoLinkedCopies();
+  const home = await addSitePage(deps, { actorId: 'dane', name: 'Home' }, TOOL);
+  const save = async (sections: SiteSection[]) => (await saveSitePageSections(deps, { actorId: 'dane', id: home.id, sections }, TOOL)).sections;
+  const saved = await save(unlinkSiteSectionOnPage(page, 1, original));
+  assert.deepEqual(moduleIds(saved)[0], ids);
+  assert.equal(new Set(moduleIds(saved).flat()).size, 4, 'no id is shared');
+  assert.deepEqual(await save(saved), saved, 'saving again changes no id');
+
+  const above = unlinkSiteSectionOnPage(page, 1, original)[1];
+  const more = await save([saved[0], { ...above, id: newSiteSection().id }, saved[1]]);
+  assert.deepEqual(more[2], saved[1], 'a copy added above does not take its ids');
+
+  const changed = await changeSavedSection(deps, { actorId: 'dane', id: original.id, section: saved[1] }, TOOL);
   assert.deepEqual(changed.section.modules.map((m) => m.id), ids);
 });
 
