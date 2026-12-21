@@ -26,12 +26,13 @@ import CommentEditor from "../../../../tasks/CommentEditor";
 import { startSiteImageUpload } from "../../actions";
 import StyleFields from "./StyleFields";
 import VideoFields, { type VideoWork } from "./VideoFields";
+import VideoTableFields from "./VideoTableFields";
 import WordCloudFields from "./WordCloudFields";
 
 const UNREACHABLE = "Could not reach WaveCenter, so the picture was not uploaded. Check your connection and try again; the picture is as it was.";
 
 export default function ModulePanel({
-  module: m, where, cells, cellName, disabled, onChange, onPictureUploaded, video, onWeightsSuggested, onClose,
+  module: m, where, cells, cellName, disabled, onChange, onPictureUploaded, videoWork, onWeightsSuggested, onClose,
 }: {
   module: SiteModule;
   /** Which section it is in, in words ("Section 2"). */
@@ -47,8 +48,11 @@ export default function ModulePanel({
    * elsewhere on the page are kept.
    */
   onPictureUploaded: (url: string) => void;
-  /** The editor's lookup and upload work for this module, when it is a video (WC-361). */
-  video: VideoWork;
+  /**
+   * The editor's lookup and upload work: with no id, for this Video module
+   * (WC-361); with one, for that video in this Video display table (WC-362).
+   */
+  videoWork: (videoId?: string) => VideoWork;
   /** The AI's weights for a word cloud's words (WC-349), applied by the editor to the page as it is when they land. */
   onWeightsSuggested: (asked: readonly { id: string; text: string }[], weights: readonly number[]) => void;
   onClose: () => void;
@@ -193,7 +197,11 @@ export default function ModulePanel({
         )}
 
         {m.type === "video" && (
-          <VideoFields settings={m.settings} disabled={disabled} onChange={(settings) => onChange({ ...m, settings })} work={video} />
+          <VideoFields settings={m.settings} disabled={disabled} onChange={(settings) => onChange({ ...m, settings })} work={videoWork()} />
+        )}
+
+        {m.type === "videoTable" && (
+          <VideoTableFields settings={m.settings} disabled={disabled} onChange={(settings) => onChange({ ...m, settings })} videoWork={videoWork} />
         )}
 
         {m.type === "image" && (

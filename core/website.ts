@@ -28,6 +28,9 @@ import {
   mergeSiteVideoFound, newSiteVideoSettings, siteVideoPath, siteVideoProblem, siteVideoSettings, siteVideoSource, siteVideoUploaded,
   siteVideoUploadProblem, type SiteVideoFound, type SiteVideoSettings,
 } from './siteVideos.ts';
+import {
+  newSiteVideoTableSettings, siteVideoTableProblem, siteVideoTableSettings, siteVideoTableShown, withoutDescription, type SiteVideoTableSettings,
+} from './siteVideoTables.ts';
 import { CoreError, requireTool } from './tool.ts';
 
 /** The most a page's name and its address may hold. The migration checks the same. */
@@ -892,6 +895,7 @@ export const SITE_MODULE_TYPES = [
   { key: 'text', label: 'Text' },
   { key: 'image', label: 'Picture' },
   { key: 'video', label: 'Video' },
+  { key: 'videoTable', label: 'Video display table' },
   { key: 'button', label: 'Button' },
   { key: 'leaderboard', label: 'Leaderboard' },
   { key: 'completed_tasks', label: 'Recently completed tasks' },
@@ -1361,6 +1365,7 @@ export type SiteModule =
   | (SiteModuleBase & { type: 'text'; settings: SiteTextSettings })
   | (SiteModuleBase & { type: 'image'; settings: SiteImageSettings })
   | (SiteModuleBase & { type: 'video'; settings: SiteVideoSettings })
+  | (SiteModuleBase & { type: 'videoTable'; settings: SiteVideoTableSettings })
   | (SiteModuleBase & { type: 'button'; settings: SiteButtonSettings })
   | (SiteModuleBase & { type: 'leaderboard'; settings: SiteLeaderboardSettings })
   | (SiteModuleBase & { type: 'completed_tasks'; settings: SiteCompletedTasksSettings })
@@ -1459,22 +1464,52 @@ export function withSiteImageUrl(sections: readonly SiteSection[], moduleId: str
     : { ...s, modules: s.modules.map((m) => (isIt(m) ? { ...m, settings: { ...m.settings, url } } as SiteModule : m)) }));
 }
 
-/** The page's sections with video module `moduleId`'s settings changed, on the same terms as withSiteImageUrl. */
-function withSiteVideoSettings(sections: readonly SiteSection[], moduleId: string, change: (s: SiteVideoSettings) => SiteVideoSettings): SiteSection[] {
-  return sections.map((s) => (isLinkedSiteSection(s) || !s.modules.some((m) => m.id === moduleId && m.type === 'video') ? s
-    : { ...s, modules: s.modules.map((m) => (m.type === 'video' && m.id === moduleId ? { ...m, settings: change(m.settings) } : m)) }));
+/**
+ * The video a lookup or upload is for, as one string: a Video module's id, or
+ * "<module id>/<video id>" for one video in a Video display table (WC-362). No
+ * id holds a "/". A table's video is named by its own id, never its place in
+ * the list, so an answer that lands after a reorder changes the right one.
+ */
+export function siteVideoTarget(moduleId: string, videoId?: string): string {
+  return videoId ? `${moduleId}/${videoId}` : moduleId;
+}
+
+const isTableTarget = (target: string) => target.includes('/');
+
+/** The video `target` names inside module `m`, or null. */
+function videoIn(m: SiteModule, target: string): SiteVideoSettings | null {
+  const [moduleId, videoId] = target.split('/');
+  if (m.id !== moduleId) return null;
+  if (!isTableTarget(target)) return m.type === 'video' ? m.settings : null;
+  return m.type === 'videoTable' ? m.settings.videos.find((v) => v.id === videoId) ?? null : null;
+}
+
+/** The page's sections with video `target` changed, on the same terms as withSiteImageUrl. */
+function withSiteVideoSettings(sections: readonly SiteSection[], target: string, change: (s: SiteVideoSettings) => SiteVideoSettings): SiteSection[] {
+  const videoId = target.split('/')[1];
+  return sections.map((s) => (isLinkedSiteSection(s) || !s.modules.some((m) => videoIn(m, target) !== null) ? s
+    : { ...s, modules: s.modules.map((m) => {
+      if (videoIn(m, target) === null) return m;
+      if (m.type === 'video') return { ...m, settings: change(m.settings) };
+      if (m.type !== 'videoTable') return m;
+      const videos = m.settings.videos.map((v) => (v.id === videoId ? withoutDescription({ ...change(v), id: v.id }) : v));
+      return { ...m, settings: { ...m.settings, videos } };
+    }) }));
 }
 
 /**
- * The settings of video module `moduleId` in a section the manager can edit, or
- * null. A linked section carries its original's module ids, so an unlinked copy
- * on the same page can share one with it: the linked section is passed over, as
- * it is when a result is applied.
+ * The settings of video `target` (siteVideoTarget) in a section the manager can
+ * edit, or null. A linked section carries its original's module ids, so an
+ * unlinked copy on the same page can share one with it: the linked section is
+ * passed over, as it is when a result is applied.
  */
-export function siteVideoSettingsOn(sections: readonly SiteSection[], moduleId: string): SiteVideoSettings | null {
+export function siteVideoSettingsOn(sections: readonly SiteSection[], target: string): SiteVideoSettings | null {
   for (const s of sections) {
     if (isLinkedSiteSection(s)) continue;
-    for (const m of s.modules) if (m.type === 'video' && m.id === moduleId) return m.settings;
+    for (const m of s.modules) {
+      const found = videoIn(m, target);
+      if (found) return found;
+    }
   }
   return null;
 }
@@ -1589,6 +1624,8 @@ function settingsOf(type: SiteModuleType, value: unknown): SiteModule['settings'
       return { url: siteImageUrl(s.url) ?? '', alt: text(s.alt, SITE_IMAGE_ALT_MAX), width: siteImageWidth(s.width) };
     case 'video':
       return siteVideoSettings(s);
+    case 'videoTable':
+      return siteVideoTableSettings(s);
     case 'button':
       return {
         label: text(s.label, SITE_BUTTON_LABEL_MAX),
@@ -1691,6 +1728,7 @@ export function siteModuleProblem(module: unknown): string | null {
   const styleProblem = siteModuleStyleProblem(module.style);
   if (styleProblem) return styleProblem;
   if (module.type === 'video') return siteVideoProblem(s);
+  if (module.type === 'videoTable') return siteVideoTableProblem(s);
   if (module.type === 'poll') return pollProblem(s);
   if (module.type === 'quiz') return siteQuizProblem(s);
   if (module.type === 'wordCloud') return siteWordCloudProblem(s);
@@ -1738,6 +1776,8 @@ export function newSiteModule(type: SiteModuleType, cell: string, sections: read
       return { id, cell, type, settings: { url: '', alt: '', width: 100 } };
     case 'video':
       return { id, cell, type, settings: newSiteVideoSettings() };
+    case 'videoTable':
+      return { id, cell, type, settings: newSiteVideoTableSettings() };
     case 'button':
       return { id, cell, type, settings: { label: 'Button', href: '', color: BUTTON_COLOR, textColor: BUTTON_TEXT_COLOR, newTab: false } };
     case 'leaderboard':
@@ -1870,6 +1910,8 @@ export function siteModuleDrawsLive(module: SiteModule): boolean {
       return Boolean(siteImageUrl(module.settings.url));
     case 'video':
       return siteVideoSource(module.settings) !== null;
+    case 'videoTable':
+      return siteVideoTableShown(module.settings).length > 0;
     case 'button':
     case 'leaderboard':
     case 'completed_tasks':

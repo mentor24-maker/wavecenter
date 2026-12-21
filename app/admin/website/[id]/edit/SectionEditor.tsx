@@ -44,7 +44,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useState, useTransition, type CSSProperties, type MouseEvent } from "react";
 import {
-  SITE_MODULE_TYPES, SITE_SECTION_ALIGNMENTS, SITE_SECTION_LAYOUTS, SITE_SECTION_SPACING_MAX, SITE_SECTION_TITLE_MAX, SITE_SECTIONS_MAX,
+  SITE_MODULE_TYPES, siteVideoTarget, SITE_SECTION_ALIGNMENTS, SITE_SECTION_LAYOUTS, SITE_SECTION_SPACING_MAX, SITE_SECTION_TITLE_MAX, SITE_SECTIONS_MAX,
   SITE_SAVED_SECTION_NAME_MAX, SITE_DEVICES,
   copyFollowersOf, insertSavedSection, isLinkedSiteSection, newSiteModule, newSiteSection, pagesFollowing, resolveSiteSections, siteModuleLabel,
   siteCellStyle, siteCellStyleOf, siteCellStylesInLayout, withSiteCellStyle,
@@ -369,8 +369,14 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
 
   /** What a video said while its panel was closed: a failure is never silent. */
   const videoFailures = sections.flatMap((s, i) => s.modules.flatMap((m) => {
-    const bad = m.id === open?.m.id ? [] : video.messagesFor(m.id).filter((said) => said.bad);
-    return bad.length ? [{ mid: m.id, text: `Video in section ${i + 1}: ${bad.map((said) => said.text).join(" ")}` }] : [];
+    if (m.id === open?.m.id) return [];
+    const videos = m.type === "videoTable"
+      ? m.settings.videos.map((v, j) => ({ target: siteVideoTarget(m.id, v.id), name: `Video ${j + 1} of the table` }))
+      : [{ target: m.id, name: "Video" }];
+    return videos.flatMap(({ target, name }) => {
+      const bad = video.messagesFor(target).filter((said) => said.bad);
+      return bad.length ? [{ mid: target, text: `${name} in section ${i + 1}: ${bad.map((said) => said.text).join(" ")}` }] : [];
+    });
   }));
 
   return (
@@ -661,10 +667,13 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
         <ModulePanel key={open.m.id} module={open.m} where={`Section ${open.i + 1}`} cells={siteSectionCells(sections[open.i].layout)}
           cellName={cellName} disabled={pending} onChange={(next) => updateModule(open.i, next)}
           onPictureUploaded={(url) => { const mid = open.m.id; setSections((now) => withSiteImageUrl(now, mid, url)); setNotice(null); }}
-          video={{
-            looking: video.looking(open.m.id), uploading: video.uploading(open.m.id), messages: video.messagesFor(open.m.id),
-            lookUp: (videoId, short, replaceAll) => void video.lookUp(open.m.id, videoId, short, replaceAll),
-            upload: (file) => void video.upload(open.m.id, file),
+          videoWork={(videoId) => {
+            const target = siteVideoTarget(open.m.id, videoId);
+            return {
+              looking: video.looking(target), uploading: video.uploading(target), messages: video.messagesFor(target),
+              lookUp: (youTubeId, short, replaceAll) => void video.lookUp(target, youTubeId, short, replaceAll),
+              upload: (file) => void video.upload(target, file),
+            };
           }}
           onWeightsSuggested={(asked, weights) => { const mid = open.m.id; setSections((now) => withSiteWordCloudWeights(now, mid, asked, weights)); setNotice(null); }}
           onClose={() => setChosen(null)} />

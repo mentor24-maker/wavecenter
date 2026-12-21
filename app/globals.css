@@ -1305,6 +1305,29 @@ h4.site-heading { font-size: 1.1rem; }
 .site-video-player { display: block; width: 100%; height: auto; justify-self: center; border: 0; border-radius: var(--radius); background: #000; }
 .site-video figcaption { display: grid; gap: 0.2rem; overflow-wrap: anywhere; }
 .site-video-description { margin: 0; white-space: pre-line; }
+/* The Video display table (WC-362). --cols is the chosen number, or at most 2 on a phone (the @container site rule below). */
+.site-video-table { width: 100%; min-width: 0; container-type: inline-size; }
+.site-video-grid { --cols: var(--wide-cols); --gap: 0.6rem; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: var(--gap); align-content: start; list-style: none; margin: 0; padding: 0; }
+.site-video-grid li { display: grid; gap: 0.2rem; align-content: start; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.site-video-spot { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--radius); background: #000; }
+.site-video-spot > * { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: contain; }
+.site-video-spot > button { padding: 0; margin: 0; border-radius: 0; background: #000; cursor: pointer; }
+.site-video-spot > button img { display: block; width: 100%; height: 100%; object-fit: contain; }
+/* A wide video's still has black bars above and below it, which filling the spot cuts off. */
+.site-video-spot > button img.fill { object-fit: cover; }
+.site-video-play { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 3rem; height: 2.1rem; border-radius: 0.5rem; background: rgba(0, 0, 0, 0.75); }
+.site-video-play::after { content: ""; position: absolute; top: 50%; left: 55%; transform: translate(-50%, -50%); border-style: solid; border-width: 0.5rem 0 0.5rem 0.85rem; border-color: transparent transparent transparent #fff; }
+.site-video-table-title { line-height: 1.3; }
+.site-video-table-by { line-height: 1.3; }
+/* Scrolling: every row is one height (a 16:9 spot and room for its words), so exactly the chosen number shows. */
+.site-video-grid.scrolls { --row: calc((100cqw - (var(--cols) - 1) * var(--gap)) / var(--cols) * 9 / 16 + var(--words)); grid-auto-rows: var(--row); max-height: calc(var(--shown-rows) * var(--row) + (var(--shown-rows) - 1) * var(--gap)); overflow-y: auto; }
+.site-video-grid.scrolls li { overflow: hidden; }
+.site-video-grid.scrolls .site-video-table-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.site-video-grid.scrolls .site-video-table-by { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.video-table-list { list-style: none; margin: 0; padding: 0; }
+.video-table-list > li { border-top: 1px solid var(--line); padding: 0.4rem 0; }
+.video-table-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; }
+.video-table-row span { flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; }
 .site-button { display: inline-block; padding: 0.6rem 1.4rem; border: 1px solid; border-radius: var(--radius); font-weight: 700; text-decoration: none; }
 /* The Leaderboard module (WC-237): the Game leaderboard's top ten, rank, name and Total. */
 .site-leaderboard { text-align: left; }
@@ -1366,6 +1389,7 @@ h4.site-heading { font-size: 1.1rem; }
 @container site (max-width: 639px) {
   .site-stack-phone { grid-template-columns: 1fr !important; }
   .site-hide-phone { display: none; }
+  .site-video-grid { --cols: var(--phone-cols); }
 }
 @container site (min-width: 960px) { .site-hide-desktop { display: none; } }
 /* The editor's preview (WC-211): the page drawn at a device's real width, shrunk to fit when the editor is narrower. */

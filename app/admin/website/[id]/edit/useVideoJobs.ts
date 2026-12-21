@@ -5,6 +5,9 @@
  * than the module's panel: closing the panel must not lose a failure message,
  * allow a second upload over a running one, or let Undo be overruled. Which
  * results are still wanted is core's rule (core/siteVideos.ts).
+ *
+ * A `moduleId` here is a video's target (core's siteVideoTarget): the module's
+ * id, or "module/video" for one video in a Video display table (WC-362).
  */
 import { useRef, useState, type Dispatch, type SetStateAction } from "react";
 import {
@@ -30,6 +33,9 @@ export function videoShown(settings: SiteVideoSettings): string {
   const source = siteVideoSource(settings);
   return source?.kind === "youtube" ? source.id : source?.url ?? "";
 }
+
+/** The fields a video has: one in a Video display table (target "module/video") has no description. */
+const fieldsOf = (target: string) => SITE_VIDEO_FIELDS.filter((f) => f !== "description" || !target.includes("/"));
 
 /** "title, creator and description". */
 function inWords(names: readonly string[]): string {
@@ -76,7 +82,7 @@ export function useVideoJobs(sections: readonly SiteSection[], setSections: Disp
       if (result.found.unavailable) {
         return note("YouTube would not give this video's details: it may be missing, private or not allowed on other sites. Check the address.", true);
       }
-      const missing = SITE_VIDEO_FIELDS.filter((f) => !result.found[f]).map((f) => SITE_VIDEO_FIELD_LABELS[f]);
+      const missing = fieldsOf(moduleId).filter((f) => !result.found[f]).map((f) => SITE_VIDEO_FIELD_LABELS[f]);
       note(missing.length ? `YouTube did not give the ${inWords(missing)}, so type ${missing.length > 1 ? "them" : "it"} by hand. The video still works.` : "Details filled in from YouTube.", false);
     } finally {
       keep(endSiteVideoJob(jobsNow.current, n));
@@ -112,7 +118,7 @@ export function useVideoJobs(sections: readonly SiteSection[], setSections: Disp
       const found = { ...facts, title: facts.title ?? siteVideoFileTitle(file.name) };
       setSections((all) => withSiteVideoUpload(all, moduleId, { from: url, found, width: facts.width, height: facts.height, addressAtStart: at.address }));
       onLanded();
-      const missing = SITE_VIDEO_FIELDS.filter((f) => !facts[f]).map((f) => SITE_VIDEO_FIELD_LABELS[f]);
+      const missing = fieldsOf(moduleId).filter((f) => !facts[f]).map((f) => SITE_VIDEO_FIELD_LABELS[f]);
       const measured = [
         facts.seconds !== undefined ? `length ${siteVideoLength(facts.seconds)}` : "",
         facts.width && facts.height ? `picture ${facts.width}×${facts.height}` : "",
