@@ -29,7 +29,9 @@
  * or deleted. Delete first says how many pages follow it and asks; on yes,
  * every page that follows it keeps its content as its own plain copy (core
  * rewrites those pages before it deletes the original), and so does any
- * section here that followed it. Both save at once.
+ * section here that followed it. Both save at once. Delete is off while the
+ * page has unsaved changes, and afterwards the editor shows what the server
+ * stored (WC-366).
  *
  * Preview (WC-211): Phone, Tablet or Desktop draws the unsaved sections with
  * the public renderer at that device's width (DevicePreview). Each section
@@ -46,9 +48,9 @@ import { useEffect, useId, useMemo, useRef, useState, useTransition, type CSSPro
 import {
   SITE_MODULE_TYPES, siteVideoTarget, SITE_SECTION_ALIGNMENTS, SITE_SECTION_LAYOUTS, SITE_SECTION_SPACING_MAX, SITE_SECTION_TITLE_MAX, SITE_SECTIONS_MAX,
   SITE_SAVED_SECTION_NAME_MAX, SITE_DEVICES,
-  copyFollowersOf, insertSavedSection, isLinkedSiteSection, newSiteModule, newSiteSection, pagesFollowing, resolveSiteSections, siteModuleLabel,
+  insertSavedSection, isLinkedSiteSection, newSiteModule, newSiteSection, pagesFollowing, resolveSiteSections, siteModuleLabel,
   siteCellStyle, siteCellStyleOf, siteCellStylesInLayout, withSiteCellStyle,
-  siteModuleProblem, siteModulesInLayout, siteSectionCells, siteSectionChanges, siteSectionGrid, sortSavedSections, unlinkSiteSection, withSiteImageUrl, withSiteWordCloudWeights, siteLateAnswersWaiting, type SiteLateAnswer,
+  siteModuleProblem, siteModulesInLayout, siteSectionCells, siteSectionChanges, siteSectionGrid, sortSavedSections, unlinkSiteSectionOnPage, withSiteImageUrl, withSiteWordCloudWeights, siteLateAnswersWaiting, type SiteLateAnswer,
   type SiteDevice, type SiteLatestMembers, type SiteModule, type SiteModuleType, type SitePage, type SiteSavedSection, type SiteSection, type SiteSectionLayout,
 } from "../../../../../core/website.ts";
 import { changeReusable, deleteReusable, renameReusable, saveReusable, saveSections, type SavedSectionDeleteResult, type SavedSectionResult } from "../../actions";
@@ -103,6 +105,10 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  /** Why the page must be reloaded before anything else is changed or saved (WC-366), or null. */
+  const [reloadWhy, setReloadWhy] = useState<string | null>(null);
+  /** True while nothing on the page may be changed or saved. */
+  const busy = pending || reloadWhy !== null;
   /**
    * Video lookups and uploads (WC-361). A save answers with the sections as
    * they were sent, which would undo what one of these adds meanwhile, so the
@@ -142,6 +148,10 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
   const changes = useMemo(() => siteSectionChanges(page.sections, sections), [page.sections, sections]);
   const unsaved = changes.length > 0;
   const full = sections.length >= SITE_SECTIONS_MAX;
+  /** Why a saved section cannot be deleted just now, or null (WC-366). */
+  const deleteHeld = unsaved
+    ? "Save or undo your changes before deleting a saved section."
+    : saveHeld ? "Wait for what is still on its way before deleting a saved section." : null;
 
   // Closing the tab or reloading with unsaved sections, or a video on its way, asks first.
   useEffect(() => {
@@ -318,32 +328,45 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
 
   /**
    * Delete the picked saved section, after the "are you sure" step (WC-246).
-   * The server turns every page that follows it into a plain copy first; here
-   * every section that followed it, on screen and in the saved baseline,
-   * becomes the same plain copy, so this page shows no unsaved change for it.
+   * The server turns every page that follows it into a plain copy first. It
+   * needs a saved page, and what the server then has stored for this page is
+   * loaded as it is, on screen and as the saved baseline (WC-366): the editor
+   * never works out module ids itself. If that cannot be had, nothing more
+   * can be changed until a reload.
    */
   function deletePicked() {
     const original = savedById.get(pick);
-    if (!original) return;
+    if (!original || deleteHeld) return;
     setError(null);
     setNotice(null);
+    setChosen(null);
     startTransition(async () => {
       let result: SavedSectionDeleteResult;
       try {
-        result = await deleteReusable(original.id);
+        result = await deleteReusable(original.id, page.id);
       } catch {
-        result = { ok: false, error: UNREACHABLE };
+        result = { ok: false, error: "Could not reach WaveCenter.", deleted: null, editor: null };
       }
       setConfirmDelete(false);
-      if (!result.ok) {
-        setError(`Not deleted. ${result.error}`);
+      setChosen(null);
+      const deleted = result.ok ? true : result.deleted;
+      const { editor } = result;
+      if (!editor) {
+        const what = deleted === null
+          ? "WaveCenter could not tell whether the saved section was deleted"
+          : deleted ? "The saved section was deleted" : "The saved section was not deleted";
+        setReloadWhy(`${result.ok ? "" : `${result.error} `}${what}, and this page as now stored could not be read. Reload the page before changing anything.`);
         return;
       }
-      const list = saved.filter((o) => o.id !== original.id);
+      const list = sortSavedSections(editor.saved);
       setSaved(list);
-      setPick(list[0]?.id ?? "");
-      setSections((now) => copyFollowersOf(now, original));
-      setPage((pg) => ({ ...pg, sections: copyFollowersOf(pg.sections, original) }));
+      setPick((p) => (list.some((o) => o.id === p) ? p : list[0]?.id ?? ""));
+      setSections(editor.sections);
+      setPage((pg) => ({ ...pg, sections: editor.sections }));
+      if (!result.ok) {
+        setError(deleted ? result.error : `Not deleted. ${result.error}`);
+        return;
+      }
       const kept = result.pagesCopied
         ? ` ${result.pagesCopied === 1 ? "The 1 page that followed it keeps" : `The ${result.pagesCopied} pages that followed it keep`} its content as their own copy.`
         : "";
@@ -424,7 +447,7 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
           const sid = `${id}-${s.id}`;
           const linked = isLinkedSiteSection(s);
           const original = s.savedSectionId ? savedById.get(s.savedSectionId) : undefined;
-          const locked = pending || linked;
+          const locked = busy || linked;
           const style: CSSProperties = {
             gridTemplateColumns: siteSectionGrid(s.layout),
             textAlign: s.alignment,
@@ -446,9 +469,9 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
                   <span className="note">Copy of {original ? <>&ldquo;{original.name}&rdquo;</> : "a saved section that was deleted or could not be found"}</span>
                 )}
                 <span className="section-moves">
-                  <button type="button" disabled={pending || i === 0} onClick={() => move(i, -1)} aria-label={`Move section ${i + 1} up`}>↑ Up</button>{" "}
-                  <button type="button" disabled={pending || i === sections.length - 1} onClick={() => move(i, 1)} aria-label={`Move section ${i + 1} down`}>↓ Down</button>{" "}
-                  <button type="button" disabled={pending} onClick={() => { if (open?.i === i) setChosen(null); edited(sections.filter((_, j) => j !== i)); }} aria-label={`Remove section ${i + 1}`}>Remove</button>
+                  <button type="button" disabled={busy || i === 0} onClick={() => move(i, -1)} aria-label={`Move section ${i + 1} up`}>↑ Up</button>{" "}
+                  <button type="button" disabled={busy || i === sections.length - 1} onClick={() => move(i, 1)} aria-label={`Move section ${i + 1} down`}>↓ Down</button>{" "}
+                  <button type="button" disabled={busy} onClick={() => { if (open?.i === i) setChosen(null); edited(sections.filter((_, j) => j !== i)); }} aria-label={`Remove section ${i + 1}`}>Remove</button>
                 </span>
               </div>
 
@@ -520,7 +543,7 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
                 {linked ? (
                   <>
                     <span className="note">A section that follows its saved original cannot be changed here. </span>
-                    <button type="button" disabled={pending} onClick={() => edited(sections.map((x, j) => (j === i ? unlinkSiteSection(x) : x)))}>
+                    <button type="button" disabled={busy} onClick={() => edited(unlinkSiteSectionOnPage(sections, i, original))}>
                       Unlink
                     </button>
                     <span className="note"> (keeps it as a plain copy you can change)</span>
@@ -528,18 +551,18 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
                 ) : naming?.sectionId === s.id ? (
                   <>
                     <label htmlFor={`${sid}-save-name`}>Name for the saved section</label>{" "}
-                    <input id={`${sid}-save-name`} type="text" maxLength={SITE_SAVED_SECTION_NAME_MAX} value={naming.name} disabled={pending}
+                    <input id={`${sid}-save-name`} type="text" maxLength={SITE_SAVED_SECTION_NAME_MAX} value={naming.name} disabled={busy}
                       onChange={(e) => setNaming({ sectionId: s.id, name: e.target.value })} />{" "}
-                    <button type="button" disabled={pending || saveHeld || !naming.name.trim()} onClick={() => saveAsReusable(s, naming.name)}>Save as reusable</button>{" "}
-                    <button type="button" disabled={pending} onClick={() => setNaming(null)}>Cancel</button>
+                    <button type="button" disabled={busy || saveHeld || !naming.name.trim()} onClick={() => saveAsReusable(s, naming.name)}>Save as reusable</button>{" "}
+                    <button type="button" disabled={busy} onClick={() => setNaming(null)}>Cancel</button>
                   </>
                 ) : (
                   <>
-                    <button type="button" disabled={pending} onClick={() => setNaming({ sectionId: s.id, name: s.title })}>Save as a reusable section</button>
+                    <button type="button" disabled={busy} onClick={() => setNaming({ sectionId: s.id, name: s.title })}>Save as a reusable section</button>
                     {original && (
                       <>
                         {" "}
-                        <button type="button" disabled={pending || saveHeld} onClick={() => updateOriginal(s)}>Update the original &ldquo;{original.name}&rdquo;</button>
+                        <button type="button" disabled={busy || saveHeld} onClick={() => updateOriginal(s)}>Update the original &ldquo;{original.name}&rdquo;</button>
                       </>
                     )}
                   </>
@@ -560,11 +583,11 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
                         {here.map((m, k) => {
                           const name = `${siteModuleLabel(m.type)} ${k + 1} in ${where}`;
                           return (
-                            <div key={m.id} className={`module-card${chosen === m.id ? " chosen" : ""}${siteModuleProblem(m) ? " has-problem" : ""}`}>
+                            <div key={m.id} className={`module-card${!linked && chosen === m.id ? " chosen" : ""}${siteModuleProblem(m) ? " has-problem" : ""}`}>
                               <div className="module-head">
                                 <span className="note">{siteModuleLabel(m.type)}</span>
                                 <span className="section-moves">
-                                  <button type="button" disabled={locked} aria-pressed={chosen === m.id} onClick={() => setChosen(chosen === m.id ? null : m.id)} aria-label={`Edit ${name}`}>Edit</button>{" "}
+                                  <button type="button" disabled={locked} aria-pressed={!linked && chosen === m.id} onClick={() => setChosen(chosen === m.id ? null : m.id)} aria-label={`Edit ${name}`}>Edit</button>{" "}
                                   <button type="button" disabled={locked || k === 0} onClick={() => moveModule(i, m.id, -1)} aria-label={`Move ${name} up`}>↑</button>{" "}
                                   <button type="button" disabled={locked || k === here.length - 1} onClick={() => moveModule(i, m.id, 1)} aria-label={`Move ${name} down`}>↓</button>{" "}
                                   <button type="button" disabled={locked} onClick={() => removeModule(i, m.id)} aria-label={`Remove ${name}`}>Remove</button>
@@ -594,10 +617,10 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
 
       <p className="section-add">
         <label htmlFor={`${id}-new-layout`}>New section&apos;s layout</label>{" "}
-        <select id={`${id}-new-layout`} value={newLayout} disabled={pending || full} onChange={(e) => setNewLayout(e.target.value as SiteSectionLayout)}>
+        <select id={`${id}-new-layout`} value={newLayout} disabled={busy || full} onChange={(e) => setNewLayout(e.target.value as SiteSectionLayout)}>
           {SITE_SECTION_LAYOUTS.map((l) => <option key={l.key} value={l.key}>{l.label}</option>)}
         </select>{" "}
-        <button type="button" disabled={pending || full} onClick={add}>Add section</button>
+        <button type="button" disabled={busy || full} onClick={add}>Add section</button>
         {full && <span className="note"> A page holds at most {SITE_SECTIONS_MAX} sections.</span>}
       </p>
 
@@ -609,31 +632,32 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
         ) : (
           <p>
             <label htmlFor={`${id}-saved`}>Insert a saved section</label>{" "}
-            <select id={`${id}-saved`} value={pick} disabled={pending} onChange={(e) => choosePick(e.target.value)}>
+            <select id={`${id}-saved`} value={pick} disabled={busy} onChange={(e) => choosePick(e.target.value)}>
               {saved.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
             </select>{" "}
             <label>
-              <input type="radio" name={`${id}-saved-how`} checked={pickLinked} disabled={pending || full} onChange={() => setPickLinked(true)} />{" "}
+              <input type="radio" name={`${id}-saved-how`} checked={pickLinked} disabled={busy || full} onChange={() => setPickLinked(true)} />{" "}
               Linked (follows the original)
             </label>{" "}
             <label>
-              <input type="radio" name={`${id}-saved-how`} checked={!pickLinked} disabled={pending || full} onChange={() => setPickLinked(false)} />{" "}
+              <input type="radio" name={`${id}-saved-how`} checked={!pickLinked} disabled={busy || full} onChange={() => setPickLinked(false)} />{" "}
               A plain copy
             </label>{" "}
-            <button type="button" disabled={pending || full || !savedById.has(pick)} onClick={insertSaved}>Insert saved section</button>{" "}
-            <button type="button" disabled={pending || !savedById.has(pick)} aria-pressed={renaming !== null}
+            <button type="button" disabled={busy || full || !savedById.has(pick)} onClick={insertSaved}>Insert saved section</button>{" "}
+            <button type="button" disabled={busy || !savedById.has(pick)} aria-pressed={renaming !== null}
               onClick={() => { setConfirmDelete(false); setRenaming(renaming === null ? savedById.get(pick)?.name ?? "" : null); }}>Rename</button>{" "}
-            <button type="button" disabled={pending || !savedById.has(pick)} aria-pressed={confirmDelete}
+            <button type="button" disabled={busy || deleteHeld !== null || !savedById.has(pick)} aria-pressed={confirmDelete}
               onClick={() => { setRenaming(null); setConfirmDelete(!confirmDelete); }}>Delete</button>
+            {deleteHeld && <span className="note" role="status"> {deleteHeld}</span>}
           </p>
         )}
         {!savedProblem && renaming !== null && savedById.has(pick) && (
           <p>
             <label htmlFor={`${id}-rename`}>New name for &ldquo;{savedById.get(pick)?.name}&rdquo;</label>{" "}
-            <input id={`${id}-rename`} type="text" maxLength={SITE_SAVED_SECTION_NAME_MAX} value={renaming} disabled={pending}
+            <input id={`${id}-rename`} type="text" maxLength={SITE_SAVED_SECTION_NAME_MAX} value={renaming} disabled={busy}
               onChange={(e) => setRenaming(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") renamePicked(); }} />{" "}
-            <button type="button" disabled={pending || !renaming.trim()} onClick={renamePicked}>Save name</button>{" "}
-            <button type="button" disabled={pending} onClick={() => setRenaming(null)}>Cancel</button>
+            <button type="button" disabled={busy || !renaming.trim()} onClick={renamePicked}>Save name</button>{" "}
+            <button type="button" disabled={busy} onClick={() => setRenaming(null)}>Cancel</button>
           </p>
         )}
         {!savedProblem && confirmDelete && savedById.has(pick) && (() => {
@@ -647,23 +671,23 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
                   : <>{n === 1 ? "1 page follows" : `${n} pages follow`} &ldquo;{name}&rdquo;. {n === 1 ? "It" : "Each"} will keep its content as its own copy. </>}
                 Delete the saved section &ldquo;{name}&rdquo;? This cannot be undone.
               </p>
-              <button type="button" disabled={pending} onClick={deletePicked}>{pending ? "Deleting…" : `Yes, delete "${name}"`}</button>{" "}
-              <button type="button" disabled={pending} onClick={() => setConfirmDelete(false)}>Cancel</button>
+              <button type="button" disabled={busy || deleteHeld !== null} onClick={deletePicked}>{pending ? "Deleting…" : `Yes, delete "${name}"`}</button>{" "}
+              <button type="button" disabled={busy} onClick={() => setConfirmDelete(false)}>Cancel</button>
             </div>
           );
         })()}
       </div>
 
       <div className="section-save">
-        <button type="button" disabled={pending || saveHeld || !unsaved} onClick={save}>{pending ? "Saving…" : "Save"}</button>{" "}
-        <button type="button" disabled={pending || (!unsaved && !videoBusy)} onClick={() => { video.dropAll(); edited(page.sections); setError(null); }}>Undo unsaved changes</button>
+        <button type="button" disabled={busy || saveHeld || !unsaved} onClick={save}>{pending ? "Saving…" : "Save"}</button>{" "}
+        <button type="button" disabled={busy || (!unsaved && !videoBusy)} onClick={() => { video.dropAll(); edited(page.sections); setError(null); }}>Undo unsaved changes</button>
         {videoBusy && <p className="note" role="status">A video is still being looked up or uploaded. Save waits until it finishes.</p>}
         {lateWaiting.includes("picture") && <p className="note" role="status">A picture is still uploading. Save waits until it finishes.</p>}
         {lateWaiting.includes("weights") && <p className="note" role="status">The AI is still suggesting word weights. Save waits until it finishes.</p>}
         {unsaved ? (
           <p className="note" role="status">Unsaved: {changes.join(", ")}.</p>
         ) : (
-          !notice && !saveHeld && <p className="note">Everything is saved.</p>
+          !notice && !saveHeld && !reloadWhy && <p className="note">Everything is saved.</p>
         )}
       </div>
 
@@ -677,13 +701,18 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
           {f.text} <button type="button" onClick={() => video.dismiss(f.mid)}>Dismiss</button>
         </p>
       ))}
+      {reloadWhy && (
+        <p className="error" role="alert">
+          {reloadWhy} <button type="button" onClick={() => window.location.reload()}>Reload page</button>
+        </p>
+      )}
       {error && <p className="error" role="alert">{error}</p>}
       {notice && <p className="note" role="status">{notice}</p>}
       </div>
 
       {open && (
         <ModulePanel key={open.m.id} module={open.m} where={`Section ${open.i + 1}`} cells={siteSectionCells(sections[open.i].layout)}
-          cellName={cellName} disabled={pending} onChange={(next) => updateModule(open.i, next)}
+          cellName={cellName} disabled={busy} onChange={(next) => updateModule(open.i, next)}
           onPictureUploaded={(url) => { const mid = open.m.id; setSections((now) => withSiteImageUrl(now, mid, url)); setNotice(null); }}
           holdSave={(kind) => holdSave(open.m.id, kind)}
           videoWork={(videoId) => {

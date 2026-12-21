@@ -1,3 +1,4 @@
+import type { SiteQuizKey, SiteQuizKeyStore } from './siteQuizzes.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -11,8 +12,8 @@ import {
   addSitePage, changeSitePage, deleteSitePage, isSitePageSlug, jsonbText, mayManageWebsite, newSiteSection, normalizeSiteSections,
   saveSitePageSections, sitePageSlug, siteSectionCells, siteSectionChanges, siteSectionGrid, siteSectionsBytes, sortSitePages,
   SITE_SAVED_SECTION_BYTES_MAX, SITE_SAVED_SECTION_NAME_MAX, changeSavedSection, insertSavedSection, isLinkedSiteSection,
-  normalizeSavedSectionContent, pagesFollowing, resolveSiteSections, saveReusableSection, sortSavedSections, unlinkSiteSection,
-  copyFollowersOf, deleteSavedSection, renameSavedSection, homeSitePage, setSiteHomePage,
+  normalizeSavedSectionContent, pagesFollowing, resolveSiteSections, saveReusableSection, sortSavedSections, unlinkSiteSection, unlinkSiteSectionOnPage, type SiteSavedSection,
+  copyFollowersOf, deleteSavedSection, deleteSavedSectionForEditor, openSiteSectionsForEditor, renameSavedSection, homeSitePage, setSiteHomePage,
   SITE_ADDRESS_MAX, SITE_HEADING_MAX, SITE_IMAGE_WIDTH_MIN, SITE_TEXT_MAX, newSiteModule, normalizeSiteModules, siteButtonHref, siteImageUrl, siteImageWidth, siteModuleProblem, siteModulesInLayout, siteModulesProblem,
   publicSitePage, sitePageHasContent, sitePagePath, siteModuleDrawsLive, siteSectionStyle,
   SITE_DESKTOP_MIN_WIDTH, SITE_DEVICES, SITE_PHONE_MAX_WIDTH, sitePageHasContentOn, siteSectionClasses, siteSectionShowsOn,
@@ -590,7 +591,19 @@ test('a section is laid out the same way on every screen: its grid, alignment, s
 
 function savedSetup() {
   const deps = setup();
-  return { ...deps, savedSections: new MemorySiteSavedSectionStore() };
+  return { ...deps, savedSections: new MemorySiteSavedSectionStore(), quizKeys: memoryQuizKeys() };
+}
+
+function memoryQuizKeys(): SiteQuizKeyStore {
+  const rows: Record<string, SiteQuizKey> = {};
+  return {
+    async read(ids) { return Object.fromEntries(ids.flatMap((id) => (rows[id] ? [[id, rows[id]]] : []))); },
+    async insert(key) {
+      const id = `00000000-0000-4000-8000-${String(Object.keys(rows).length + 1).padStart(12, '0')}`;
+      rows[id] = key;
+      return id;
+    },
+  };
 }
 
 test('the saved sections migration turns on row-level security, writes only for Manage website, and checks the limits core uses', () => {
@@ -688,6 +701,157 @@ test('a saved section carries its modules; every copy inserted gets module ids o
   assert.equal(new Set(ids).size, 4);
   assert.deepEqual(second.modules.map((m) => [m.type, m.cell]), [['heading', 'left'], ['button', 'right']]);
   assert.deepEqual(normalizeSiteSections([first, second]), [first, second], 'the page saves them as they are');
+});
+
+const moduleIds = (sections: SiteSection[]) => sections.map((s) => s.modules.map((m) => m.id));
+
+/** A saved section with a picture and a poll, and two linked copies of it as the editor shows them after a load. */
+async function twoLinkedCopies() {
+  const deps = savedSetup();
+  const section = { ...newSiteSection('single'), modules: [newSiteModule('image', 'main'), newSiteModule('poll', 'main')] };
+  const original = await saveReusableSection(deps, { actorId: 'dane', name: 'Poll block', section }, TOOL);
+  const first = insertSavedSection(original, true);
+  const page = resolveSiteSections([first, insertSavedSection(original, true, [first])], [original]);
+  return { deps, original, page, ids: original.section.modules.map((m) => m.id) };
+}
+
+test('two unlinked copies of one saved section are chosen and changed apart, whichever is unlinked first (WC-366)', async () => {
+  const { original, page, ids } = await twoLinkedCopies();
+  assert.deepEqual(moduleIds(page), [ids, ids]);
+
+  for (const [first, second] of [[0, 1], [1, 0]]) {
+    const one = unlinkSiteSectionOnPage(page, first, original);
+    assert.equal(one[second], page[second]);
+    assert.deepEqual(moduleIds(one)[first], ids, 'nothing editable holds them yet, so its results stay');
+    const both = unlinkSiteSectionOnPage(one, second, original);
+    assert.equal(both[first], one[first], 'a section already editable keeps its ids, above or below');
+    assert.equal(new Set(moduleIds(both).flat()).size, 4, 'no id is shared');
+    assert.deepEqual(normalizeSiteSections(both), both, 'a save keeps them as they are');
+    const uploaded = withSiteImageUrl(both, moduleIds(both)[second][0], 'https://store.example/new.png');
+    assert.equal(uploaded[first], both[first], 'an upload to one copy leaves the other alone');
+    assert.notDeepEqual(uploaded[second], both[second]);
+  }
+});
+
+test('unlinking a newly inserted copy above an older one does not take the older one\'s results (WC-366)', async () => {
+  const { original, page, ids } = await twoLinkedCopies();
+  const older = unlinkSiteSectionOnPage(page, 0, original)[0];
+  const inserted = insertSavedSection(original, true, [older]);
+  const after = unlinkSiteSectionOnPage([inserted, older], 0, original);
+  assert.equal(after[1], older);
+  assert.deepEqual(moduleIds(after)[1], ids);
+  assert.equal(new Set(moduleIds(after).flat()).size, 4);
+});
+
+test('updating the original from a renamed copy keeps the ids every following page has results under (WC-366)', async () => {
+  const { deps, original, page, ids } = await twoLinkedCopies();
+  const both = unlinkSiteSectionOnPage(unlinkSiteSectionOnPage(page, 0, original), 1, original);
+  assert.notDeepEqual(moduleIds(both)[1], ids);
+  const changed = await changeSavedSection(deps, { actorId: 'dane', id: original.id, section: both[1] }, TOOL);
+  assert.deepEqual(changed.section.modules.map((m) => m.id), ids);
+});
+
+test('a linked section and one unlinked below it keep the same ids, and updating the original keeps them (WC-366)', async () => {
+  const { deps, original, page, ids } = await twoLinkedCopies();
+  const lower = unlinkSiteSectionOnPage(page, 1, original)[1];
+  assert.deepEqual(moduleIds([lower]), [ids]);
+  const changed = await changeSavedSection(deps, { actorId: 'dane', id: original.id, section: lower }, TOOL);
+  assert.deepEqual(changed.section.modules.map((m) => m.id), ids);
+});
+
+test('deleting a saved section gives its followers ids of their own and leaves an editable copy\'s alone (WC-366)', async () => {
+  const { original, page, ids } = await twoLinkedCopies();
+  const copies = copyFollowersOf(page, original);
+  assert.deepEqual(moduleIds(copies)[0], ids);
+  assert.equal(new Set(moduleIds(copies).flat()).size, 4);
+
+  const lower = unlinkSiteSectionOnPage(page, 1, original);
+  const after = copyFollowersOf(lower, original);
+  assert.equal(after[1], lower[1]);
+  assert.equal(new Set(moduleIds(after).flat()).size, 4);
+});
+
+/** `page` saved as Home, and a delete of `original` asked from its editor. */
+async function deleteFromHome(deps: ReturnType<typeof savedSetup>, original: SiteSavedSection, page: SiteSection[]) {
+  const home = await addSitePage(deps, { actorId: 'dane', name: 'Home' }, TOOL);
+  await saveSitePageSections(deps, { actorId: 'dane', id: home.id, sections: page }, TOOL);
+  const stored = async () => (await deps.pages.list()).find((p) => p.id === home.id)!.sections;
+  const run = () => deleteSavedSectionForEditor(deps, { actorId: 'dane', id: original.id, pageId: home.id }, TOOL);
+  return { run, stored };
+}
+
+test('after a delete the editor is given the page exactly as stored (WC-366)', async () => {
+  const { deps, original, page, ids } = await twoLinkedCopies();
+  const { run, stored } = await deleteFromHome(deps, original, page);
+  const out = await run();
+  assert.equal(out.deleted, true);
+  assert.deepEqual(out.editor!.sections, await stored());
+  assert.deepEqual(out.editor!.saved, []);
+  assert.deepEqual(moduleIds(out.editor!.sections)[0], ids);
+  assert.equal(new Set(moduleIds(out.editor!.sections).flat()).size, 4);
+});
+
+test('deleting a saved section made from a renamed copy leaves no id shared, and the editor gets the stored ids (WC-366)', async () => {
+  const { deps, original, page } = await twoLinkedCopies();
+  const both = unlinkSiteSectionOnPage(unlinkSiteSectionOnPage(page, 0, original), 1, original);
+  const second = await saveReusableSection(deps, { actorId: 'dane', name: 'Copy', section: both[1] }, TOOL);
+  const first = insertSavedSection(second, true);
+  const twice = resolveSiteSections([first, insertSavedSection(second, true, [first])], [second]);
+  const { run, stored } = await deleteFromHome(deps, second, twice);
+  const { editor } = await run();
+  assert.deepEqual(editor!.sections, await stored());
+  assert.deepEqual(moduleIds(editor!.sections)[0], moduleIds(twice)[0]);
+  assert.equal(new Set(moduleIds(editor!.sections).flat()).size, 4);
+});
+
+test('a delete that fails after rewriting pages shows the stored copies, and a retry changes no id (WC-366)', async () => {
+  const { deps, original, page } = await twoLinkedCopies();
+  const { run, stored } = await deleteFromHome(deps, original, page);
+  const remove = deps.savedSections.remove.bind(deps.savedSections);
+  deps.savedSections.remove = async () => false;
+  const failed = await run();
+  assert.equal(failed.done, null);
+  assert.equal(failed.deleted, false);
+  assert.match((failed.failure as Error).message, /was not deleted/);
+  assert.deepEqual(failed.editor!.sections, await stored());
+  assert.equal(failed.editor!.sections.some(isLinkedSiteSection), false);
+
+  deps.savedSections.remove = remove;
+  const retried = await run();
+  assert.equal(retried.deleted, true);
+  assert.deepEqual(retried.editor!.sections, failed.editor!.sections);
+});
+
+test('after a delete a quiz on the page still has its right answers marked, and keeps them through a save (WC-366)', async () => {
+  const { deps, original, page } = await twoLinkedCopies();
+  const quiz = newSiteModule('quiz', 'main');
+  assert.equal(quiz.type, 'quiz');
+  const withQuiz = [...page, { ...newSiteSection('single', page), modules: [quiz] }];
+  const { run, stored } = await deleteFromHome(deps, original, withQuiz);
+  const { editor } = await run();
+  const reloaded = await openSiteSectionsForEditor(deps.quizKeys, await stored(), await deps.savedSections.list());
+  const marked = (s: SiteSection) => s.modules.flatMap((m) => (m.type === 'quiz' ? m.settings.questions.map((q) => q.correct) : []));
+  assert.ok(marked(editor!.sections[2]).every((c) => c !== undefined) && marked(editor!.sections[2]).length > 0);
+  assert.deepEqual(marked((await stored())[2]).filter((c) => c !== undefined), [], 'the page itself holds no answers');
+  assert.deepEqual(siteSectionChanges(reloaded.sections, editor!.sections), [], 'what a reload would show');
+
+  const home = (await deps.pages.list())[0];
+  const resaved = await saveSitePageSections(deps, { actorId: 'dane', id: home.id, sections: editor!.sections }, TOOL);
+  assert.deepEqual(marked(resaved.sections[2]), marked(editor!.sections[2]));
+  assert.deepEqual(marked((await openSiteSectionsForEditor(deps.quizKeys, await stored(), [])).sections[2]), marked(editor!.sections[2]));
+});
+
+test('when the page cannot be read back after a delete, no sections are given and it says what is known (WC-366)', async () => {
+  const { deps, original, page } = await twoLinkedCopies();
+  const { run } = await deleteFromHome(deps, original, page);
+  const list = deps.pages.list.bind(deps.pages);
+  let reads = 0;
+  deps.pages.list = async () => { if (++reads > 1) throw new Error('down'); return list(); };
+  const out = await run();
+  assert.equal(out.editor, null);
+  assert.equal(out.deleted, true);
+  deps.savedSections.list = async () => { throw new Error('down'); };
+  assert.deepEqual({ ...(await run()), failure: undefined, unread: undefined }, { done: null, failure: undefined, deleted: null, editor: null, unread: undefined });
 });
 
 test('saving or changing a saved section refuses a module link that is not allowed, in words; nothing is saved', async () => {
