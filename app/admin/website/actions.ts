@@ -22,6 +22,7 @@ import {
   type SitePage, type SitePageDeps, type SiteSavedSection, type SiteSavedSectionStore,
 } from "../../../core/website.ts";
 import { suggestWeights } from "../../lib/anthropicWeights";
+import { readWebPagesFor, type WebPagesResult } from "../../lib/webPageText";
 import { readRolesAndPermissions, supabaseMemberRoleStore } from "../../lib/memberRoleStore";
 import { supabaseSavedSectionStore, supabaseSitePageStore } from "../../lib/sitePageStore";
 import { supabaseSiteQuizKeyStore } from "../../lib/siteQuizStore";
@@ -271,5 +272,21 @@ export async function suggestWordCloudWeights(words: string[]): Promise<WordClou
   } catch (err) {
     console.error("website: could not suggest word cloud weights:", err);
     return { ok: false, error: "Could not suggest weights. The weights were left as they were; try again." };
+  }
+}
+
+/**
+ * The words of the web pages a Word cloud's Discovery was given (WC-363).
+ * Fetched here because a browser may not read another site's page; the address
+ * checks are in app/lib/webPageText.ts. Saves nothing.
+ */
+export async function readWordCloudAddresses(addresses: string[]): Promise<WebPagesResult> {
+  try {
+    const who = await acting("no web address was read");
+    if (!who.ok) return who;
+    return await readWebPagesFor({ role: await roleOf(who.deps.roles, who.actorId), grants: who.deps.grants }, addresses);
+  } catch (err) {
+    console.error("website: could not read web addresses:", err);
+    return { ok: false, error: "The web addresses could not be read. Try again." };
   }
 }
