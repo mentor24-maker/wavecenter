@@ -1,4 +1,4 @@
-## 2026-12-21 — Loop guide still says WaveCenter's lanes run Spirality's code: correct it
+## 2026-12-21 — Loop guide still says WaveCenter's lanes run Spirality's code: correct it (#327)
 
 The loop guide told every session that WaveCenter's build, intake, review and
 merge lanes were still running Spirality's code. They are not: they were
