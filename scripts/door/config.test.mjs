@@ -26,6 +26,12 @@ test("WaveCenter's own settings file reads clean, every key in it known", () => 
   assert.ok(Object.isFrozen(s));
 });
 
+test("WaveCenter's settings file says it runs its own lanes, and a blank value is refused", () => {
+  assert.equal(checkSettings(REAL).ownLanes, 'WC-278');
+  assert.equal(checkSettings(MINIMAL).ownLanes, null);
+  assert.throws(() => checkSettings({ ...MINIMAL, ownLanes: ' ' }), /"ownLanes" must be/);
+});
+
 test('a left-out setting takes its fallback; trackerApiUrl falls back to trackerUrl', () => {
   const s = checkSettings({ ...MINIMAL, tracker: 'api', trackerUrl: 'http://mini.local:4180/' });
   assert.equal(s.trackerApiUrl, 'http://mini.local:4180');
