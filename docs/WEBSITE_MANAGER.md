@@ -576,4 +576,8 @@ given set of already set words".
 - Rules in `core/siteVideoTables.ts`, tested in `core/siteVideoTables.test.ts`.
   A lookup or upload names its video by id (`siteVideoTarget`), so a reorder
   or removal while it runs is safe.
-- The only limit on the number of videos is the page's 200,000 bytes.
+- The table sets no limit of its own on the number of videos. A page's
+  sections may take 200,000 bytes, and a section saved as reusable has a
+  smaller limit of its own, 50,000 bytes (`SITE_SAVED_SECTION_BYTES_MAX`).
+- Playing a YouTube spot moves the keyboard's focus to the player, and a
+  focused spot draws its ring inside its edge.

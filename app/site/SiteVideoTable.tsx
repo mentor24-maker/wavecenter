@@ -63,11 +63,15 @@ function fills(video: SiteVideoTableVideo): boolean {
   return shape.width / shape.height >= 1.7;
 }
 
+/** The play button goes when the player arrives, so the player takes its focus. React ignores autoFocus on an iframe.
+ *  Kept outside the component so it runs once, when the player is put on the page. */
+const focusPlayer = (player: HTMLIFrameElement | null) => player?.focus();
+
 function YouTubeSpot({ id, title, fill }: { id: string; title: string; fill: boolean }) {
   const [playing, setPlaying] = useState(false);
   if (playing) {
     return (
-      <iframe src={`${youTubeEmbedUrl(id)}?autoplay=1`} title={title || "YouTube video"} autoFocus
+      <iframe src={`${youTubeEmbedUrl(id)}?autoplay=1`} title={title || "YouTube video"} ref={focusPlayer}
         allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
     );
   }
