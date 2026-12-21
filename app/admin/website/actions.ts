@@ -20,8 +20,8 @@ import { SITE_VIDEOS_BUCKET, isYouTubeId } from "../../../core/siteVideos.ts";
 import { lookUpYouTube, type YouTubeFound } from "../../lib/youtubeLookup";
 import { CoreError, WAVECENTER_TOOL } from "../../../core/tool.ts";
 import {
-  SITE_IMAGES_BUCKET, addSitePage, mayManageWebsite, changeSavedSection, planSiteImageUpload, planSiteVideoUpload, changeSitePage, deleteSavedSection, deleteSitePage, renameSavedSection, saveReusableSection, saveSitePageSections, setSiteHomePage,
-  type SitePage, type SitePageDeps, type SiteSavedSection, type SiteSavedSectionStore,
+  SITE_IMAGES_BUCKET, addSitePage, mayManageWebsite, changeSavedSection, planSiteImageUpload, planSiteVideoUpload, changeSitePage, deleteSavedSectionForEditor, deleteSitePage, renameSavedSection, saveReusableSection, saveSitePageSections, setSiteHomePage,
+  type SiteEditorSections, type SitePage, type SitePageDeps, type SiteSavedSection, type SiteSavedSectionStore,
 } from "../../../core/website.ts";
 import { suggestWeights } from "../../lib/anthropicWeights";
 import { searchRelatedWords, type RelatedWords } from "../../lib/anthropicRelatedWords";
@@ -198,23 +198,32 @@ export async function renameReusable(id: string, name: string): Promise<SavedSec
   }
 }
 
-export type SavedSectionDeleteResult = { ok: true; name: string; pagesCopied: number } | { ok: false; error: string };
+/** `editor` is the open page as now stored, or null when it could not be had; `deleted` is null when that cannot be told. */
+export type SavedSectionDeleteResult =
+  | { ok: true; name: string; pagesCopied: number; editor: SiteEditorSections | null }
+  | { ok: false; error: string; deleted: boolean | null; editor: SiteEditorSections | null };
 
 /**
  * Delete saved section `id` (WC-246). Every page that follows it is first
  * turned into a plain copy of its current content; only then is it deleted.
+ * `pageId` is the page open in the editor: however the delete went, its stored
+ * sections come back for the editor to show (WC-366).
  */
-export async function deleteReusable(id: string): Promise<SavedSectionDeleteResult> {
+export async function deleteReusable(id: string, pageId: string): Promise<SavedSectionDeleteResult> {
   try {
     const who = await acting("the saved section was not deleted");
-    if (!who.ok) return who;
-    const done = await deleteSavedSection(who.deps, { actorId: who.actorId, id }, WAVECENTER_TOOL);
+    if (!who.ok) return { ...who, deleted: false, editor: null };
+    const { done, failure, deleted, editor, unread } = await deleteSavedSectionForEditor(who.deps, { actorId: who.actorId, id, pageId }, WAVECENTER_TOOL);
     revalidatePath("/admin/website", "layout");
-    return { ok: true, ...done };
+    if (unread) console.error("website: could not read the page after deleting a saved section:", unread);
+    if (done) return { ok: true, ...done, editor };
+    if (failure instanceof CoreError) return { ok: false, error: failure.message, deleted, editor };
+    console.error("website: could not delete the saved section:", failure);
+    const error = deleted === false ? "Could not delete the saved section. It is still there; try again." : "The delete did not finish cleanly.";
+    return { ok: false, error, deleted, editor };
   } catch (err) {
-    if (err instanceof CoreError) return { ok: false, error: err.message };
     console.error("website: could not delete the saved section:", err);
-    return { ok: false, error: "Could not delete the saved section. It is still there; try again." };
+    return { ok: false, error: "Could not delete the saved section.", deleted: null, editor: null };
   }
 }
 

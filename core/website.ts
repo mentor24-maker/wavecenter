@@ -22,7 +22,7 @@
  */
 import { STARTING_ROLE_PERMISSIONS, mayDo, roleOf, type MemberRoleStore, type RoleKey } from './members.ts';
 import { safeHref } from './richText.ts';
-import { newSiteQuizSettings, sealSiteQuizKeys, siteQuizProblem, siteQuizSettings, type SiteQuizKeyStore, type SiteQuizSettings } from './siteQuizzes.ts';
+import { newSiteQuizSettings, openSiteQuizKeys, sealSiteQuizKeys, siteQuizProblem, siteQuizSettings, type SiteQuizKeyStore, type SiteQuizSettings } from './siteQuizzes.ts';
 import { newSiteWordCloudSettings, siteWordCloudProblem, siteWordCloudSettings, type SiteWordCloudSettings, type SiteWordCloudWord } from './siteWordClouds.ts';
 import {
   mergeSiteVideoFound, newSiteVideoSettings, siteVideoPath, siteVideoProblem, siteVideoSettings, siteVideoSource, siteVideoUploaded,
@@ -704,6 +704,82 @@ export function unlinkSiteSection(section: SiteSection): SiteSection {
   return section.savedSectionId ? { ...section, linked: false } : section;
 }
 
+/** The end `ownModuleId` puts on a module id, so the one it came from can be read back. */
+const OWN_ID_END = /-u[0-9a-f]{8}$/;
+
+/** A new id for a second copy of module `id`, not in `taken`, still naming `id` (`underOriginalIds`). */
+function ownModuleId(id: string, taken: ReadonlySet<string>): string {
+  for (;;) {
+    const fresh = `${id.slice(0, 54)}-u${globalThis.crypto.randomUUID().slice(0, 8)}`;
+    if (!taken.has(fresh)) return fresh;
+  }
+}
+
+/**
+ * `sections` after those at the `turning` places stopped following their
+ * original: each of their modules is under an id no other editable section
+ * holds, so choosing, changing or uploading to one never reaches another
+ * (WC-366). Copies of one saved section carry the original's module ids until
+ * then. A section that was already editable never has its ids changed, so
+ * the poll votes and quiz answers stored under them still show there, and an
+ * open panel or a running upload stays on its own module. A linked section
+ * holds no id against anyone: it cannot be chosen or changed here.
+ */
+function withOwnModuleIds(sections: readonly SiteSection[], turning: ReadonlySet<number>): SiteSection[] {
+  const taken = new Set(sections.flatMap((s) => s.modules.map((m) => m.id)));
+  const held = new Set(sections.flatMap((s, i) => (turning.has(i) || isLinkedSiteSection(s) ? [] : s.modules.map((m) => m.id))));
+  return sections.map((s, i) => {
+    if (!turning.has(i)) return s;
+    let changed = false;
+    const modules = s.modules.map((m) => {
+      if (!held.has(m.id)) {
+        held.add(m.id);
+        return m;
+      }
+      const id = ownModuleId(m.id, taken);
+      taken.add(id);
+      held.add(id);
+      changed = true;
+      return { ...m, id };
+    });
+    return changed ? { ...s, modules } : s;
+  });
+}
+
+/**
+ * `section`, a copy about to replace `original`'s content, with each module
+ * that unlinking renamed back under the original's id, so every page that
+ * follows the original keeps the results stored under it (WC-366). One stays
+ * as it is when the original has no such module of its kind, or the section
+ * already uses that id.
+ */
+function underOriginalIds(section: SiteSection, original: SiteSection): SiteSection {
+  const kinds = new Map(original.modules.map((m) => [m.id, m.type]));
+  const used = new Set(section.modules.map((m) => m.id));
+  return {
+    ...section,
+    modules: section.modules.map((m) => {
+      const from = m.id.replace(OWN_ID_END, '');
+      if (from === m.id || used.has(from) || kinds.get(from) !== m.type) return m;
+      used.add(from);
+      return { ...m, id: from };
+    }),
+  };
+}
+
+/**
+ * The page's sections with the one at `index` unlinked. It holds what it was
+ * showing, `original`'s current content and module ids when that is known,
+ * except that a module whose id another editable section holds takes an id
+ * of its own (`withOwnModuleIds`).
+ */
+export function unlinkSiteSectionOnPage(sections: readonly SiteSection[], index: number, original?: SiteSavedSection): SiteSection[] {
+  const section = sections[index];
+  if (!section || !isLinkedSiteSection(section)) return [...sections];
+  const shown = unlinkSiteSection(original ? following(section, original) : section);
+  return withOwnModuleIds(sections.map((s, i) => (i === index ? shown : s)), new Set([index]));
+}
+
 /** Is this section locked to its original (so not editable in place)? */
 export function isLinkedSiteSection(section: SiteSection): boolean {
   return section.linked === true && Boolean(section.savedSectionId);
@@ -782,7 +858,7 @@ export async function changeSavedSection(
   await requireSavedManager(deps, change.actorId, 'change saved sections');
   const original = (await deps.savedSections.list()).find((s) => s.id === change.id);
   if (!original) throw new CoreError('This saved section was not found. It may have been deleted. Nothing was saved.');
-  const section = cleanContent(change.section);
+  const section = underOriginalIds(cleanContent(change.section), original.section);
   const { sealed: [stored], open } = await sealSiteQuizKeys(deps.quizKeys, [section], named);
   const saved = await deps.savedSections.update(original.id, { section: stored }, named);
   if (!saved || saved.id !== original.id || JSON.stringify(saved.section) !== JSON.stringify(stored)) {
@@ -825,7 +901,13 @@ export async function renameSavedSection(
  * they were.
  */
 export function copyFollowersOf(sections: readonly SiteSection[], original: SiteSavedSection): SiteSection[] {
-  return sections.map((s) => (s.linked === true && s.savedSectionId === original.id ? unlinkSiteSection(following(s, original)) : s));
+  const turning = new Set<number>();
+  const next = sections.map((s, i) => {
+    if (s.linked !== true || s.savedSectionId !== original.id) return s;
+    turning.add(i);
+    return unlinkSiteSection(following(s, original));
+  });
+  return withOwnModuleIds(next, turning);
 }
 
 /**
@@ -873,6 +955,73 @@ export async function deleteSavedSection(
     throw new CoreError(`"${original.name}" was not deleted; try again.${copied}`);
   }
   return { name: original.name, pagesCopied: followers.length };
+}
+
+/** A page's sections and the saved sections, as the editor holds them. */
+export interface SiteEditorSections {
+  sections: SiteSection[];
+  saved: SiteSavedSection[];
+}
+
+/**
+ * Stored sections made ready for the editor: every quiz's right answers put
+ * back (WC-337), which only a website manager can read, then each linked
+ * section shown with its original's content (`resolveSiteSections`). A failed
+ * read of the answers throws.
+ */
+export async function openSiteSectionsForEditor(
+  keys: SiteQuizKeyStore,
+  sections: readonly SiteSection[],
+  saved: readonly SiteSavedSection[],
+): Promise<SiteEditorSections> {
+  const [opened, originals] = await Promise.all([
+    openSiteQuizKeys(keys, sections),
+    openSiteQuizKeys(keys, saved.map((o) => o.section)),
+  ]);
+  const list = saved.map((o, i) => ({ ...o, section: originals[i] }));
+  return { sections: resolveSiteSections(opened, list), saved: list };
+}
+
+/**
+ * `deleteSavedSection` for the editor open on page `pageId` (WC-366). However
+ * the delete went, the page's stored sections are read afresh and returned
+ * ready for the editor, which shows them as they are and never works out
+ * module ids itself. `editor` is null when they could not be had. `deleted`
+ * says whether the saved section is gone, or null when that cannot be told.
+ * `failure` is what the delete threw, if it did; `unread`, why `editor` is
+ * null.
+ */
+export async function deleteSavedSectionForEditor(
+  deps: SiteSavedSectionDeleteDeps & { quizKeys: SiteQuizKeyStore },
+  change: { actorId: string; id: string; pageId: string },
+  tool: string,
+): Promise<{
+  done: { name: string; pagesCopied: number } | null;
+  failure?: unknown;
+  deleted: boolean | null;
+  editor: SiteEditorSections | null;
+  unread?: unknown;
+}> {
+  let done: { name: string; pagesCopied: number } | null = null;
+  let failure: unknown;
+  try {
+    done = await deleteSavedSection(deps, change, tool);
+  } catch (err) {
+    failure = err;
+  }
+  let deleted: boolean | null = done ? true : null;
+  let editor: SiteEditorSections | null = null;
+  let unread: unknown;
+  try {
+    const saved = await deps.savedSections.list();
+    deleted = !saved.some((o) => o.id === change.id);
+    const page = (await deps.pages.list()).find((p) => p.id === change.pageId);
+    if (!page) throw new CoreError('This page was not found.');
+    editor = await openSiteSectionsForEditor(deps.quizKeys, page.sections, saved);
+  } catch (err) {
+    unread = err;
+  }
+  return { done, failure, deleted, editor, unread };
 }
 
 // ── Modules: headings, text, pictures, buttons, leaderboards, completed tasks, latest members and the timeline slider (WC-209, WC-237, WC-265, WC-263, WC-264) ──

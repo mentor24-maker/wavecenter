@@ -1,6 +1,5 @@
 import Link from "next/link";
-import { openSiteQuizKeys } from "../../../../../core/siteQuizzes.ts";
-import { resolveSiteSections, type SiteSavedSection, type SiteSection } from "../../../../../core/website.ts";
+import { openSiteSectionsForEditor, resolveSiteSections, type SiteSavedSection, type SiteSection } from "../../../../../core/website.ts";
 import SiteHeader from "../../../../SiteHeader";
 import { readLeaderboardTop } from "../../../../lib/engagementStore";
 import { readTimelineModule } from "../../../../lib/evolutionReads";
@@ -20,22 +19,18 @@ async function readSavedSections(): Promise<SiteSavedSection[] | string> {
 }
 
 /**
- * The page's and the saved sections' quizzes with their right answers put back
- * (WC-337), which only a website manager can read; or why they could not be.
+ * The page's and the saved sections ready for the editor
+ * (openSiteSectionsForEditor), or without the quizzes' right answers and why.
  */
-async function openQuizzes(sections: SiteSection[], saved: SiteSavedSection[]) {
+async function openForEditor(sections: SiteSection[], saved: SiteSavedSection[]) {
+  const unopened = { sections: resolveSiteSections(sections, saved), saved, problem: null };
   const supabase = await supabaseForRequest();
-  if (!supabase) return { sections, saved, problem: null };
-  const keys = supabaseSiteQuizKeyStore(supabase);
+  if (!supabase) return unopened;
   try {
-    const [opened, originals] = await Promise.all([
-      openSiteQuizKeys(keys, sections),
-      openSiteQuizKeys(keys, saved.map((o) => o.section)),
-    ]);
-    return { sections: opened, saved: saved.map((o, i) => ({ ...o, section: originals[i] })), problem: null };
+    return { ...(await openSiteSectionsForEditor(supabaseSiteQuizKeyStore(supabase), sections, saved)), problem: null };
   } catch (err) {
     console.error("website: the quiz answers could not be read:", err);
-    return { sections, saved, problem: "The right answers of this page's quizzes could not be read, so they show none marked. Reload before saving; marking them again by hand replaces the saved answers." };
+    return { ...unopened, problem: "The right answers of this page's quizzes could not be read, so they show none marked. Reload before saving; marking them again by hand replaces the saved answers." };
   }
 }
 
@@ -79,18 +74,18 @@ export default async function EditSitePage({ params }: { params: Promise<{ id: s
   const saved = load.ok ? await readSavedSections() : [];
   const savedList = typeof saved === "string" ? [] : saved;
   const moduleData = load.ok ? await readEditorModuleData() : undefined;
-  const quizzes = load.ok ? await openQuizzes(load.page.sections, savedList) : undefined;
+  const ready = load.ok ? await openForEditor(load.page.sections, savedList) : undefined;
 
   return (
     <>
       <SiteHeader {...load.header} />
       <main>
-        {load.ok && quizzes?.problem && <p className="error" role="alert">{quizzes.problem}</p>}
-        {load.ok && quizzes ? (
+        {load.ok && ready?.problem && <p className="error" role="alert">{ready.problem}</p>}
+        {load.ok && ready ? (
           <SectionEditor
-            page={{ ...load.page, sections: resolveSiteSections(quizzes.sections, quizzes.saved) }}
+            page={{ ...load.page, sections: ready.sections }}
             pages={load.pages}
-            saved={quizzes.saved}
+            saved={ready.saved}
             savedProblem={typeof saved === "string" ? saved : null}
             leaderboard={moduleData?.leaderboard}
             completed={moduleData?.completed}
