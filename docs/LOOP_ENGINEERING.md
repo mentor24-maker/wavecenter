@@ -321,10 +321,12 @@ Spirality's folder. The check is
 loop-build, loop-intake, loop-review and relay run WaveCenter's own runners,
 reinstalled from WaveCenter's folder on 2026-12-18. (On 2026-12-11, SP-575,
 Spirality's installer had moved them onto Spirality's runner without WaveCenter
-being asked.) Spirality's installer refuses to replace them unless it is run
-with `--take-over`. Since Spirality's PR #556 it can refuse outright, but only
-once `spirality.project.json` here carries `ownLanes`, which it does not yet
-(WC-369 adds it). To reinstall, run
+being asked.) Spirality's installer now refuses outright to install,
+uninstall or rename them, with or without `--take-over`, because
+`spirality.project.json` here carries `"ownLanes": "WC-278"` (WC-369,
+Spirality's PR #556). The same line makes Spirality's `release name` refuse
+WaveCenter and its `scripts/scope_project_lanes.sh` leave WaveCenter out. To
+reinstall, run
 `bash ~/WebApps/wavecenter/scripts/install_loop_runner.sh --install` from
 `main`, never from inside a lane (it reloads the build lane), then check one
 pass per lane (its START and END lines and the Doppler line). Their scoped
