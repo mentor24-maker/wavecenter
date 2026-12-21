@@ -87,6 +87,24 @@ export function youTubeVideoId(raw: unknown): string | null {
   return isYouTubeId(id) ? id : null;
 }
 
+/** Whether a YouTube address is the /shorts/ form. YouTube gives a Short its tall shape only when asked by that form. */
+export function isYouTubeShortsAddress(address: string): boolean {
+  return youTubeVideoId(address) !== null && /\/shorts\//.test(address);
+}
+
+/**
+ * The video to look up when the address box changes from `before` to `after`,
+ * or null. Judged against what the box holds, never a memory of past lookups,
+ * so a paste after an undo or a clearing asks again, and typing on after the
+ * id does not.
+ */
+export function siteVideoNeedsLookup(before: string, after: string): { id: string; short: boolean } | null {
+  const id = youTubeVideoId(after);
+  if (!id) return null;
+  const short = isYouTubeShortsAddress(after);
+  return id === youTubeVideoId(before) && short === isYouTubeShortsAddress(before) ? null : { id, short };
+}
+
 /** Where the player frame points, built from a checked id. */
 export function youTubeEmbedUrl(id: string): string {
   return `https://www.youtube-nocookie.com/embed/${id}`;
@@ -187,6 +205,8 @@ export interface SiteVideoFound {
   height?: number;
   /** "Look up again": replace every field something was found for, typed or not. */
   replaceAll?: boolean;
+  /** For an upload: what the address box held when it began. */
+  addressAtStart?: string;
 }
 
 /**
@@ -212,8 +232,19 @@ export function mergeSiteVideoFound(s: SiteVideoSettings, got: SiteVideoFound): 
   return next;
 }
 
-/** An upload that finished: the file plays, any YouTube address is put away, and its details fill in. */
+/** Whether the manager entered another YouTube video after an upload began, so the upload is no longer wanted. */
+export function siteVideoUploadOvertaken(addressNow: string, addressAtStart: string): boolean {
+  const now = youTubeVideoId(addressNow);
+  return now !== null && now !== youTubeVideoId(addressAtStart);
+}
+
+/**
+ * An upload that finished: the file plays, any YouTube address is put away, and
+ * its details fill in. Nothing changes when a YouTube address was entered after
+ * the upload began.
+ */
 export function siteVideoUploaded(s: SiteVideoSettings, got: SiteVideoFound): SiteVideoSettings {
+  if (got.addressAtStart !== undefined && siteVideoUploadOvertaken(s.address, got.addressAtStart)) return s;
   return { ...mergeSiteVideoFound(s, got), address: '', fileUrl: got.from };
 }
 

@@ -284,7 +284,7 @@ export type YouTubeLookupResult = { ok: true; found: YouTubeFound } | { ok: fals
  * manage the website can ask, and only an id is taken: the addresses fetched
  * are built from it (app/lib/youtubeLookup.ts). Saves nothing.
  */
-export async function lookUpYouTubeVideo(videoId: string): Promise<YouTubeLookupResult> {
+export async function lookUpYouTubeVideo(videoId: string, short: boolean): Promise<YouTubeLookupResult> {
   try {
     const who = await acting("the video's details were not looked up");
     if (!who.ok) return who;
@@ -292,7 +292,7 @@ export async function lookUpYouTubeVideo(videoId: string): Promise<YouTubeLookup
       return { ok: false, error: "Your role may not manage the website, so the video's details were not looked up." };
     }
     if (!isYouTubeId(videoId)) return { ok: false, error: "That is not a YouTube video, so nothing was looked up." };
-    return { ok: true, found: await lookUpYouTube(videoId) };
+    return { ok: true, found: await lookUpYouTube(videoId, fetch, short === true) };
   } catch (err) {
     console.error("website: could not look up a video:", err);
     return { ok: false, error: "Could not look up the video's details." };

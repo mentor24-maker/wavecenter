@@ -14,7 +14,8 @@ export default function SiteVideo({ settings }: { settings: SiteVideoSettings })
   const source = siteVideoSource(settings);
   if (!source) return null;
   const shape = siteVideoShape(settings);
-  const style = { aspectRatio: `${shape.width} / ${shape.height}` };
+  // A tall video is narrowed, not cut short, so it is never taller than most of the screen.
+  const style = { aspectRatio: `${shape.width} / ${shape.height}`, maxWidth: `calc(80vh * ${shape.width} / ${shape.height})` };
   const title = settings.title.trim();
   const creator = settings.creator.trim();
   const date = siteVideoDay(settings.date);

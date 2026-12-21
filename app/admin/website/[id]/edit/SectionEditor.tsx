@@ -102,6 +102,13 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  /**
+   * Video lookups and uploads still running (WC-361). A save answers with the
+   * sections as they were sent, which would undo what one of these adds
+   * meanwhile, so the writes that replace the sections wait for them.
+   */
+  const [videoJobs, setVideoJobs] = useState(0);
+  const videoBusy = videoJobs > 0;
   const id = useId();
   const [saved, setSaved] = useState(initialSaved);
   const [pick, setPick] = useState(initialSaved[0]?.id ?? "");
@@ -129,6 +136,11 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [unsaved]);
+
+  function startVideoJob() {
+    setVideoJobs((n) => n + 1);
+    return () => setVideoJobs((n) => n - 1);
+  }
 
   function edited(next: SiteSection[]) {
     setSections(next);
@@ -489,7 +501,7 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
                     <label htmlFor={`${sid}-save-name`}>Name for the saved section</label>{" "}
                     <input id={`${sid}-save-name`} type="text" maxLength={SITE_SAVED_SECTION_NAME_MAX} value={naming.name} disabled={pending}
                       onChange={(e) => setNaming({ sectionId: s.id, name: e.target.value })} />{" "}
-                    <button type="button" disabled={pending || !naming.name.trim()} onClick={() => saveAsReusable(s, naming.name)}>Save as reusable</button>{" "}
+                    <button type="button" disabled={pending || videoBusy || !naming.name.trim()} onClick={() => saveAsReusable(s, naming.name)}>Save as reusable</button>{" "}
                     <button type="button" disabled={pending} onClick={() => setNaming(null)}>Cancel</button>
                   </>
                 ) : (
@@ -498,7 +510,7 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
                     {original && (
                       <>
                         {" "}
-                        <button type="button" disabled={pending} onClick={() => updateOriginal(s)}>Update the original &ldquo;{original.name}&rdquo;</button>
+                        <button type="button" disabled={pending || videoBusy} onClick={() => updateOriginal(s)}>Update the original &ldquo;{original.name}&rdquo;</button>
                       </>
                     )}
                   </>
@@ -614,8 +626,9 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
       </div>
 
       <div className="section-save">
-        <button type="button" disabled={pending || !unsaved} onClick={save}>{pending ? "Saving…" : "Save"}</button>{" "}
+        <button type="button" disabled={pending || videoBusy || !unsaved} onClick={save}>{pending ? "Saving…" : "Save"}</button>{" "}
         <button type="button" disabled={pending || !unsaved} onClick={() => { edited(page.sections); setError(null); }}>Undo unsaved changes</button>
+        {videoBusy && <p className="note" role="status">A video is still being looked up or uploaded. Save waits until it finishes.</p>}
         {unsaved ? (
           <p className="note" role="status">Unsaved: {changes.join(", ")}.</p>
         ) : (
@@ -638,6 +651,7 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
           onPictureUploaded={(url) => { const mid = open.m.id; setSections((now) => withSiteImageUrl(now, mid, url)); setNotice(null); }}
           onVideoUploaded={(got) => { const mid = open.m.id; setSections((now) => withSiteVideoUpload(now, mid, got)); setNotice(null); }}
           onVideoLookedUp={(got) => { const mid = open.m.id; setSections((now) => withSiteVideoLookup(now, mid, got)); setNotice(null); }}
+          onVideoJob={startVideoJob}
           onWeightsSuggested={(asked, weights) => { const mid = open.m.id; setSections((now) => withSiteWordCloudWeights(now, mid, asked, weights)); setNotice(null); }}
           onClose={() => setChosen(null)} />
       )}

@@ -1,8 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
 import {
   mergeSiteVideoFound, newSiteVideoSettings, readMp4Facts, readYouTubeOEmbed, readYouTubeWatchPage, siteVideoAddressTyped, siteVideoDay,
-  siteVideoLength, siteVideoProblem, siteVideoSettings, siteVideoShape, siteVideoSource, siteVideoUploaded, siteVideoUploadProblem, youTubeVideoId,
+  isYouTubeShortsAddress, siteVideoLength, siteVideoNeedsLookup, siteVideoProblem, siteVideoSettings, siteVideoShape, siteVideoSource, siteVideoUploaded, siteVideoUploadProblem, youTubeVideoId,
+  SITE_VIDEOS_BUCKET, SITE_VIDEO_UPLOAD_MAX_BYTES, SITE_VIDEO_UPLOAD_TYPE,
 } from './siteVideos.ts';
 import {
   newSiteModule, newSiteSection, siteModuleDrawsLive, siteModuleProblem, withSiteVideoLookup, withSiteVideoUpload, type SiteModule, type SiteSection,
@@ -71,6 +73,34 @@ test('an upload puts the address away; half-typed words do not put the file away
   assert.equal(up.address, '');
   assert.equal(siteVideoAddressTyped(up, 'https://you').fileUrl, up.fileUrl);
   assert.equal(siteVideoAddressTyped(up, `https://youtu.be/${ID}`).fileUrl, '');
+});
+
+test('an address is looked up when the box changes video or form, whatever was asked before', () => {
+  const watch = `https://youtu.be/${ID}`;
+  const shorts = `https://www.youtube.com/shorts/${ID}`;
+  assert.deepEqual(siteVideoNeedsLookup('', watch), { id: ID, short: false }); // cleared, or undone to nothing, then pasted
+  assert.deepEqual(siteVideoNeedsLookup('https://youtu.be/aaaaaaaaaaa', watch), { id: ID, short: false }); // undone to another video
+  assert.equal(siteVideoNeedsLookup(watch, `${watch}?t=5`), null);
+  assert.deepEqual(siteVideoNeedsLookup(watch, shorts), { id: ID, short: true });
+  assert.equal(siteVideoNeedsLookup(watch, 'https://you'), null);
+  assert.equal(isYouTubeShortsAddress(shorts), true);
+  assert.equal(isYouTubeShortsAddress(watch), false);
+});
+
+test('an upload is dropped when a YouTube address was entered after it began', () => {
+  const got = { from: 'https://x.test/b.mp4', found: { title: 'b' }, addressAtStart: '' };
+  const pasted = { ...newSiteVideoSettings(), address: `https://youtu.be/${ID}` };
+  assert.equal(siteVideoUploaded(pasted, got), pasted);
+  // The address that was already there when the upload began is put away as usual.
+  assert.equal(siteVideoUploaded(pasted, { ...got, addressAtStart: pasted.address }).fileUrl, got.from);
+  assert.equal(siteVideoUploaded({ ...pasted, address: 'https://you' }, got).fileUrl, got.from);
+});
+
+test("the site-videos bucket's limits match core", () => {
+  const dir = new URL('../supabase/migrations/', import.meta.url);
+  const [file] = readdirSync(dir).filter((f) => f.endsWith('_site_videos.sql'));
+  const sql = readFileSync(new URL(file, dir), 'utf8');
+  assert.ok(sql.includes(`values ('${SITE_VIDEOS_BUCKET}', '${SITE_VIDEOS_BUCKET}', true, ${SITE_VIDEO_UPLOAD_MAX_BYTES}, array['${SITE_VIDEO_UPLOAD_TYPE}'])`));
 });
 
 test('a late answer changes only its own module, as the page is by then', () => {

@@ -38,3 +38,20 @@ test("something that is not a video id fetches nothing", async () => {
   assert.deepEqual(await lookUpYouTube("../../etc", fake(() => new Response(""), () => new Response(""), asked)), {});
   assert.deepEqual(asked, []);
 });
+
+test("a video YouTube will not show is said to be unavailable; asking too often is not that", async () => {
+  const no = (status: number) => () => new Response("no", { status });
+  for (const status of [400, 401, 403, 404]) {
+    assert.deepEqual(await lookUpYouTube(ID, fake(no(status), no(status))), { unavailable: true }, String(status));
+  }
+  for (const status of [429, 500]) assert.deepEqual(await lookUpYouTube(ID, fake(no(status), no(status))), {}, String(status));
+});
+
+test("a Short is asked about by its /shorts/ address, which is how YouTube gives the tall shape", async () => {
+  const asked: string[] = [];
+  await lookUpYouTube(ID, fake(() => new Response(OEMBED), () => new Response(PAGE), asked), true);
+  assert.deepEqual(asked.sort(), [
+    `https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fshorts%2F${ID}`,
+    `https://www.youtube.com/watch?v=${ID}`,
+  ]);
+});

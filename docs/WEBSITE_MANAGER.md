@@ -515,5 +515,9 @@ Dane: "Create a word cloud module". On the AI weights he asked for, he chose
 - Uploads go from the browser straight to the public `site-videos` bucket
   (`supabase/migrations/20261220120000_site_videos.sql`); only a role with
   Manage website may add one.
+- While a lookup or upload runs, Save (and the two writes to a saved section
+  made from this one) is held, so the answer is not lost. A YouTube address
+  entered during an upload wins over the upload. A Short pasted as
+  `/shorts/…` is drawn tall.
 - Not yet: other video sites, other file types, playlists, captions, custom
   thumbnails, converting videos, clearing out old uploads.

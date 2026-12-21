@@ -14,3 +14,8 @@ Why it mattered: pages could show pictures and words, but not video.
 
 One limit to know: YouTube can change or refuse the description and date at any
 time. The panel then says which parts to type by hand, and the video still plays.
+
+Fixed after review, before it shipped: Save now waits while a video is being
+looked up or uploaded; Shorts are drawn tall; a YouTube address entered during
+an upload is kept; pasting an address again after Undo looks it up again; and a
+video YouTube will not show is now described that way.
