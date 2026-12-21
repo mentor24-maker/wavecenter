@@ -2,11 +2,13 @@
 
 /**
  * The Word cloud's fields in the module panel (WC-348): font and look, then
- * the words with their weights, added, removed, reordered or pasted in bulk.
+ * the words with their weights, added, removed, reordered or pasted in bulk,
+ * and Discovery, which suggests words from documents and web pages (WC-363).
  * The limits and the paste rules are core's (core/siteWordClouds.ts).
  */
 import { useId, useState } from "react";
 import { suggestWordCloudWeights } from "../../actions";
+import WordCloudDiscovery from "./WordCloudDiscovery";
 import {
   SITE_WORD_CLOUD_ARRANGEMENTS, SITE_WORD_CLOUD_COLORS_MAX, SITE_WORD_CLOUD_FONTS, SITE_WORD_CLOUD_ROTATIONS, SITE_WORD_CLOUD_SPACINGS,
   SITE_WORD_CLOUD_WEIGHT_MAX, SITE_WORD_CLOUD_WEIGHT_MIN, SITE_WORD_CLOUD_WEIGHT_PLAIN, SITE_WORD_CLOUD_WORDS_MAX, SITE_WORD_CLOUD_WORD_MAX,
@@ -133,6 +135,8 @@ export default function WordCloudFields({ settings: s, disabled: parentDisabled,
         <button type="button" disabled={disabled || !pasted.trim()} onClick={() => addPasted(true)}>Replace all with these</button>
         {pasteProblem && <p className="error" role="alert">{pasteProblem}</p>}
       </fieldset>
+
+      <WordCloudDiscovery words={s.words} disabled={disabled} onAdd={(words) => onChange({ words })} />
     </>
   );
 }
