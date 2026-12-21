@@ -42,13 +42,13 @@
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useMemo, useState, useTransition, type CSSProperties, type MouseEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useTransition, type CSSProperties, type MouseEvent } from "react";
 import {
   SITE_MODULE_TYPES, SITE_SECTION_ALIGNMENTS, SITE_SECTION_LAYOUTS, SITE_SECTION_SPACING_MAX, SITE_SECTION_TITLE_MAX, SITE_SECTIONS_MAX,
   SITE_SAVED_SECTION_NAME_MAX, SITE_DEVICES,
   copyFollowersOf, insertSavedSection, isLinkedSiteSection, newSiteModule, newSiteSection, pagesFollowing, resolveSiteSections, siteModuleLabel,
   siteCellStyle, siteCellStyleOf, siteCellStylesInLayout, withSiteCellStyle,
-  siteModuleProblem, siteModulesInLayout, siteSectionCells, siteSectionChanges, siteSectionGrid, sortSavedSections, unlinkSiteSection, withSiteImageUrl, withSiteWordCloudWeights,
+  siteModuleProblem, siteModulesInLayout, siteSectionCells, siteSectionChanges, siteSectionGrid, sortSavedSections, unlinkSiteSection, withSiteImageUrl, withSiteWordCloudWeights, siteLateAnswersWaiting, type SiteLateAnswer,
   type SiteDevice, type SiteLatestMembers, type SiteModule, type SiteModuleType, type SitePage, type SiteSavedSection, type SiteSection, type SiteSectionLayout,
 } from "../../../../../core/website.ts";
 import { changeReusable, deleteReusable, renameReusable, saveReusable, saveSections, type SavedSectionDeleteResult, type SavedSectionResult } from "../../actions";
@@ -110,6 +110,22 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
    */
   const video = useVideoJobs(sections, setSections, () => setNotice(null));
   const videoBusy = video.busy;
+  /**
+   * Picture uploads and word-weight suggestions still running (WC-364), kept
+   * here because closing the module's panel does not stop them.
+   */
+  const [late, setLate] = useState<SiteLateAnswer[]>([]);
+  const lateCount = useRef(0);
+  const lateWaiting = siteLateAnswersWaiting(sections, late);
+  /** True while saving must wait for an answer that would otherwise be lost. */
+  const saveHeld = videoBusy || lateWaiting.length > 0;
+
+  /** Note that one has started; call what comes back when it has finished, however it went. */
+  function holdSave(moduleId: string, kind: SiteLateAnswer["kind"]): () => void {
+    const n = ++lateCount.current;
+    setLate((all) => [...all, { n, moduleId, kind }]);
+    return () => setLate((all) => all.filter((a) => a.n !== n));
+  }
   const id = useId();
   const [saved, setSaved] = useState(initialSaved);
   const [pick, setPick] = useState(initialSaved[0]?.id ?? "");
@@ -508,7 +524,7 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
                     <label htmlFor={`${sid}-save-name`}>Name for the saved section</label>{" "}
                     <input id={`${sid}-save-name`} type="text" maxLength={SITE_SAVED_SECTION_NAME_MAX} value={naming.name} disabled={pending}
                       onChange={(e) => setNaming({ sectionId: s.id, name: e.target.value })} />{" "}
-                    <button type="button" disabled={pending || videoBusy || !naming.name.trim()} onClick={() => saveAsReusable(s, naming.name)}>Save as reusable</button>{" "}
+                    <button type="button" disabled={pending || saveHeld || !naming.name.trim()} onClick={() => saveAsReusable(s, naming.name)}>Save as reusable</button>{" "}
                     <button type="button" disabled={pending} onClick={() => setNaming(null)}>Cancel</button>
                   </>
                 ) : (
@@ -517,7 +533,7 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
                     {original && (
                       <>
                         {" "}
-                        <button type="button" disabled={pending || videoBusy} onClick={() => updateOriginal(s)}>Update the original &ldquo;{original.name}&rdquo;</button>
+                        <button type="button" disabled={pending || saveHeld} onClick={() => updateOriginal(s)}>Update the original &ldquo;{original.name}&rdquo;</button>
                       </>
                     )}
                   </>
@@ -633,13 +649,15 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
       </div>
 
       <div className="section-save">
-        <button type="button" disabled={pending || videoBusy || !unsaved} onClick={save}>{pending ? "Saving…" : "Save"}</button>{" "}
+        <button type="button" disabled={pending || saveHeld || !unsaved} onClick={save}>{pending ? "Saving…" : "Save"}</button>{" "}
         <button type="button" disabled={pending || (!unsaved && !videoBusy)} onClick={() => { video.dropAll(); edited(page.sections); setError(null); }}>Undo unsaved changes</button>
         {videoBusy && <p className="note" role="status">A video is still being looked up or uploaded. Save waits until it finishes.</p>}
+        {lateWaiting.includes("picture") && <p className="note" role="status">A picture is still uploading. Save waits until it finishes.</p>}
+        {lateWaiting.includes("weights") && <p className="note" role="status">The AI is still suggesting word weights. Save waits until it finishes.</p>}
         {unsaved ? (
           <p className="note" role="status">Unsaved: {changes.join(", ")}.</p>
         ) : (
-          !notice && !videoBusy && <p className="note">Everything is saved.</p>
+          !notice && !saveHeld && <p className="note">Everything is saved.</p>
         )}
       </div>
 
@@ -661,6 +679,7 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
         <ModulePanel key={open.m.id} module={open.m} where={`Section ${open.i + 1}`} cells={siteSectionCells(sections[open.i].layout)}
           cellName={cellName} disabled={pending} onChange={(next) => updateModule(open.i, next)}
           onPictureUploaded={(url) => { const mid = open.m.id; setSections((now) => withSiteImageUrl(now, mid, url)); setNotice(null); }}
+          holdSave={(kind) => holdSave(open.m.id, kind)}
           video={{
             looking: video.looking(open.m.id), uploading: video.uploading(open.m.id), messages: video.messagesFor(open.m.id),
             lookUp: (videoId, short, replaceAll) => void video.lookUp(open.m.id, videoId, short, replaceAll),
