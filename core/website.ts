@@ -459,7 +459,7 @@ export function normalizeSiteSections(value: unknown): SiteSection[] {
       hideOnPhone: s.hideOnPhone === true,
       hideOnDesktop: s.hideOnDesktop === true,
       stackOnPhone: s.stackOnPhone !== false,
-      modules: normalizeSiteModules(s.modules, isLayout(s.layout) ? s.layout : 'single', moduleIds),
+      modules: normalizeSiteModules(s.modules, isLayout(s.layout) ? s.layout : 'single', moduleIds, id),
     };
     const cellStyles = normalizeSiteCellStyles(s.cellStyles, section.layout);
     if (cellStyles) section.cellStyles = cellStyles;
@@ -707,10 +707,28 @@ export function unlinkSiteSection(section: SiteSection): SiteSection {
 /** The end `ownModuleId` puts on a module id, so the one it came from can be read back. */
 const OWN_ID_END = /-u[0-9a-f]{8}$/;
 
+/** A module id made from `id` for a second copy of it, ending as `OWN_ID_END` reads. */
+const endedModuleId = (id: string, end: string) => `${id.slice(0, 54)}-u${end}`;
+
 /** A new id for a second copy of module `id`, not in `taken`, still naming `id` (`underOriginalIds`). */
 function ownModuleId(id: string, taken: ReadonlySet<string>): string {
   for (;;) {
-    const fresh = `${id.slice(0, 54)}-u${globalThis.crypto.randomUUID().slice(0, 8)}`;
+    const fresh = endedModuleId(id, globalThis.crypto.randomUUID().slice(0, 8));
+    if (!taken.has(fresh)) return fresh;
+  }
+}
+
+/**
+ * The id a repeat of module `id` is read under (WC-367): like `ownModuleId`,
+ * so "Update the original" can put `id` back, but worked out from the section
+ * holding the repeat, so every read of the same sections gives the same ids
+ * and a copy added above does not take the id (and results) of one below.
+ */
+function repeatedModuleId(id: string, sectionId: string, taken: ReadonlySet<string>): string {
+  for (let n = 0; ; n++) {
+    let hash = 0x811c9dc5;
+    for (const c of `${sectionId}/${id}/${n}`) hash = Math.imul(hash ^ c.charCodeAt(0), 0x01000193) >>> 0;
+    const fresh = endedModuleId(id, hash.toString(16).padStart(8, '0'));
     if (!taken.has(fresh)) return fresh;
   }
 }
@@ -1833,10 +1851,12 @@ const isEntry = (m: unknown): m is Record<string, unknown> => Boolean(m) && type
  * (the section's layout changed) becomes its first cell, so nothing is lost.
  * Every setting is checked: a picture address that is not https:, or a link
  * that is not allowed, is cleared; anything else not allowed takes its plain
- * default. An id missing, badly formed or already in `taken` (the page's ids
- * so far) is replaced with "module-<n>", and every id is added to `taken`.
+ * default. An id missing or badly formed is replaced with "module-<n>". One
+ * already in `taken` (the page's ids so far) takes an end of its own and
+ * still names the id it came from (`repeatedModuleId`, told apart by
+ * `sectionId`). Every id is added to `taken`.
  */
-export function normalizeSiteModules(value: unknown, layout: SiteSectionLayout, taken: Set<string> = new Set()): SiteModule[] {
+export function normalizeSiteModules(value: unknown, layout: SiteSectionLayout, taken: Set<string> = new Set(), sectionId = ''): SiteModule[] {
   if (!Array.isArray(value)) return [];
   const cells = siteSectionCells(layout);
   const entries = value.filter(isEntry).filter((m) => isModuleType(m.type));
@@ -1845,7 +1865,8 @@ export function normalizeSiteModules(value: unknown, layout: SiteSectionLayout, 
   return entries.map((m, i) => {
     let id = kept[i];
     if (id === null) {
-      do id = `module-${++n}`; while (taken.has(id));
+      if (typeof m.id === 'string' && SECTION_ID.test(m.id)) id = repeatedModuleId(m.id, sectionId, taken);
+      else do id = `module-${++n}`; while (taken.has(id));
       taken.add(id);
     }
     const type = m.type as SiteModuleType;
