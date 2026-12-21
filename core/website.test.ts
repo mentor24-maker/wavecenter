@@ -16,7 +16,7 @@ import {
   SITE_ADDRESS_MAX, SITE_HEADING_MAX, SITE_IMAGE_WIDTH_MIN, SITE_TEXT_MAX, newSiteModule, normalizeSiteModules, siteButtonHref, siteImageUrl, siteImageWidth, siteModuleProblem, siteModulesInLayout, siteModulesProblem,
   publicSitePage, sitePageHasContent, sitePagePath, siteModuleDrawsLive, siteSectionStyle,
   SITE_DESKTOP_MIN_WIDTH, SITE_DEVICES, SITE_PHONE_MAX_WIDTH, sitePageHasContentOn, siteSectionClasses, siteSectionShowsOn,
-  SITE_IMAGES_BUCKET, SITE_IMAGE_UPLOAD_MAX_BYTES, SITE_IMAGE_UPLOAD_TYPES, planSiteImageUpload, siteImagePath, siteImageUploadProblem, withSiteImageUrl, withSiteWordCloudWeights,
+  SITE_IMAGES_BUCKET, SITE_IMAGE_UPLOAD_MAX_BYTES, SITE_IMAGE_UPLOAD_TYPES, planSiteImageUpload, siteImagePath, siteImageUploadProblem, withSiteImageUrl, withSiteWordCloudWeights, siteLateAnswersWaiting,
   SITE_COMPLETED_TASKS_HEADING, SITE_WORKING_TASKS_HEADING, SITE_LATEST_MEMBERS_HEADING, SITE_LEADERBOARD_HEADING, SITE_MODULE_TYPES, latestMembersAccess,
   SITE_MODULE_ALIGNMENTS, SITE_MODULE_BORDER_MAX, SITE_MODULE_RADIUS_MAX, SITE_MODULE_SPACE_MAX, SITE_MODULE_STYLE_DEFAULT,
   normalizeSiteModuleStyle, siteModuleStyle, siteModuleStyleOf, siteModuleStyleProblem, withSiteModuleStyle,
@@ -1550,4 +1550,20 @@ test('a column style change is named among the unsaved changes', () => {
   assert.deepEqual(siteSectionChanges([before], [both]), ['1 section changed', 'the style of 2 columns changed']);
   assert.deepEqual(siteSectionChanges([both], [before]), ['1 section changed', 'the style of 2 columns changed']);
   assert.deepEqual(siteSectionChanges([after], [after]), []);
+});
+
+test('saving waits only for uploads and suggestions whose module can still take them', () => {
+  const base = newSiteSection('single', []);
+  const pic = newSiteModule('image', 'main', [base]);
+  const section = { ...base, modules: [pic] };
+  const running = [
+    { n: 1, moduleId: pic.id, kind: 'picture' as const },
+    { n: 2, moduleId: pic.id, kind: 'picture' as const },
+    { n: 3, moduleId: 'gone', kind: 'weights' as const },
+  ];
+  assert.deepEqual(siteLateAnswersWaiting([section], running), ['picture']);
+  assert.deepEqual(siteLateAnswersWaiting([section], running.slice(1)), ['picture'], 'a second upload still running keeps it held');
+  assert.deepEqual(siteLateAnswersWaiting([section], []), []);
+  assert.deepEqual(siteLateAnswersWaiting([{ ...section, modules: [] }], running), [], 'the module was removed');
+  assert.deepEqual(siteLateAnswersWaiting([{ ...section, savedSectionId: 's', linked: true }], running), [], 'a linked section is not edited here');
 });

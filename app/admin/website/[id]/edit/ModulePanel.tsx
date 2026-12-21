@@ -31,7 +31,7 @@ import WordCloudFields from "./WordCloudFields";
 const UNREACHABLE = "Could not reach WaveCenter, so the picture was not uploaded. Check your connection and try again; the picture is as it was.";
 
 export default function ModulePanel({
-  module: m, where, cells, cellName, disabled, onChange, onPictureUploaded, video, onWeightsSuggested, onClose,
+  module: m, where, cells, cellName, disabled, onChange, onPictureUploaded, holdSave, video, onWeightsSuggested, onClose,
 }: {
   module: SiteModule;
   /** Which section it is in, in words ("Section 2"). */
@@ -40,6 +40,8 @@ export default function ModulePanel({
   cellName: (cell: string) => string;
   disabled: boolean;
   onChange: (next: SiteModule) => void;
+  /** Holds saving while an upload or suggestion runs (WC-364); returns how to let go. */
+  holdSave: (kind: "picture" | "weights") => () => void;
   /**
    * An uploaded picture's address, for this module. Applied by the editor to
    * the page as it is when the upload finishes (core/website.ts,
@@ -68,6 +70,7 @@ export default function ModulePanel({
     const problem = siteImageUploadProblem({ name: file.name, type: file.type, sizeBytes: file.size });
     if (problem) return setUploadError(problem);
     setUploading(true);
+    const release = holdSave("picture");
     try {
       const ticket = await startSiteImageUpload(file.name, file.type, file.size).catch(() => ({ ok: false as const, error: UNREACHABLE }));
       if (!ticket.ok) return setUploadError(ticket.error);
@@ -80,6 +83,7 @@ export default function ModulePanel({
       onPictureUploaded(url);
     } finally {
       setUploading(false);
+      release();
     }
   }
 
@@ -257,7 +261,8 @@ export default function ModulePanel({
 
       {m.type === "quiz" && <QuizQuestions questions={m.settings.questions} disabled={disabled} onChange={(questions) => set({ questions })} />}
 
-      {m.type === "wordCloud" && <WordCloudFields settings={m.settings} disabled={disabled} onChange={set} onWeightsSuggested={onWeightsSuggested} />}
+      {m.type === "wordCloud" && <WordCloudFields settings={m.settings} disabled={disabled} onChange={set} onWeightsSuggested={onWeightsSuggested}
+        holdSave={() => holdSave("weights")} />}
 
       {m.type === "text" && (
         <CommentEditor label="Text" value={m.settings.body} maxLength={SITE_TEXT_MAX} autoFocus disabled={disabled}

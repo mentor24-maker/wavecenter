@@ -1518,6 +1518,22 @@ export function withSiteWordCloudWeights(
 }
 
 /**
+ * A picture upload or AI word-weight suggestion still running in the editor
+ * (WC-364). A save answers with the sections as they were sent, so one that
+ * lands while a save is on its way is lost; the editor holds saving for them.
+ */
+export type SiteLateAnswer = { n: number; moduleId: string; kind: 'picture' | 'weights' };
+
+/**
+ * The kinds of answer still wanted: those whose module is in a section the
+ * manager can edit. One whose module was removed changes nothing when it lands.
+ */
+export function siteLateAnswersWaiting(sections: readonly SiteSection[], running: readonly SiteLateAnswer[]): SiteLateAnswer['kind'][] {
+  const editable = new Set(sections.filter((s) => !isLinkedSiteSection(s)).flatMap((s) => s.modules.map((m) => m.id)));
+  return [...new Set(running.filter((a) => editable.has(a.moduleId)).map((a) => a.kind))];
+}
+
+/**
  * `actorId` asks to upload a picture (WC-251). Throws a CoreError in plain
  * words when their role may not manage the website or the file is not one a
  * picture module may show; otherwise says where in the bucket it goes. The
