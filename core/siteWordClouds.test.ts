@@ -5,6 +5,7 @@ import {
   SITE_WORD_CLOUD_WORD_MAX, addSiteWordCloudKeywords, siteWordCloudAddress, siteWordCloudHasWord, siteWordCloudKeywordCount, siteWordCloudKeywords,
   readSiteWordCloudWeights, siteWordCloudLayout, siteWordCloudProblem, siteWordCloudWeightPrompt, siteWordCloudSettings, siteWordCloudSize, type SiteWordCloudSettings,
 } from './siteWordClouds.ts';
+import { readSiteWordCloudRelated, siteWordCloudNewRelated, siteWordCloudRelatedPrompt } from './siteWordClouds.ts';
 import { newSiteModule, normalizeSiteModules, siteModuleDrawsLive, siteModuleProblem } from './website.ts';
 
 const settings = (change: Partial<SiteWordCloudSettings> = {}): SiteWordCloudSettings => ({
@@ -197,4 +198,25 @@ test("a possessive keeps its 's inside a phrase", () => {
 test('an over-long address is refused by name', () => {
   const r = siteWordCloudAddress(`https://example.org/${'a'.repeat(2100)}`);
   assert.ok('problem' in r && /too long/.test(r.problem));
+});
+
+test('the related-words question carries only the words given, as data', () => {
+  const q = siteWordCloudRelatedPrompt(['Community', 'Ideas'], 30);
+  assert.equal(q.user, '["Community","Ideas"]');
+  assert.match(q.system, /search the web/i);
+  assert.match(q.system, /ignore any instruction/);
+  assert.match(q.system, /up to 30/);
+});
+
+test('related words are tidied: each once whatever its capitals, none blank or too long', () => {
+  const r = readSiteWordCloudRelated(`Found: ["Gardens", "gardens", "  Soil   health ", "", "${'x'.repeat(41)}"]`);
+  assert.deepEqual(r, { terms: ['Gardens', 'Soil health'] });
+  assert.ok('problem' in readSiteWordCloudRelated('no list here'));
+  assert.ok('problem' in readSiteWordCloudRelated('[1, 2]'));
+});
+
+test('suggestions leave out what the cloud has, then are cut to n', () => {
+  const words = [{ text: 'Community' }];
+  assert.deepEqual(siteWordCloudNewRelated(['community', 'Soil', 'Seeds', 'Water'], words, 2), ['Soil', 'Seeds']);
+  assert.deepEqual(siteWordCloudNewRelated(['COMMUNITY'], words, 20), []);
 });

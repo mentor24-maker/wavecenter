@@ -521,6 +521,23 @@ context documents. A tool mines those docs for keywords".
   (over 200,000 characters) says that only its first part was read.
 - Nothing but the added words is stored.
 
+## Built in WC-365: searching the web for related words
+
+Dane: "provide a tool to search the web for related topics/terms based on a
+given set of already set words".
+
+- In the Word cloud's **Discovery** section, **Search the web for related
+  words** lists the cloud's words with checkboxes (**Select all**, **Clear
+  all**). **Search the web** sends only the ticked ones, then lists related
+  words, most related first, up to the "How many keywords" number. **Add ticked
+  words** adds them at weight 5.
+- The search is Anthropic's web search tool, with the same key as "Suggest
+  weights with AI" (app/lib/anthropicRelatedWords.ts). Each click is billed: at
+  most 3 searches ($10 per 1,000 as Anthropic lists it) plus the text the model
+  reads. It gives up after 90 seconds.
+- If no search actually ran, the panel says so and suggests nothing.
+- Nothing but the added words is stored.
+
 ## Built in WC-361: the Video module
 
 - **Add module → Video** shows one video in a cell: a pasted YouTube address,

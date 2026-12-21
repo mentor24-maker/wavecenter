@@ -14,7 +14,7 @@
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { openSiteQuizKeys } from "../../../core/siteQuizzes.ts";
-import { SITE_WORD_CLOUD_WORDS_MAX, SITE_WORD_CLOUD_WORD_MAX } from "../../../core/siteWordClouds.ts";
+import { SITE_WORD_CLOUD_WORDS_MAX, SITE_WORD_CLOUD_WORD_MAX, siteWordCloudKeywordCount } from "../../../core/siteWordClouds.ts";
 import { roleOf } from "../../../core/members.ts";
 import { SITE_VIDEOS_BUCKET, isYouTubeId } from "../../../core/siteVideos.ts";
 import { lookUpYouTube, type YouTubeFound } from "../../lib/youtubeLookup";
@@ -24,6 +24,7 @@ import {
   type SitePage, type SitePageDeps, type SiteSavedSection, type SiteSavedSectionStore,
 } from "../../../core/website.ts";
 import { suggestWeights } from "../../lib/anthropicWeights";
+import { searchRelatedWords, type RelatedWords } from "../../lib/anthropicRelatedWords";
 import { readWebPagesFor, type WebPagesResult } from "../../lib/webPageText";
 import { readRolesAndPermissions, supabaseMemberRoleStore } from "../../lib/memberRoleStore";
 import { supabaseSavedSectionStore, supabaseSitePageStore } from "../../lib/sitePageStore";
@@ -321,6 +322,27 @@ export async function suggestWordCloudWeights(words: string[]): Promise<WordClou
   } catch (err) {
     console.error("website: could not suggest word cloud weights:", err);
     return { ok: false, error: "Could not suggest weights. The weights were left as they were; try again." };
+  }
+}
+
+/**
+ * Words related to the ticked ones, from a web search (WC-365). Only a member
+ * who may manage the website can ask (each ask is billed). Saves nothing.
+ */
+export async function searchWordCloudRelated(words: string[], howMany: number): Promise<RelatedWords> {
+  try {
+    const who = await acting("nothing was searched");
+    if (!who.ok) return who;
+    if (!mayManageWebsite(await roleOf(who.deps.roles, who.actorId), who.deps.grants)) {
+      return { ok: false, error: "Your role may not manage the website, so nothing was searched." };
+    }
+    if (!Array.isArray(words) || words.length === 0 || words.length > SITE_WORD_CLOUD_WORDS_MAX || words.some((w) => typeof w !== "string" || !w.trim() || w.length > SITE_WORD_CLOUD_WORD_MAX)) {
+      return { ok: false, error: `Tick from 1 to ${SITE_WORD_CLOUD_WORDS_MAX} words, then search again. Nothing was searched.` };
+    }
+    return await searchRelatedWords(words, siteWordCloudKeywordCount(howMany));
+  } catch (err) {
+    console.error("website: could not search for related words:", err);
+    return { ok: false, error: "The web could not be searched. Nothing was changed; try again." };
   }
 }
 
