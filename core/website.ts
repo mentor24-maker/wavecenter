@@ -24,6 +24,10 @@ import { STARTING_ROLE_PERMISSIONS, mayDo, roleOf, type MemberRoleStore, type Ro
 import { safeHref } from './richText.ts';
 import { newSiteQuizSettings, sealSiteQuizKeys, siteQuizProblem, siteQuizSettings, type SiteQuizKeyStore, type SiteQuizSettings } from './siteQuizzes.ts';
 import { newSiteWordCloudSettings, siteWordCloudProblem, siteWordCloudSettings, type SiteWordCloudSettings, type SiteWordCloudWord } from './siteWordClouds.ts';
+import {
+  mergeSiteVideoFound, newSiteVideoSettings, siteVideoPath, siteVideoProblem, siteVideoSettings, siteVideoSource, siteVideoUploaded,
+  siteVideoUploadProblem, type SiteVideoFound, type SiteVideoSettings,
+} from './siteVideos.ts';
 import { CoreError, requireTool } from './tool.ts';
 
 /** The most a page's name and its address may hold. The migration checks the same. */
@@ -887,6 +891,7 @@ export const SITE_MODULE_TYPES = [
   { key: 'heading', label: 'Heading' },
   { key: 'text', label: 'Text' },
   { key: 'image', label: 'Picture' },
+  { key: 'video', label: 'Video' },
   { key: 'button', label: 'Button' },
   { key: 'leaderboard', label: 'Leaderboard' },
   { key: 'completed_tasks', label: 'Recently completed tasks' },
@@ -1355,6 +1360,7 @@ export type SiteModule =
   | (SiteModuleBase & { type: 'heading'; settings: SiteHeadingSettings })
   | (SiteModuleBase & { type: 'text'; settings: SiteTextSettings })
   | (SiteModuleBase & { type: 'image'; settings: SiteImageSettings })
+  | (SiteModuleBase & { type: 'video'; settings: SiteVideoSettings })
   | (SiteModuleBase & { type: 'button'; settings: SiteButtonSettings })
   | (SiteModuleBase & { type: 'leaderboard'; settings: SiteLeaderboardSettings })
   | (SiteModuleBase & { type: 'completed_tasks'; settings: SiteCompletedTasksSettings })
@@ -1453,6 +1459,28 @@ export function withSiteImageUrl(sections: readonly SiteSection[], moduleId: str
     : { ...s, modules: s.modules.map((m) => (isIt(m) ? { ...m, settings: { ...m.settings, url } } as SiteModule : m)) }));
 }
 
+/** The page's sections with video module `moduleId`'s settings changed, on the same terms as withSiteImageUrl. */
+function withSiteVideoSettings(sections: readonly SiteSection[], moduleId: string, change: (s: SiteVideoSettings) => SiteVideoSettings): SiteSection[] {
+  return sections.map((s) => (isLinkedSiteSection(s) || !s.modules.some((m) => m.id === moduleId && m.type === 'video') ? s
+    : { ...s, modules: s.modules.map((m) => (m.type === 'video' && m.id === moduleId ? { ...m, settings: change(m.settings) } : m)) }));
+}
+
+/** A finished upload (WC-361), applied to the page as it is when the upload lands. */
+export function withSiteVideoUpload(sections: readonly SiteSection[], moduleId: string, got: SiteVideoFound): SiteSection[] {
+  return withSiteVideoSettings(sections, moduleId, (s) => siteVideoUploaded(s, got));
+}
+
+/**
+ * A YouTube lookup's answer (WC-361), applied to the page as it is when it
+ * lands, and only while the module still shows the video it was asked about.
+ */
+export function withSiteVideoLookup(sections: readonly SiteSection[], moduleId: string, got: SiteVideoFound): SiteSection[] {
+  return withSiteVideoSettings(sections, moduleId, (s) => {
+    const now = siteVideoSource(s);
+    return now?.kind === 'youtube' && now.id === got.from ? mergeSiteVideoFound(s, got) : s;
+  });
+}
+
 /**
  * The page's sections with word-cloud module `moduleId`'s weights set from an
  * AI answer (WC-349). The answer arrives after the manager may have edited
@@ -1491,6 +1519,19 @@ export async function planSiteImageUpload(
   const problem = siteImageUploadProblem(change);
   if (problem) throw new CoreError(problem);
   return { path: siteImagePath(change.randomId, String(change.name)) };
+}
+
+/** `actorId` asks to upload a video (WC-361): as planSiteImageUpload, for an .mp4. */
+export async function planSiteVideoUpload(
+  deps: Pick<SitePageDeps, 'roles' | 'grants'>,
+  change: { actorId: string; name: unknown; type: unknown; sizeBytes: unknown; randomId: string },
+): Promise<{ path: string }> {
+  if (!mayManageWebsite(await roleOf(deps.roles, change.actorId), deps.grants)) {
+    throw new CoreError('Your role may not manage the website. Only a role with the Manage website permission can upload videos. Nothing was uploaded.');
+  }
+  const problem = siteVideoUploadProblem(change);
+  if (problem) throw new CoreError(problem);
+  return { path: siteVideoPath(change.randomId, String(change.name)) };
 }
 
 /**
@@ -1532,6 +1573,8 @@ function settingsOf(type: SiteModuleType, value: unknown): SiteModule['settings'
       return { body: body(s.body, SITE_TEXT_MAX) };
     case 'image':
       return { url: siteImageUrl(s.url) ?? '', alt: text(s.alt, SITE_IMAGE_ALT_MAX), width: siteImageWidth(s.width) };
+    case 'video':
+      return siteVideoSettings(s);
     case 'button':
       return {
         label: text(s.label, SITE_BUTTON_LABEL_MAX),
@@ -1633,6 +1676,7 @@ export function siteModuleProblem(module: unknown): string | null {
   }
   const styleProblem = siteModuleStyleProblem(module.style);
   if (styleProblem) return styleProblem;
+  if (module.type === 'video') return siteVideoProblem(s);
   if (module.type === 'poll') return pollProblem(s);
   if (module.type === 'quiz') return siteQuizProblem(s);
   if (module.type === 'wordCloud') return siteWordCloudProblem(s);
@@ -1678,6 +1722,8 @@ export function newSiteModule(type: SiteModuleType, cell: string, sections: read
       return { id, cell, type, settings: { body: '' } };
     case 'image':
       return { id, cell, type, settings: { url: '', alt: '', width: 100 } };
+    case 'video':
+      return { id, cell, type, settings: newSiteVideoSettings() };
     case 'button':
       return { id, cell, type, settings: { label: 'Button', href: '', color: BUTTON_COLOR, textColor: BUTTON_TEXT_COLOR, newTab: false } };
     case 'leaderboard':
@@ -1808,6 +1854,8 @@ export function siteModuleDrawsLive(module: SiteModule): boolean {
       return module.settings.body.trim() !== '';
     case 'image':
       return Boolean(siteImageUrl(module.settings.url));
+    case 'video':
+      return siteVideoSource(module.settings) !== null;
     case 'button':
     case 'leaderboard':
     case 'completed_tasks':

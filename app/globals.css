@@ -1301,6 +1301,10 @@ h4.site-heading { font-size: 1.1rem; }
 .builder input[type="color"] { width: 3.5rem; height: 2.2rem; padding: 0.15rem; cursor: pointer; }
 .module-panel input[type="checkbox"] { justify-self: start; }
 .site-image { display: inline-block; max-width: 100%; height: auto; border-radius: var(--radius); }
+.site-video { display: grid; gap: 0.35rem; margin: 0; width: 100%; min-width: 0; }
+.site-video-player { display: block; width: 100%; height: auto; max-height: 80vh; border: 0; border-radius: var(--radius); background: #000; }
+.site-video figcaption { display: grid; gap: 0.2rem; overflow-wrap: anywhere; }
+.site-video-description { margin: 0; white-space: pre-line; }
 .site-button { display: inline-block; padding: 0.6rem 1.4rem; border: 1px solid; border-radius: var(--radius); font-weight: 700; text-decoration: none; }
 /* The Leaderboard module (WC-237): the Game leaderboard's top ten, rank, name and Total. */
 .site-leaderboard { text-align: left; }

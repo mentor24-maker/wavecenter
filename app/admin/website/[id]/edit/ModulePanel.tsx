@@ -23,14 +23,16 @@ import {
   newSiteQuizAnswerId, newSiteQuizQuestion, siteQuizChoices, type SiteQuizKind, type SiteQuizQuestion,
 } from "../../../../../core/siteQuizzes.ts";
 import CommentEditor from "../../../../tasks/CommentEditor";
+import type { SiteVideoFound } from "../../../../../core/siteVideos.ts";
 import { startSiteImageUpload } from "../../actions";
 import StyleFields from "./StyleFields";
+import VideoFields from "./VideoFields";
 import WordCloudFields from "./WordCloudFields";
 
 const UNREACHABLE = "Could not reach WaveCenter, so the picture was not uploaded. Check your connection and try again; the picture is as it was.";
 
 export default function ModulePanel({
-  module: m, where, cells, cellName, disabled, onChange, onPictureUploaded, onWeightsSuggested, onClose,
+  module: m, where, cells, cellName, disabled, onChange, onPictureUploaded, onVideoUploaded, onVideoLookedUp, onWeightsSuggested, onClose,
 }: {
   module: SiteModule;
   /** Which section it is in, in words ("Section 2"). */
@@ -46,6 +48,9 @@ export default function ModulePanel({
    * elsewhere on the page are kept.
    */
   onPictureUploaded: (url: string) => void;
+  /** A finished video upload or YouTube lookup (WC-361), applied the same way. */
+  onVideoUploaded: (got: SiteVideoFound) => void;
+  onVideoLookedUp: (got: SiteVideoFound) => void;
   /** The AI's weights for a word cloud's words (WC-349), applied by the editor to the page as it is when they land. */
   onWeightsSuggested: (asked: readonly { id: string; text: string }[], weights: readonly number[]) => void;
   onClose: () => void;
@@ -187,6 +192,11 @@ export default function ModulePanel({
             <input id={`${id}-title`} type="text" maxLength={SITE_QUIZ_TITLE_MAX} value={m.settings.title} disabled={disabled} autoFocus
               onChange={(e) => set({ title: e.target.value })} />
           </>
+        )}
+
+        {m.type === "video" && (
+          <VideoFields settings={m.settings} disabled={disabled} onChange={(settings) => onChange({ ...m, settings })}
+            onLookup={onVideoLookedUp} onUpload={onVideoUploaded} />
         )}
 
         {m.type === "image" && (

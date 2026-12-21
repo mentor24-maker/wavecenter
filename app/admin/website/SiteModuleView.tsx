@@ -66,6 +66,7 @@ import Evolution from "../../tasks/Evolution";
 import { timelineCards, timelineEmptyNote, type SiteTimeline } from "../../tasks/evolutionView";
 import RichText from "../../tasks/RichText";
 import SitePoll from "../../site/SitePoll";
+import SiteVideo from "../../site/SiteVideo";
 import SiteQuiz from "../../site/SiteQuiz";
 import SiteWordCloud from "../../site/SiteWordCloud";
 
@@ -128,6 +129,8 @@ function ModuleBody({ module: m, live = false, leaderboard, completed, working, 
       // eslint-disable-next-line @next/next/no-img-element
       return <img className="site-image" src={url} alt={m.settings.alt} style={{ width: `${m.settings.width}%` }} loading="lazy" />;
     }
+    case "video":
+      return siteModuleDrawsLive(m) ? <SiteVideo settings={m.settings} /> : empty("No video yet: paste a YouTube address or upload an .mp4 in the panel.");
     case "button": {
       const style = { background: m.settings.color, color: m.settings.textColor, borderColor: m.settings.color };
       const label = m.settings.label || "Button";

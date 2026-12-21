@@ -3685,6 +3685,61 @@ try {
     }
   }
 
+  // The site-videos bucket (20261220120000_site_videos.sql, WC-361): only a
+  // role with site.edit (A) adds a video; anyone reads it by its public
+  // address; only .mp4 of at most 50 MB; nobody deletes or overwrites one.
+  {
+    const VIDEOS = 'site-videos';
+    const MP4 = Buffer.from('000000186674797069736f6d0000020069736f6d6d703431', 'hex');
+    const kept = [];
+    const direct = async (who, path, type, body, method = 'POST') => {
+      const res = await fetch(`${URL_}/storage/v1/object/${VIDEOS}/${path}`, {
+        method, headers: { apikey: ANON, Authorization: `Bearer ${who?.token ?? ANON}`, 'Content-Type': type }, body,
+      });
+      return { status: res.status, json: await res.json().catch(() => null) };
+    };
+    const path = (name) => {
+      const p = `${randomUUID()}/${name}`;
+      kept.push(p);
+      return p;
+    };
+    try {
+      const pathA = path('rls-a.mp4');
+      const signed = await call(`/storage/v1/object/upload/sign/${VIDEOS}/${pathA}`, { method: 'POST', token: a.token, body: {} });
+      const put = signed.status === 200
+        ? await fetch(`${URL_}/storage/v1${signed.json.url}`, { method: 'PUT', headers: { 'Content-Type': 'video/mp4' }, body: MP4 })
+        : null;
+      check('a website manager uploads a video to site-videos with a one-time link', put?.status === 200, `sign HTTP ${signed.status}, put HTTP ${put?.status}`);
+      const read = await fetch(`${URL_}/storage/v1/object/public/${VIDEOS}/${pathA}`);
+      const bytes = Buffer.from(await read.arrayBuffer());
+      check('a signed-out visitor reads the video by its public address', read.status === 200 && bytes.equals(MP4), `HTTP ${read.status}, ${bytes.length} bytes`);
+
+      const pathB = path('rls-b.mp4');
+      const signedB = await call(`/storage/v1/object/upload/sign/${VIDEOS}/${pathB}`, { method: 'POST', token: b.token, body: {} });
+      check('a member without Manage website gets no one-time link for a video', signedB.status >= 400, `HTTP ${signedB.status} ${JSON.stringify(signedB.json)}`);
+      const directB = await direct(b, pathB, 'video/mp4', MP4);
+      check('a member without Manage website cannot upload a video directly either', directB.status >= 400, `HTTP ${directB.status} ${JSON.stringify(directB.json)}`);
+      const directAnon = await direct(null, pathB, 'video/mp4', MP4);
+      check('a signed-out visitor cannot upload a video', directAnon.status >= 400, `HTTP ${directAnon.status} ${JSON.stringify(directAnon.json)}`);
+
+      const wrong = await direct(a, path('rls-a.mov'), 'video/quicktime', MP4);
+      check('the site-videos bucket refuses a file that is not an .mp4', wrong.status >= 400, `HTTP ${wrong.status} ${JSON.stringify(wrong.json)}`);
+      const big = await direct(a, path('rls-big.mp4'), 'video/mp4', Buffer.alloc(50 * 1024 * 1024 + 1));
+      check('the site-videos bucket refuses a video over 50 MB', big.status >= 400, `HTTP ${big.status} ${JSON.stringify(big.json)}`);
+
+      const del = await call(`/storage/v1/object/${VIDEOS}`, { method: 'DELETE', token: a.token, body: { prefixes: [pathA] } });
+      check('no member may delete an uploaded video', Array.isArray(del.json) && del.json.length === 0, `HTTP ${del.status} ${JSON.stringify(del.json)}`);
+      const over = await direct(a, pathA, 'video/mp4', MP4, 'PUT');
+      check('no member may overwrite an uploaded video', over.status >= 400, `HTTP ${over.status}`);
+    } finally {
+      const cleared = await admin(`/storage/v1/object/${VIDEOS}`, { method: 'DELETE', body: { prefixes: kept } });
+      if (cleared.status >= 300) {
+        failures += 1;
+        console.error(`could not delete the test videos ${kept.join(', ')}: HTTP ${cleared.status}`);
+      }
+    }
+  }
+
   // task_files and the task-files bucket: a member's attached files are their own.
   const pathA = filePath(a.id, insA.id, randomUUID(), 'a-logo.txt');
   storedPaths.push(pathA);

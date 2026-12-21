@@ -499,3 +499,21 @@ Dane: "Create a word cloud module". On the AI weights he asked for, he chose
   arrangement, smaller.
 - The rules are `core/siteWordClouds.ts`. No table: it is saved in the page.
 - Not built: AI suggesting the weights, clicking words, members adding words.
+
+## Built in WC-361: the Video module
+
+- **Add module → Video** shows one video in a cell: a pasted YouTube address,
+  or an uploaded .mp4 (at most 50 MB), with title, creator, create date and
+  description, all editable.
+- Rules in `core/siteVideos.ts`: the address forms accepted, the limits,
+  reading YouTube's answers and an .mp4's own tags, and filling fields without
+  replacing typed words. Tested in `core/siteVideos.test.ts`.
+- The YouTube lookup (`app/lib/youtubeLookup.ts`) runs on the server: title and
+  creator from the public oEmbed address, description and date from the public
+  watch page. No key. YouTube can change or refuse either at any time; the
+  panel then names what to type by hand.
+- Uploads go from the browser straight to the public `site-videos` bucket
+  (`supabase/migrations/20261220120000_site_videos.sql`); only a role with
+  Manage website may add one.
+- Not yet: other video sites, other file types, playlists, captions, custom
+  thumbnails, converting videos, clearing out old uploads.
