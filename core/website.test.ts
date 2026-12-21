@@ -12,7 +12,7 @@ import {
   saveSitePageSections, sitePageSlug, siteSectionCells, siteSectionChanges, siteSectionGrid, siteSectionsBytes, sortSitePages,
   SITE_SAVED_SECTION_BYTES_MAX, SITE_SAVED_SECTION_NAME_MAX, changeSavedSection, insertSavedSection, isLinkedSiteSection,
   normalizeSavedSectionContent, pagesFollowing, resolveSiteSections, saveReusableSection, sortSavedSections, unlinkSiteSection, unlinkSiteSectionOnPage,
-  copyFollowersOf, deleteSavedSection, renameSavedSection, homeSitePage, setSiteHomePage,
+  copyFollowersAsStored, copyFollowersOf, deleteSavedSection, renameSavedSection, homeSitePage, setSiteHomePage,
   SITE_ADDRESS_MAX, SITE_HEADING_MAX, SITE_IMAGE_WIDTH_MIN, SITE_TEXT_MAX, newSiteModule, normalizeSiteModules, siteButtonHref, siteImageUrl, siteImageWidth, siteModuleProblem, siteModulesInLayout, siteModulesProblem,
   publicSitePage, sitePageHasContent, sitePagePath, siteModuleDrawsLive, siteSectionStyle,
   SITE_DESKTOP_MIN_WIDTH, SITE_DEVICES, SITE_PHONE_MAX_WIDTH, sitePageHasContentOn, siteSectionClasses, siteSectionShowsOn,
@@ -756,6 +756,36 @@ test('deleting a saved section gives its followers ids of their own and leaves a
   const after = copyFollowersOf(lower, original);
   assert.equal(after[1], lower[1]);
   assert.equal(new Set(moduleIds(after).flat()).size, 4);
+});
+
+test('after a delete the server, the screen and the saved baseline give each copy the same module ids (WC-366)', async () => {
+  for (const reorder of [false, true]) {
+    const { deps, original, page, ids } = await twoLinkedCopies();
+    const home = await addSitePage(deps, { actorId: 'dane', name: 'Home' }, TOOL);
+    await saveSitePageSections(deps, { actorId: 'dane', id: home.id, sections: page }, TOOL);
+    const screen = reorder ? [page[1], page[0]] : page;
+    const done = await deleteSavedSection(deps, { actorId: 'dane', id: original.id, pageId: home.id }, TOOL);
+    const stored = done.pageSections!;
+    assert.deepEqual(moduleIds(stored)[0], ids);
+    const baseline = copyFollowersAsStored(page, original, stored);
+    const shown = copyFollowersAsStored(screen, original, stored);
+    assert.deepEqual(moduleIds(baseline), moduleIds(stored));
+    assert.deepEqual(moduleIds(shown), moduleIds(reorder ? [stored[1], stored[0]] : stored));
+    assert.deepEqual(siteSectionChanges(baseline, shown), siteSectionChanges(page, screen), 'the delete adds no unsaved change');
+  }
+});
+
+test('after a delete, a copy unlinked or inserted on screen but not saved shares no id (WC-366)', async () => {
+  const { deps, original, page, ids } = await twoLinkedCopies();
+  const home = await addSitePage(deps, { actorId: 'dane', name: 'Home' }, TOOL);
+  await saveSitePageSections(deps, { actorId: 'dane', id: home.id, sections: page }, TOOL);
+  const unlinked = unlinkSiteSectionOnPage(page, 1, original);
+  const screen = [...unlinked, insertSavedSection(original, true, unlinked)];
+  const done = await deleteSavedSection(deps, { actorId: 'dane', id: original.id, pageId: home.id }, TOOL);
+  const shown = copyFollowersAsStored(screen, original, done.pageSections!);
+  assert.equal(shown[1], unlinked[1]);
+  assert.deepEqual(moduleIds(shown)[1], ids);
+  assert.equal(new Set(moduleIds(shown).flat()).size, 6);
 });
 
 test('saving or changing a saved section refuses a module link that is not allowed, in words; nothing is saved', async () => {

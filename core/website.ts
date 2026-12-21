@@ -908,6 +908,38 @@ export function copyFollowersOf(sections: readonly SiteSection[], original: Site
 }
 
 /**
+ * The open editor's `sections` after its saved section `original` was
+ * deleted: `copyFollowersOf`, except that each follower takes the module ids
+ * the delete `stored` for the section of the same id, so the editor, its
+ * saved baseline and the server agree and the votes recorded from then on
+ * stay with their poll (WC-366). A follower the delete did not store, or
+ * whose stored id an editable section here already holds, takes one of its
+ * own.
+ */
+export function copyFollowersAsStored(sections: readonly SiteSection[], original: SiteSavedSection, stored: readonly SiteSection[]): SiteSection[] {
+  const byId = new Map(stored.filter((s) => s.savedSectionId === original.id && !isLinkedSiteSection(s)).map((s) => [s.id, s]));
+  const follows = (s: SiteSection) => s.linked === true && s.savedSectionId === original.id;
+  const held = new Set(sections.flatMap((s) => (follows(s) || isLinkedSiteSection(s) ? [] : s.modules.map((m) => m.id))));
+  const turning = new Set<number>();
+  const next = sections.map((s, i) => {
+    if (!follows(s)) return s;
+    const copy = unlinkSiteSection(following(s, original));
+    const kept = byId.get(s.id);
+    if (!kept) {
+      turning.add(i);
+      return copy;
+    }
+    const modules = copy.modules.map((m) => {
+      const twin = kept.modules.find((k) => k.type === m.type && k.id.replace(OWN_ID_END, '') === m.id.replace(OWN_ID_END, ''));
+      return twin ? { ...m, id: twin.id } : m;
+    });
+    if (modules.some((m) => held.has(m.id))) turning.add(i);
+    return { ...copy, modules };
+  });
+  return withOwnModuleIds(next, turning);
+}
+
+/**
  * `actorId` deletes saved section `id` (WC-246), on behalf of `tool`.
  * **First** every page that follows it is rewritten so that each section
  * following it becomes a plain copy of its current content (`copyFollowersOf`),
@@ -918,19 +950,21 @@ export function copyFollowersOf(sections: readonly SiteSection[], original: Site
  * of the current content looks the same as following it. Throws in plain
  * words when the role may not, the original is gone, or the delete did not
  * stick (rule 6). Returns the original's name and how many pages became
- * copies.
+ * copies, and, when page `pageId` was one of them, the sections now stored
+ * for it (`copyFollowersAsStored`).
  */
 export async function deleteSavedSection(
   deps: SiteSavedSectionDeleteDeps,
-  change: { actorId: string; id: string },
+  change: { actorId: string; id: string; pageId?: string },
   tool: string,
-): Promise<{ name: string; pagesCopied: number }> {
+): Promise<{ name: string; pagesCopied: number; pageSections?: SiteSection[] }> {
   const named = requireTool(tool);
   await requireSavedManager(deps, change.actorId, 'delete saved sections');
   const original = (await deps.savedSections.list()).find((s) => s.id === change.id);
   if (!original) throw new CoreError('This saved section was not found. It may already have been deleted.');
   const followers = pagesFollowing(await deps.pages.list(), original.id);
   const failed: string[] = [];
+  let pageSections: SiteSection[] | undefined;
   for (const page of followers) {
     const sections = normalizeSiteSections(copyFollowersOf(page.sections, original));
     let saved: SitePage | null = null;
@@ -940,6 +974,7 @@ export async function deleteSavedSection(
       saved = null;
     }
     if (!saved || saved.id !== page.id || JSON.stringify(saved.sections) !== JSON.stringify(sections)) failed.push(`"${page.name}"`);
+    else if (page.id === change.pageId) pageSections = saved.sections;
   }
   if (failed.length) {
     const which = failed.length === 1 ? `The page ${failed[0]} could not` : `The pages ${failed.join(', ')} could not`;
@@ -951,7 +986,7 @@ export async function deleteSavedSection(
     const copied = followers.length ? ` The ${plural(followers.length, 'page')} that followed it now hold their own copy, with the same content.` : '';
     throw new CoreError(`"${original.name}" was not deleted; try again.${copied}`);
   }
-  return { name: original.name, pagesCopied: followers.length };
+  return { name: original.name, pagesCopied: followers.length, ...(pageSections && { pageSections }) };
 }
 
 // ── Modules: headings, text, pictures, buttons, leaderboards, completed tasks, latest members and the timeline slider (WC-209, WC-237, WC-265, WC-263, WC-264) ──

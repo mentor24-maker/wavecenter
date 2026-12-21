@@ -10,3 +10,8 @@ copy into a plain one). A copy that was already editable keeps its tags, so
 poll votes and quiz results recorded there stay there. "Update the original"
 from a copy with new tags puts the original's tags back, so pages following
 the saved section keep showing their results.
+
+After review: deleting a saved section used twice on the open page said the
+page had unsaved changes, and saving then could lose new poll votes. The
+screen now takes the same name tags the delete stored, so nothing looks
+unsaved and votes stay with their poll.

@@ -21,7 +21,7 @@ import { lookUpYouTube, type YouTubeFound } from "../../lib/youtubeLookup";
 import { CoreError, WAVECENTER_TOOL } from "../../../core/tool.ts";
 import {
   SITE_IMAGES_BUCKET, addSitePage, mayManageWebsite, changeSavedSection, planSiteImageUpload, planSiteVideoUpload, changeSitePage, deleteSavedSection, deleteSitePage, renameSavedSection, saveReusableSection, saveSitePageSections, setSiteHomePage,
-  type SitePage, type SitePageDeps, type SiteSavedSection, type SiteSavedSectionStore,
+  type SitePage, type SitePageDeps, type SiteSavedSection, type SiteSavedSectionStore, type SiteSection,
 } from "../../../core/website.ts";
 import { suggestWeights } from "../../lib/anthropicWeights";
 import { searchRelatedWords, type RelatedWords } from "../../lib/anthropicRelatedWords";
@@ -198,17 +198,18 @@ export async function renameReusable(id: string, name: string): Promise<SavedSec
   }
 }
 
-export type SavedSectionDeleteResult = { ok: true; name: string; pagesCopied: number } | { ok: false; error: string };
+export type SavedSectionDeleteResult = { ok: true; name: string; pagesCopied: number; pageSections?: SiteSection[] } | { ok: false; error: string };
 
 /**
  * Delete saved section `id` (WC-246). Every page that follows it is first
  * turned into a plain copy of its current content; only then is it deleted.
+ * `pageId` is the page open in the editor, whose stored sections come back.
  */
-export async function deleteReusable(id: string): Promise<SavedSectionDeleteResult> {
+export async function deleteReusable(id: string, pageId: string): Promise<SavedSectionDeleteResult> {
   try {
     const who = await acting("the saved section was not deleted");
     if (!who.ok) return who;
-    const done = await deleteSavedSection(who.deps, { actorId: who.actorId, id }, WAVECENTER_TOOL);
+    const done = await deleteSavedSection(who.deps, { actorId: who.actorId, id, pageId }, WAVECENTER_TOOL);
     revalidatePath("/admin/website", "layout");
     return { ok: true, ...done };
   } catch (err) {

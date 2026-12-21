@@ -46,7 +46,7 @@ import { useEffect, useId, useMemo, useRef, useState, useTransition, type CSSPro
 import {
   SITE_MODULE_TYPES, SITE_SECTION_ALIGNMENTS, SITE_SECTION_LAYOUTS, SITE_SECTION_SPACING_MAX, SITE_SECTION_TITLE_MAX, SITE_SECTIONS_MAX,
   SITE_SAVED_SECTION_NAME_MAX, SITE_DEVICES,
-  copyFollowersOf, insertSavedSection, isLinkedSiteSection, newSiteModule, newSiteSection, pagesFollowing, resolveSiteSections, siteModuleLabel,
+  copyFollowersAsStored, insertSavedSection, isLinkedSiteSection, newSiteModule, newSiteSection, pagesFollowing, resolveSiteSections, siteModuleLabel,
   siteCellStyle, siteCellStyleOf, siteCellStylesInLayout, withSiteCellStyle,
   siteModuleProblem, siteModulesInLayout, siteSectionCells, siteSectionChanges, siteSectionGrid, sortSavedSections, unlinkSiteSectionOnPage, withSiteImageUrl, withSiteWordCloudWeights, siteLateAnswersWaiting, type SiteLateAnswer,
   type SiteDevice, type SiteLatestMembers, type SiteModule, type SiteModuleType, type SitePage, type SiteSavedSection, type SiteSection, type SiteSectionLayout,
@@ -320,7 +320,8 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
    * Delete the picked saved section, after the "are you sure" step (WC-246).
    * The server turns every page that follows it into a plain copy first; here
    * every section that followed it, on screen and in the saved baseline,
-   * becomes the same plain copy, so this page shows no unsaved change for it.
+   * becomes the same plain copy, under the module ids the server stored, so
+   * this page shows no unsaved change for it.
    */
   function deletePicked() {
     const original = savedById.get(pick);
@@ -330,7 +331,7 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
     startTransition(async () => {
       let result: SavedSectionDeleteResult;
       try {
-        result = await deleteReusable(original.id);
+        result = await deleteReusable(original.id, page.id);
       } catch {
         result = { ok: false, error: UNREACHABLE };
       }
@@ -342,8 +343,9 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
       const list = saved.filter((o) => o.id !== original.id);
       setSaved(list);
       setPick(list[0]?.id ?? "");
-      setSections((now) => copyFollowersOf(now, original));
-      setPage((pg) => ({ ...pg, sections: copyFollowersOf(pg.sections, original) }));
+      const stored = result.pageSections ?? [];
+      setSections((now) => copyFollowersAsStored(now, original, stored));
+      setPage((pg) => ({ ...pg, sections: copyFollowersAsStored(pg.sections, original, stored) }));
       const kept = result.pagesCopied
         ? ` ${result.pagesCopied === 1 ? "The 1 page that followed it keeps" : `The ${result.pagesCopied} pages that followed it keep`} its content as their own copy.`
         : "";
