@@ -16,9 +16,11 @@ import { revalidatePath } from "next/cache";
 import { openSiteQuizKeys } from "../../../core/siteQuizzes.ts";
 import { SITE_WORD_CLOUD_WORDS_MAX, SITE_WORD_CLOUD_WORD_MAX, siteWordCloudKeywordCount } from "../../../core/siteWordClouds.ts";
 import { roleOf } from "../../../core/members.ts";
+import { SITE_VIDEOS_BUCKET, isYouTubeId } from "../../../core/siteVideos.ts";
+import { lookUpYouTube, type YouTubeFound } from "../../lib/youtubeLookup";
 import { CoreError, WAVECENTER_TOOL } from "../../../core/tool.ts";
 import {
-  SITE_IMAGES_BUCKET, addSitePage, mayManageWebsite, changeSavedSection, planSiteImageUpload, changeSitePage, deleteSavedSection, deleteSitePage, renameSavedSection, saveReusableSection, saveSitePageSections, setSiteHomePage,
+  SITE_IMAGES_BUCKET, addSitePage, mayManageWebsite, changeSavedSection, planSiteImageUpload, planSiteVideoUpload, changeSitePage, deleteSavedSection, deleteSitePage, renameSavedSection, saveReusableSection, saveSitePageSections, setSiteHomePage,
   type SitePage, type SitePageDeps, type SiteSavedSection, type SiteSavedSectionStore,
 } from "../../../core/website.ts";
 import { suggestWeights } from "../../lib/anthropicWeights";
@@ -249,6 +251,53 @@ export async function startSiteImageUpload(name: string, type: string, sizeBytes
     if (err instanceof CoreError) return { ok: false, error: err.message };
     console.error("website: could not start a picture upload:", err);
     return { ok: false, error: "Could not upload the picture. The picture is as it was; try again." };
+  }
+}
+
+/**
+ * Uploading an .mp4 for a video module (WC-361), the same two steps as a
+ * picture (startSiteImageUpload): the member and file are checked through
+ * core, then the browser sends the file straight to the public `site-videos`
+ * bucket with a one-time link.
+ */
+export async function startSiteVideoUpload(name: string, type: string, sizeBytes: number): Promise<SiteImageUploadTicket> {
+  try {
+    const who = await acting("the video was not uploaded");
+    if (!who.ok) return who;
+    const { path } = await planSiteVideoUpload(who.deps, { actorId: who.actorId, name, type, sizeBytes, randomId: randomUUID() });
+    const bucket = who.supabase.storage.from(SITE_VIDEOS_BUCKET);
+    const { data, error } = await bucket.createSignedUploadUrl(path);
+    if (error || !data?.signedUrl) {
+      console.error("website: storage refused a video upload link:", error?.message);
+      return { ok: false, error: "File storage refused the upload, so nothing was uploaded. The video is as it was; try again." };
+    }
+    return { ok: true, uploadUrl: data.signedUrl, publicUrl: bucket.getPublicUrl(path).data.publicUrl };
+  } catch (err) {
+    if (err instanceof CoreError) return { ok: false, error: err.message };
+    console.error("website: could not start a video upload:", err);
+    return { ok: false, error: "Could not upload the video. The video is as it was; try again." };
+  }
+}
+
+export type YouTubeLookupResult = { ok: true; found: YouTubeFound } | { ok: false; error: string };
+
+/**
+ * A YouTube video's details for a video module (WC-361). Only a member who may
+ * manage the website can ask, and only an id is taken: the addresses fetched
+ * are built from it (app/lib/youtubeLookup.ts). Saves nothing.
+ */
+export async function lookUpYouTubeVideo(videoId: string, short: boolean): Promise<YouTubeLookupResult> {
+  try {
+    const who = await acting("the video's details were not looked up");
+    if (!who.ok) return who;
+    if (!mayManageWebsite(await roleOf(who.deps.roles, who.actorId), who.deps.grants)) {
+      return { ok: false, error: "Your role may not manage the website, so the video's details were not looked up." };
+    }
+    if (!isYouTubeId(videoId)) return { ok: false, error: "That is not a YouTube video, so nothing was looked up." };
+    return { ok: true, found: await lookUpYouTube(videoId, fetch, short === true) };
+  } catch (err) {
+    console.error("website: could not look up a video:", err);
+    return { ok: false, error: "Could not look up the video's details." };
   }
 }
 

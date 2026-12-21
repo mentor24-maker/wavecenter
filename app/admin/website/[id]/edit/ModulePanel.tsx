@@ -25,12 +25,13 @@ import {
 import CommentEditor from "../../../../tasks/CommentEditor";
 import { startSiteImageUpload } from "../../actions";
 import StyleFields from "./StyleFields";
+import VideoFields, { type VideoWork } from "./VideoFields";
 import WordCloudFields from "./WordCloudFields";
 
 const UNREACHABLE = "Could not reach WaveCenter, so the picture was not uploaded. Check your connection and try again; the picture is as it was.";
 
 export default function ModulePanel({
-  module: m, where, cells, cellName, disabled, onChange, onPictureUploaded, onWeightsSuggested, onClose,
+  module: m, where, cells, cellName, disabled, onChange, onPictureUploaded, video, onWeightsSuggested, onClose,
 }: {
   module: SiteModule;
   /** Which section it is in, in words ("Section 2"). */
@@ -46,6 +47,8 @@ export default function ModulePanel({
    * elsewhere on the page are kept.
    */
   onPictureUploaded: (url: string) => void;
+  /** The editor's lookup and upload work for this module, when it is a video (WC-361). */
+  video: VideoWork;
   /** The AI's weights for a word cloud's words (WC-349), applied by the editor to the page as it is when they land. */
   onWeightsSuggested: (asked: readonly { id: string; text: string }[], weights: readonly number[]) => void;
   onClose: () => void;
@@ -187,6 +190,10 @@ export default function ModulePanel({
             <input id={`${id}-title`} type="text" maxLength={SITE_QUIZ_TITLE_MAX} value={m.settings.title} disabled={disabled} autoFocus
               onChange={(e) => set({ title: e.target.value })} />
           </>
+        )}
+
+        {m.type === "video" && (
+          <VideoFields settings={m.settings} disabled={disabled} onChange={(settings) => onChange({ ...m, settings })} work={video} />
         )}
 
         {m.type === "image" && (
