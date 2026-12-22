@@ -5,8 +5,12 @@
  * the words with their weights, added, removed, reordered or pasted in bulk,
  * and Discovery, which suggests words from documents and web pages (WC-363).
  * The limits and the paste rules are core's (core/siteWordClouds.ts).
+ *
+ * WC-370: the panel is a tab menu, Keywords, Discovery, Settings and Style.
+ * Every tab stays mounted and the others are hidden, so typed text, a running
+ * AI request and Discovery results survive a switch.
  */
-import { useId, useState } from "react";
+import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import { suggestWordCloudWeights } from "../../actions";
 import WordCloudDiscovery from "./WordCloudDiscovery";
 import {
@@ -16,8 +20,18 @@ import {
   type SiteWordCloudSettings, type SiteWordCloudWord,
 } from "../../../../../core/siteWordClouds.ts";
 
-export default function WordCloudFields({ settings: s, disabled: parentDisabled, onChange, onWeightsSuggested, holdSave }: {
+const TABS = [
+  { key: "keywords", label: "Keywords" },
+  { key: "discovery", label: "Discovery" },
+  { key: "settings", label: "Settings" },
+  { key: "style", label: "Style" },
+] as const;
+type TabKey = (typeof TABS)[number]["key"];
+
+export default function WordCloudFields({ settings: s, disabled: parentDisabled, onChange, onWeightsSuggested, holdSave, styleGroup }: {
   settings: SiteWordCloudSettings;
+  /** The shared Style group (background, border, padding, margins), shown at the bottom of the Style tab. */
+  styleGroup: ReactNode;
   disabled: boolean;
   onChange: (change: Partial<SiteWordCloudSettings>) => void;
   /** Holds saving while the AI is asked (WC-364); returns how to let go. */
@@ -26,6 +40,7 @@ export default function WordCloudFields({ settings: s, disabled: parentDisabled,
   onWeightsSuggested: (asked: readonly { id: string; text: string }[], weights: readonly number[]) => void;
 }) {
   const id = useId();
+  const [tab, setTab] = useState<TabKey>("keywords");
   const [pasted, setPasted] = useState("");
   const [pasteProblem, setPasteProblem] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
@@ -83,8 +98,26 @@ export default function WordCloudFields({ settings: s, disabled: parentDisabled,
     setPasteProblem(null);
   }
 
+  function onTabKey(e: KeyboardEvent<HTMLButtonElement>, i: number) {
+    const to = e.key === "ArrowRight" ? (i + 1) % TABS.length : e.key === "ArrowLeft" ? (i + TABS.length - 1) % TABS.length
+      : e.key === "Home" ? 0 : e.key === "End" ? TABS.length - 1 : -1;
+    if (to < 0) return;
+    e.preventDefault();
+    setTab(TABS[to].key);
+    document.getElementById(`${id}-tab-${TABS[to].key}`)?.focus();
+  }
+
   return (
     <>
+      <div className="word-cloud-tabs" role="tablist" aria-label="Word cloud sections">
+        {TABS.map((t, i) => (
+          <button key={t.key} type="button" role="tab" id={`${id}-tab-${t.key}`} aria-selected={tab === t.key} aria-controls={`${id}-panel-${t.key}`}
+            tabIndex={tab === t.key ? 0 : -1} className={tab === t.key ? "word-cloud-tab active" : "word-cloud-tab"}
+            onClick={() => setTab(t.key)} onKeyDown={(e) => onTabKey(e, i)}>{t.label}</button>
+        ))}
+      </div>
+
+      <div role="tabpanel" id={`${id}-panel-style`} aria-labelledby={`${id}-tab-style`} hidden={tab !== "style"}>
       <div className="section-fields module-fields">
         <label htmlFor={`${id}-font`}>Font</label>
         <select id={`${id}-font`} value={s.font} disabled={disabled}
@@ -104,11 +137,19 @@ export default function WordCloudFields({ settings: s, disabled: parentDisabled,
           <button type="button" disabled={disabled || s.colors.length >= SITE_WORD_CLOUD_COLORS_MAX} onClick={() => onChange({ colors: [...s.colors, "#18324a"] })}>Add colour</button>{" "}
           <button type="button" disabled={disabled || s.colors.length <= 1} onClick={() => onChange({ colors: s.colors.slice(0, -1) })}>Remove colour</button>
         </span>
+      </div>
+      {styleGroup}
+      </div>
+
+      <div role="tabpanel" id={`${id}-panel-settings`} aria-labelledby={`${id}-tab-settings`} hidden={tab !== "settings"}>
+      <div className="section-fields module-fields">
         {choose("rotation", "Turned words", SITE_WORD_CLOUD_ROTATIONS)}
         {choose("spacing", "Spacing", SITE_WORD_CLOUD_SPACINGS)}
         {choose("arrangement", "Arrangement", SITE_WORD_CLOUD_ARRANGEMENTS)}
       </div>
+      </div>
 
+      <div role="tabpanel" id={`${id}-panel-keywords`} aria-labelledby={`${id}-tab-keywords`} hidden={tab !== "keywords"}>
       <fieldset className="poll-answers word-cloud-words">
         <legend>Words and weights</legend>
         {s.words.length === 0 && <p className="note">No words yet. Add one, or paste a list below.</p>}
@@ -139,8 +180,11 @@ export default function WordCloudFields({ settings: s, disabled: parentDisabled,
         <button type="button" disabled={disabled || !pasted.trim()} onClick={() => addPasted(true)}>Replace all with these</button>
         {pasteProblem && <p className="error" role="alert">{pasteProblem}</p>}
       </fieldset>
+      </div>
 
-      <WordCloudDiscovery words={s.words} disabled={disabled} onAdd={(words) => onChange({ words })} />
+      <div role="tabpanel" id={`${id}-panel-discovery`} aria-labelledby={`${id}-tab-discovery`} hidden={tab !== "discovery"}>
+        <WordCloudDiscovery words={s.words} disabled={disabled} onAdd={(words) => onChange({ words })} />
+      </div>
     </>
   );
 }

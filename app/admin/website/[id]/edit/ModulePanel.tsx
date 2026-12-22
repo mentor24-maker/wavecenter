@@ -269,7 +269,7 @@ export default function ModulePanel({
 
       {m.type === "quiz" && <QuizQuestions questions={m.settings.questions} disabled={disabled} onChange={(questions) => set({ questions })} />}
 
-      {m.type === "wordCloud" && <WordCloudFields settings={m.settings} disabled={disabled} onChange={set} onWeightsSuggested={onWeightsSuggested}
+      {m.type === "wordCloud" && <WordCloudFields settings={m.settings} styleGroup={<StyleGroup module={m} disabled={disabled} onChange={onChange} />} disabled={disabled} onChange={set} onWeightsSuggested={onWeightsSuggested}
         holdSave={() => holdSave("weights")} />}
 
       {m.type === "text" && (
@@ -278,7 +278,7 @@ export default function ModulePanel({
           onChange={(body) => set({ body })} />
       )}
 
-      <StyleGroup module={m} disabled={disabled} onChange={onChange} />
+      {m.type !== "wordCloud" && <StyleGroup module={m} disabled={disabled} onChange={onChange} />}
 
       {problem && <p className="error" role="alert">{problem} Fix it before you save.</p>}
     </aside>
