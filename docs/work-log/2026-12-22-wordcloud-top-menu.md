@@ -1,4 +1,4 @@
-## 2026-12-22 — Add a top menu to Wordcloud module (#PR)
+## 2026-12-22 — Add a top menu to Wordcloud module (#330)
 
 The Word cloud's settings panel was one long scroll. It now has a row of four
 tabs across the top: Keywords (the words list and paste box), Discovery
