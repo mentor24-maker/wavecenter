@@ -538,6 +538,20 @@ given set of already set words".
 - If no search actually ran, the panel says so and suggests nothing.
 - Nothing but the added words is stored.
 
+## Built in WC-370: a top menu in the Word cloud panel
+
+Dane: "Add a top menu to Wordcloud module" (Keywords, Discovery, Settings,
+Style). He chose, for Settings, the layout choices.
+
+- The Word cloud's panel has four tabs: **Keywords** (words and weights, Add
+  word, Suggest weights with AI, the paste box), **Discovery** (documents and
+  Search the web), **Settings** (Turned words, Spacing, Arrangement) and
+  **Style** (Font, Thickness, Word colours, then the shared Style group).
+- Keywords is open first. Every tab stays mounted and the others are hidden, so
+  typed text and Discovery results survive a switch. Arrow keys, Home and End
+  move between tabs.
+- Nothing new is saved; other modules' panels are unchanged.
+
 ## Built in WC-361: the Video module
 
 - **Add module → Video** shows one video in a cell: a pasted YouTube address,
