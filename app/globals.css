@@ -1438,6 +1438,6 @@ table.game.leaderboard td:last-child, table.game.leaderboard th:last-child { pad
 .discussion.project-thread { margin: 0.5rem 0 0; }
 
 /* The Word cloud panel's tab menu (WC-370). */
-.word-cloud-tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid #c9d3dc; margin: 0.75rem 0; }
-.word-cloud-tab { background: none; border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; padding: 0.4rem 0.8rem; cursor: pointer; font: inherit; }
-.word-cloud-tab.active { background: #fff; border-color: #c9d3dc; font-weight: 600; margin-bottom: -1px; }
+.word-cloud-tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--line); margin: 0.75rem 0; }
+.word-cloud-tab { background: none; color: var(--fg); border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; padding: 0.4rem 0.8rem; cursor: pointer; font: inherit; }
+.word-cloud-tab.active { background: var(--field); border-color: var(--line); font-weight: 600; margin-bottom: -1px; }
