@@ -14,6 +14,9 @@
 # claude process, and what it starts, gets it. A token that cannot be read
 # leaves the pass on this machine's own sign-in, as before, said in one line.
 #
+# With more than one account stored, scripts/lib/claude_accounts.sh (WC-374)
+# sets CLAUDE_TOKEN_KEY and CLAUDE_ACCOUNT_LABEL per account and calls this.
+#
 # Needs REPO and SLUG set by the caller. DOPPLER_BIN may be set to a stand-in
 # (the tests do); otherwise it is the doppler on the PATH.
 
@@ -57,7 +60,8 @@ read_claude_token() {
     TOKEN_LINE="$CLAUDE_TOKEN_KEY in Doppler $where is not a single word (a paste gone wrong?), so it is not used; $fallback"
   else
     CLAUDE_TOKEN="$got"
-    TOKEN_LINE="this pass signs in to Claude with $CLAUDE_TOKEN_KEY from Doppler $where"
+    # With several stored accounts (WC-374) the line names the account, never the token.
+    TOKEN_LINE="this pass signs in to Claude with $CLAUDE_TOKEN_KEY${CLAUDE_ACCOUNT_LABEL:+ (account $CLAUDE_ACCOUNT_LABEL)} from Doppler $where"
   fi
   rm -f "$err"
   got=""

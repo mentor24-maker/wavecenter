@@ -61,6 +61,21 @@ test("token found: the pass signs in with it, read from this project's Doppler, 
   assertNoLeak(r);
 });
 
+test("an account label (WC-374) is named in the line, still never the token", () => {
+  const scratch = mkdtempSync(join(tmpdir(), "wc-token-label-"));
+  try {
+    const fake = join(scratch, "fake-doppler");
+    writeFileSync(fake, `#!/bin/bash\nprintf '%s\\n' '${TOKEN}'\n`, { mode: 0o755 });
+    const script = [`REPO=${JSON.stringify(REPO)}`, "SLUG=wc-test", `source "$REPO/scripts/lib/claude_token.sh"`,
+      "CLAUDE_TOKEN_KEY=CLAUDE_CODE_OAUTH_TOKEN_FERN CLAUDE_ACCOUNT_LABEL=FERN", "read_claude_token", `printf '%s' "$TOKEN_LINE"`].join("\n");
+    const r = spawnSync("bash", ["-c", script], { env: { PATH: process.env.PATH, HOME: process.env.HOME, TMPDIR: scratch, DOPPLER_BIN: fake }, encoding: "utf8" });
+    assert.equal(r.stdout, `this pass signs in to Claude with CLAUDE_CODE_OAUTH_TOKEN_FERN (account FERN) from Doppler ${WHERE}`);
+    assert.ok(!r.stdout.includes(TOKEN));
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});
+
 test("the manifest names wavecenter/dev, where the token is a reference to Spirality's", () => {
   assert.equal(WHERE, "wavecenter/dev");
 });
@@ -89,7 +104,8 @@ for (const file of ["loop_runner.sh", "project_lane_runner.sh"]) {
 
   test(`${file}: logs the sign-in line after START and exports the token only to the pass's own subshell`, () => {
     assert.match(runner, /source "\$REPO\/scripts\/lib\/claude_token\.sh"/);
-    assert.match(runner, /\n\s+read_claude_token\n/);
+    // select_claude_account (scripts/lib/claude_accounts.sh, WC-374) calls read_claude_token for the chosen account.
+    assert.match(runner, /\n\s+select_claude_account\n/);
     assert.match(runner, /START \/\$SKILL[^\n]*=====" >> "\$LOG"\n\s+echo "\[loop-runner\] \$\(date "\+%H:%M:%S"\) \$TOKEN_LINE" >> "\$LOG"\n/);
     // The only export of the token is inside the ( ... ) that starts claude -p.
     const exports = runner.split("\n").filter((l) => /export\s+CLAUDE_CODE_OAUTH_TOKEN/.test(l));

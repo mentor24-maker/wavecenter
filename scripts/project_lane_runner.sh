@@ -100,6 +100,8 @@ source "$REPO/scripts/lib/lane_doppler.sh"
 source "$REPO/scripts/lib/back_to_main.sh"
 # shellcheck source=lib/usage_check.sh
 source "$REPO/scripts/lib/usage_check.sh"
+# shellcheck source=lib/claude_accounts.sh
+source "$REPO/scripts/lib/claude_accounts.sh"
 # A pull that changes a file the tracker server loads restarts it, so it runs the new code (SP-150).
 # shellcheck source=lib/tracker_restart.sh
 source "$REPO/scripts/lib/tracker_restart.sh"
@@ -144,18 +146,15 @@ while true; do
   # The lanes' own Doppler token (WC-358): read first, so the Claude sign-in
   # read below and the whole pass use it, not the machine's own Doppler login.
   read_lane_doppler_token
-  if [ -n "$LANE_DOPPLER_TOKEN" ]; then
-    DOPPLER_TOKEN="$LANE_DOPPLER_TOKEN" read_claude_token
-  else
-    read_claude_token
-  fi
+  # Which stored Claude account this pass signs in to, with the usage check
+  # (WC-371) run on it (WC-374): an account at or over the cutoff is marked out
+  # and the next is tried; every one out is the sleep below, until the
+  # earliest reset. With no account stored, the one CLAUDE_CODE_OAUTH_TOKEN,
+  # as before. The usage line is logged inside select_claude_account.
   # The usage check (WC-371): at or over the cutoff, no Claude run; a dated
   # SKIP line (never START or END) and a sleep until the window resets.
   # Anything else, an unknown included, starts the pass.
-  run_usage_check
-  if [ "$USAGE_VERDICT" != "off" ]; then
-    echo "[loop-runner] $(date "+%H:%M:%S") usage check: $USAGE_LINE" >> "$LOG"
-  fi
+  select_claude_account
   if [ "$USAGE_VERDICT" = "over" ]; then
     CLAUDE_TOKEN=""
     LANE_DOPPLER_TOKEN=""
@@ -223,6 +222,10 @@ while true; do
       echo "[loop-runner] $(date "+%H:%M:%S") THIS PASS COULD NOT SIGN IN TO CLAUDE. Nothing will change until a person signs in on this machine. Best: make a long-lived token for unattended jobs (claude setup-token) and store it (bash ~/WebApps/spirality/scripts/claude_token_to_doppler.sh), which the next pass reads; or sign in again (claude login) and restart this job: launchctl kickstart -k gui/$(id -u)/$PREFIX.$SKILL" >> "$LOG"
     fi
   fi
+
+  # A pass Claude's own usage limit closed marks its account out (WC-374).
+  mark_account_if_limit_closed "$PASS_OUT"
+  CLAUDE_ACCOUNT_USED=""
 
   echo "[loop-runner] $(date "+%H:%M:%S") sleeping ${INTERVAL}s before the next /$SKILL" >> "$LOG"
   sleep "$INTERVAL"

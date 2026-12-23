@@ -347,10 +347,48 @@ which is how to see it working:
 A cutoff of 100 turns the check off with no Claude run; removing the
 `usageLimitSleep` line turns it off for good, and the runners then behave as
 they did before. Run it by hand with `node scripts/lib/usageCheck.mjs` (one
-line: `under|over|unknown <seconds> <sentence>`). Moving to the other stored
-Claude account instead of sleeping is a later ticket (WC-374). A lane keeps the
+line: `under|over|unknown <seconds> <sentence>`). A lane keeps the
 runner it started with, so the lanes are restarted once after this merges
 (WC-373).
+
+**Moving to the other Claude account (WC-374).** With the usage check on, a
+lane does not sleep while another stored account is under the cutoff. The
+accounts are the secrets named `CLAUDE_CODE_OAUTH_TOKEN_<ACCOUNT>` in
+`wavecenter/dev` (each one account's token; in practice Doppler references to
+Spirality's, so there is one token per account to rotate). The order: the
+account `CLAUDE_ACCOUNT` names first, then the others by name. `CLAUDE_ACCOUNT`
+is Spirality's shared switch (set from the tracker's Settings page there);
+WaveCenter only reads it, so both projects lean on the same account first.
+Before each pass the runner takes the first account not marked out and runs
+the usage check on it. Over the cutoff, the account is marked out until its
+reset and the next is checked. With every account out, the log gets one line,
+`every Claude account is at or over the 95% cutoff; sleeping until <time> MT`,
+a `SKIP` line, and the lane sleeps until the earliest reset. A pass that
+Claude's own usage limit closes marks its account out too (until the reset in
+Claude's message, or an hour when it names none).
+
+The accounts out are kept in one shared file, `<slug>-claude-accounts-out` in
+the log folder (`~/loop-logs/wavecenter-claude-accounts-out`): one
+`<ACCOUNT> <reset epoch>` line each, names and times only, never a token,
+always written whole (temp file, then rename). Every lane reads it, so none
+re-checks an account already known to be out; an entry whose reset has passed
+is ignored, so that account is tried in its place in the order again. When
+every account is in the record, the lane does not sleep on the record alone:
+it runs the usage check once on the account that resets earliest, so turning
+the check off or raising the cutoff in Settings wakes the lanes on the next
+pass (a check that is no longer over drops that entry and uses the account).
+A limit message whose named reset time passed under an hour ago means the
+limit is already lifted, and marks nothing. Two
+lanes writing at the same moment can lose one entry; the next pass's own
+check puts it back. An account whose token cannot be read is skipped without
+being marked out. With no `CLAUDE_CODE_OAUTH_TOKEN_<ACCOUNT>` stored, or none
+usable, the runner behaves as before (`CLAUDE_CODE_OAUTH_TOKEN`, then the
+machine's own sign-in). The line under `START` names the account, never the
+token: `this pass signs in to Claude with CLAUDE_CODE_OAUTH_TOKEN_<ACCOUNT>
+(account <account>) from Doppler wavecenter/dev`. See it with
+`ssh mac-mini.local 'grep -h "signs in to Claude with\|every Claude account" ~/loop-logs/wavecenter-loop-*.log | tail -3'`.
+The code is `scripts/lib/claudeAccounts.mjs` (order, record) and
+`scripts/lib/claude_accounts.sh` (the runner's step), WaveCenter's own.
 
 **Where the lanes run from (WC-359).** The rule: every WaveCenter lane's
 launch file (`~/Library/LaunchAgents/com.wavecenter.<lane>.plist`) names a
