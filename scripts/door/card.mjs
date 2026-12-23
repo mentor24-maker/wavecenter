@@ -191,8 +191,12 @@ export function replyProblems(needed, status) {
   if (/\breply\s+here\b/i.test(needed)) problems.push('@@NEEDED says "reply here", but the ticket page has no reply box. Quote the answers he can click, or say "Reply in VS Code".');
   const m = /^\**\s*Your move:\s*\**\s*Reply\b\**\s*(.*)$/i.exec(lines.at(-1) ?? '');
   if (!m) return problems;
-  if (/Reply\b\s*\*+\s*[^\s*]/i.test(lines.at(-1))) problems.push('The Reply line has bold marks between "Reply" and its answers, and the page reads nothing after them, so it draws no button. Bold the whole line instead (**Your move: Reply "yes" or "no".**) or use none.');
-  const rest = m[1].replace(/\*/g, '');
+  if (/Your move:\s*\**\s*Reply\b\s*\*+\s*[^\s*]/i.test(lines.at(-1))) problems.push('The Reply line has bold marks between "Reply" and its answers, and the page reads nothing after them, so it draws no button. Bold the whole line instead (**Your move: Reply "yes" or "no".**) or use none.');
+  // Whole-line bold (**Your move: Reply "yes" or "no".**) is read by the page; stars anywhere else up to the last answer are not.
+  const rest = /^\s*\*\*/.test(lines.at(-1)) ? m[1].replace(/\s*\*\*\s*$/, '') : m[1];
+  const STAR = 'The Reply line has bold marks on or around its answers, and the page draws no button (or only some) for them. Leave the answers plain, or bold the whole line (**Your move: Reply "yes" or "no".**).';
+  const SECOND = /\band\s+(?:say\b|tell\s+me\b|whether\b|["\u201C])/i;
+  const SECOND_MSG = 'The Reply line asks a second question after "and". One question per card: ask the other in its own card.';
   if (status === READY_TO_LAUNCH) {
     const settle = settleCardProblem(needed);
     if (settle !== null || !LETTER_LIST.test(rest)) {
@@ -202,7 +206,12 @@ export function replyProblems(needed, status) {
   if (/^[\s\u2014\u2013\-:,]*in VS Code\b/i.test(rest)) return problems;
   const letters = LETTER_LIST.exec(rest);
   const answers = ANSWER_LIST.exec(rest);
+  if (!letters && /\*/.test(answers ? answers[0] : rest.slice(0, Math.max(0, rest.search(/["\u201C]/))) + (rest.match(/["\u201C].*["\u201D]/)?.[0] ?? ''))) {
+    problems.push(STAR);
+    return problems;
+  }
   if (letters) {
+    if (SECOND.test(rest.slice(letters[0].length))) problems.push(SECOND_MSG);
     if (QUOTED.test(rest)) { QUOTED.lastIndex = 0; problems.push(`The Reply line mixes letters and quoted words. Use one kind. ${REWORD}`); }
     QUOTED.lastIndex = 0;
     const listed = new Set(lines.slice(0, -1).flatMap((l) => { const x = /^[-*\s]*\**([A-E])\**[).:]/.exec(l); return x ? [x[1]] : []; }));
@@ -223,7 +232,8 @@ export function replyProblems(needed, status) {
   for (const a of given) {
     if (/^(?:merge|close|merged|closed)(?:\s+(?:it|this))?$/i.test(a) || isCloseWord(a) || mergeWords.includes(asInstruction(a))) problems.push(`"${a}" is a merge or close word, and its button would act with no "are you sure" question. Use "Your move: ${/close/i.test(a) ? 'Close' : 'Merge'}" instead.`);
   }
-  if (/^\s*[,;.]?\s*and\b/i.test(trailing)) problems.push('The Reply line asks a second question after "and". One question per card: ask the other in its own card.');
+  if (/^\s*[,;.]?\s*and\b/i.test(trailing) || SECOND.test(trailing)) problems.push(SECOND_MSG);
+  else if (/\*/.test(trailing.slice(0, trailing.search(/["\u201C]/) < 0 ? 0 : trailing.search(/["\u201C]/)) + (trailing.match(/["\u201C].*["\u201D]/)?.[0] ?? ''))) problems.push(STAR);
   else if (/\bor\s+[A-E]\b/.test(trailing)) problems.push(`The Reply line mixes quoted words and letters. Use one kind. ${REWORD}`);
   else if ([...trailing.matchAll(QUOTED)].some((q) => !/\bsee\s+$/i.test(trailing.slice(0, q.index)))) problems.push(`The Reply line quotes another phrase after its answers that is not an answer, so the page draws no button for it. A quote is allowed there only after "see". ${REWORD}`);
   return problems;

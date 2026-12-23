@@ -260,6 +260,16 @@ test('card Reply refusal: separators the page draws one button for, and merge/cl
   assert.deepEqual(reply('**Your move: Reply "yes" or "no".**'), []);
 });
 
+test('card Reply refusal: bold marks on answers, and a second question after the answers (WC-376 rework 2)', () => {
+  for (const line of ['Your move: Reply — **"yes"** or **"no"**.', 'Your move: Reply: **"yes"** or "no".', 'Your move: Reply "yes" or **"no"**.', 'Your move: Reply "**yes**" or "no".']) {
+    assert.match(reply(line).join(' '), /bold marks/, line);
+  }
+  assert.deepEqual(reply('Your move: Reply "yes" or "no" — a reply *today* keeps the lane running.'), []);
+  assert.deepEqual(reply('**Your move:** Reply "yes" or "no".'), []);
+  assert.match(reply('Your move: Reply A or B, and whether to rename it.', undefined, 'A) one\nB) two').join(' '), /second question/);
+  assert.match(reply('Your move: Reply "yes" or "no" — and say which day.').join(' '), /second question/);
+});
+
 test('card Reply refusal: into Ready to launch, except the conflict card with lettered options', () => {
   const into = { status: 'ready to launch' };
   assert.match(reply('Your move: Reply "yes" or "no".', into)[0], /cannot go into Ready to launch/);
