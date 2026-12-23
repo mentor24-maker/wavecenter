@@ -25,3 +25,5 @@ or raising the cutoff changed nothing for days. Now it checks the account that
 resets earliest once, and only sleeps if that check still says it is over. And
 a pass that Claude closed seconds before its reset time no longer marks a
 freshly reset account out for a whole day.
+
+Third rework (#332): after a pass Claude's limit closed, the log line saying when the account comes back used to run a stray usage check and print its verdict instead of the time; it now prints the time (`5:04 PM MT`) and starts no extra Claude run. A dated reset that passed seconds ago no longer rolls a year ahead, and the "tomorrow" roll is exact on the nights the clocks change.

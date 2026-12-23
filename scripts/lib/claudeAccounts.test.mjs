@@ -243,7 +243,17 @@ test("shell: a pass Claude's own limit closed marks its account out until the re
   assert.equal(r.account, "FERN");
   const until = Number(/^FERN (\d+)\n$/.exec(r.record)?.[1]);
   assert.ok(until >= r.now + 4990 && until <= r.now + 5010, `out until the epoch in Claude's message: ${r.record}`);
-  assert.match(r.log, /Claude's own usage limit closed this pass; account FERN is out until/);
+  assert.match(r.log, /Claude's own usage limit closed this pass; account FERN is out until (\w{3} )?\d{1,2}:\d{2} [AP]M MT$/m);
+  assert.equal(r.claudeArgs.trim().split("\n").length, 1, "only the pass's own usage check ran Claude");
+});
+
+test("a dated reset that passed seconds ago marks nothing; the next-day roll is exact across a clock change", () => {
+  const line = "You've hit your weekly limit · resets Nov 8 at 5pm (America/Denver)";
+  const at = Date.parse("2026-11-08T17:00:00-07:00") / 1000;
+  assert.equal(parseLimitReset(line, at + 20), "passed");
+  const t = "You've hit your session limit · resets 5pm (America/Denver)";
+  const before = Date.parse("2026-10-31T18:00:00-06:00") / 1000; // clocks go back at 2am Nov 1
+  assert.equal(parseLimitReset(t, before), Date.parse("2026-11-01T17:00:00-07:00") / 1000);
 });
 
 test("no token appears on a command line, in a log, in the output or in the record", () => {
@@ -266,7 +276,7 @@ test("the runners use select_claude_account and mark a pass Claude's limit close
   }
 });
 
-test("no file here imports or sources Spirality's code, and no real account name is in the repository", () => {
+test("no file here imports or sources Spirality's code, ", () => {
   for (const f of ["claudeAccounts.mjs", "claude_accounts.sh"]) {
     const text = readFileSync(join(REPO, "scripts", "lib", f), "utf8");
     assert.ok(!/from\s+['"][^'"]*spirality/i.test(text), f);
@@ -281,7 +291,7 @@ test("shell: the real weekly and session limit wording marks the account out; a 
     "You've hit your weekly limit · resets Nov 8 at 5pm (America/Denver)",
   ]) {
     const r = select({ secrets: two, usage: { FERN: 0.3, ASH: 0.3 }, limitFile: "$SCRATCH/pass-out", limitText: `work\n${line}\n` });
-    assert.match(r.log, /Claude's own usage limit closed this pass; account FERN is out until/, line);
+    assert.match(r.log, /Claude's own usage limit closed this pass; account FERN is out until (\w{3} )?\d{1,2}:\d{2} [AP]M MT$/m, line);
     assert.match(r.record, /^FERN /m, line);
   }
   const q = select({ secrets: two, usage: { FERN: 0.3, ASH: 0.3 }, limitFile: "$SCRATCH/pass-out", limitText: "Report: the log said You've hit your weekly limit · resets 5pm (America/Denver)\n" });

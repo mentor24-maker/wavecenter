@@ -148,5 +148,5 @@ mark_account_if_limit_closed() {
   [ "$until" = "reset" ] && return 0
   case "$until" in *[!0-9]*) until="$(( $(date +%s) + 3600 ))" ;; esac
   mark_claude_account_out "$CLAUDE_ACCOUNT_USED" "$until"
-  echo "[loop-runner] $(date "+%H:%M:%S") Claude's own usage limit closed this pass; account $CLAUDE_ACCOUNT_USED is out until $(node -e 'import(process.argv[1]).then(m=>console.log(m.mountainTime(Number(process.argv[2]),Math.floor(Date.now()/1000))))' "$REPO/scripts/lib/usageCheck.mjs" "$until" 2>/dev/null || echo "$until")" >> "$LOG"
+  echo "[loop-runner] $(date "+%H:%M:%S") Claude's own usage limit closed this pass; account $CLAUDE_ACCOUNT_USED is out until $(node "$REPO/scripts/lib/claudeAccounts.mjs" mountain-time --at "$until" 2>/dev/null || echo "$until")" >> "$LOG"
 }

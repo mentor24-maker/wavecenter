@@ -174,12 +174,16 @@ export function parseLimitReset(text, nowSeconds) {
         const mo = MONTHS.indexOf(mon.toLowerCase()) + 1;
         if (!mo) continue;
         at = epochFromWall(today.y, mo, Number(day), h, mi, zone);
-        if (at <= nowSeconds) at = epochFromWall(today.y + 1, mo, Number(day), h, mi, zone);
+        if (at <= nowSeconds) {
+          if (nowSeconds - at < JUST_PASSED_SECONDS) return 'passed';
+          at = epochFromWall(today.y + 1, mo, Number(day), h, mi, zone);
+        }
       } else {
         at = epochFromWall(today.y, today.mo, today.d, h, mi, zone);
         if (at <= nowSeconds) {
           if (nowSeconds - at < JUST_PASSED_SECONDS) return 'passed';
-          at += 86400;
+          const next = new Date(Date.UTC(today.y, today.mo - 1, today.d + 1));
+          at = epochFromWall(next.getUTCFullYear(), next.getUTCMonth() + 1, next.getUTCDate(), h, mi, zone);
         }
       }
       if (at > nowSeconds && at - nowSeconds < 8 * 86400) return at;
@@ -235,6 +239,10 @@ if (runAsCommand()) {
         const r = plan({ names: stdin().split('\n'), first: arg(argv, '--first') ?? '', record: readRecord(file, now), nowSeconds: now });
         if (r.earliest) console.log(r.earliest);
       }
+    } else if (argv[0] === 'mountain-time') {
+      const at = Number(arg(argv, '--at'));
+      if (!Number.isFinite(at)) process.exit(2);
+      console.log(mountainTime(at, now));
     } else if (argv[0] === 'limit-reset') {
       // Prints nothing when no line is Claude's limit message; "unknown" when one
       // is but its reset cannot be read; else the reset epoch.
