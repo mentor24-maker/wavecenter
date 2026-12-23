@@ -5,8 +5,10 @@
 #
 # A seed-sized copy of StarCaster's scripts/loop_runner.sh: the lock, the
 # pull-before-pass, the time limit and the honest END line are kept; the
-# queue-paced sleeping, heartbeat and usage-limit guard are left out until
-# Spirality has an incident that needs them.
+# queue-paced sleeping and heartbeat are left out until Spirality has an
+# incident that needs them. The usage check (WC-371, scripts/lib/usageCheck.mjs)
+# is WaveCenter's own, the same one as scripts/loop_runner.sh, and runs only
+# while the project config says "usageLimitSleep": true.
 #
 # It carries Spirality's SP-385 token step (WC-181), the same one as
 # scripts/loop_runner.sh: every pass signs in to Claude with the long-lived
@@ -96,6 +98,8 @@ source "$REPO/scripts/lib/claude_token.sh"
 source "$REPO/scripts/lib/lane_doppler.sh"
 # shellcheck source=lib/back_to_main.sh
 source "$REPO/scripts/lib/back_to_main.sh"
+# shellcheck source=lib/usage_check.sh
+source "$REPO/scripts/lib/usage_check.sh"
 # A pull that changes a file the tracker server loads restarts it, so it runs the new code (SP-150).
 # shellcheck source=lib/tracker_restart.sh
 source "$REPO/scripts/lib/tracker_restart.sh"
@@ -144,6 +148,20 @@ while true; do
     DOPPLER_TOKEN="$LANE_DOPPLER_TOKEN" read_claude_token
   else
     read_claude_token
+  fi
+  # The usage check (WC-371): at or over the cutoff, no Claude run; a dated
+  # SKIP line (never START or END) and a sleep until the window resets.
+  # Anything else, an unknown included, starts the pass.
+  run_usage_check
+  if [ "$USAGE_VERDICT" != "off" ]; then
+    echo "[loop-runner] $(date "+%H:%M:%S") usage check: $USAGE_LINE" >> "$LOG"
+  fi
+  if [ "$USAGE_VERDICT" = "over" ]; then
+    CLAUDE_TOKEN=""
+    LANE_DOPPLER_TOKEN=""
+    echo "===== $(date "+%Y-%m-%d %H:%M:%S") SKIP /$SKILL (usage check: $USAGE_LINE) =====" >> "$LOG"
+    sleep "$USAGE_SECONDS"
+    continue
   fi
   echo "" >> "$LOG"
   echo "===== $(date "+%Y-%m-%d %H:%M:%S") START /$SKILL =====" >> "$LOG"

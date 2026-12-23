@@ -313,6 +313,34 @@ the line after each `START` in the lane's log says which one it used, and the
 token's value never appears in a log or on a command line: only the `claude`
 process gets it, in its environment (`scripts/lib/claude_token.sh`).
 
+**The usage check (WC-371).** Every project spends the same Claude accounts, so
+the Settings page's **Stop at Usage (%)** cutoff (`usage.stop-at`, 50 to 100,
+95 until changed) protects them only when every project's lanes respect it.
+WaveCenter's two runners (`scripts/loop_runner.sh` and
+`scripts/project_lane_runner.sh`) do, with WaveCenter's own code
+(`scripts/lib/usageCheck.mjs` and `scripts/lib/usage_check.sh`; nothing is
+imported from Spirality). While `spirality.project.json` says
+`"usageLimitSleep": true`, each runner, just before it would start Claude and
+after it has read the pass's sign-in, makes one tiny Claude run (Haiku, no
+tools, in an empty temporary folder) with that same sign-in and reads the
+five-hour and weekly usage from it. Under the cutoff, the pass starts. At or
+over it (exactly at counts), Claude does not start: the log gets a dated
+`SKIP` line (never `START` or `END`, so nothing counts it as a pass) and the
+lane sleeps until the window that is over resets, in Mountain time; a wake file
+ends the sleep early and the check runs again. Any doubt, such as a Claude run
+that failed or timed out, an unreadable answer or a reset time already past,
+starts the pass as before: the check never stops a pass on a guess. Every pass
+that gets this far logs one line, `[loop-runner] <time> usage check: ...`,
+which is how to see it working:
+`ssh mac-mini.local 'grep -h "usage check:" ~/loop-logs/wavecenter-loop-*.log | tail -3'`.
+A cutoff of 100 turns the check off with no Claude run; removing the
+`usageLimitSleep` line turns it off for good, and the runners then behave as
+they did before. Run it by hand with `node scripts/lib/usageCheck.mjs` (one
+line: `under|over|unknown <seconds> <sentence>`). Moving to the other stored
+Claude account instead of sleeping is a later ticket (WC-374). A lane keeps the
+runner it started with, so the lanes are restarted once after this merges
+(WC-373).
+
 **Where the lanes run from (WC-359).** The rule: every WaveCenter lane's
 launch file (`~/Library/LaunchAgents/com.wavecenter.<lane>.plist`) names a
 script in `/Users/daneofearth/WebApps/wavecenter/scripts/`, never one in
