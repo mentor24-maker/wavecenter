@@ -22,6 +22,7 @@
  *   node claudeAccounts.mjs earliest --record <file> [--first <account>]   (names on stdin): the account whose reset is earliest when every one is out
  *   node claudeAccounts.mjs unmark --record <file> --account <A>   (drops its entry: its limit was found lifted)
  *   node claudeAccounts.mjs mark  --record <file> --account <A> --until <epoch>
+ *   node claudeAccounts.mjs mountain-time --at <epoch> [--now <epoch>]   (prints the time in Mountain time)
  *   node claudeAccounts.mjs limit-reset [--now <epoch>]   (a pass's last lines on stdin)
  *     → <epoch> when Claude's own limit message carries the reset; `reset` when it names a
  *       time that has only just passed (the limit is already lifted: mark nothing); `unknown`
@@ -252,7 +253,7 @@ if (runAsCommand()) {
       else if (at) console.log(at);
       else if (text.split('\n').some(isLimitLine)) console.log('unknown');
     } else {
-      console.error('usage: claudeAccounts.mjs plan|earliest|unmark|mark|limit-reset ...');
+      console.error('usage: claudeAccounts.mjs plan|earliest|unmark|mark|limit-reset|mountain-time ...');
       process.exit(2);
     }
   } catch (err) {

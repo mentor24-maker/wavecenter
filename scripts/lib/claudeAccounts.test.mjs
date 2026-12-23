@@ -103,7 +103,7 @@ const event = (five, seven, r5, r7) => JSON.stringify({
  * { ACCOUNT: fiveHourUtilization } for the stand-in claude, which answers by the
  * token it is signed in with. `record` is the record file's starting text.
  */
-function select({ secrets, usage = {}, record = null, limitFile = null, limitText = null, beforeSecond = null }) {
+function select({ secrets, usage = {}, record = null, limitFile = null, limitText = null, beforeSecond = null, pinNow = null }) {
   const scratch = mkdtempSync(join(tmpdir(), "wc-acc-sh-"));
   try {
     const repo = join(scratch, "repo");
@@ -150,7 +150,7 @@ esac`);
       ...(limitFile ? [`CLAUDE_ACCOUNT_USED=\${CLAUDE_ACCOUNT_USED:-}`, `mark_account_if_limit_closed ${JSON.stringify(limitFile.replace("$SCRATCH", scratch))}`] : []),
     ].join("\n");
     if (limitFile) writeFileSync(limitFile.replace("$SCRATCH", scratch), limitText ?? "...\nClaude AI usage limit reached|" + (now + 5000) + "\n");
-    const r = spawnSync("bash", ["-c", script], { env: { PATH: `${bin}:${process.env.PATH}`, HOME: process.env.HOME, TMPDIR: scratch }, encoding: "utf8" });
+    const r = spawnSync("bash", ["-c", script], { env: { PATH: `${bin}:${process.env.PATH}`, HOME: process.env.HOME, TMPDIR: scratch, ...(pinNow ? { CLAUDE_ACCOUNTS_NOW: String(pinNow) } : {}) }, encoding: "utf8" });
     const file = (n) => { try { return readFileSync(join(scratch, n), "utf8"); } catch { return ""; } };
     const [account, verdict, seconds, usageLine, tokenLine] = file("result").split("|");
     const rec = join(logDir, "wc-test-claude-accounts-out");
@@ -284,16 +284,30 @@ test("no file here imports or sources Spirality's code, ", () => {
   }
 });
 
-test("shell: the real weekly and session limit wording marks the account out; a quoting report does not", () => {
-  for (const line of [
-    "You've hit your weekly limit · resets 5pm (America/Denver)",
-    "You've hit your session limit · resets 11:20pm (America/Denver)",
-    "You've hit your weekly limit · resets Nov 8 at 5pm (America/Denver)",
-  ]) {
-    const r = select({ secrets: two, usage: { FERN: 0.3, ASH: 0.3 }, limitFile: "$SCRATCH/pass-out", limitText: `work\n${line}\n` });
-    assert.match(r.log, /Claude's own usage limit closed this pass; account FERN is out until (\w{3} )?\d{1,2}:\d{2} [AP]M MT$/m, line);
-    assert.match(r.record, /^FERN /m, line);
+const mt = (iso) => Date.parse(iso) / 1000;
+
+test("shell: the real weekly and session limit wording marks the account out; a quoting report does not (clock pinned, so no time of day breaks it)", () => {
+  const cases = [
+    ["You've hit your weekly limit · resets 5pm (America/Denver)", mt("2026-12-23T14:00:00-07:00")],
+    ["You've hit your session limit · resets 11:20pm (America/Denver)", mt("2026-12-23T14:00:00-07:00")],
+    ["You've hit your weekly limit · resets Nov 8 at 5pm (America/Denver)", mt("2026-11-08T14:00:00-07:00")],
+    // The two hours a day the unpinned test used to fail in: a reset that named 5pm / 11:20pm, read just after it.
+    ["You've hit your weekly limit · resets 5pm (America/Denver)", mt("2026-12-23T17:20:00-07:00"), false],
+    ["You've hit your session limit · resets 11:20pm (America/Denver)", mt("2026-12-23T23:40:00-07:00"), false],
+    ["You've hit your weekly limit · resets Nov 8 at 5pm (America/Denver)", mt("2026-11-08T17:20:00-07:00"), false],
+  ];
+  for (const [line, pinNow, marks = true] of cases) {
+    const r = select({ secrets: two, usage: { FERN: 0.3, ASH: 0.3 }, limitFile: "$SCRATCH/pass-out", limitText: `work\n${line}\n`, pinNow });
+    const why = `${line} at ${new Date(pinNow * 1000).toISOString()}`;
+    if (marks) {
+      assert.match(r.log, /Claude's own usage limit closed this pass; account FERN is out until (\w{3} )?\d{1,2}:\d{2} [AP]M MT$/m, why);
+      assert.match(r.record, /^FERN /m, why);
+    } else {
+      // Just passed (within the hour): that limit is already lifted, so nothing is marked.
+      assert.doesNotMatch(r.log, /usage limit closed this pass/, why);
+      assert.doesNotMatch(r.record ?? "", /^FERN /m, why);
+    }
   }
-  const q = select({ secrets: two, usage: { FERN: 0.3, ASH: 0.3 }, limitFile: "$SCRATCH/pass-out", limitText: "Report: the log said You've hit your weekly limit · resets 5pm (America/Denver)\n" });
+  const q = select({ secrets: two, usage: { FERN: 0.3, ASH: 0.3 }, limitFile: "$SCRATCH/pass-out", limitText: "Report: the log said You've hit your weekly limit · resets 5pm (America/Denver)\n", pinNow: mt("2026-12-23T14:00:00-07:00") });
   assert.doesNotMatch(q.log, /usage limit closed this pass/);
 });

@@ -141,12 +141,14 @@ select_claude_account() {
 # so a report quoting one does not. $1 = the pass's output (a file).
 mark_account_if_limit_closed() {
   [ -n "${CLAUDE_ACCOUNT_USED:-}" ] || return 0
-  local until
-  until="$(tail -20 "$1" | node "$REPO/scripts/lib/claudeAccounts.mjs" limit-reset 2>/dev/null)"
+  local until now_args=()
+  # Tests pin the clock with CLAUDE_ACCOUNTS_NOW (an epoch); unset on the Mini.
+  case "${CLAUDE_ACCOUNTS_NOW:-}" in ''|*[!0-9]*) ;; *) now_args=(--now "$CLAUDE_ACCOUNTS_NOW") ;; esac
+  until="$(tail -20 "$1" | node "$REPO/scripts/lib/claudeAccounts.mjs" limit-reset ${now_args[@]+"${now_args[@]}"} 2>/dev/null)"
   [ -n "$until" ] || return 0
   # The reset it names has only just passed: the limit is already lifted.
   [ "$until" = "reset" ] && return 0
-  case "$until" in *[!0-9]*) until="$(( $(date +%s) + 3600 ))" ;; esac
+  case "$until" in *[!0-9]*) until="$(( ${CLAUDE_ACCOUNTS_NOW:-$(date +%s)} + 3600 ))" ;; esac
   mark_claude_account_out "$CLAUDE_ACCOUNT_USED" "$until"
-  echo "[loop-runner] $(date "+%H:%M:%S") Claude's own usage limit closed this pass; account $CLAUDE_ACCOUNT_USED is out until $(node "$REPO/scripts/lib/claudeAccounts.mjs" mountain-time --at "$until" 2>/dev/null || echo "$until")" >> "$LOG"
+  echo "[loop-runner] $(date "+%H:%M:%S") Claude's own usage limit closed this pass; account $CLAUDE_ACCOUNT_USED is out until $(node "$REPO/scripts/lib/claudeAccounts.mjs" mountain-time --at "$until" ${now_args[@]+"${now_args[@]}"} 2>/dev/null || echo "$until")" >> "$LOG"
 }

@@ -27,3 +27,5 @@ a pass that Claude closed seconds before its reset time no longer marks a
 freshly reset account out for a whole day.
 
 Third rework (#332): after a pass Claude's limit closed, the log line saying when the account comes back used to run a stray usage check and print its verdict instead of the time; it now prints the time (`5:04 PM MT`) and starts no extra Claude run. A dated reset that passed seconds ago no longer rolls a year ahead, and the "tomorrow" roll is exact on the nights the clocks change.
+
+Round 4 (#332): one of the new tests read the real clock, so it would have failed every day from 5:00 to 6:00 PM and from 11:20 PM to 12:20 AM Mountain time. The runner now accepts a pinned clock (`CLAUDE_ACCOUNTS_NOW`, unset on the Mini) and the tests pin it, including inside both of those windows. No behaviour on the Mini changes.
