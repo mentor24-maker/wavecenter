@@ -10,3 +10,11 @@ a token) and tries the next one. Only when every account is over does the lane
 sleep, until the earliest reset. A pass that Claude's own limit closes marks
 its account out the same way. With no accounts stored, nothing changes. The log
 line under each START now says which account the pass signed in to.
+
+**Rework (review found a gap):** the check for "Claude's own limit closed this
+pass" looked for wording Claude does not print on the Mini. It now matches the
+real lines ("You've hit your weekly limit · resets 5pm (America/Denver)", the
+session form, and the dated form), reads the reset time from them, and only
+counts a line that starts with Claude's wording, so a report that quotes one
+does not mark an account out. The "every account is out" line no longer claims
+a 95% cutoff unless this pass actually learned it.
