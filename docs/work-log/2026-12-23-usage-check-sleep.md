@@ -1,4 +1,4 @@
-## 2026-12-23 — Turn on the usage check so lanes switch Claude accounts (#PR)
+## 2026-12-23 — Turn on the usage check so lanes switch Claude accounts (#331)
 
 WaveCenter's lanes now have the usage check switched on. Before, a pass kept
 using the Claude account until its limit stopped it. Now each pass checks
