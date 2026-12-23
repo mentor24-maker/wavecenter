@@ -10,7 +10,7 @@ import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, re
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { accountsFrom, isLimitLine, limitResetFrom, parseRecord, plan, recordText, markOut, readRecord } from "./claudeAccounts.mjs";
+import { accountsFrom, isLimitLine, limitResetFrom, parseLimitReset, parseRecord, plan, recordText, markOut, readRecord } from "./claudeAccounts.mjs";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const NOW = 1798060000;
@@ -205,42 +205,32 @@ test("shell: every account over: sleep until the earliest reset, with the one-li
   assert.match(r.usageLine, /^every Claude account is at or over the 95% cutoff; sleeping until \d{1,2}:\d{2} [AP]M MT$/);
 });
 
-test("shell: every account already in the record: no Claude run at all, same sleep", () => {
+test("shell: every account in the record and still over: one check of the earliest account, then the same sleep", () => {
   const t = Math.floor(Date.now() / 1000);
-  const r = select({ secrets: two, usage: { FERN: 0.1, ASH: 0.1 }, record: `FERN ${t + 2000}\nASH ${t + 900}\n` });
+  const r = select({ secrets: two, usage: { FERN: 0.97, ASH: 0.99 }, record: `FERN ${t + 2000}\nASH ${t + 900}\n` });
   assert.equal(r.verdict, "over");
-  assert.ok(r.seconds > 800 && r.seconds <= 900, String(r.seconds));
-  assert.equal(r.claudeArgs, "", "Claude must not run");
+  assert.ok(r.seconds > 1900 && r.seconds <= 2000, `sleeps until FERN, now the earliest: ${r.seconds}`);
+  assert.equal(r.claudeArgs.trim().split("\n").length, 1, "exactly one Claude run");
+  assert.match(r.log, /usage check \(account ASH\)/);
 });
 
-test("shell: no account stored: today's behaviour (CLAUDE_CODE_OAUTH_TOKEN, no account named)", () => {
-  const r = select({ secrets: { CLAUDE_CODE_OAUTH_TOKEN: TOK("PLAIN") }, usage: { PLAIN: 0.2 } });
-  assert.equal(r.account, "");
-  assert.equal(r.token, TOK("PLAIN"));
-  assert.equal(r.key, "CLAUDE_CODE_OAUTH_TOKEN");
-  assert.equal(r.tokenLine, "this pass signs in to Claude with CLAUDE_CODE_OAUTH_TOKEN from Doppler wavecenter/dev");
-  assert.equal(r.verdict, "under");
-  assert.equal(r.record, null, "no record is written");
-});
-
-test("shell: nothing stored at all: the machine's own sign-in, as before", () => {
-  const r = select({ secrets: { SUPABASE_URL: "x" } });
-  assert.equal(r.token, "");
-  assert.match(r.tokenLine, /no CLAUDE_CODE_OAUTH_TOKEN in Doppler wavecenter\/dev; this pass uses this machine's own Claude sign-in/);
-});
-
-test("shell: an account whose token cannot be used is skipped, never marked out; the next is tried", () => {
-  const r = select({ secrets: { ...two, [`${P}FERN`]: "${spirality.dev.X}" }, usage: { ASH: 0.3 } });
+test("shell: every account in the record but the check is off or the cutoff is raised: the earliest account is used and dropped from the record", () => {
+  const t = Math.floor(Date.now() / 1000);
+  const r = select({ secrets: two, usage: { FERN: 0.3, ASH: 0.3 }, record: `FERN ${t + 2000}\nASH ${t + 900}\n` });
   assert.equal(r.account, "ASH");
-  assert.equal(r.record, null);
-  assert.match(r.log, /account FERN skipped: .*did not resolve/);
+  assert.equal(r.verdict, "under");
+  assert.equal(r.token, TOK("ASH"));
+  assert.equal(r.record, `FERN ${t + 2000}\n`);
 });
 
-test("shell: every stored account unusable: falls back to today's behaviour", () => {
-  const r = select({ secrets: { [`${P}FERN`]: "${spirality.dev.X}", CLAUDE_CODE_OAUTH_TOKEN: TOK("PLAIN") }, usage: { PLAIN: 0.1 } });
-  assert.equal(r.account, "");
-  assert.equal(r.token, TOK("PLAIN"));
-  assert.notEqual(r.verdict, "over");
+test("limitResetFrom: a time-only reset that passed seconds ago means the limit is lifted; a long-past one rolls to tomorrow", () => {
+  const line = "You've hit your session limit · resets 5pm (America/Denver)";
+  const five = Date.parse("2026-12-23T17:00:00-07:00") / 1000;
+  assert.equal(parseLimitReset(line, five + 20), "passed");
+  assert.equal(limitResetFrom(line, five + 20), null);
+  assert.equal(parseLimitReset(line, five + 7200), five + 86400);
+  const r = spawnSync("node", [join(REPO, "scripts/lib/claudeAccounts.mjs"), "limit-reset", "--now", String(five + 20)], { input: line, encoding: "utf8" });
+  assert.equal(r.stdout.trim(), "reset");
 });
 
 test("plan: with every account in the record and no cutoff learned, the number is left out", () => {

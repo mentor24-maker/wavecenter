@@ -19,9 +19,13 @@
  *     → none                          no account stored: the caller keeps today's behaviour
  *     → try A B C                     the accounts not marked out, in order
  *     → sleep <seconds> <sentence>    every account is out
+ *   node claudeAccounts.mjs earliest --record <file> [--first <account>]   (names on stdin): the account whose reset is earliest when every one is out
+ *   node claudeAccounts.mjs unmark --record <file> --account <A>   (drops its entry: its limit was found lifted)
  *   node claudeAccounts.mjs mark  --record <file> --account <A> --until <epoch>
  *   node claudeAccounts.mjs limit-reset [--now <epoch>]   (a pass's last lines on stdin)
- *     → <epoch> when Claude's own limit message carries the reset, else nothing
+ *     → <epoch> when Claude's own limit message carries the reset; `reset` when it names a
+ *       time that has only just passed (the limit is already lifted: mark nothing); `unknown`
+ *       when it is a limit message with no readable reset; else nothing
  *
  * Written for WaveCenter; Spirality's code is not imported or copied.
  */
@@ -83,15 +87,23 @@ export function markOut(file, account, until, nowSeconds) {
   writeRecord(file, out);
 }
 
-/** `{ line }` for the runner: `none`, `try A B`, or `sleep <seconds> <sentence>`. */
+/** Drops one account's entry (its limit was found to be lifted), writing the record whole. */
+export function unmarkOut(file, account, nowSeconds) {
+  const out = readRecord(file, nowSeconds);
+  delete out[account];
+  writeRecord(file, out);
+}
+
+/** `{ line, earliest }` for the runner: `none`, `try A B`, or `sleep <seconds> <sentence>`. */
 export function plan({ names, first = '', record = {}, nowSeconds, cutoff = null }) {
   const accounts = accountsFrom(names, first);
   if (!accounts.length) return { line: 'none' };
   const free = accounts.filter((a) => !(record[a] > nowSeconds));
   if (free.length) return { line: `try ${free.join(' ')}` };
   const earliest = Math.min(...accounts.map((a) => record[a]));
+  const earliestAccount = accounts.find((a) => record[a] === earliest);
   const seconds = Math.max(1, Math.ceil(earliest - nowSeconds));
-  return { line: `sleep ${seconds} every Claude account is at or over the ${cutoff ? `${cutoff}% ` : ''}cutoff; sleeping until ${mountainTime(earliest, nowSeconds)}` };
+  return { earliest: earliestAccount, line: `sleep ${seconds} every Claude account is at or over the ${cutoff ? `${cutoff}% ` : ''}cutoff; sleeping until ${mountainTime(earliest, nowSeconds)}` };
 }
 
 /**
@@ -131,6 +143,15 @@ function epochFromWall(y, mo, d, h, mi, timeZone) {
  * or "resets 5pm (America/Denver)", "resets 11:20pm (...)", "resets Nov 8 at 5pm (...)".
  */
 export function limitResetFrom(text, nowSeconds) {
+  const r = parseLimitReset(text, nowSeconds);
+  return typeof r === 'number' ? r : null;
+}
+
+/** A time-only reset that passed less than this long ago means the limit has already lifted. */
+const JUST_PASSED_SECONDS = 3600;
+
+/** Like limitResetFrom, but returns 'passed' when the named reset has only just gone by. */
+export function parseLimitReset(text, nowSeconds) {
   const lines = String(text ?? '').split('\n');
   for (const line of lines) {
     if (!isLimitLine(line)) continue;
@@ -138,6 +159,7 @@ export function limitResetFrom(text, nowSeconds) {
     if (e) {
       const at = Number(e[1]);
       if (at > nowSeconds && at - nowSeconds < 8 * 86400) return at;
+      if (at <= nowSeconds && nowSeconds - at < JUST_PASSED_SECONDS) return 'passed';
       continue;
     }
     const m = /resets (?:([a-z]{3})[a-z]* (\d{1,2}) at )?(\d{1,2})(?::(\d{2}))?\s*([ap])m\s*\(([^)]+)\)/i.exec(line);
@@ -155,7 +177,10 @@ export function limitResetFrom(text, nowSeconds) {
         if (at <= nowSeconds) at = epochFromWall(today.y + 1, mo, Number(day), h, mi, zone);
       } else {
         at = epochFromWall(today.y, today.mo, today.d, h, mi, zone);
-        if (at <= nowSeconds) at += 86400;
+        if (at <= nowSeconds) {
+          if (nowSeconds - at < JUST_PASSED_SECONDS) return 'passed';
+          at += 86400;
+        }
       }
       if (at > nowSeconds && at - nowSeconds < 8 * 86400) return at;
     } catch {
@@ -199,15 +224,27 @@ if (runAsCommand()) {
       const until = Number(arg(argv, '--until'));
       if (!account || !ACCOUNT_RE.test(account) || !Number.isFinite(until) || !arg(argv, '--record')) process.exit(2);
       markOut(arg(argv, '--record'), account, until, now);
+    } else if (argv[0] === 'earliest' || argv[0] === 'unmark') {
+      const file = arg(argv, '--record');
+      if (!file) process.exit(2);
+      if (argv[0] === 'unmark') {
+        const account = arg(argv, '--account');
+        if (!account || !ACCOUNT_RE.test(account)) process.exit(2);
+        unmarkOut(file, account, now);
+      } else {
+        const r = plan({ names: stdin().split('\n'), first: arg(argv, '--first') ?? '', record: readRecord(file, now), nowSeconds: now });
+        if (r.earliest) console.log(r.earliest);
+      }
     } else if (argv[0] === 'limit-reset') {
       // Prints nothing when no line is Claude's limit message; "unknown" when one
       // is but its reset cannot be read; else the reset epoch.
       const text = stdin();
-      const at = limitResetFrom(text, now);
-      if (at) console.log(at);
+      const at = parseLimitReset(text, now);
+      if (at === 'passed') console.log('reset');
+      else if (at) console.log(at);
       else if (text.split('\n').some(isLimitLine)) console.log('unknown');
     } else {
-      console.error('usage: claudeAccounts.mjs plan|mark|limit-reset ...');
+      console.error('usage: claudeAccounts.mjs plan|earliest|unmark|mark|limit-reset ...');
       process.exit(2);
     }
   } catch (err) {

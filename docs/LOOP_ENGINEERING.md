@@ -364,7 +364,13 @@ the log folder (`~/loop-logs/wavecenter-claude-accounts-out`): one
 `<ACCOUNT> <reset epoch>` line each, names and times only, never a token,
 always written whole (temp file, then rename). Every lane reads it, so none
 re-checks an account already known to be out; an entry whose reset has passed
-is ignored, so that account is tried in its place in the order again. Two
+is ignored, so that account is tried in its place in the order again. When
+every account is in the record, the lane does not sleep on the record alone:
+it runs the usage check once on the account that resets earliest, so turning
+the check off or raising the cutoff in Settings wakes the lanes on the next
+pass (a check that is no longer over drops that entry and uses the account).
+A limit message whose named reset time passed under an hour ago means the
+limit is already lifted, and marks nothing. Two
 lanes writing at the same moment can lose one entry; the next pass's own
 check puts it back. An account whose token cannot be read is skipped without
 being marked out. With no `CLAUDE_CODE_OAUTH_TOKEN_<ACCOUNT>` stored, or none

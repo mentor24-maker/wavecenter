@@ -18,3 +18,10 @@ session form, and the dated form), reads the reset time from them, and only
 counts a line that starts with Claude's wording, so a report that quotes one
 does not mark an account out. The "every account is out" line no longer claims
 a 95% cutoff unless this pass actually learned it.
+
+**Second rework.** Two fixes after review. When every account was already
+marked out, the lane slept on that note alone, so turning the usage check off
+or raising the cutoff changed nothing for days. Now it checks the account that
+resets earliest once, and only sleeps if that check still says it is over. And
+a pass that Claude closed seconds before its reset time no longer marks a
+freshly reset account out for a whole day.

@@ -49,7 +49,7 @@ select_claude_account() {
   CLAUDE_ACCOUNT_USED=""
   CLAUDE_ACCOUNT_LABEL=""
   CLAUDE_TOKEN_KEY=CLAUDE_CODE_OAUTH_TOKEN
-  local names first plan_line acct tried_over=0 cutoff=""
+  local names first plan_line acct tried_over=0 cutoff="" earliest
   names="$(_stored_secret_names)"
   first="$(_first_account)"
   if [ -n "$names" ]; then
@@ -76,7 +76,35 @@ select_claude_account() {
           return 0
         done
         ;;
-      "sleep "*) ;;
+      "sleep "*)
+        # Every account is in the record. Never sleep on the record alone: the
+        # Settings cutoff or the check itself may have changed since. Ask once, of
+        # the account whose reset is earliest; only a check that still says over sleeps.
+        earliest="$(printf '%s\n' "$names" | node "$REPO/scripts/lib/claudeAccounts.mjs" earliest --record "$ACCOUNTS_OUT" --first "$first" 2>/dev/null)"
+        if [ -n "$earliest" ]; then
+          CLAUDE_TOKEN_KEY="CLAUDE_CODE_OAUTH_TOKEN_$earliest"
+          CLAUDE_ACCOUNT_LABEL="$earliest"
+          _with_lane_doppler read_claude_token
+          if [ -n "$CLAUDE_TOKEN" ]; then
+            run_usage_check
+            if [ "$USAGE_VERDICT" != "off" ]; then
+              echo "[loop-runner] $(date "+%H:%M:%S") usage check (account $earliest): $USAGE_LINE" >> "$LOG"
+            fi
+            if [ "$USAGE_VERDICT" = "over" ]; then
+              case "$USAGE_LINE" in *"% cutoff"*) cutoff="$(printf '%s' "$USAGE_LINE" | sed -n 's/.*over the \([0-9]*\)% cutoff.*/\1/p')" ;; esac
+              mark_claude_account_out "$earliest" "$(( $(date +%s) + USAGE_SECONDS ))"
+              CLAUDE_TOKEN=""
+              tried_over=1
+            else
+              # Not over (under, off or unknown): the record was stale. Use it.
+              node "$REPO/scripts/lib/claudeAccounts.mjs" unmark --record "$ACCOUNTS_OUT" --account "$earliest" 2>/dev/null \
+                || echo "[loop-runner] $(date "+%H:%M:%S") could not update the Claude accounts record $ACCOUNTS_OUT" >> "$LOG"
+              CLAUDE_ACCOUNT_USED="$earliest"
+              return 0
+            fi
+          fi
+        fi
+        ;;
     esac
     # Nothing was chosen. Every account out (from this pass's checks or the record)
     # is a sleep until the earliest reset; accounts that merely could not be read
@@ -116,7 +144,9 @@ mark_account_if_limit_closed() {
   local until
   until="$(tail -20 "$1" | node "$REPO/scripts/lib/claudeAccounts.mjs" limit-reset 2>/dev/null)"
   [ -n "$until" ] || return 0
+  # The reset it names has only just passed: the limit is already lifted.
+  [ "$until" = "reset" ] && return 0
   case "$until" in *[!0-9]*) until="$(( $(date +%s) + 3600 ))" ;; esac
   mark_claude_account_out "$CLAUDE_ACCOUNT_USED" "$until"
-  echo "[loop-runner] $(date "+%H:%M:%S") Claude's own usage limit closed this pass; account $CLAUDE_ACCOUNT_USED is out until $(date -r "$until" "+%H:%M:%S")" >> "$LOG"
+  echo "[loop-runner] $(date "+%H:%M:%S") Claude's own usage limit closed this pass; account $CLAUDE_ACCOUNT_USED is out until $(node -e 'import(process.argv[1]).then(m=>console.log(m.mountainTime(Number(process.argv[2]),Math.floor(Date.now()/1000))))' "$REPO/scripts/lib/usageCheck.mjs" "$until" 2>/dev/null || echo "$until")" >> "$LOG"
 }
