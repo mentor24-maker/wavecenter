@@ -71,6 +71,8 @@ export const SETTINGS_KEYS = Object.freeze({
   tailscaleSocket: { kind: 'asWritten', fallback: null },
   busProject: { kind: 'asWritten', fallback: null },
   applicationChecks: { kind: 'asWritten', fallback: null },
+  // The usage check (WC-371): the lanes' runners read it; true makes each pass check the Claude account's usage first and, at the Stop at Usage cutoff, sleep until the window resets.
+  usageLimitSleep: { kind: 'asWritten', fallback: null },
 });
 
 export class SettingsError extends Error {

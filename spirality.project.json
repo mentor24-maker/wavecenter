@@ -29,6 +29,7 @@
   "projectLanes": [
     "loop-handoff"
   ],
+  "usageLimitSleep": true,
   "operatorName": "Dane",
   "projectSlug": "wavecenter",
   "legacyMachinePrefixes": [],

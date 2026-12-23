@@ -5,8 +5,16 @@
 #
 # A seed-sized copy of StarCaster's scripts/loop_runner.sh: the lock, the
 # pull-before-pass, the time limit and the honest END line are kept; the
-# queue-paced sleeping, heartbeat and usage-limit guard are left out until
-# Spirality has an incident that needs them.
+# queue-paced sleeping and heartbeat are left out until Spirality has an
+# incident that needs them.
+#
+# The usage check (WC-371) is WaveCenter's own (scripts/lib/usageCheck.mjs,
+# scripts/lib/usage_check.sh), and runs only while the project config says
+# "usageLimitSleep": true: before each pass starts Claude it reads the usage of
+# the Claude account that pass signs in with, and at or over the Settings
+# page's Stop at Usage cutoff (usage.stop-at) it starts nothing and sleeps
+# until that window resets. Any doubt runs the pass. Remove the config line to
+# turn it off.
 #
 # It carries Spirality's SP-385 token step (WC-181): every pass signs in to
 # Claude with the long-lived CLAUDE_CODE_OAUTH_TOKEN from Doppler (this
@@ -111,14 +119,14 @@ take_sync_lock() { lock_acquire_waiting "$SYNC_LOCK" 600; }
 # here, so a wake that lands just as the timer runs out is not left over to
 # start a second pass behind it.
 sleep_until_woken() {
-  local slept=0 step
-  while [ "$slept" -lt "$INTERVAL" ]; do
+  local slept=0 step total="${1:-$INTERVAL}"
+  while [ "$slept" -lt "$total" ]; do
     if [ -e "$WAKE" ]; then
-      echo "[loop-runner] $(date "+%H:%M:%S") woken early after ${slept}s of ${INTERVAL}s (wake file $WAKE) — starting the next /$SKILL now" >> "$LOG"
+      echo "[loop-runner] $(date "+%H:%M:%S") woken early after ${slept}s of ${total}s (wake file $WAKE) — starting the next /$SKILL now" >> "$LOG"
       return 0
     fi
     step=$WAKE_POLL
-    [ $((INTERVAL - slept)) -lt "$step" ] && step=$((INTERVAL - slept))
+    [ $((total - slept)) -lt "$step" ] && step=$((total - slept))
     sleep "$step"; slept=$((slept + step))
   done
 }
@@ -176,6 +184,8 @@ source "$REPO/scripts/lib/claude_token.sh"
 source "$REPO/scripts/lib/lane_doppler.sh"
 # shellcheck source=lib/back_to_main.sh
 source "$REPO/scripts/lib/back_to_main.sh"
+# shellcheck source=lib/usage_check.sh
+source "$REPO/scripts/lib/usage_check.sh"
 # A pull that changes a file the tracker server loads restarts it, so it runs the new code (SP-150).
 # shellcheck source=lib/tracker_restart.sh
 source "$REPO/scripts/lib/tracker_restart.sh"
@@ -266,6 +276,7 @@ while true; do
     fi
     echo "[loop-runner] $(date "+%H:%M:%S") work check: ${WORK_LINE:-the check exited $WORK_CODE and said nothing} — starting /$SKILL" >> "$LOG"
   fi
+  PREVIOUS_REAL_PASS="$LAST_REAL_PASS"
   LAST_REAL_PASS="$(date +%s)"
   read_model
   # The lanes' own Doppler token (WC-358): read first, so the Claude sign-in
@@ -275,6 +286,24 @@ while true; do
     DOPPLER_TOKEN="$LANE_DOPPLER_TOKEN" read_claude_token
   else
     read_claude_token
+  fi
+  # 3b. The usage check (WC-371), after the work check and the sign-in read, so
+  #     it asks about the account this pass will use. At or over the cutoff
+  #     nothing starts: a dated SKIP line (never START or END, so nobody counts
+  #     it as a pass) and a sleep until the window resets, which a wake file
+  #     ends early. Anything else, an unknown included, starts the pass.
+  run_usage_check
+  if [ "$USAGE_VERDICT" != "off" ]; then
+    echo "[loop-runner] $(date "+%H:%M:%S") usage check: $USAGE_LINE" >> "$LOG"
+  fi
+  if [ "$USAGE_VERDICT" = "over" ]; then
+    CLAUDE_TOKEN=""
+    LANE_DOPPLER_TOKEN=""
+    LAST_REAL_PASS="$PREVIOUS_REAL_PASS"
+    echo "===== $(date "+%Y-%m-%d %H:%M:%S") SKIP /$SKILL (usage check: $USAGE_LINE) =====" >> "$LOG"
+    echo "[loop-runner] $(date "+%H:%M:%S") sleeping ${USAGE_SECONDS}s before the next /$SKILL (a wake ends it early)" >> "$LOG"
+    sleep_until_woken "$USAGE_SECONDS"
+    continue
   fi
   echo "" >> "$LOG"
   # The START line names the model, so the Settings page (tracker/pipeline.mjs)
