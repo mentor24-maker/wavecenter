@@ -160,7 +160,12 @@ while true; do
     CLAUDE_TOKEN=""
     LANE_DOPPLER_TOKEN=""
     echo "===== $(date "+%Y-%m-%d %H:%M:%S") SKIP /$SKILL (usage check: $USAGE_LINE) =====" >> "$LOG"
-    sleep "$USAGE_SECONDS"
+    # In turns of at most the lane's normal interval, then round the loop again
+    # (pull, then the check), so a changed cutoff is seen within one interval.
+    USAGE_NAP="$USAGE_SECONDS"
+    [ "$USAGE_NAP" -gt "$INTERVAL" ] && USAGE_NAP="$INTERVAL"
+    echo "[loop-runner] $(date "+%H:%M:%S") sleeping ${USAGE_NAP}s before the next /$SKILL" >> "$LOG"
+    sleep "$USAGE_NAP"
     continue
   fi
   echo "" >> "$LOG"

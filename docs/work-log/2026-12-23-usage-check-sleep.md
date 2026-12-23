@@ -12,8 +12,8 @@ own code) makes one tiny Claude run with the same sign-in the pass will use and
 reads the five-hour and weekly usage. Both lane runners run it before starting
 Claude, but only while `"usageLimitSleep": true` is in `spirality.project.json`.
 Under the cutoff the pass starts. At or over it, Claude does not start; the log
-gets a `SKIP` line and the lane sleeps until that window resets (a wake file
-ends the sleep early). If the check cannot tell for any reason, the pass runs
+gets a `SKIP` line and the lane sleeps until that window resets (the main runner's sleep
+ends early on a wake file; the hand-off runner naps in turns and checks again). If the check cannot tell for any reason, the pass runs
 as before, so a broken check can never idle the lanes. With the setting
 removed the runners behave exactly as they did. Each pass logs one
 `usage check:` line, so it is easy to see working.

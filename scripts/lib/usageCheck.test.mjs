@@ -59,6 +59,21 @@ test("an over window whose reset time has passed is unknown, never a stop", () =
   assert.match(r.line, /so the pass runs as before$/);
 });
 
+test("a reset time further off than the window is long (milliseconds, say) is unknown", () => {
+  const ms = verdictFor(W(0.99, 0.1, (NOW + 3200) * 1000), 95, NOW);
+  assert.equal(ms.verdict, "unknown");
+  assert.match(ms.line, /further off than the window is long, so the pass runs as before$/);
+  const week = verdictFor(W(0.1, 0.99, NOW + 3200, NOW + 8 * 86400), 95, NOW);
+  assert.equal(week.verdict, "unknown");
+  assert.equal(verdictFor(W(0.1, 0.99, NOW + 3200, NOW + 6.5 * 86400), 95, NOW).verdict, "over");
+});
+
+test("the log prints the figure the decision used: 94.9% is not shown as 95%", () => {
+  const r = verdictFor(W(0.949, 0.5), 95, NOW);
+  assert.equal(r.verdict, "under");
+  assert.match(r.line, /^usage five-hour 94\.9%, weekly 50%, under the 95% cutoff$/);
+});
+
 test("windowsFrom reads the last rate_limit_event and skips lines that are not JSON", () => {
   const out = stream("not json at all", "{broken", event(0.1, 0.1), "", event(0.93, 0.34, 1798063200, 1798416000));
   assert.deepEqual(windowsFrom(out), W(0.93, 0.34, 1798063200, 1798416000));
@@ -111,10 +126,15 @@ test("check: every failure is unknown, never over", () => {
     assert.equal(r.seconds, 0);
     assert.match(r.line, /so the pass runs as before$/);
   }
-  // Settings unreadable: runs at 95 and says so.
-  const r = check({ readSettings: () => ({ status: 1, stdout: "" }), runClaude: () => ({ stdout: stream(event(0.99, 0.1)) }), now: () => NOW });
-  assert.equal(r.verdict, "over");
-  assert.match(r.line, /could not read the settings, using 95%/);
+  // Settings unreadable: unknown, and Claude is never run.
+  let ran = false;
+  for (const readSettings of [() => ({ status: 1, stdout: "" }), () => ({ status: null, stdout: "", error: Object.assign(new Error("x"), { code: "ETIMEDOUT" }) })]) {
+    const r = check({ readSettings, runClaude: () => { ran = true; return { stdout: stream(event(0.99, 0.1)) }; }, now: () => NOW });
+    assert.equal(r.verdict, "unknown");
+    assert.equal(r.seconds, 0);
+    assert.match(r.line, /the settings could not be read, so the pass runs as before$/);
+  }
+  assert.equal(ran, false);
 });
 
 test("the output is one line: <verdict> <seconds> <sentence>", () => {

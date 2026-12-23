@@ -301,6 +301,7 @@ while true; do
     LANE_DOPPLER_TOKEN=""
     LAST_REAL_PASS="$PREVIOUS_REAL_PASS"
     echo "===== $(date "+%Y-%m-%d %H:%M:%S") SKIP /$SKILL (usage check: $USAGE_LINE) =====" >> "$LOG"
+    echo "[loop-runner] $(date "+%H:%M:%S") sleeping ${USAGE_SECONDS}s before the next /$SKILL (a wake ends it early)" >> "$LOG"
     sleep_until_woken "$USAGE_SECONDS"
     continue
   fi

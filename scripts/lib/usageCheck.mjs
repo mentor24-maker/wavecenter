@@ -51,6 +51,9 @@ export const CLAUDE_ARGS = [
 ];
 
 const WINDOW_NAMES = { five_hour: 'five-hour', seven_day: 'weekly' };
+/** How long each window is, in seconds; a reset further off than this (plus a margin) cannot be right. */
+const WINDOW_SECONDS = { five_hour: 5 * 3600, seven_day: 7 * 86400 };
+const HORIZON_MARGIN_SECONDS = 3600;
 
 /**
  * The cutoff in the door's `settings` output (`usage.stop-at=<n>` lines):
@@ -106,7 +109,11 @@ export function mountainTime(epochSeconds, nowSeconds) {
   return `${clock} MT`;
 }
 
-const percent = (u) => Math.round(u * 100);
+/** The figure the decision used: one decimal, so 94.9% never prints as 95%. */
+const percent = (u) => {
+  const p = Math.round(u * 1000) / 10;
+  return Number.isInteger(p) ? String(p) : p.toFixed(1);
+};
 /** At or over: compared at 0.1% so 0.95 against 95 is exact. */
 const atOrOver = (u, cutoff) => Math.round(u * 1000) / 10 >= cutoff;
 
@@ -122,6 +129,9 @@ export function verdictFor(windows, cutoff, nowSeconds, note = null) {
   if (!over.length) return { verdict: 'under', seconds: 0, line: noted(`${summary}, under the ${cutoff}% cutoff`) };
   const last = over.reduce((a, b) => (windows[b].resetsAt > windows[a].resetsAt ? b : a));
   const seconds = Math.ceil(windows[last].resetsAt - nowSeconds) + RESET_MARGIN_SECONDS;
+  if (windows[last].resetsAt - nowSeconds > WINDOW_SECONDS[last] + HORIZON_MARGIN_SECONDS) {
+    return { verdict: 'unknown', seconds: 0, line: noted(`${summary}, at or over the ${cutoff}% cutoff but the ${WINDOW_NAMES[last]} window's reset time is further off than the window is long, so the pass runs as before`) };
+  }
   if (windows[last].resetsAt <= nowSeconds) {
     return { verdict: 'unknown', seconds: 0, line: noted(`${summary}, at or over the ${cutoff}% cutoff but the ${WINDOW_NAMES[last]} window's reset time has already passed, so the pass runs as before`) };
   }
@@ -157,11 +167,11 @@ export function defaultRunClaude() {
 export function check({ readSettings = defaultReadSettings, runClaude = defaultRunClaude, now = () => Math.floor(Date.now() / 1000) } = {}) {
   const unknown = (why) => ({ verdict: 'unknown', seconds: 0, line: `${why}, so the pass runs as before` });
   try {
-    let cutoff = DEFAULT_CUTOFF;
-    let note = null;
     const s = readSettings();
-    if (s.error || s.status !== 0) note = `could not read the settings, using ${DEFAULT_CUTOFF}%`;
-    else ({ cutoff, note } = cutoffFrom(s.stdout));
+    // A settings read that failed is not "no cutoff set": the real cutoff may
+    // be 97 or 100, so a guess at 95 could stop a pass for days. Run as before.
+    if (s.error || s.status !== 0) return unknown('usage unknown: the settings could not be read');
+    const { cutoff, note } = cutoffFrom(s.stdout);
     if (cutoff >= 100) return { verdict: 'under', seconds: 0, line: 'the usage check is off (the cutoff is 100%)' };
     const r = runClaude();
     if (r.error?.code === 'ETIMEDOUT') return unknown(`usage unknown: the Claude run took longer than ${CLAUDE_TIMEOUT_MS / 1000}s`);

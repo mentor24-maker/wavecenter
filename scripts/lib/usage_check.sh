@@ -20,7 +20,7 @@ run_usage_check() {
   USAGE_VERDICT=off
   USAGE_SECONDS=0
   USAGE_LINE=""
-  local enabled said code
+  local enabled said
   enabled="$(cd "$REPO" && node "$REPO/scripts/project_config.mjs" usageLimitSleep 2>/dev/null)"
   [ "$enabled" = "true" ] || return 0
   said="$(
@@ -28,7 +28,6 @@ run_usage_check() {
     if [ -n "${LANE_DOPPLER_TOKEN:-}" ]; then export DOPPLER_TOKEN="$LANE_DOPPLER_TOKEN"; fi
     CLAUDE_BIN="${CLAUDE_BIN:-}" node "$REPO/scripts/lib/usageCheck.mjs" 2>/dev/null | head -n 1
   )"
-  code=$?
   case "$said" in
     "over "*|"under "*|"unknown "*)
       USAGE_VERDICT="${said%% *}"
@@ -37,7 +36,7 @@ run_usage_check() {
       USAGE_LINE="${said#* }"
       case "$USAGE_SECONDS" in ""|*[!0-9]*) USAGE_VERDICT=unknown; USAGE_SECONDS=0; USAGE_LINE="the usage check gave an answer that could not be read, so the pass runs as before" ;; esac
       ;;
-    *) USAGE_VERDICT=unknown; USAGE_SECONDS=0; USAGE_LINE="the usage check gave no answer (exit $code), so the pass runs as before" ;;
+    *) USAGE_VERDICT=unknown; USAGE_SECONDS=0; USAGE_LINE="the usage check gave no answer, so the pass runs as before" ;;
   esac
   return 0
 }
