@@ -38,6 +38,9 @@
 import { branchLinks } from './write.mjs';
 import { settleCardProblem } from '../lib/mergeWords.mjs';
 import { READY_TO_LAUNCH } from './statuses.mjs';
+import { isCloseWord } from './handBack.mjs';
+import { asInstruction } from './waiting.mjs';
+import { readSettings } from './config.mjs';
 
 export const CARD_PARTS = Object.freeze(['ASKED', 'WHEN', 'CONTEXT', 'NEEDED', 'EVIDENCE']);
 export const CONTEXT_MIN_WORDS = 50;
@@ -168,8 +171,12 @@ function evidenceProblems(card) {
 }
 
 const QUOTED = /["\u201C]([^"\u201C\u201D]+)["\u201D]/g;
-const ANSWER_LIST = /^[\s\u2014\u2013\-:,]*(?:["\u201C][^"\u201C\u201D]+["\u201D])(?:\s*(?:,|\/|\bor\b|\band\b)\s*["\u201C][^"\u201C\u201D]+["\u201D])*/;
+const ANSWER_LIST = /^[\s\u2014\u2013\-:,]*(?:["\u201C][^"\u201C\u201D]+["\u201D])(?:\s*(?:,(?=(?:\s*["\u201C][^"\u201C\u201D]+["\u201D]\s*,)*\s*["\u201C][^"\u201C\u201D]+["\u201D]\s*,?\s*\bor\b)|,?\s*\bor\b)\s*["\u201C][^"\u201C\u201D]+["\u201D])*/;
 const LETTER_LIST = /^[\s\u2014\u2013\-:,]*([A-E](?:\s*(?:,|\/|\bor\b|\band\b)\s*[A-E])*)(?![A-Za-z])/;
+/** The project's own merge words (spirality.project.json), or the settings default when it cannot be read. */
+function mergeWordsOfProject() {
+  try { return readSettings().mergePhrases.map(asInstruction).filter(Boolean); } catch { return ['merge', 'merge it', 'ship it', 'approve']; }
+}
 const REWORD = 'Reword the last line one of three ways: quote the answers he can click (Your move: Reply "set to 97" or "keep 95"), give letters over a lettered list in the ask (A) ... B) ...; Your move: Reply A or B), or, for a question only a conversation can settle, Your move: Reply in VS Code — <short reason>.';
 
 /**
@@ -184,6 +191,7 @@ export function replyProblems(needed, status) {
   if (/\breply\s+here\b/i.test(needed)) problems.push('@@NEEDED says "reply here", but the ticket page has no reply box. Quote the answers he can click, or say "Reply in VS Code".');
   const m = /^\**\s*Your move:\s*\**\s*Reply\b\**\s*(.*)$/i.exec(lines.at(-1) ?? '');
   if (!m) return problems;
+  if (/Reply\b\s*\*+\s*[^\s*]/i.test(lines.at(-1))) problems.push('The Reply line has bold marks between "Reply" and its answers, and the page reads nothing after them, so it draws no button. Bold the whole line instead (**Your move: Reply "yes" or "no".**) or use none.');
   const rest = m[1].replace(/\*/g, '');
   if (status === READY_TO_LAUNCH) {
     const settle = settleCardProblem(needed);
@@ -211,8 +219,9 @@ export function replyProblems(needed, status) {
   }
   const trailing = rest.slice(rest.indexOf(answers[0]) + answers[0].length);
   const given = [...answers[0].matchAll(QUOTED)].map((q) => q[1].trim());
+  const mergeWords = mergeWordsOfProject();
   for (const a of given) {
-    if (/^(?:merge|close|merged|closed)(?:\s+(?:it|this))?$/i.test(a)) problems.push(`"${a}" is a merge or close word, and its button would act with no "are you sure" question. Use "Your move: ${/merge/i.test(a) ? 'Merge' : 'Close'}" instead.`);
+    if (/^(?:merge|close|merged|closed)(?:\s+(?:it|this))?$/i.test(a) || isCloseWord(a) || mergeWords.includes(asInstruction(a))) problems.push(`"${a}" is a merge or close word, and its button would act with no "are you sure" question. Use "Your move: ${/close/i.test(a) ? 'Close' : 'Merge'}" instead.`);
   }
   if (/^\s*[,;.]?\s*and\b/i.test(trailing)) problems.push('The Reply line asks a second question after "and". One question per card: ask the other in its own card.');
   else if (/\bor\s+[A-E]\b/.test(trailing)) problems.push(`The Reply line mixes quoted words and letters. Use one kind. ${REWORD}`);

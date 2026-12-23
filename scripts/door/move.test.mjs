@@ -248,6 +248,18 @@ test('card Reply refusal: a quote that is not an answer, a second question, mixe
   assert.match(reply('Your move: Reply "yes" or "no".', undefined, 'Reply here with your pick.')[0], /no reply box/);
 });
 
+test('card Reply refusal: separators the page draws one button for, and merge/close words from the project lists (WC-376 rework)', () => {
+  for (const line of ['Your move: Reply "yes" / "no".', 'Your move: Reply "yes", "no".', 'Your move: Reply "yes" and "no".']) {
+    assert.ok(reply(line).length > 0, line);
+  }
+  assert.deepEqual(reply('Your move: Reply "a", "b" or "c".'), []);
+  for (const w of ['ship it', 'approve', 'close the ticket', 'yes, close it']) {
+    assert.match(reply(`Your move: Reply "${w}" or "wait".`)[0], /merge or close word/, w);
+  }
+  assert.match(reply('Your move: **Reply** "yes" or "no".')[0], /bold marks/);
+  assert.deepEqual(reply('**Your move: Reply "yes" or "no".**'), []);
+});
+
 test('card Reply refusal: into Ready to launch, except the conflict card with lettered options', () => {
   const into = { status: 'ready to launch' };
   assert.match(reply('Your move: Reply "yes" or "no".', into)[0], /cannot go into Ready to launch/);
