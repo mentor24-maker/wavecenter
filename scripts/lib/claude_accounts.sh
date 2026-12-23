@@ -49,11 +49,10 @@ select_claude_account() {
   CLAUDE_ACCOUNT_USED=""
   CLAUDE_ACCOUNT_LABEL=""
   CLAUDE_TOKEN_KEY=CLAUDE_CODE_OAUTH_TOKEN
-  local names first plan_line acct tried_over=0 cutoff=95 now
+  local names first plan_line acct tried_over=0 cutoff=""
   names="$(_stored_secret_names)"
   first="$(_first_account)"
   if [ -n "$names" ]; then
-    now="$(date +%s)"
     plan_line="$(printf '%s\n' "$names" | node "$REPO/scripts/lib/claudeAccounts.mjs" plan --record "$ACCOUNTS_OUT" --first "$first" 2>/dev/null)"
     case "$plan_line" in
       "try "*)
@@ -83,7 +82,7 @@ select_claude_account() {
     # is a sleep until the earliest reset; accounts that merely could not be read
     # fall through to today's behaviour.
     if [ "$tried_over" = 1 ] || [ "${plan_line%% *}" = "sleep" ]; then
-      plan_line="$(printf '%s\n' "$names" | node "$REPO/scripts/lib/claudeAccounts.mjs" plan --record "$ACCOUNTS_OUT" --first "$first" --cutoff "${cutoff:-95}" 2>/dev/null)"
+      plan_line="$(printf '%s\n' "$names" | node "$REPO/scripts/lib/claudeAccounts.mjs" plan --record "$ACCOUNTS_OUT" --first "$first" ${cutoff:+--cutoff "$cutoff"} 2>/dev/null)"
       case "$plan_line" in
         "sleep "*)
           plan_line="${plan_line#sleep }"
@@ -108,15 +107,16 @@ select_claude_account() {
 }
 
 # After a pass: Claude's own usage limit closing it marks that account out
-# until the reset its message names (the epoch after `limit reached|`), or for
-# an hour when it names none (the next check then dates it exactly).
-# $1 = the pass's last lines (a file).
+# until the reset its message names ("resets 5pm (America/Denver)" or the epoch
+# after `limit reached|`), or for an hour when it names none (the next check
+# then dates it exactly). Only a line that STARTS with Claude's wording counts,
+# so a report quoting one does not. $1 = the pass's output (a file).
 mark_account_if_limit_closed() {
   [ -n "${CLAUDE_ACCOUNT_USED:-}" ] || return 0
-  tail -20 "$1" | grep -qiE "usage limit reached|hit your (usage )?limit" || return 0
   local until
   until="$(tail -20 "$1" | node "$REPO/scripts/lib/claudeAccounts.mjs" limit-reset 2>/dev/null)"
-  [ -n "$until" ] || until="$(( $(date +%s) + 3600 ))"
+  [ -n "$until" ] || return 0
+  case "$until" in *[!0-9]*) until="$(( $(date +%s) + 3600 ))" ;; esac
   mark_claude_account_out "$CLAUDE_ACCOUNT_USED" "$until"
   echo "[loop-runner] $(date "+%H:%M:%S") Claude's own usage limit closed this pass; account $CLAUDE_ACCOUNT_USED is out until $(date -r "$until" "+%H:%M:%S")" >> "$LOG"
 }

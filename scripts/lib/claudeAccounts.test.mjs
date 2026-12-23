@@ -10,7 +10,7 @@ import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, re
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { accountsFrom, limitResetFrom, parseRecord, plan, recordText, markOut, readRecord } from "./claudeAccounts.mjs";
+import { accountsFrom, isLimitLine, limitResetFrom, parseRecord, plan, recordText, markOut, readRecord } from "./claudeAccounts.mjs";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const NOW = 1798060000;
@@ -65,6 +65,31 @@ test("limitResetFrom: reads the epoch after `limit reached|`, and nothing else",
   assert.equal(limitResetFrom(`usage limit reached|${NOW - 5}`, NOW), null);
 });
 
+test("isLimitLine: the real wording on the Mini, and only a line that starts with it", () => {
+  for (const l of [
+    "You've hit your weekly limit · resets 5pm (America/Denver)",
+    "You've hit your weekly limit · resets Nov 8 at 5pm (America/Denver)",
+    "You've hit your session limit · resets 11:20pm (America/Denver)",
+    "You've hit your limit · resets 3pm (America/Denver)",
+    "Claude AI usage limit reached|1700000000",
+  ]) assert.equal(isLimitLine(l), true, l);
+  assert.equal(isLimitLine("The report says: You've hit your weekly limit · resets 5pm"), false);
+  assert.equal(isLimitLine("nothing to see"), false);
+});
+
+test("limitResetFrom: reads the real 'resets ...' wording in its own time zone", () => {
+  const now = Date.UTC(2026, 11, 23, 20, 0) / 1000; // 1:00 PM Dec 23 in Denver (MST, UTC-7)
+  const at = (y, mo, d, h, mi) => Date.UTC(y, mo, d, h, mi) / 1000;
+  assert.equal(limitResetFrom("You've hit your weekly limit · resets 5pm (America/Denver)", now), at(2026, 11, 24, 0, 0));
+  assert.equal(limitResetFrom("You've hit your session limit · resets 11:20pm (America/Denver)", now), at(2026, 11, 24, 6, 20));
+  assert.equal(limitResetFrom("You've hit your session limit · resets 12am (America/Denver)", now), at(2026, 11, 24, 7, 0));
+  // an hour already past today means tomorrow
+  assert.equal(limitResetFrom("You've hit your session limit · resets 11am (America/Denver)", now), at(2026, 11, 24, 18, 0));
+  assert.equal(limitResetFrom("You've hit your weekly limit · resets Dec 26 at 5pm (America/Denver)", now), at(2026, 11, 27, 0, 0));
+  assert.equal(limitResetFrom("not a limit line · resets 5pm (America/Denver)", now), null);
+  assert.equal(limitResetFrom("You've hit your weekly limit · resets 5pm (Nowhere/Land)", now), null);
+});
+
 // ---- the shell function, run for real ----
 
 const TOK = (a) => `sk-ant-oat01-NOT-A-REAL-TOKEN-wc374-${a}`;
@@ -78,7 +103,7 @@ const event = (five, seven, r5, r7) => JSON.stringify({
  * { ACCOUNT: fiveHourUtilization } for the stand-in claude, which answers by the
  * token it is signed in with. `record` is the record file's starting text.
  */
-function select({ secrets, usage = {}, record = null, limitFile = null, beforeSecond = null }) {
+function select({ secrets, usage = {}, record = null, limitFile = null, limitText = null, beforeSecond = null }) {
   const scratch = mkdtempSync(join(tmpdir(), "wc-acc-sh-"));
   try {
     const repo = join(scratch, "repo");
@@ -124,7 +149,7 @@ esac`);
       `bash -c 'printf "%s" "\${CLAUDE_TOKEN-unset}\${CLAUDE_CODE_OAUTH_TOKEN-unset}"' > "${scratch}/child-saw"`,
       ...(limitFile ? [`CLAUDE_ACCOUNT_USED=\${CLAUDE_ACCOUNT_USED:-}`, `mark_account_if_limit_closed ${JSON.stringify(limitFile.replace("$SCRATCH", scratch))}`] : []),
     ].join("\n");
-    if (limitFile) writeFileSync(limitFile.replace("$SCRATCH", scratch), "...\nClaude AI usage limit reached|" + (now + 5000) + "\n");
+    if (limitFile) writeFileSync(limitFile.replace("$SCRATCH", scratch), limitText ?? "...\nClaude AI usage limit reached|" + (now + 5000) + "\n");
     const r = spawnSync("bash", ["-c", script], { env: { PATH: `${bin}:${process.env.PATH}`, HOME: process.env.HOME, TMPDIR: scratch }, encoding: "utf8" });
     const file = (n) => { try { return readFileSync(join(scratch, n), "utf8"); } catch { return ""; } };
     const [account, verdict, seconds, usageLine, tokenLine] = file("result").split("|");
@@ -218,6 +243,11 @@ test("shell: every stored account unusable: falls back to today's behaviour", ()
   assert.notEqual(r.verdict, "over");
 });
 
+test("plan: with every account in the record and no cutoff learned, the number is left out", () => {
+  const all = plan({ names: ["CLAUDE_CODE_OAUTH_TOKEN_FERN"], record: { FERN: NOW + 400 }, nowSeconds: NOW });
+  assert.match(all.line, /^sleep 400 every Claude account is at or over the cutoff; sleeping until /);
+});
+
 test("shell: a pass Claude's own limit closed marks its account out until the reset in its message", () => {
   const r = select({ secrets: two, usage: { FERN: 0.3, ASH: 0.3 }, limitFile: "$SCRATCH/pass-out" });
   assert.equal(r.account, "FERN");
@@ -252,4 +282,18 @@ test("no file here imports or sources Spirality's code, and no real account name
     assert.ok(!/from\s+['"][^'"]*spirality/i.test(text), f);
     assert.ok(!/source\s+[^\n]*spirality/i.test(text), f);
   }
+});
+
+test("shell: the real weekly and session limit wording marks the account out; a quoting report does not", () => {
+  for (const line of [
+    "You've hit your weekly limit · resets 5pm (America/Denver)",
+    "You've hit your session limit · resets 11:20pm (America/Denver)",
+    "You've hit your weekly limit · resets Nov 8 at 5pm (America/Denver)",
+  ]) {
+    const r = select({ secrets: two, usage: { FERN: 0.3, ASH: 0.3 }, limitFile: "$SCRATCH/pass-out", limitText: `work\n${line}\n` });
+    assert.match(r.log, /Claude's own usage limit closed this pass; account FERN is out until/, line);
+    assert.match(r.record, /^FERN /m, line);
+  }
+  const q = select({ secrets: two, usage: { FERN: 0.3, ASH: 0.3 }, limitFile: "$SCRATCH/pass-out", limitText: "Report: the log said You've hit your weekly limit · resets 5pm (America/Denver)\n" });
+  assert.doesNotMatch(q.log, /usage limit closed this pass/);
 });

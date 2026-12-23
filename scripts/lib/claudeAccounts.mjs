@@ -84,22 +84,85 @@ export function markOut(file, account, until, nowSeconds) {
 }
 
 /** `{ line }` for the runner: `none`, `try A B`, or `sleep <seconds> <sentence>`. */
-export function plan({ names, first = '', record = {}, nowSeconds, cutoff = 95 }) {
+export function plan({ names, first = '', record = {}, nowSeconds, cutoff = null }) {
   const accounts = accountsFrom(names, first);
   if (!accounts.length) return { line: 'none' };
   const free = accounts.filter((a) => !(record[a] > nowSeconds));
   if (free.length) return { line: `try ${free.join(' ')}` };
   const earliest = Math.min(...accounts.map((a) => record[a]));
   const seconds = Math.max(1, Math.ceil(earliest - nowSeconds));
-  return { line: `sleep ${seconds} every Claude account is at or over the ${cutoff}% cutoff; sleeping until ${mountainTime(earliest, nowSeconds)}` };
+  return { line: `sleep ${seconds} every Claude account is at or over the ${cutoff ? `${cutoff}% ` : ''}cutoff; sleeping until ${mountainTime(earliest, nowSeconds)}` };
 }
 
-/** The reset epoch in Claude's own limit message (`... limit reached|<epoch>`), or null. */
+/**
+ * A line that is Claude's own limit message: it STARTS with Claude's wording
+ * ("You've hit your weekly limit · resets 5pm (America/Denver)", "You've hit
+ * your session limit ...", "Claude AI usage limit reached|<epoch>"). A line that
+ * merely quotes one (a pass's report) does not count.
+ */
+export function isLimitLine(line) {
+  return /^\s*(?:you(?:['\u2019]ve| have) hit your (?:\w+ )?limit\b|(?:claude ai )?usage limit reached\b)/i.test(String(line ?? ''));
+}
+
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+/** The wall clock in a time zone at an instant, as {y,mo,d,h,mi}. */
+function wallClock(epochSeconds, timeZone) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric',
+  }).formatToParts(new Date(epochSeconds * 1000));
+  const g = (t) => Number(parts.find((p) => p.type === t).value);
+  return { y: g('year'), mo: g('month'), d: g('day'), h: g('hour'), mi: g('minute') };
+}
+
+/** The instant a wall clock reads y-mo-d h:mi in a time zone (two passes settle the offset). */
+function epochFromWall(y, mo, d, h, mi, timeZone) {
+  const asUtc = Date.UTC(y, mo - 1, d, h, mi) / 1000;
+  let guess = asUtc;
+  for (let i = 0; i < 2; i++) {
+    const w = wallClock(guess, timeZone);
+    guess += asUtc - Date.UTC(w.y, w.mo - 1, w.d, w.h, w.mi) / 1000;
+  }
+  return guess;
+}
+
+/**
+ * The reset epoch in Claude's own limit message, or null: `limit reached|<epoch>`,
+ * or "resets 5pm (America/Denver)", "resets 11:20pm (...)", "resets Nov 8 at 5pm (...)".
+ */
 export function limitResetFrom(text, nowSeconds) {
-  const m = /limit reached\|(\d{10})\b/i.exec(String(text ?? ''));
-  if (!m) return null;
-  const at = Number(m[1]);
-  return at > nowSeconds && at - nowSeconds < 8 * 86400 ? at : null;
+  const lines = String(text ?? '').split('\n');
+  for (const line of lines) {
+    if (!isLimitLine(line)) continue;
+    const e = /limit reached\|(\d{10})\b/i.exec(line);
+    if (e) {
+      const at = Number(e[1]);
+      if (at > nowSeconds && at - nowSeconds < 8 * 86400) return at;
+      continue;
+    }
+    const m = /resets (?:([a-z]{3})[a-z]* (\d{1,2}) at )?(\d{1,2})(?::(\d{2}))?\s*([ap])m\s*\(([^)]+)\)/i.exec(line);
+    if (!m) continue;
+    const [, mon, day, hr, min, ap, zone] = m;
+    let h = Number(hr) % 12 + (ap.toLowerCase() === 'p' ? 12 : 0);
+    const mi = Number(min ?? 0);
+    try {
+      const today = wallClock(nowSeconds, zone);
+      let at;
+      if (mon) {
+        const mo = MONTHS.indexOf(mon.toLowerCase()) + 1;
+        if (!mo) continue;
+        at = epochFromWall(today.y, mo, Number(day), h, mi, zone);
+        if (at <= nowSeconds) at = epochFromWall(today.y + 1, mo, Number(day), h, mi, zone);
+      } else {
+        at = epochFromWall(today.y, today.mo, today.d, h, mi, zone);
+        if (at <= nowSeconds) at += 86400;
+      }
+      if (at > nowSeconds && at - nowSeconds < 8 * 86400) return at;
+    } catch {
+      continue;
+    }
+  }
+  return null;
 }
 
 function arg(argv, name) {
@@ -128,7 +191,7 @@ if (runAsCommand()) {
         first: arg(argv, '--first') ?? '',
         record: file ? readRecord(file, now) : {},
         nowSeconds: now,
-        cutoff: Number.isInteger(cutoff) && cutoff >= 50 && cutoff <= 100 ? cutoff : 95,
+        cutoff: Number.isInteger(cutoff) && cutoff >= 50 && cutoff <= 100 ? cutoff : null,
       });
       console.log(r.line);
     } else if (argv[0] === 'mark') {
@@ -137,8 +200,12 @@ if (runAsCommand()) {
       if (!account || !ACCOUNT_RE.test(account) || !Number.isFinite(until) || !arg(argv, '--record')) process.exit(2);
       markOut(arg(argv, '--record'), account, until, now);
     } else if (argv[0] === 'limit-reset') {
-      const at = limitResetFrom(stdin(), now);
+      // Prints nothing when no line is Claude's limit message; "unknown" when one
+      // is but its reset cannot be read; else the reset epoch.
+      const text = stdin();
+      const at = limitResetFrom(text, now);
       if (at) console.log(at);
+      else if (text.split('\n').some(isLimitLine)) console.log('unknown');
     } else {
       console.error('usage: claudeAccounts.mjs plan|mark|limit-reset ...');
       process.exit(2);
