@@ -12,6 +12,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runDoorCommand } from './commands.mjs';
+import { SETTLE_REPLY_LINE } from '../lib/mergeWords.mjs';
 import { checkCard, countWords, readMove, renderCard, cardLanded } from './card.mjs';
 import { MACHINE_LINE } from './write.mjs';
 
@@ -215,6 +216,47 @@ test('card refusal: a 30-word @@CONTEXT, and a 120-word one', () => {
   assert.ok(problems.some((p) => p.startsWith('@@CONTEXT is 120 words; the ceiling is 100')), problems.join('\n'));
 });
 
+const REPLY_NEEDED = (last, head = 'Settle it.') => `${head}\n${last}`;
+const reply = (last, opts, head) => checkCard(cardText({ needed: REPLY_NEEDED(last, head) }), opts).problems;
+
+test('card Reply: every allowed form passes (WC-376)', () => {
+  assert.deepEqual(reply('Your move: Reply "set to 97" or "keep 95".'), []);
+  assert.deepEqual(reply('Your move: Reply A or B.', undefined, 'A) the old sort\nB) the new sort'), []);
+  assert.deepEqual(reply('Your move: Reply — "go", or what to change.'), []);
+  assert.deepEqual(reply('Your move: Reply in VS Code — it needs a conversation about the wording.'), []);
+  assert.deepEqual(reply('Your move: Reply "fix it" to send the next agent session.'), []);
+});
+
+test('card Reply refusal: the WC-372 line, word for word, gives him no answer to click', () => {
+  const p = reply('Your move: Reply, once the setting reads 97 or you want 95 kept.');
+  assert.equal(p.length, 1);
+  assert.match(p[0], /no answer to click/);
+  assert.match(p[0], /quote the answers/);
+  assert.match(p[0], /lettered list/);
+  assert.match(p[0], /Reply in VS Code/);
+});
+
+test('card Reply refusal: a quote that is not an answer, a second question, mixed kinds, merge/close words, "reply here"', () => {
+  assert.match(reply('Your move: Reply once the screen reads "Connected".')[0], /not an answer|no answer to click/);
+  assert.match(reply('Your move: Reply "yes" or "no", then check "Connected" again.')[0], /not an answer/);
+  assert.match(reply('Your move: Reply "A" or "B", and whether to also rename it.')[0], /second question/);
+  assert.match(reply('Your move: Reply "A" or B.', undefined, 'A) one\nB) two')[0], /mixes quoted words and letters/);
+  assert.match(reply('Your move: Reply A or "no".', undefined, 'A) one\nB) two')[0], /mixes letters and quoted words/);
+  assert.match(reply('Your move: Reply A or C.', undefined, 'A) one\nB) two')[0], /no lettered option/);
+  assert.match(reply('Your move: Reply "merge" or "wait".')[0], /merge or close word/);
+  assert.match(reply('Your move: Reply "close it".')[0], /merge or close word/);
+  assert.match(reply('Your move: Reply "yes" or "no".', undefined, 'Reply here with your pick.')[0], /no reply box/);
+});
+
+test('card Reply refusal: into Ready to launch, except the conflict card with lettered options', () => {
+  const into = { status: 'ready to launch' };
+  assert.match(reply('Your move: Reply "yes" or "no".', into)[0], /cannot go into Ready to launch/);
+  assert.equal(reply('Your move: Reply A or B.', into, 'A) one\nB) two').length, 1);
+  const conflict = `A) keep the old sort\nB) keep the new sort\n${SETTLE_REPLY_LINE}`;
+  assert.deepEqual(reply('Your move: Reply A or B.', into, conflict), []);
+  assert.deepEqual(reply('Your move: Reply "yes" or "no".', { status: 'needs your input' }), []);
+});
+
 test('card refusal: no "Your move:" line, a move line not last, a move with no reason, and "move it yourself"', () => {
   for (const needed of ['Please merge PR #12.', 'Your move: Merge — fine\nThanks!', 'Merge it.\nYour move: Merge', 'Move the ticket to Live yourself.\nYour move: Close — done']) {
     const { problems } = checkCard(cardText({ needed }));
@@ -226,7 +268,7 @@ test('card refusal: no "Your move:" line, a move line not last, a move with no r
 });
 
 test('card refusal: a costly ask with no @@EVIDENCE, and evidence without its fence or time', () => {
-  const needed = 'Drop the old table.\nYour move: Reply — say yes to drop it';
+  const needed = 'Drop the old table.\nYour move: Reply "yes, drop it" or "no, keep it"';
   let { problems } = checkCard(cardText({ needed }));
   assert.ok(problems.some((p) => p.startsWith('@@EVIDENCE is missing, and this ask is a costly one (drop)')), problems.join('\n'));
   ({ problems } = checkCard(cardText({ needed, evidence: 'I checked it.' })));
@@ -238,7 +280,7 @@ test('card refusal: a costly ask with no @@EVIDENCE, and evidence without its fe
 
 test('card refusal: a marker with text on its line, an unknown or repeated marker, and text before the first', () => {
   const cases = [
-    [`@@ASKED build it\n@@CONTEXT\n${CONTEXT}\n@@NEEDED\nYour move: Reply — say which`, /@@ASKED must be alone on its line/],
+    [`@@ASKED build it\n@@CONTEXT\n${CONTEXT}\n@@NEEDED\nYour move: Reply "a" or "b"`, /@@ASKED must be alone on its line/],
     [`${cardText()}@@NOTES\nmore`, /"@@NOTES" is not a part of the card/],
     [`${cardText()}@@ASKED\nagain`, /@@ASKED is given twice/],
     [`Hello Dane\n${cardText()}`, /text before the first @@ part/],
@@ -291,7 +333,7 @@ test('ask: a card missing @@ASKED, with a 30-word @@CONTEXT, or without "Your mo
 test('ask posts the card, moves the ticket to Needs your input, assigns Dane, and reads both back', async () => {
   const fake = await fakeTracker({ ticket: WC7 });
   try {
-    const r = await run(['ask', '--task', 'WC-7', '--body-file', '-'], fake, { stdin: cardText({ needed: 'Which name?\nYour move: Reply — name it' }) });
+    const r = await run(['ask', '--task', 'WC-7', '--body-file', '-'], fake, { stdin: cardText({ needed: 'Which name?\nYour move: Reply "keep the name" or "rename it"' }) });
     assert.equal(r.code, 0, r.err);
     assert.equal(r.out, 'Task WC-7: card 500 posted, "building" -> "needs your input", assigned: Dane (1).');
     assert.equal(fake.ticket.status, 'needs your input');

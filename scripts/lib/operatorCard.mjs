@@ -23,6 +23,12 @@
  *   the command and what it printed
  *   ```
  *
+ * A card that asks for a Reply names answers the ticket page can draw as
+ * one-click buttons: quoted ("set to 97" or "keep 95"), lettered (A or B), or
+ * "Reply in VS Code — why". One question per card; never "reply here" (the page
+ * has no reply box). Ask first whether the lane can check the thing itself.
+ * `ask` enforces this (scripts/door/card.mjs, WC-376).
+ *
  * ClickUp DELETES `> ` blockquote lines from comments and descriptions — not
  * unformatted, gone, with a clean 200. So a card is refused if it carries one,
  * and Dane's words go in a fence, the one form ClickUp keeps verbatim.

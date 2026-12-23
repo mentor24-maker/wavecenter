@@ -76,6 +76,11 @@ refuses to set `Ready to launch` or `Needs your input` and points at `ask`:
 @@NEEDED    the specific ask, under a banner he can spot without reading.
             Its LAST line is his move: "Your move: Merge", "Your move: Close"
             or "Your move: Reply", then a short reason (enforced)
+            A Reply names answers the page draws as green buttons: quote them
+            ("Your move: Reply \"set to 97\" or \"keep 95\""), give letters
+            over a lettered list (Reply A or B), or "Reply in VS Code — why".
+            One question per card; never "reply here" (no reply box); and
+            first ask whether the lane can check the thing itself (WC-376).
 @@EVIDENCE  required ONLY when the ask costs money or cannot be undone
 ```
 

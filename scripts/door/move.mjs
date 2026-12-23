@@ -172,7 +172,12 @@ export function askRefusal({ id, ticket, status, door, flags = {} }) {
 
 /** `ask`: check the card, post it, move the ticket into his status and assign him; both read back. */
 export async function runAsk({ id, status, noMove, body, flags = {}, tracker, door, passMarker, out, err }) {
-  const checked = checkCard(body);
+  // The card is checked against the status it goes into; with --no-move, against the ticket's own (read below).
+  let checked = checkCard(body, { status: noMove ? undefined : status });
+  if (noMove && !checked.problems.length) {
+    const own = await tracker.getTicket(id);
+    if (own.ok) checked = checkCard(body, { status: statusOf(own.body?.status) });
+  }
   if (checked.problems.length) {
     err(`The card is not in the required shape:\n\n- ${checked.problems.join('\n- ')}\n\nNothing was posted and no status was moved.`);
     return 2;

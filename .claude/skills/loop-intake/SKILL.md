@@ -234,7 +234,7 @@ stick. **A non-zero exit is a failure you report**, never one you talk past.
    ````
 
    The last line of `@@NEEDED` is always his move, `Your move: Reply` here
-   (`ask` refuses a card without one).
+   (`ask` refuses a card without one). A Reply move must name answers the page can draw as buttons: here the quoted `"go"`. One question per card; never "reply here".
 
    His words go into `@@ASKED` bare. The card puts that section in a code
    block of its own, with a fence longer than any backtick run in his text,
