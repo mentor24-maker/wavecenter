@@ -71,6 +71,8 @@ export const SETTINGS_KEYS = Object.freeze({
   tailscaleSocket: { kind: 'asWritten', fallback: null },
   busProject: { kind: 'asWritten', fallback: null },
   applicationChecks: { kind: 'asWritten', fallback: null },
+  // The usage check (WC-371): the lanes' runner reads it, to stop at the cutoff and switch Claude accounts.
+  usageLimitSleep: { kind: 'asWritten', fallback: null },
 });
 
 export class SettingsError extends Error {
