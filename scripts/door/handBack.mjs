@@ -166,7 +166,7 @@ export function failureText({ target, before, now, why, stillHis, at }) {
 export function closeRefusedText({ why, pending, at }) {
   const next = pending
     ? 'Your close word still stands: the first relay pass after its work is merged moves it to Live.'
-    : 'No merge is coming that would show its work landed, so your close word cannot move it. To finish it, tell a session to close it by hand, or reply here with what should happen instead.';
+    : 'No merge is coming that would show its work landed, so your close word cannot move it. To finish it, tell a session to close it by hand, or answer in VS Code with what should happen instead.';
   return `${CLOSE_REFUSED_MARKER} Not closed yet: ${why}.\n\nThis ticket stays where it is. ${next} (Automatic — relay, ${at}.)`;
 }
 

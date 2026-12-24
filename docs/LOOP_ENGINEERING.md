@@ -134,6 +134,14 @@ in 50-100 plain words, and the ask under a red **NEEDED FROM DANE:** banner,
 last on the card. An ask that spends money or cannot be undone must carry the
 command that proves it, its real output, and when it was run.
 
+A card that asks for a reply must name answers the ticket page can draw as
+one-click buttons (WC-376): quote them (`Your move: Reply "set to 97" or "keep
+95"`), give letters over a lettered list (`Your move: Reply A or B`), or say
+`Your move: Reply in VS Code — <why>`. One question per card, never "reply
+here" (the page has no reply box), and first ask whether the lane can check
+the thing itself instead of asking you. `ask` turns away a card that breaks
+this, and a Reply card cannot go into `Ready to launch`.
+
 Detail goes in the **description** (left, wide); the card is the only thing in
 the **comments** (right, narrow).
 

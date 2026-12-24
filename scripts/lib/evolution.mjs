@@ -635,8 +635,8 @@ export function runAlertCard(state) {
     '@@CONTEXT',
     `The Mac Mini has not been able to take any Evolution pictures for ${state.count} Evolution-lane passes in a row, so changes merged since then are missing from the Evolution row on Home. Merging still works. The reason it gives: ${firstWords(state.reason, 20)} The whole message is in the description. The fix is on the machine itself, not in the code, and this card gets a note as soon as pictures work again.`,
     '@@NEEDED',
-    `Your go-ahead: reply **fix it** and the next agent session on the Mac Mini ${fixLine(state.reason)}, then checks that pictures work again. If they start working first, this card gets a note and you can close the ticket.`,
-    'Your move: Reply — **fix it** sends the next agent session on the Mac Mini to fix it.',
+    `Your go-ahead: answer **fix it** and the next agent session on the Mac Mini ${fixLine(state.reason)}, then checks that pictures work again. If they start working first, this card gets a note and you can close the ticket.`,
+    'Your move: Reply "fix it" to send the next agent session on the Mac Mini to fix it.',
   ].join('\n');
 }
 

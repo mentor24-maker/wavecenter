@@ -11,7 +11,12 @@
  *   @@CONTEXT   the problem and the fix in plain English, 50 to 100 words
  *   @@NEEDED    the specific ask; its LAST line is his move:
  *               "Your move: Merge", "Your move: Close" or "Your move: Reply",
- *               then a short reason
+ *               then a short reason. A Reply names answers the page can draw
+ *               as one-click buttons: quoted ("set to 97" or "keep 95"),
+ *               lettered (A or B, over a lettered list) or "Reply in VS Code
+ *               — why". One question per card; never "reply here" (the page
+ *               has no reply box). Ask first whether the lane can check the
+ *               thing itself instead of asking him (WC-376).
  *   @@EVIDENCE  required only when the ask costs money or cannot be undone:
  *               the check behind it, in a ``` fence (the command and what it
  *               printed), and one "@@MEASURED 8:04pm" line saying when it ran
@@ -31,6 +36,11 @@
  *     are refused, as the old door refused them.
  */
 import { branchLinks } from './write.mjs';
+import { settleCardProblem } from '../lib/mergeWords.mjs';
+import { READY_TO_LAUNCH } from './statuses.mjs';
+import { isCloseWord } from './handBack.mjs';
+import { asInstruction } from './waiting.mjs';
+import { readSettings } from './config.mjs';
 
 export const CARD_PARTS = Object.freeze(['ASKED', 'WHEN', 'CONTEXT', 'NEEDED', 'EVIDENCE']);
 export const CONTEXT_MIN_WORDS = 50;
@@ -38,7 +48,7 @@ export const CONTEXT_MAX_WORDS = 100;
 export const MOVES = Object.freeze(['Merge', 'Close', 'Reply']);
 
 /** The card's shape in one line, for a refusal that sends the caller to `ask`. */
-export const CARD_SHAPE = `@@ASKED (his words, verbatim) / @@WHEN (optional) / @@CONTEXT (${CONTEXT_MIN_WORDS}-${CONTEXT_MAX_WORDS} words) / @@NEEDED (the ask, ending "Your move: Merge|Close|Reply — why") / @@EVIDENCE (costly asks only).`;
+export const CARD_SHAPE = `@@ASKED (his words, verbatim) / @@WHEN (optional) / @@CONTEXT (${CONTEXT_MIN_WORDS}-${CONTEXT_MAX_WORDS} words) / @@NEEDED (the ask, ending "Your move: Merge|Close — why", or Reply with quoted answers: Your move: Reply "yes" or "no") / @@EVIDENCE (costly asks only).`;
 
 /** Words, as a person counts them: a token counts only if it has a letter or a digit. */
 export function countWords(text) {
@@ -160,11 +170,81 @@ function evidenceProblems(card) {
   return problems;
 }
 
+const QUOTED = /["\u201C]([^"\u201C\u201D]+)["\u201D]/g;
+const ANSWER_LIST = /^[\s\u2014\u2013\-:,]*(?:["\u201C][^"\u201C\u201D]+["\u201D])(?:\s*(?:,(?=(?:\s*["\u201C][^"\u201C\u201D]+["\u201D]\s*,)*\s*["\u201C][^"\u201C\u201D]+["\u201D]\s*,?\s*\bor\b)|,?\s*\bor\b)\s*["\u201C][^"\u201C\u201D]+["\u201D])*/;
+const LETTER_LIST = /^[\s\u2014\u2013\-:,]*([A-E](?:\s*(?:,|\/|\bor\b|\band\b)\s*[A-E])*)(?![A-Za-z])/;
+/** The project's own merge words (spirality.project.json), or the settings default when it cannot be read. */
+function mergeWordsOfProject() {
+  try { return readSettings().mergePhrases.map(asInstruction).filter(Boolean); } catch { return ['merge', 'merge it', 'ship it', 'approve']; }
+}
+const REWORD = 'Reword the last line one of three ways: quote the answers he can click (Your move: Reply "set to 97" or "keep 95"), give letters over a lettered list in the ask (A) ... B) ...; Your move: Reply A or B), or, for a question only a conversation can settle, Your move: Reply in VS Code — <short reason>.';
+
+/**
+ * Problems with a "Your move: Reply" card: would the ticket page draw a
+ * button for each answer? (WC-376; the page draws one green button per
+ * quoted answer or per letter of a lettered list.) `status` is the status
+ * the card goes into; nothing acts on a reply in Ready to launch.
+ */
+export function replyProblems(needed, status) {
+  const lines = String(needed ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
+  const problems = [];
+  if (/\breply\s+here\b/i.test(needed)) problems.push('@@NEEDED says "reply here", but the ticket page has no reply box. Quote the answers he can click, or say "Reply in VS Code".');
+  const m = /^\**\s*Your move:\s*\**\s*Reply\b\**\s*(.*)$/i.exec(lines.at(-1) ?? '');
+  if (!m) return problems;
+  if (/Your move:\s*\**\s*Reply\b\s*\*+\s*[^\s*]/i.test(lines.at(-1))) problems.push('The Reply line has bold marks between "Reply" and its answers, and the page reads nothing after them, so it draws no button. Bold the whole line instead (**Your move: Reply "yes" or "no".**) or use none.');
+  // Whole-line bold (**Your move: Reply "yes" or "no".**) is read by the page; stars anywhere else up to the last answer are not.
+  const rest = /^\s*\*\*/.test(lines.at(-1)) ? m[1].replace(/\s*\*\*\s*$/, '') : m[1];
+  const STAR = 'The Reply line has bold marks on or around its answers, and the page draws no button (or only some) for them. Leave the answers plain, or bold the whole line (**Your move: Reply "yes" or "no".**).';
+  const SECOND = /\band\s+(?:say\b|tell\s+me\b|whether\b|["\u201C])/i;
+  const SECOND_MSG = 'The Reply line asks a second question after "and". One question per card: ask the other in its own card.';
+  if (status === READY_TO_LAUNCH) {
+    const settle = settleCardProblem(needed);
+    if (settle !== null || !LETTER_LIST.test(rest)) {
+      problems.push('A "Your move: Reply" card cannot go into Ready to launch: nothing acts on a reply there. Use "Your move: Merge". (The build lane\'s conflict card is the one exception: lettered options, "Your move: Reply A or B.", and its "then write merge" line.)');
+    }
+  }
+  if (/^[\s\u2014\u2013\-:,]*in VS Code\b/i.test(rest)) return problems;
+  const letters = LETTER_LIST.exec(rest);
+  const answers = ANSWER_LIST.exec(rest);
+  if (!letters && /\*/.test(answers ? answers[0] : rest.slice(0, Math.max(0, rest.search(/["\u201C]/))) + (rest.match(/["\u201C].*["\u201D]/)?.[0] ?? ''))) {
+    problems.push(STAR);
+    return problems;
+  }
+  if (letters) {
+    if (SECOND.test(rest.slice(letters[0].length))) problems.push(SECOND_MSG);
+    if (QUOTED.test(rest)) { QUOTED.lastIndex = 0; problems.push(`The Reply line mixes letters and quoted words. Use one kind. ${REWORD}`); }
+    QUOTED.lastIndex = 0;
+    const listed = new Set(lines.slice(0, -1).flatMap((l) => { const x = /^[-*\s]*\**([A-E])\**[).:]/.exec(l); return x ? [x[1]] : []; }));
+    const wanted = letters[1].match(/[A-E]/g);
+    const missing = wanted.filter((l) => !listed.has(l));
+    if (missing.length) problems.push(`The Reply line names ${missing.join(', ')}, but the ask has no lettered option for it ("${missing[0]}) ..." on its own line). Letters only work over a lettered list.`);
+    return problems;
+  }
+  if (!answers) {
+    const quoted = [...rest.matchAll(QUOTED)].filter((q) => !/\bsee\s+$/i.test(rest.slice(0, q.index)));
+    if (quoted.length) problems.push(`The Reply line quotes ${quoted.map((q) => `"${q[1]}"`).join(', ')} somewhere that is not an answer, so the page draws no button for it. The answers go first on the line. ${REWORD}`);
+    else problems.push(`The Reply line gives him no answer to click, so the ticket page draws no button and he has nothing to press. ${REWORD}`);
+    return problems;
+  }
+  const trailing = rest.slice(rest.indexOf(answers[0]) + answers[0].length);
+  const given = [...answers[0].matchAll(QUOTED)].map((q) => q[1].trim());
+  const mergeWords = mergeWordsOfProject();
+  for (const a of given) {
+    if (/^(?:merge|close|merged|closed)(?:\s+(?:it|this))?$/i.test(a) || isCloseWord(a) || mergeWords.includes(asInstruction(a))) problems.push(`"${a}" is a merge or close word, and its button would act with no "are you sure" question. Use "Your move: ${/close/i.test(a) ? 'Close' : 'Merge'}" instead.`);
+  }
+  if (/^\s*[,;.]?\s*and\b/i.test(trailing) || SECOND.test(trailing)) problems.push(SECOND_MSG);
+  else if (/\*/.test(trailing.slice(0, trailing.search(/["\u201C]/) < 0 ? 0 : trailing.search(/["\u201C]/)) + (trailing.match(/["\u201C].*["\u201D]/)?.[0] ?? ''))) problems.push(STAR);
+  else if (/\bor\s+[A-E]\b/.test(trailing)) problems.push(`The Reply line mixes quoted words and letters. Use one kind. ${REWORD}`);
+  else if ([...trailing.matchAll(QUOTED)].some((q) => !/\bsee\s+$/i.test(trailing.slice(0, q.index)))) problems.push(`The Reply line quotes another phrase after its answers that is not an answer, so the page draws no button for it. A quote is allowed there only after "see". ${REWORD}`);
+  return problems;
+}
+
 /**
  * Every problem with a card's text, as plain sentences; an empty list when
- * the card is good. Answers `{ card, problems }`.
+ * the card is good. Answers `{ card, problems }`. `status` is the status the
+ * card is posted into (it matters only to a Reply card).
  */
-export function checkCard(text) {
+export function checkCard(text, { status } = {}) {
   const read = readCard(text);
   const { card } = read;
   const problems = [...(read.problems ?? [])];
@@ -178,6 +258,7 @@ export function checkCard(text) {
     const move = readMove(card.needed);
     if (!move) problems.push(`@@NEEDED must END with one line naming his move: ${MOVES.map((m) => `"Your move: ${m}"`).join(', ')}, then a short reason ("Your move: Close — PR #43 already landed"). The ticket page draws his button from that line.`);
     else if (!/[\p{L}\p{N}]/u.test(move.reason)) problems.push(`The "Your move: ${move.move}" line needs a short reason after it ("Your move: ${move.move} — <why>").`);
+    problems.push(...replyProblems(card.needed, status));
     if (/\bmove\s+(?:this|the)\s+ticket\b[^\n]*\byourself\b/i.test(card.needed)) {
       problems.push('@@NEEDED tells him to move the ticket himself. The page cannot, and only the relay moves his tickets, on his word: offer "Your move: Close" (or Merge) instead.');
     }

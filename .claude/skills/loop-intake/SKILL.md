@@ -234,7 +234,7 @@ stick. **A non-zero exit is a failure you report**, never one you talk past.
    ````
 
    The last line of `@@NEEDED` is always his move, `Your move: Reply` here
-   (`ask` refuses a card without one).
+   (`ask` refuses a card without one). A Reply move must name answers the page can draw as buttons: here the quoted `"go"`. One question per card; never "reply here".
 
    His words go into `@@ASKED` bare. The card puts that section in a code
    block of its own, with a fence longer than any backtick run in his text,
@@ -283,15 +283,17 @@ stick. **A non-zero exit is a failure you report**, never one you talk past.
    - The card: `@@ASKED` is **his title only**, bare (his full text may be
      what failed); `@@CONTEXT` says in plain words that the intake
      pass could not finish this request and why (the FAILED note's step and
-     error); `@@NEEDED`: reply with the request reworded, or "go" to send it
-     to the build queue as it is.
+     error); `@@NEEDED` offers the request reworded or "go" to send it to the
+     build queue as it is, and ends `Your move: Reply — "go", or the request
+     reworded.`
    - **If it was sliced** (it has a `loop-intake slices filed:` note, or a
      `Requested` ticket says `Sliced from <this id>`), his whole request is
      no longer the only copy of the work. `@@CONTEXT` names each filed slice
      by id and exact name and what it covers, and `@@NEEDED` says it plainly:
      "go" queues this full request as well as the slices, so the same work
-     would be built twice; to avoid that, reply with only the part the slices
-     leave out. (Any reply queues this ticket, the contract's known gap; the
+     would be built twice; to avoid that, he answers with only the part the
+     slices leave out. The card ends `Your move: Reply in VS Code — <why>`
+     (a typed answer has no button). (Any reply queues this ticket, the contract's known gap; the
      build loop reads his reply before building.) Never offer a bare "go" on
      a sliced original.
    - `ask` it, with `--after-his-answer` only on the refusal step 5 names.

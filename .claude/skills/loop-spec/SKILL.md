@@ -237,11 +237,17 @@ his own words that caused this ticket, verbatim — never invented
 The problem and the fix in plain English. 50-100 words, enforced.
 @@NEEDED
 The specific ask. "Nothing right now" is a good answer, but write it down.
-Your move: Reply — a short reason   (Merge / Close / Reply; required, last line)
+Your move: Reply "yes" or "no".
 @@EVIDENCE
 Only when the ask costs money or cannot be undone: the command, its ACTUAL
 output in a ``` fence, and one line "@@MEASURED 8:04pm" (Mountain time).
 ```
+
+The last line of `@@NEEDED` is his move: Merge, Close, or Reply with quoted
+answers he can click (or letters over a lettered list, or a Reply that says
+it is for VS Code). One question per card, and first check whether you can
+settle it yourself. The page has no reply box, so never tell him to reply
+on the ticket.
 
 `@@NEEDED` renders under a red banner, **NEEDED FROM DANE:**, last on the card.
 

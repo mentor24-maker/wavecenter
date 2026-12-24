@@ -1,0 +1,7 @@
+## 2026-12-23 — Ask cards must name one-click answers, matching Spirality's SP-626 check (#333)
+
+When a loop asks Dane to "reply", the ticket page only draws a green button for an answer it can recognise: a quoted phrase, a letter from a lettered list, or "Reply in VS Code". WC-372's card named none, so Dane had nothing to press. The `ask` command now checks for this before it posts anything and says how to reword the card. It also refuses "reply here" (the page has no reply box), a second question on the move line, quoted merge or close words, and any Reply card going into Ready to launch, except the build lane's conflict card, which uses lettered options. The alert and hand-back cards WaveCenter writes itself, and the four loop skills, now follow the same rule.
+
+**Review fix (same day).** The check was too loose in three places, so it now also refuses answers joined by "/", "and" or a bare comma (the page draws one button for those, not two), quoted answers that are one of the project's merge words ("ship it", "approve") or close words ("close the ticket"), and bold marks between "Reply" and the first answer. The loop-spec card template no longer puts its explanatory note on the move line.
+
+Second send-back fix: bold marks anywhere on or around an answer are now refused (the page draws no button, or only one), whole-line bold is still fine, and a second question after the answers is caught for lettered cards and for dashes too. The stuck-ticket cards in the intake skill now say which move line to end with.
