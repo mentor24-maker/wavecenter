@@ -1,4 +1,4 @@
-## 2026-12-25 — Running out of one Claude model marks the whole account out for every WaveCenter lane: hold back only the lanes that use that model (#PR)
+## 2026-12-25 — Running out of one Claude model marks the whole account out for every WaveCenter lane: hold back only the lanes that use that model (#334)
 
 When Claude said "You've hit your Fable limit", WaveCenter's lanes treated the
 whole Claude account as used up, even though Sonnet and Opus on that account
