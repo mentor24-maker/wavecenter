@@ -152,3 +152,20 @@ the tracker (`http://mac-mini.local:4180`). Pull requests are on
    ("Built in WC-301", the paragraph on a page named Home),
    [INFRASTRUCTURE.md](INFRASTRUCTURE.md) ("Reading live data from a
    session"), and this log, linked from `CLAUDE.md`.
+
+## 2026-12-25: Restarting the lanes after the one-model limit fix
+
+A thread run from Spirality's folder.
+
+1. > help with WC-378
+
+   Led to: WC-378, "Restart WaveCenter's lanes after the one-model limit fix
+   merges", done and Live. All four looping lanes were restarted on the Mini at
+   2:44 PM, between passes, and each one's next pass logged its
+   `model for this pass:` line, so WC-377 (pull request #334) is in use.
+
+2. > /doc-it
+
+   Led to: WC-380, "Document how to restart WaveCenter's lanes safely":
+   [LOOP_ENGINEERING.md](LOOP_ENGINEERING.md) ("Restarting the lanes after a
+   runner change"), and this section.
