@@ -455,10 +455,21 @@ does it, on the Mini or over `ssh mac-mini.local`:
    jobs, so those must be idle as well: `launchctl list` shows `-` for their
    pid. The last `sleeping <n>s` line in each log says when that lane starts
    next; leave at least a minute.
-2. **Run the installer**, then `--status`: every job is loaded, and the four
+2. **Put the merged change on disk first.** The installer never pulls `main`;
+   only a lane's or the relay's own pass does, and a runner loads its
+   `scripts/lib/` files before its first pull. Restarted on a checkout that is
+   behind, a lane holds the old code and looks fine: `--status` still shows
+   every job loaded, new pids and "a clean main". So, in the main checkout:
+   `git -C ~/WebApps/wavecenter pull --ff-only origin main`, then
+   `git -C ~/WebApps/wavecenter log --oneline -5` and confirm the runner
+   change's merge commit is listed. A pull that is refused (the lane logs show
+   "pull of main refused" lines) means stop and find out why before restarting.
+3. **Run the installer**, then `--status`: every job is loaded, and the four
    looping lanes have new pids.
-3. **Read the logs.** Every job starts a pass as soon as it is loaded, so each
-   looping lane's log shows the new code at work within about a minute.
+4. **Read the logs.** A job that is not paused starts a pass as soon as it is
+   loaded (a lane paused in Settings does not; the relay does only when its
+   wake time is up), so each running looping lane's log shows the new code at
+   work within about a minute.
 
 ```bash
 /Users/daneofearth/WebApps/wavecenter/scripts/install_loop_runner.sh --status     # loaded? running? last pass?
