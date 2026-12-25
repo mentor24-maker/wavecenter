@@ -10,7 +10,7 @@ import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, re
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { accountsFrom, defaultModelFamily, isLimitLine, limitInfo, limitScope, modelFamily, limitResetFrom, parseLimitReset, parseRecord, plan, recordText, markOut, readRecord } from "./claudeAccounts.mjs";
+import { accountsFrom, defaultModelFamily, isLimitLine, limitInfo, limitScope, modelFamily, limitResetFrom, FAMILIES, parseLimitReset, parseRecord, plan, recordText, markOut, readRecord } from "./claudeAccounts.mjs";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const NOW = 1798060000;
@@ -454,4 +454,8 @@ test("shell: an under-the-cutoff check does not clear a model entry", () => {
   const r = select({ secrets: two, usage: { FERN: 0.1, ASH: 0.1 }, record, passModel: "claude-fable-5-2" });
   assert.equal(r.account, "FERN", "FERN's whole entry was stale (the check says under), so it is used and dropped");
   assert.equal(r.record, `ASH fable ${t + 6000}\n`, "ASH's Fable entry is untouched");
+});
+
+test("FAMILIES lists opus, sonnet, haiku and fable once each (WC-379)", () => {
+  assert.deepEqual([...FAMILIES].sort(), ["fable", "haiku", "opus", "sonnet"]);
 });

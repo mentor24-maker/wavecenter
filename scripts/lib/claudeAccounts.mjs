@@ -53,7 +53,7 @@ const ACCOUNT_RE = /^[A-Za-z0-9][A-Za-z0-9_]*$/;
 export const LIMIT_FALLBACK_SECONDS = 3600;
 
 /** The model families a limit can name, from the Settings list: opus, sonnet, haiku, fable. */
-export const FAMILIES = Object.freeze(MODELS.map((m) => m.id.split('-')[1]));
+export const FAMILIES = Object.freeze([...new Set(MODELS.map((m) => m.id.split('-')[1]))]);
 /** What a pass is called when its model cannot be told. */
 export const UNKNOWN_MODEL = 'unknown';
 const RECORD_MODELS = [...FAMILIES, UNKNOWN_MODEL];
