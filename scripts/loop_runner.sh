@@ -300,8 +300,14 @@ while true; do
     LANE_DOPPLER_TOKEN=""
     LAST_REAL_PASS="$PREVIOUS_REAL_PASS"
     echo "===== $(date "+%Y-%m-%d %H:%M:%S") SKIP /$SKILL (usage check: $USAGE_LINE) =====" >> "$LOG"
-    echo "[loop-runner] $(date "+%H:%M:%S") sleeping ${USAGE_SECONDS}s before the next /$SKILL (a wake ends it early)" >> "$LOG"
-    sleep_until_woken "$USAGE_SECONDS"
+    # In turns of at most the lane's normal wake time, then round the loop again
+    # (the model is read again too), so a model changed in Settings (WC-377), or a
+    # changed cutoff, is seen within one wake time.
+    read_wake_time
+    USAGE_NAP="$USAGE_SECONDS"
+    [ "$USAGE_NAP" -gt "$INTERVAL" ] && USAGE_NAP="$INTERVAL"
+    echo "[loop-runner] $(date "+%H:%M:%S") sleeping ${USAGE_NAP}s before the next /$SKILL (a wake ends it early)" >> "$LOG"
+    sleep_until_woken "$USAGE_NAP"
     continue
   fi
   echo "" >> "$LOG"

@@ -35,10 +35,27 @@ _first_account() {
   _with_lane_doppler "$DOPPLER_BIN" secrets get CLAUDE_ACCOUNT --plain --project "$TOKEN_PROJECT" --config "$TOKEN_CONFIG" 2>/dev/null | head -n 1
 }
 
-# Marks an account out until an epoch; a failure is logged, never fatal.
+# Marks an account out until an epoch (as a whole, or with $3 a model family,
+# for that model only); a failure is logged, never fatal.
 mark_claude_account_out() {
-  node "$REPO/scripts/lib/claudeAccounts.mjs" mark --record "$ACCOUNTS_OUT" --account "$1" --until "$2" 2>/dev/null \
+  node "$REPO/scripts/lib/claudeAccounts.mjs" mark --record "$ACCOUNTS_OUT" --account "$1" --until "$2" ${3:+--model "$3"} 2>/dev/null \
     || echo "[loop-runner] $(date "+%H:%M:%S") could not write the Claude accounts record $ACCOUNTS_OUT" >> "$LOG"
+}
+
+# The model this pass will run on (WC-377), as a family (opus, sonnet, haiku,
+# fable, or `unknown`), before an account is chosen: a model's own limit holds
+# an account back for that model only. PASS_MODEL is what loop_runner.sh read
+# from Settings (`default` or an id); a runner that sets none (the project
+# lanes) runs on Claude's default, read from the Claude settings files.
+# Sets PASS_MODEL_FAMILY and logs the one line WC-378 looks for.
+_pass_model_family() {
+  local said family how
+  said="$(node "$REPO/scripts/lib/claudeAccounts.mjs" model-family --model "${PASS_MODEL:-default}" --project "$REPO" 2>/dev/null)"
+  family="${said%% *}"
+  case "$family" in opus|sonnet|haiku|fable|unknown) ;; *) family=unknown; said="unknown default" ;; esac
+  PASS_MODEL_FAMILY="$family"
+  case "$said" in *" set") how="set in Settings" ;; *) how="Claude's default" ;; esac
+  echo "[loop-runner] $(date "+%H:%M:%S") model for this pass: $family ($how)" >> "$LOG"
 }
 
 # Sets CLAUDE_TOKEN / CLAUDE_TOKEN_KEY / TOKEN_LINE (as read_claude_token does),
@@ -50,10 +67,12 @@ select_claude_account() {
   CLAUDE_ACCOUNT_LABEL=""
   CLAUDE_TOKEN_KEY=CLAUDE_CODE_OAUTH_TOKEN
   local names first plan_line acct tried_over=0 cutoff="" earliest
+  PASS_MODEL_FAMILY=""
+  _pass_model_family
   names="$(_stored_secret_names)"
   first="$(_first_account)"
   if [ -n "$names" ]; then
-    plan_line="$(printf '%s\n' "$names" | node "$REPO/scripts/lib/claudeAccounts.mjs" plan --record "$ACCOUNTS_OUT" --first "$first" 2>/dev/null)"
+    plan_line="$(printf '%s\n' "$names" | node "$REPO/scripts/lib/claudeAccounts.mjs" plan --record "$ACCOUNTS_OUT" --first "$first" --model "$PASS_MODEL_FAMILY" 2>/dev/null)"
     case "$plan_line" in
       "try "*)
         for acct in ${plan_line#try }; do
@@ -80,7 +99,7 @@ select_claude_account() {
         # Every account is in the record. Never sleep on the record alone: the
         # Settings cutoff or the check itself may have changed since. Ask once, of
         # the account whose reset is earliest; only a check that still says over sleeps.
-        earliest="$(printf '%s\n' "$names" | node "$REPO/scripts/lib/claudeAccounts.mjs" earliest --record "$ACCOUNTS_OUT" --first "$first" 2>/dev/null)"
+        earliest="$(printf '%s\n' "$names" | node "$REPO/scripts/lib/claudeAccounts.mjs" earliest --record "$ACCOUNTS_OUT" --first "$first" --model "$PASS_MODEL_FAMILY" 2>/dev/null)"
         if [ -n "$earliest" ]; then
           CLAUDE_TOKEN_KEY="CLAUDE_CODE_OAUTH_TOKEN_$earliest"
           CLAUDE_ACCOUNT_LABEL="$earliest"
@@ -96,7 +115,8 @@ select_claude_account() {
               CLAUDE_TOKEN=""
               tried_over=1
             else
-              # Not over (under, off or unknown): the record was stale. Use it.
+              # Not over (under, off or unknown): the whole-account entry was stale. Use it.
+              # Only that entry goes: the check says nothing about a model's own limit.
               node "$REPO/scripts/lib/claudeAccounts.mjs" unmark --record "$ACCOUNTS_OUT" --account "$earliest" 2>/dev/null \
                 || echo "[loop-runner] $(date "+%H:%M:%S") could not update the Claude accounts record $ACCOUNTS_OUT" >> "$LOG"
               CLAUDE_ACCOUNT_USED="$earliest"
@@ -110,7 +130,7 @@ select_claude_account() {
     # is a sleep until the earliest reset; accounts that merely could not be read
     # fall through to today's behaviour.
     if [ "$tried_over" = 1 ] || [ "${plan_line%% *}" = "sleep" ]; then
-      plan_line="$(printf '%s\n' "$names" | node "$REPO/scripts/lib/claudeAccounts.mjs" plan --record "$ACCOUNTS_OUT" --first "$first" ${cutoff:+--cutoff "$cutoff"} 2>/dev/null)"
+      plan_line="$(printf '%s\n' "$names" | node "$REPO/scripts/lib/claudeAccounts.mjs" plan --record "$ACCOUNTS_OUT" --first "$first" --model "$PASS_MODEL_FAMILY" ${cutoff:+--cutoff "$cutoff"} 2>/dev/null)"
       case "$plan_line" in
         "sleep "*)
           plan_line="${plan_line#sleep }"
@@ -141,14 +161,26 @@ select_claude_account() {
 # so a report quoting one does not. $1 = the pass's output (a file).
 mark_account_if_limit_closed() {
   [ -n "${CLAUDE_ACCOUNT_USED:-}" ] || return 0
-  local until now_args=()
+  local until now_args=() info scope when model_name
   # Tests pin the clock with CLAUDE_ACCOUNTS_NOW (an epoch); unset on the Mini.
   case "${CLAUDE_ACCOUNTS_NOW:-}" in ''|*[!0-9]*) ;; *) now_args=(--now "$CLAUDE_ACCOUNTS_NOW") ;; esac
-  until="$(tail -20 "$1" | node "$REPO/scripts/lib/claudeAccounts.mjs" limit-reset ${now_args[@]+"${now_args[@]}"} 2>/dev/null)"
-  [ -n "$until" ] || return 0
+  info="$(tail -20 "$1" | node "$REPO/scripts/lib/claudeAccounts.mjs" limit-info ${now_args[@]+"${now_args[@]}"} 2>/dev/null)"
+  [ -n "$info" ] || return 0
+  scope="${info%% *}"
+  when="${info#* }"
   # The reset it names has only just passed: the limit is already lifted.
-  [ "$until" = "reset" ] && return 0
+  [ "$when" = "reset" ] && return 0
+  until="$when"
   case "$until" in *[!0-9]*) until="$(( ${CLAUDE_ACCOUNTS_NOW:-$(date +%s)} + 3600 ))" ;; esac
-  mark_claude_account_out "$CLAUDE_ACCOUNT_USED" "$until"
-  echo "[loop-runner] $(date "+%H:%M:%S") Claude's own usage limit closed this pass; account $CLAUDE_ACCOUNT_USED is out until $(node "$REPO/scripts/lib/claudeAccounts.mjs" mountain-time --at "$until" ${now_args[@]+"${now_args[@]}"} 2>/dev/null || echo "$until")" >> "$LOG"
+  if [ "$scope" = "account" ]; then
+    mark_claude_account_out "$CLAUDE_ACCOUNT_USED" "$until"
+    echo "[loop-runner] $(date "+%H:%M:%S") Claude's own usage limit closed this pass; account $CLAUDE_ACCOUNT_USED is out until $(node "$REPO/scripts/lib/claudeAccounts.mjs" mountain-time --at "$until" ${now_args[@]+"${now_args[@]}"} 2>/dev/null || echo "$until")" >> "$LOG"
+    return 0
+  fi
+  # A model's own limit (WC-377): that account is held back for that model only.
+  # A pass whose model could not be told (`unknown`) holds back `unknown` passes too.
+  mark_claude_account_out "$CLAUDE_ACCOUNT_USED" "$until" "$scope"
+  [ "${PASS_MODEL_FAMILY:-}" = "unknown" ] && mark_claude_account_out "$CLAUDE_ACCOUNT_USED" "$until" unknown
+  model_name="$(printf '%s' "$scope" | awk '{print toupper(substr($0,1,1)) substr($0,2)}')"
+  echo "[loop-runner] $(date "+%H:%M:%S") Claude's own $model_name limit closed this pass; account $CLAUDE_ACCOUNT_USED is out for $model_name until $(node "$REPO/scripts/lib/claudeAccounts.mjs" mountain-time --at "$until" ${now_args[@]+"${now_args[@]}"} 2>/dev/null || echo "$until")" >> "$LOG"
 }
