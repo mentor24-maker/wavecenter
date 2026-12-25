@@ -10,7 +10,7 @@ import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, re
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { accountsFrom, isLimitLine, limitResetFrom, parseLimitReset, parseRecord, plan, recordText, markOut, readRecord } from "./claudeAccounts.mjs";
+import { accountsFrom, defaultModelFamily, isLimitLine, limitInfo, limitScope, modelFamily, limitResetFrom, parseLimitReset, parseRecord, plan, recordText, markOut, readRecord } from "./claudeAccounts.mjs";
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const NOW = 1798060000;
@@ -103,7 +103,7 @@ const event = (five, seven, r5, r7) => JSON.stringify({
  * { ACCOUNT: fiveHourUtilization } for the stand-in claude, which answers by the
  * token it is signed in with. `record` is the record file's starting text.
  */
-function select({ secrets, usage = {}, record = null, limitFile = null, limitText = null, beforeSecond = null, pinNow = null }) {
+function select({ secrets, usage = {}, record = null, limitFile = null, limitText = null, beforeSecond = null, pinNow = null, passModel = null, settings = null }) {
   const scratch = mkdtempSync(join(tmpdir(), "wc-acc-sh-"));
   try {
     const repo = join(scratch, "repo");
@@ -115,6 +115,8 @@ function select({ secrets, usage = {}, record = null, limitFile = null, limitTex
     writeFileSync(join(repo, "spirality.project.json"), JSON.stringify({ ...JSON.parse(readFileSync(join(REPO, "spirality.project.json"), "utf8")), usageLimitSleep: true }));
     const logDir = join(scratch, "logs");
     mkdirSync(logDir);
+    mkdirSync(join(scratch, "home"));
+    if (settings) { mkdirSync(join(repo, ".claude")); writeFileSync(join(repo, ".claude", "settings.json"), JSON.stringify(settings)); }
     if (record != null) writeFileSync(join(logDir, "wc-test-claude-accounts-out"), record);
     const bin = join(scratch, "bin");
     mkdirSync(bin);
@@ -142,6 +144,7 @@ esac`);
       `REPO=${JSON.stringify(repo)}`, "SLUG=wc-test", `LOG_DIR=${JSON.stringify(logDir)}`, `LOG=${JSON.stringify(join(scratch, "log"))}`,
       `CLAUDE_BIN=${JSON.stringify(join(bin, "claude"))}`, `DOPPLER_BIN=${JSON.stringify(join(bin, "doppler"))}`,
       `source "$REPO/scripts/lib/claude_token.sh"`, `source "$REPO/scripts/lib/usage_check.sh"`, `source "$REPO/scripts/lib/claude_accounts.sh"`,
+      ...(passModel ? [`PASS_MODEL=${passModel}`] : []),
       "select_claude_account",
       `printf '%s|%s|%s|%s|%s' "$CLAUDE_ACCOUNT_USED" "$USAGE_VERDICT" "$USAGE_SECONDS" "$USAGE_LINE" "$TOKEN_LINE" > "${scratch}/result"`,
       `printf '%s' "$CLAUDE_TOKEN" > "${scratch}/token"`,
@@ -150,7 +153,7 @@ esac`);
       ...(limitFile ? [`CLAUDE_ACCOUNT_USED=\${CLAUDE_ACCOUNT_USED:-}`, `mark_account_if_limit_closed ${JSON.stringify(limitFile.replace("$SCRATCH", scratch))}`] : []),
     ].join("\n");
     if (limitFile) writeFileSync(limitFile.replace("$SCRATCH", scratch), limitText ?? "...\nClaude AI usage limit reached|" + (now + 5000) + "\n");
-    const r = spawnSync("bash", ["-c", script], { env: { PATH: `${bin}:${process.env.PATH}`, HOME: process.env.HOME, TMPDIR: scratch, ...(pinNow ? { CLAUDE_ACCOUNTS_NOW: String(pinNow) } : {}) }, encoding: "utf8" });
+    const r = spawnSync("bash", ["-c", script], { env: { PATH: `${bin}:${process.env.PATH}`, HOME: join(scratch, "home"), TMPDIR: scratch, ...(pinNow ? { CLAUDE_ACCOUNTS_NOW: String(pinNow) } : {}) }, encoding: "utf8" });
     const file = (n) => { try { return readFileSync(join(scratch, n), "utf8"); } catch { return ""; } };
     const [account, verdict, seconds, usageLine, tokenLine] = file("result").split("|");
     const rec = join(logDir, "wc-test-claude-accounts-out");
@@ -310,4 +313,145 @@ test("shell: the real weekly and session limit wording marks the account out; a 
   }
   const q = select({ secrets: two, usage: { FERN: 0.3, ASH: 0.3 }, limitFile: "$SCRATCH/pass-out", limitText: "Report: the log said You've hit your weekly limit · resets 5pm (America/Denver)\n", pinNow: mt("2026-12-23T14:00:00-07:00") });
   assert.doesNotMatch(q.log, /usage limit closed this pass/);
+});
+
+// ---- a model's own limit (WC-377) ----
+
+const FABLE_LINE = "You've hit your Fable limit · resets Dec 27 at 5pm (America/Denver). Switch to another model, or manage usage credits at https://claude.ai/settings/usage";
+const NOW_FABLE = mt("2026-12-25T14:00:00-07:00");
+const FABLE_UNTIL = mt("2026-12-27T17:00:00-07:00");
+const names2 = [`${P}ASH`, `${P}FERN`];
+
+test("limitScope: a known model's word is that model's limit; every other wording is the whole account's", () => {
+  assert.equal(limitScope(FABLE_LINE), "fable");
+  assert.equal(limitScope("You've hit your OPUS limit · resets 5pm (America/Denver)"), "opus");
+  assert.equal(limitScope("You've hit your Sonnet 5.5 limit · resets 5pm (America/Denver)"), "sonnet");
+  for (const l of [
+    "You've hit your weekly limit · resets 5pm (America/Denver)",
+    "You've hit your session limit · resets 5pm (America/Denver)",
+    "You've hit your 5-hour limit · resets 5pm (America/Denver)",
+    "You've hit your limit · resets 5pm (America/Denver)",
+    "You've hit your Gemini limit · resets 5pm (America/Denver)",
+    "Claude AI usage limit reached|1700000000",
+  ]) {
+    assert.equal(isLimitLine(l), true, l);
+    assert.equal(limitScope(l), "account", l);
+  }
+});
+
+test("limit-reset prints nothing for a model's limit, so a lane not yet restarted does not mark the whole account out", () => {
+  const r = spawnSync("node", [join(REPO, "scripts/lib/claudeAccounts.mjs"), "limit-reset", "--now", String(NOW_FABLE)], { input: FABLE_LINE + "\n", encoding: "utf8" });
+  assert.equal(r.stdout, "");
+  assert.equal(parseLimitReset(FABLE_LINE, NOW_FABLE), null);
+  const five = spawnSync("node", [join(REPO, "scripts/lib/claudeAccounts.mjs"), "limit-reset", "--now", String(NOW_FABLE)], { input: "You've hit your 5-hour limit · resets 5pm (America/Denver)\n", encoding: "utf8" });
+  assert.equal(five.stdout.trim(), String(mt("2026-12-25T17:00:00-07:00")));
+});
+
+test("limitInfo: the real Fable line is Fable's limit until its reset; unreadable resets say unknown", () => {
+  assert.deepEqual(limitInfo(`work\n${FABLE_LINE}\n`, NOW_FABLE), { scope: "fable", when: FABLE_UNTIL });
+  assert.deepEqual(limitInfo("You've hit your Opus limit\n", NOW_FABLE), { scope: "opus", when: "unknown" });
+  assert.deepEqual(limitInfo("You've hit your weekly limit · resets 5pm (America/Denver)\n", NOW_FABLE), { scope: "account", when: mt("2026-12-25T17:00:00-07:00") });
+  assert.equal(limitInfo("nothing\n", NOW_FABLE), null);
+});
+
+test("modelFamily: matches by family, in any case, so an id off the Settings list still counts", () => {
+  assert.equal(modelFamily("claude-opus-5-6"), "opus");
+  assert.equal(modelFamily("Sonnet[1m]"), "sonnet");
+  assert.equal(modelFamily("claude-fable-5-2"), "fable");
+  assert.equal(modelFamily("gpt-5"), null);
+});
+
+test("defaultModelFamily: project settings win over the user's; none readable is unknown", () => {
+  const dir = mkdtempSync(join(tmpdir(), "wc-model-"));
+  try {
+    mkdirSync(join(dir, "proj", ".claude"), { recursive: true });
+    mkdirSync(join(dir, "home", ".claude"), { recursive: true });
+    assert.equal(defaultModelFamily({ projectDir: join(dir, "proj"), home: join(dir, "home") }), "unknown");
+    writeFileSync(join(dir, "home", ".claude", "settings.json"), JSON.stringify({ model: "claude-opus-5-6" }));
+    assert.equal(defaultModelFamily({ projectDir: join(dir, "proj"), home: join(dir, "home") }), "opus");
+    writeFileSync(join(dir, "proj", ".claude", "settings.json"), JSON.stringify({ model: "sonnet" }));
+    assert.equal(defaultModelFamily({ projectDir: join(dir, "proj"), home: join(dir, "home") }), "sonnet");
+    writeFileSync(join(dir, "proj", ".claude", "settings.json"), JSON.stringify({ model: "some-other-model" }));
+    assert.equal(defaultModelFamily({ projectDir: join(dir, "proj"), home: join(dir, "home") }), "unknown");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("record: a model's entry is its own line, keeps the later reset, and old lines keep their meaning", () => {
+  const dir = mkdtempSync(join(tmpdir(), "wc-acc-rec-"));
+  try {
+    const file = join(dir, "x");
+    markOut(file, "ASH", NOW + 500, NOW);
+    markOut(file, "ASH", NOW + 900, NOW, "fable");
+    markOut(file, "ASH", NOW + 300, NOW, "fable");
+    assert.equal(readFileSync(file, "utf8"), `ASH ${NOW + 500}\nASH fable ${NOW + 900}\n`);
+    assert.deepEqual(readRecord(file, NOW), { ASH: NOW + 500, "ASH:fable": NOW + 900 });
+    assert.deepEqual(parseRecord(`ASH nonsense ${NOW + 5}\nASH fable ${NOW - 5}\n`, NOW), {});
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("plan: Fable out on one account holds back Fable passes there only", () => {
+  const record = { "ASH:fable": FABLE_UNTIL };
+  assert.equal(plan({ names: names2, record, nowSeconds: NOW_FABLE, model: "fable" }).line, "try FERN");
+  assert.equal(plan({ names: names2, record, nowSeconds: NOW_FABLE, model: "sonnet" }).line, "try ASH FERN");
+  assert.equal(plan({ names: names2, record, nowSeconds: NOW_FABLE }).line, "try ASH FERN", "no model given: model entries are ignored");
+});
+
+test("plan: Fable out on one account, the other out as a whole: Fable sleeps naming Fable and the time, Sonnet still runs", () => {
+  const record = { "ASH:fable": FABLE_UNTIL, FERN: NOW_FABLE + 4000 };
+  const f = plan({ names: names2, record, nowSeconds: NOW_FABLE, model: "fable" });
+  assert.match(f.line, /^sleep 4000 no Claude account is free for Fable \(out for the model, or at or over the cutoff\); sleeping until \d{1,2}:\d{2} [AP]M MT$/);
+  assert.equal(f.earliest, "FERN", "FERN's whole-account entry is the one worth asking the usage check about again; ASH's is Fable's own");
+  assert.equal(plan({ names: names2, record, nowSeconds: NOW_FABLE, model: "sonnet" }).line, "try ASH");
+});
+
+test("shell: after a Fable limit, a Sonnet pass still gets the account and a Fable pass gets the other one", () => {
+  const record = `ASH fable ${Math.floor(Date.now() / 1000) + 5000}\n`;
+  const sonnet = select({ secrets: { ...two, CLAUDE_ACCOUNT: "ash" }, usage: { FERN: 0.3, ASH: 0.3 }, record, passModel: "claude-sonnet-5-5" });
+  assert.equal(sonnet.account, "ASH");
+  assert.match(sonnet.log, /model for this pass: sonnet \(set in Settings\)/);
+  const fable = select({ secrets: { ...two, CLAUDE_ACCOUNT: "ash" }, usage: { FERN: 0.3, ASH: 0.3 }, record, passModel: "claude-fable-5-2" });
+  assert.equal(fable.account, "FERN");
+  assert.match(fable.log, /model for this pass: fable \(set in Settings\)/);
+});
+
+test("shell: a pass closed by the real Fable line records Fable out on that account and does not mark it out as a whole", () => {
+  const r = select({ secrets: two, usage: { FERN: 0.3, ASH: 0.3 }, limitFile: "$SCRATCH/pass-out", limitText: `work\n${FABLE_LINE}\n`, pinNow: NOW_FABLE, passModel: "claude-fable-5-2" });
+  assert.equal(r.account, "FERN");
+  assert.equal(r.record, `FERN fable ${FABLE_UNTIL}\n`);
+  assert.match(r.log, /Claude's own Fable limit closed this pass; account FERN is out for Fable until Dec 27, 5:00 PM MT|Claude's own Fable limit closed this pass; account FERN is out for Fable until /);
+});
+
+test("shell: a pass whose model could not be told records both the named model and `unknown`", () => {
+  const r = select({ secrets: two, usage: { FERN: 0.3, ASH: 0.3 }, limitFile: "$SCRATCH/pass-out", limitText: `work\n${FABLE_LINE}\n`, pinNow: NOW_FABLE });
+  assert.match(r.log, /model for this pass: unknown \(Claude's default\)/);
+  assert.equal(r.record, `FERN fable ${FABLE_UNTIL}\nFERN unknown ${FABLE_UNTIL}\n`);
+});
+
+test("shell: Claude's default model is read from the project's Claude settings", () => {
+  const r = select({ secrets: two, usage: { FERN: 0.3, ASH: 0.3 }, settings: { model: "claude-opus-5-6" } });
+  assert.match(r.log, /model for this pass: opus \(Claude's default\)/);
+});
+
+test("shell: Fable out on one account and the other out as a whole: a Fable pass is skipped naming Fable, a Sonnet pass runs", () => {
+  const t = Math.floor(Date.now() / 1000);
+  const record = `ASH fable ${t + 6000}\nFERN ${t + 4000}\n`;
+  const f = select({ secrets: two, usage: { FERN: 0.97, ASH: 0.3 }, record, passModel: "claude-fable-5-2" });
+  assert.equal(f.verdict, "over");
+  assert.equal(f.token, "");
+  assert.ok(f.seconds > 3900 && f.seconds <= 4000, String(f.seconds));
+  assert.match(f.usageLine, /^no Claude account is free for Fable .*sleeping until \d{1,2}:\d{2} [AP]M MT$/);
+  const s = select({ secrets: two, usage: { FERN: 0.97, ASH: 0.3 }, record, passModel: "claude-sonnet-5-5" });
+  assert.equal(s.account, "ASH");
+});
+
+test("shell: an under-the-cutoff check does not clear a model entry", () => {
+  const t = Math.floor(Date.now() / 1000);
+  const record = `ASH fable ${t + 6000}\nFERN ${t + 4000}\n`;
+  const r = select({ secrets: two, usage: { FERN: 0.1, ASH: 0.1 }, record, passModel: "claude-fable-5-2" });
+  assert.equal(r.account, "FERN", "FERN's whole entry was stale (the check says under), so it is used and dropped");
+  assert.equal(r.record, `ASH fable ${t + 6000}\n`, "ASH's Fable entry is untouched");
 });

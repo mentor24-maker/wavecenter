@@ -390,6 +390,32 @@ token: `this pass signs in to Claude with CLAUDE_CODE_OAUTH_TOKEN_<ACCOUNT>
 The code is `scripts/lib/claudeAccounts.mjs` (order, record) and
 `scripts/lib/claude_accounts.sh` (the runner's step), WaveCenter's own.
 
+**A model's own limit (WC-377).** "You've hit your Fable limit" is not the
+account's limit: the account's other models still work. Claude's limit lines
+are told apart by the word before "limit". A model family from the Settings
+list (opus, sonnet, haiku, fable, any letter case) is that model's limit; weekly,
+session, `5-hour`, plain "your limit", "usage limit reached" and any other word
+are whole-account limits, as before. A model limit is its own line in the
+accounts record, `<ACCOUNT> <model> <reset epoch>` (for example
+`FERN fable 1798...`); the old `<ACCOUNT> <epoch>` lines keep their meaning.
+Before choosing an account, a pass works out its model family: the model set
+for the lane in Settings, or for a lane on Claude's default (`/loop-handoff`
+always) the `model` in the project's `.claude/settings.local.json`,
+`.claude/settings.json`, then `~/.claude/settings.json`, matched by family so an
+id not on the Settings list still counts. If none is readable the pass is
+`unknown`: a model limit that closes it holds back the named model and
+`unknown` on that account. A pass skips an account out as a whole or out for
+its model. With none left, the log gets one `SKIP` line naming the model and
+the time it is back (`no Claude account is free for Fable (...); sleeping until
+<time> MT`); the lane sleeps in turns of at most its wake time and looks again,
+so changing its model in Settings takes effect at the next turn. The lane never
+switches model on its own: the model is Dane's setting. The usage check (five-hour
+and weekly numbers only) never clears a model entry; it clears whole-account
+entries as before. Every pass logs `model for this pass: <family> (set in
+Settings)` or `(Claude's default)`; a lane that has been restarted since this
+shipped shows the line. Lanes not yet restarted still run: `limit-reset` prints
+nothing for a model limit, so they no longer mark the whole account out.
+
 **Where the lanes run from (WC-359).** The rule: every WaveCenter lane's
 launch file (`~/Library/LaunchAgents/com.wavecenter.<lane>.plist`) names a
 script in `/Users/daneofearth/WebApps/wavecenter/scripts/`, never one in
