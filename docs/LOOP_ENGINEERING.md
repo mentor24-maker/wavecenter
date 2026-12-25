@@ -412,9 +412,8 @@ so changing its model in Settings takes effect at the next turn. The lane never
 switches model on its own: the model is Dane's setting. The usage check (five-hour
 and weekly numbers only) never clears a model entry; it clears whole-account
 entries as before. Every pass logs `model for this pass: <family> (set in
-Settings)` or `(Claude's default)`; a lane that has been restarted since this
-shipped shows the line. Lanes not yet restarted still run: `limit-reset` prints
-nothing for a model limit, so they no longer mark the whole account out.
+Settings)` or `(Claude's default)`. All four looping lanes have run this code
+since they were restarted on 2026-12-25 (WC-378).
 
 **Where the lanes run from (WC-359).** The rule: every WaveCenter lane's
 launch file (`~/Library/LaunchAgents/com.wavecenter.<lane>.plist`) names a
@@ -431,17 +430,40 @@ Spirality's PR #556). The same line makes Spirality's `release name` refuse
 WaveCenter and its `scripts/scope_project_lanes.sh` leave WaveCenter out. To
 reinstall, run
 `bash ~/WebApps/wavecenter/scripts/install_loop_runner.sh --install` from
-`main`, never from inside a lane (it reloads the build lane), then check one
-pass per lane (its START and END lines and the Doppler line). Their scoped
+`main`, never from inside a lane (it reloads the build lane), in the steps
+under "Restarting the lanes after a runner change" below, then check one pass
+per lane (its START and END lines and the Doppler line). Their scoped
 Doppler sign-in is the service token in `~/.config/wavecenter/lanes.doppler-token`
 (mode 600, copied there on the Mini by the WC-359 build pass; it reads
 `wavecenter/dev` only). A lane running WaveCenter's runner says in its log that
 it used that token.
 
+**Restarting the lanes after a runner change (WC-373, WC-378).** A looping lane
+(build, review, intake, handoff) is a bash loop that keeps the code it started
+with. The pull before each pass updates the files on disk, not the loop already
+running, so a merged change to `scripts/loop_runner.sh`,
+`scripts/project_lane_runner.sh` or a shell file they source from
+`scripts/lib/` does nothing until the lanes are restarted. A hand-run session
+does it, on the Mini or over `ssh mac-mini.local`:
+
+1. **Check that nothing is mid-pass.** A looping lane is idle when its runner's
+   only child process is `sleep`
+   (`ps -axo ppid,command | awk '$1 == <runner pid>'`; the pid is in
+   `launchctl list | grep com.wavecenter`). Do not go by the lock: a runner
+   holds it while it sleeps, so `--status` says "a pass is working" for an idle
+   lane too. The installer also reloads the relay, ai-rating and evolution
+   jobs, so those must be idle as well: `launchctl list` shows `-` for their
+   pid. The last `sleeping <n>s` line in each log says when that lane starts
+   next; leave at least a minute.
+2. **Run the installer**, then `--status`: every job is loaded, and the four
+   looping lanes have new pids.
+3. **Read the logs.** Every job starts a pass as soon as it is loaded, so each
+   looping lane's log shows the new code at work within about a minute.
+
 ```bash
 /Users/daneofearth/WebApps/wavecenter/scripts/install_loop_runner.sh --status     # loaded? running? last pass?
 /Users/daneofearth/WebApps/wavecenter/scripts/install_loop_runner.sh              # install, or reinstall after a change
-/Users/daneofearth/WebApps/wavecenter/scripts/install_loop_runner.sh --uninstall  # remove all four
+/Users/daneofearth/WebApps/wavecenter/scripts/install_loop_runner.sh --uninstall  # remove every WaveCenter job
 ```
 
 The question is never "shall I start one", it is "what is it doing": each
