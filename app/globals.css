@@ -1714,6 +1714,7 @@ table.game.leaderboard td:last-child, table.game.leaderboard th:last-child { pad
 .message-strip.floating { height: 0; overflow: visible; }
 .message-strip > * { position: relative; }
 .message-strip:empty { display: none; }
+.message-strip.in-dialog { position: static; margin-bottom: var(--space-3); }
 .message-strip-item { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); margin: 0; border-radius: 0; }
 .message-strip-item.message-success {
   color: var(--message-success); background: var(--surface);

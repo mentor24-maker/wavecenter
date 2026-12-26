@@ -7,7 +7,8 @@
  * Edit and Delete on each row, and adds and removes members; the database
  * still refuses a change the viewer may not make.
  *
- * Every save waits for the server's answer. A refused save keeps what was
+ * Every save waits for the server's answer. Its result shows in the message
+ * strip (app/MessageStrip.tsx), naming the team or member. A refused save keeps what was
  * typed and says why; nothing is called saved unless the database took it
  * (engineering rule 6).
  */
@@ -18,6 +19,7 @@ import Link from "next/link";
 import { Fragment, useId, useState, useTransition, type FormEvent } from "react";
 import { AVATARS } from "../../core/profiles.ts";
 import { TEAM_DESCRIPTION_MAX, TEAM_NAME_MAX, TEAM_SLUG_MAX, type Team, type TeamInput } from "../../core/teams.ts";
+import { KeptErrors, useMessages, WorkingLine } from "../MessageStrip";
 import TitleAction from "../TitleAction";
 import {
   addTeamMemberAction, createTeamAction, deleteTeamAction, removeTeamMemberAction, updateTeamAction, type TeamSaveResult,
@@ -25,7 +27,7 @@ import {
 
 export type TeamView = Team & { members: { memberId: string; avatar: string | null; name: string; you: boolean }[] };
 /** A member a manager may add to a team. */
-export type Candidate = { memberId: string; label: string };
+export type Candidate = { memberId: string; name: string; label: string };
 
 /** Example teams (from the first Teams page, #72), offered as ideas while there are none. */
 const EXAMPLE_TEAMS = ["UX Design", "Community", "App Pipeline", "Blockchain", "Privacy", "Security", "Infrastructure"];
@@ -57,7 +59,7 @@ export default function TeamManager({
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const messages = useMessages();
   const columns = 4 + (manage ? 1 : 0);
 
   return (
@@ -65,17 +67,17 @@ export default function TeamManager({
       <h2>Teams</h2>
       {manage && !creating && (
         <TitleAction>
-          <button className="btn btn-primary" type="button" onClick={() => { setCreating(true); setNotice(null); }}>Create Team</button>
+          <button className="btn btn-primary" type="button" onClick={() => setCreating(true)}>Create Team</button>
         </TitleAction>
       )}
-      {notice && <p className="note" role="status">{notice}</p>}
       {manage && creating && (
         <TeamForm
           heading="Create a Team"
           initial={{ name: "", slug: "", description: "" }}
           submitLabel="Save Team"
           save={(input) => createTeamAction(input)}
-          onDone={(saved) => { setCreating(false); if (saved) setNotice("Team saved."); }}
+          scope="team:new"
+          onDone={(saved) => { setCreating(false); if (saved) messages.success("team:new", `Team “${saved}” saved.`); }}
         />
       )}
 
@@ -107,12 +109,13 @@ export default function TeamManager({
                         initial={{ name: t.name, slug: t.slug, description: t.description ?? "" }}
                         submitLabel="Save Changes"
                         save={(input) => updateTeamAction(t.id, input)}
-                        onDone={(saved) => { setEditing(null); if (saved) setNotice(`${t.name}: changes saved.`); }}
+                        scope={`team:${t.id}`}
+                        onDone={(saved) => { setEditing(null); if (saved) messages.success(`team:${t.id}`, `Team “${saved}”: changes saved.`); }}
                       />
                     </td>
                   </tr>
                 ) : (
-                  <tr>
+                  <tr data-message-scope={`team:${t.id}`}>
                     <td>
                       <Link href={`/teams/${t.id}`}>{t.name}</Link>
                     </td>
@@ -133,8 +136,8 @@ export default function TeamManager({
                       <td>
                         <RowActions
                           team={t}
-                          onEdit={() => { setEditing(t.id); setNotice(null); }}
-                          onDeleted={() => setNotice(`${t.name} deleted.`)}
+                          onEdit={() => setEditing(t.id)}
+                          onDeleted={() => messages.success(`team:${t.id}`, `Team “${t.name}” deleted.`)}
                         />
                       </td>
                     )}
@@ -162,26 +165,30 @@ function TeamForm({
   initial,
   submitLabel,
   save,
+  scope,
   onDone,
 }: {
   heading: string;
   initial: { name: string; slug: string; description: string };
   submitLabel: string;
   save: (input: TeamInput) => Promise<TeamSaveResult>;
-  onDone: (saved: boolean) => void;
+  /** What the strip files this form's messages under. */
+  scope: string;
+  /** `saved` is the team's name as saved, or false when cancelled. */
+  onDone: (saved: string | false) => void;
 }) {
+  const messages = useMessages();
   const [fields, setFields] = useState(initial);
-  const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const id = useId();
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    setError(null);
+    messages.retry(scope);
     startTransition(async () => {
-      const result = await attempt(() => save({ name: fields.name, slug: fields.slug, description: fields.description }));
-      if (result.ok) onDone(true);
-      else setError(`Not saved. ${result.error}`);
+      const result = await messages.track(scope, "Saving…", () => attempt(() => save({ name: fields.name, slug: fields.slug, description: fields.description })));
+      if (result.ok) onDone(fields.name.trim());
+      else messages.error(scope, `Team “${fields.name.trim() || "untitled"}” was not saved. ${result.error}`);
     });
   }
 
@@ -198,7 +205,8 @@ function TeamForm({
       <label htmlFor={`${id}-description`}>Description</label>
       <textarea id={`${id}-description`} maxLength={TEAM_DESCRIPTION_MAX} rows={3} value={fields.description}
         onChange={(e) => setFields({ ...fields, description: e.target.value })} />
-      {error && <p className="error" role="alert">{error}</p>}
+      <WorkingLine scope={scope} />
+      <KeptErrors scope={scope} />
       <div className="line">
         <button className="btn btn-save" type="submit" disabled={pending}>{pending ? "Saving…" : submitLabel}</button>{" "}
         <button type="button" className="btn" disabled={pending} onClick={() => onDone(false)}>Cancel</button>
@@ -245,25 +253,26 @@ function TeamMembers({
   candidatesError: string | null;
 }) {
   const [picked, setPicked] = useState("");
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const messages = useMessages();
+  const scope = `team-members:${team.id}`;
   const [pending, startTransition] = useTransition();
   const [removing, setRemoving] = useState<{ memberId: string; name: string; you: boolean } | null>(null);
   const onTeam = new Set(team.members.map((m) => m.memberId));
   const addable = (candidates ?? []).filter((c) => !onTeam.has(c.memberId));
 
   function change(action: () => Promise<TeamSaveResult>, done: string, failed: string) {
-    setMessage(null);
+    messages.retry(scope);
     startTransition(async () => {
-      const result = await attempt(action);
+      const result = await messages.track(scope, "Saving…", () => attempt(action));
       if (result.ok) {
         setPicked("");
-        setMessage({ ok: true, text: done });
-      } else setMessage({ ok: false, text: `${failed} ${result.error}` });
+        messages.success(scope, done);
+      } else messages.error(scope, `${failed} ${result.error}`);
     });
   }
 
   return (
-    <div className="team-members">
+    <div className="team-members" data-message-scope={scope}>
       {removing && (
         <ConfirmDialog
           title="Remove Member"
@@ -272,7 +281,7 @@ function TeamMembers({
             // Wait for the answer: a refusal stays in the question and says why; the member stays on the team.
             const result = await attempt(() => removeTeamMemberAction(team.id, removing.memberId));
             if (!result.ok) return `Not removed. ${result.error}`;
-            setMessage({ ok: true, text: "Member removed." });
+            messages.success(scope, `${removing.you ? "You were" : `${removing.name} was`} removed from “${team.name}”.`);
             return null;
           }}
         >
@@ -320,7 +329,8 @@ function TeamMembers({
             aria-label={`Add a member to ${team.name}`}
             onSubmit={(e) => {
               e.preventDefault();
-              change(() => addTeamMemberAction(team.id, picked), "Member added.", "Not added.");
+              const who = addable.find((c) => c.memberId === picked)?.name ?? "The member";
+              change(() => addTeamMemberAction(team.id, picked), `${who} was added to “${team.name}”.`, `${who} was not added to “${team.name}”.`);
             }}
           >
             <Field label="Member">
@@ -334,7 +344,8 @@ function TeamMembers({
             <button className="btn" type="submit" disabled={pending || !picked}>{pending ? "Saving…" : "Add to Team"}</button>
           </form>
         ))}
-      {message && <p className={message.ok ? "note" : "error"} role={message.ok ? "status" : "alert"}>{message.text}</p>}
+      <WorkingLine scope={scope} />
+      <KeptErrors scope={scope} />
     </div>
   );
 }
