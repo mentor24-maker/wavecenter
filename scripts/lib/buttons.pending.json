@@ -1,6 +1,5 @@
 {
   "app/SiteHeader.tsx": 1,
-  "app/admin/RecalculatePoints.tsx": 1,
   "app/admin/website/[id]/edit/ModulePanel.tsx": 14,
   "app/admin/website/[id]/edit/SectionEditor.tsx": 27,
   "app/admin/website/[id]/edit/VideoFields.tsx": 2,
@@ -10,14 +9,9 @@
   "app/admin/website/[id]/edit/WordCloudWebSearch.tsx": 4,
   "app/auth/GoogleButton.tsx": 1,
   "app/comm/EmojiPicker.tsx": 1,
-  "app/game/ExploreDialog.tsx": 1,
-  "app/game/PointsDialog.tsx": 1,
   "app/site/SitePoll.tsx": 1,
   "app/site/SiteQuiz.tsx": 1,
   "app/site/SiteVideoTable.tsx": 1,
-  "app/tasks/CommentEditor.tsx": 3,
-  "app/tasks/Discussion.tsx": 1,
-  "app/tasks/Evolution.tsx": 3,
-  "app/tasks/TaskList.tsx": 1,
-  "app/teams/MeetingManager.tsx": 3
+  "app/tasks/CommentEditor.tsx": 2,
+  "app/tasks/Evolution.tsx": 3
 }

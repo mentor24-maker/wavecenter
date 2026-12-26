@@ -120,7 +120,7 @@ export default function Discussion({
             <option value="ai">AI only</option>
           </select>
           {filtering && (
-            <button type="button" className="btn" onClick={() => setFilter(NO_COMMENT_FILTER)}>Clear</button>
+            <button type="button" className="btn btn-sm" onClick={() => setFilter(NO_COMMENT_FILTER)}>Clear</button>
           )}
         </form>
       )}
@@ -130,7 +130,7 @@ export default function Discussion({
       ) : shown.length === 0 ? (
         <p className="note" role="status">
           {noMatch(filter)}{" "}
-          <button type="button" className="btn" onClick={() => setFilter(NO_COMMENT_FILTER)}>Show Every Comment</button>
+          <button type="button" className="btn btn-sm" onClick={() => setFilter(NO_COMMENT_FILTER)}>Show Every Comment</button>
         </p>
       ) : (
         <ol className="comments">
@@ -191,7 +191,7 @@ export default function Discussion({
         <span>
           <button className="btn" type="submit" disabled={pending || !draft.trim()}>Post</button>{" "}
           {canAttach ? (
-            <label className="link attach">
+            <label className="btn btn-sm attach">
               Attach
               <input type="file" multiple hidden aria-label={`Attach files to the new comment on "${taskTitle}"`} disabled={pending} onChange={pickFiles} />
             </label>
@@ -205,7 +205,7 @@ export default function Discussion({
             {draftFiles.map((f, i) => (
               <span key={i} className="chip">
                 {f.name}{" "}
-                <button type="button" className="link" aria-label={`Do not attach "${f.name}"`} onClick={() => setDraftFiles((now) => now.filter((_, j) => j !== i))}>×</button>
+                <button type="button" className="btn btn-sm" aria-label={`Do not attach "${f.name}"`} onClick={() => setDraftFiles((now) => now.filter((_, j) => j !== i))}>×</button>
               </span>
             ))}
           </p>

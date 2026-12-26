@@ -94,7 +94,7 @@ export default function MessageButton({ memberId, who }: { memberId: string; who
           )}
           <div className="buttons">
             {!done && <button className="btn" type="submit" disabled={pending}>Send</button>}
-            <button type="button" className="btn" onClick={close} disabled={pending}>{done ? "Close" : "Cancel"}</button>
+            <button type="button" className="btn btn-sm" onClick={close} disabled={pending}>{done ? "Close" : "Cancel"}</button>
           </div>
         </form>
       </dialog>

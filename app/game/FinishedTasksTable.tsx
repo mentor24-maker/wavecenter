@@ -60,7 +60,7 @@ export default function FinishedTasksTable({ tasks, scoring }: {
           onChange={(e) => setText(e.target.value)}
         />
         {filtering && (
-          <button type="button" className="btn" onClick={() => setText("")}>Clear Filter</button>
+          <button type="button" className="btn btn-sm" onClick={() => setText("")}>Clear Filter</button>
         )}
       </form>
       {filtering && (
@@ -81,7 +81,7 @@ export default function FinishedTasksTable({ tasks, scoring }: {
             <tr>
               <td colSpan={4}>
                 <span className="note" role="status">No finished tasks match &ldquo;{text.trim()}&rdquo;. </span>
-                <button type="button" className="btn" onClick={() => setText("")}>Clear the Filter</button>
+                <button type="button" className="btn btn-sm" onClick={() => setText("")}>Clear the Filter</button>
               </td>
             </tr>
           ) : (

@@ -115,7 +115,7 @@ export default function CommentEditor({
           Link
         </button>
         {emojis && <EmojiPicker disabled={disabled || preview} onPick={(emoji) => commit(insertAtCursor(current(), emoji))} />}
-        <button type="button" className="link preview-toggle" aria-pressed={preview} onClick={() => setPreview(!preview)}>
+        <button type="button" className="btn btn-sm preview-toggle" aria-pressed={preview} onClick={() => setPreview(!preview)}>
           {preview ? "Back to Writing" : "Preview"}
         </button>
       </div>

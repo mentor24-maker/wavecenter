@@ -12,6 +12,7 @@
  * never answered; nothing is called saved unless the database took it
  * (engineering rule 6). An empty table says why it is empty (rule 7).
  */
+import Icon from "../Icon";
 import Link from "next/link";
 import { Fragment, useId, useState, useTransition, type FormEvent } from "react";
 import { PROPOSAL_STATUSES, type ProposalStatus } from "../../core/proposals.ts";
@@ -225,7 +226,7 @@ function ProposalForm({
       {error && <p className="error" role="alert">{error}</p>}
       <div className="line">
         <button className="btn btn-save" type="submit" disabled={pending || !fields.title.trim()}>{pending ? "Saving…" : submitLabel}</button>{" "}
-        <button type="button" className="btn" disabled={pending} onClick={() => onDone(false)}>Cancel</button>
+        <button type="button" className="btn btn-sm" disabled={pending} onClick={() => onDone(false)}>Cancel</button>
       </div>
     </form>
   );
@@ -259,8 +260,8 @@ function RowActions({ proposal, onEdit, onDeleted }: { proposal: ListProposal; o
         </>
       ) : (
         <>
-          <button type="button" className="btn btn-sm" aria-label={`Edit “${proposal.title}”`} onClick={onEdit}>Edit</button>{" "}
-          <button type="button" className="btn btn-danger btn-sm" aria-label={`Delete “${proposal.title}”`} onClick={() => { setConfirming(true); setError(null); }}>Delete</button>
+          <button type="button" className="icon-button" aria-label={`Edit “${proposal.title}”`} title="Edit" onClick={onEdit}><Icon name="edit" /></button>
+          <button type="button" className="icon-button danger" aria-label={`Delete “${proposal.title}”`} title="Delete" onClick={() => { setConfirming(true); setError(null); }}><Icon name="delete" /></button>
         </>
       )}
       {error && <span className="error block" role="alert">{error}</span>}

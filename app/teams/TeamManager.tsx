@@ -11,6 +11,7 @@
  * typed and says why; nothing is called saved unless the database took it
  * (engineering rule 6).
  */
+import Icon from "../Icon";
 import Link from "next/link";
 import { Fragment, useId, useState, useTransition, type FormEvent } from "react";
 import { AVATARS } from "../../core/profiles.ts";
@@ -118,7 +119,7 @@ export default function TeamManager({
                     <td className="num">
                       <button
                         type="button"
-                        className="btn btn-sm"
+                        className="link member-count"
                         aria-expanded={open === t.id}
                         aria-label={`${open === t.id ? "Hide" : "Show"} the ${t.members.length} ${t.members.length === 1 ? "member" : "members"} of ${t.name}`}
                         onClick={() => setOpen(open === t.id ? null : t.id)}
@@ -198,7 +199,7 @@ function TeamForm({
       {error && <p className="error" role="alert">{error}</p>}
       <div className="line">
         <button className="btn btn-save" type="submit" disabled={pending}>{pending ? "Saving…" : submitLabel}</button>{" "}
-        <button type="button" className="btn" disabled={pending} onClick={() => onDone(false)}>Cancel</button>
+        <button type="button" className="btn btn-sm" disabled={pending} onClick={() => onDone(false)}>Cancel</button>
       </div>
     </form>
   );
@@ -232,8 +233,8 @@ function RowActions({ team, onEdit, onDeleted }: { team: TeamView; onEdit: () =>
         </>
       ) : (
         <>
-          <button type="button" className="btn btn-sm" onClick={onEdit}>Edit</button>{" "}
-          <button type="button" className="btn btn-danger btn-sm" onClick={() => { setConfirming(true); setError(null); }}>Delete</button>
+          <button type="button" className="icon-button" aria-label={`Edit ${team.name}`} title="Edit" onClick={onEdit}><Icon name="edit" /></button>
+          <button type="button" className="icon-button danger" aria-label={`Delete ${team.name}`} title="Delete" onClick={() => { setConfirming(true); setError(null); }}><Icon name="delete" /></button>
         </>
       )}
       {error && <span className="error block" role="alert">{error}</span>}

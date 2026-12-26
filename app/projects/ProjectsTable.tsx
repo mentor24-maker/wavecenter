@@ -10,6 +10,7 @@
  * them anyway. Delete asks first. Filtering and sorting work on the projects
  * already loaded (projectView.ts). An empty table always says why (rule 7).
  */
+import Icon from "../Icon";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { deleteProject } from "./actions";
@@ -85,7 +86,7 @@ export default function ProjectsTable({ projects }: { projects: ViewProject[] })
           {chosenGone && <option value={filter.parent}>Under a project with no sub-projects now</option>}
         </select>
         {filtering && (
-          <button type="button" className="btn" onClick={() => setFilter(NO_PROJECT_FILTER)}>Clear Filters</button>
+          <button type="button" className="btn btn-sm" onClick={() => setFilter(NO_PROJECT_FILTER)}>Clear Filters</button>
         )}
       </form>
       {filtering && <p className="note" role="status">Showing {shown.length} of {projects.length} projects.</p>}
@@ -111,7 +112,7 @@ export default function ProjectsTable({ projects }: { projects: ViewProject[] })
             <tr>
               <td colSpan={5}>
                 <span className="note" role="status">No projects match this filter. </span>
-                <button type="button" className="btn" onClick={() => setFilter(NO_PROJECT_FILTER)}>Clear the Filters</button>
+                <button type="button" className="btn btn-sm" onClick={() => setFilter(NO_PROJECT_FILTER)}>Clear the Filters</button>
               </td>
             </tr>
           ) : (
@@ -128,19 +129,19 @@ export default function ProjectsTable({ projects }: { projects: ViewProject[] })
                 <td className="member-actions project-actions">
                   <Link href={`/projects/items/${t.id}`} aria-label={`View ${t.name}`}>View</Link>
                   {t.mayChange ? (
-                    <Link href={`/projects/items/${t.id}/edit`} aria-label={`Edit ${t.name}`}>Edit</Link>
+                    <Link href={`/projects/items/${t.id}/edit`} className="icon-button" aria-label={`Edit ${t.name}`} title="Edit"><Icon name="edit" /></Link>
                   ) : (
-                    <span className="note" title={NOT_YOURS} aria-disabled="true">Edit</span>
+                    <span className="icon-button disabled" title={NOT_YOURS} role="img" aria-label={`Edit ${t.name} (not yours)`} aria-disabled="true"><Icon name="edit" /></span>
                   )}
                   <button
                     type="button"
-                    className="btn btn-danger btn-sm"
+                    className="icon-button danger"
                     aria-label={`Delete ${t.name}`}
-                    title={t.mayChange ? undefined : NOT_YOURS}
+                    title={t.mayChange ? "Delete" : NOT_YOURS}
                     disabled={!t.mayChange || pending}
                     onClick={() => remove(t)}
                   >
-                    Delete
+                    <Icon name="delete" />
                   </button>
                 </td>
               </tr>

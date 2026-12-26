@@ -272,7 +272,7 @@ function DateFilter({
         </select>
       </span>
       {isDateFiltering(range) && (
-        <button type="button" className="btn chat-dates-clear" onClick={() => onRange(() => ANY_DATE)}>Clear Dates</button>
+        <button type="button" className="btn btn-sm chat-dates-clear" onClick={() => onRange(() => ANY_DATE)}>Clear Dates</button>
       )}
     </div>
   );
@@ -662,7 +662,7 @@ function AddSomeone({ chatId, memberIds, partners, problem }: { chatId: string; 
   if (!picking) {
     return (
       <p className="chat-add">
-        <button type="button" className="btn" onClick={() => setPicking(true)}>Add Someone</button>
+        <button type="button" className="btn btn-sm" onClick={() => setPicking(true)}>Add Someone</button>
       </p>
     );
   }
@@ -690,7 +690,7 @@ function AddSomeone({ chatId, memberIds, partners, problem }: { chatId: string; 
           <button className="btn" type="submit" disabled={pending}>{pending ? "Adding…" : "Add"}</button>
         </>
       )}
-      <button type="button" className="btn" onClick={close} disabled={pending}>{why !== null ? "Close" : "Cancel"}</button>
+      <button type="button" className="btn btn-sm" onClick={close} disabled={pending}>{why !== null ? "Close" : "Cancel"}</button>
       {failure && <p className="error" role="alert">{failure}</p>}
     </form>
   );

@@ -18,7 +18,7 @@ export default function ExploreDialog({ title, children }: { title: string; chil
 
   return (
     <>
-      <button type="button" className="link pod-explore" onClick={() => dialog.current?.showModal()}>
+      <button type="button" className="btn btn-sm pod-explore" onClick={() => dialog.current?.showModal()}>
         Explore<span className="sr-only"> {title}</span>
       </button>
       <dialog ref={dialog} className="explore-dialog" aria-label={title} onClick={onClick}>
