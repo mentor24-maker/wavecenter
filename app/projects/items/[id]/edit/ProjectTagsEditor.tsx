@@ -11,30 +11,32 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition, type FormEvent } from "react";
+import { KeptErrors, useMessages, WorkingLine } from "../../../../MessageStrip";
 import { attachProjectTag, detachProjectTag } from "../../../actions";
 import { attempt } from "../../../projectClient";
 import type { TagChoice } from "../../loadProject";
 
-export default function ProjectTagsEditor({ projectId, carried, all }: { projectId: string; carried: TagChoice[]; all: TagChoice[] }) {
+export default function ProjectTagsEditor({ projectId, projectName, carried, all }: { projectId: string; projectName: string; carried: TagChoice[]; all: TagChoice[] }) {
   const [chosen, setChosen] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<string | null>(null);
+  const messages = useMessages();
+  const scope = "project-tags";
   const [pending, startTransition] = useTransition();
   const router = useRouter();
   const id = useId();
   const carriedIds = new Set(carried.map((t) => t.id));
   const addable = all.filter((t) => !carriedIds.has(t.id));
 
-  function change(save: () => Promise<{ ok: true } | { ok: false; error: string }>, said: string, after?: () => void) {
-    setError(null);
-    setDone(null);
+  function change(save: () => Promise<{ ok: true } | { ok: false; error: string }>, said: string, failed: string, after?: () => void) {
+    messages.retry(scope);
+    // Started outside the transition: React holds a transition's own updates back, which hid "Saving…".
+    const saving = messages.track(scope, "Saving…", () => attempt(save));
     startTransition(async () => {
-      const result = await attempt(save);
+      const result = await saving;
       if (result.ok) {
-        setDone(said);
+        messages.success(scope, said);
         after?.();
         router.refresh();
-      } else setError(`Not saved. ${result.error}`);
+      } else messages.error(scope, `${failed} ${result.error}`);
     });
   }
 
@@ -42,11 +44,11 @@ export default function ProjectTagsEditor({ projectId, carried, all }: { project
     e.preventDefault();
     const tag = addable.find((t) => t.id === chosen);
     if (!tag) return;
-    change(() => attachProjectTag(projectId, tag.id), `Added "${tag.name}".`, () => setChosen(""));
+    change(() => attachProjectTag(projectId, tag.id), `Tag “${tag.name}” added to “${projectName}”.`, `Tag “${tag.name}” was not added to “${projectName}”.`, () => setChosen(""));
   }
 
   return (
-    <section className="project-tags-editor" aria-labelledby={`${id}-title`}>
+    <section className="project-tags-editor" aria-labelledby={`${id}-title`} data-message-scope={scope}>
       <h2 id={`${id}-title`}>Tags</h2>
       {carried.length ? (
         <ul className="project-tag-list">
@@ -54,7 +56,7 @@ export default function ProjectTagsEditor({ projectId, carried, all }: { project
             <li key={t.id}>
               <Link href={`/projects/tags/${t.id}`}>{t.name}</Link>{" "}
               <button className="btn btn-danger" type="button" disabled={pending} aria-label={`Remove the tag ${t.name}`}
-                onClick={() => change(() => detachProjectTag(projectId, t.id), `Removed "${t.name}".`)}>
+                onClick={() => change(() => detachProjectTag(projectId, t.id), `Tag “${t.name}” removed from “${projectName}”.`, `Tag “${t.name}” was not removed from “${projectName}”.`)}>
                 Remove
               </button>
             </li>
@@ -71,7 +73,7 @@ export default function ProjectTagsEditor({ projectId, carried, all }: { project
         <form className="project-picker" onSubmit={add} aria-label="Add a tag">
           <label htmlFor={id}><strong>Add a Tag</strong></label>
           <div className="project-picker-row">
-            <select id={id} value={chosen} disabled={pending} onChange={(e) => { setChosen(e.target.value); setDone(null); }}>
+            <select id={id} value={chosen} disabled={pending} onChange={(e) => setChosen(e.target.value)}>
               <option value="">Choose a tag…</option>
               {addable.map((t) => (
                 <option key={t.id} value={t.id}>{t.name}</option>
@@ -81,8 +83,8 @@ export default function ProjectTagsEditor({ projectId, carried, all }: { project
           </div>
         </form>
       )}
-      {done && <p className="note" role="status">{done}</p>}
-      {error && <p className="error" role="alert">{error}</p>}
+      <WorkingLine scope={scope} />
+      <KeptErrors scope={scope} />
     </section>
   );
 }

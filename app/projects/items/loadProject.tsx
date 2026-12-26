@@ -18,6 +18,7 @@ import { countThreads } from "../../lib/projectThreadStore";
 import { headerName } from "../../lib/memberProfileStore";
 import { headerIsAdmin } from "../../lib/memberRoleStore";
 import { currentUser, SIGN_IN_CHECK_FAILED, supabaseForRequest } from "../../lib/supabase";
+import { MessageProvider } from "../../MessageStrip";
 import SiteHeader from "../../SiteHeader";
 import { projectNamer } from "../projectNames";
 
@@ -143,9 +144,11 @@ export function ProjectShell({ header, children }: { header: Header; children: R
   return (
     <>
       <SiteHeader name={header.name} isAdmin={header.isAdmin} points={header.points} />
-      <main>
-        {children}
-      </main>
+      <MessageProvider>
+        <main>
+          {children}
+        </main>
+      </MessageProvider>
     </>
   );
 }

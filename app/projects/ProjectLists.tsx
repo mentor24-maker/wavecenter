@@ -15,6 +15,7 @@
  */
 import { useId, useState, useTransition, type FormEvent } from "react";
 import { Field } from "../Field";
+import { KeptErrors, useMessages, WorkingLine } from "../MessageStrip";
 import type { ProjectKind } from "../../core/projects.ts";
 import { addProject } from "./actions";
 import { attempt } from "./projectClient";
@@ -41,29 +42,33 @@ export default function ProjectLists({ projects, tags }: { projects: ViewProject
 function Column({ kind, entries }: { kind: ProjectKind; entries: ViewProject[] | ViewTag[] | string }) {
   const words = WORDS[kind];
   const [name, setName] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const messages = useMessages();
+  const scope = `add-${kind}`;
   const [pending, startTransition] = useTransition();
   const id = useId();
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    setError(null);
-    setNotice(null);
+    messages.retry(scope);
     const typed = name;
+    const kindWord = `${words.one[0].toUpperCase()}${words.one.slice(1)}`;
+    const called = typed.trim() ? `${kindWord} “${typed.trim()}”` : `The new ${words.one}`;
+    // Started outside the transition: React holds a transition's own updates back, which hid "Saving…".
+    const saving = messages.track(scope, "Saving…", () => attempt(() => addProject(kind, typed)));
     startTransition(async () => {
-      const result = await attempt(() => addProject(kind, typed));
+      const result = await saving;
       if (result.ok) {
         setName("");
-        setNotice(`Added "${typed.trim()}".`);
-      } else setError(`Not saved. ${result.error}`);
+        messages.success(scope, `${called} added.`);
+      } else messages.error(scope, `${called} was not saved. ${result.error}`);
     });
   }
 
   return (
     <>
       <h2 className={`projects-${kind}-title`}>{words.title}</h2>
-      <details className={`project-add projects-${kind}-add`}>
+      <div className={`projects-${kind}-add`} data-message-scope={scope}>
+      <details className="project-add">
         <summary>{words.add}</summary>
         <form className="project-add-form" onSubmit={submit} aria-label={words.add} noValidate>
           <Field label={words.nameLabel}>
@@ -72,9 +77,10 @@ function Column({ kind, entries }: { kind: ProjectKind; entries: ViewProject[] |
           </Field>
           <button className="btn" type="submit" disabled={pending}>{pending ? "Adding…" : "Add"}</button>
         </form>
-        {error && <p className="error" role="alert">{error}</p>}
-        {notice && <p className="note" role="status">{notice}</p>}
       </details>
+      <WorkingLine scope={scope} />
+      <KeptErrors scope={scope} />
+      </div>
       <div className={`projects-${kind}-table`}>
         {typeof entries === "string" ? (
           <p className="error" role="alert">
