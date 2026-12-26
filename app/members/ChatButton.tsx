@@ -37,7 +37,7 @@ export default function ChatButton({ memberId, who }: { memberId: string; who: s
 
   return (
     <>
-      <button type="button" className="icon-button" aria-label={`Chat with ${who}`} title="Chat" onClick={open} disabled={pending}>
+      <button type="button" data-message-scope={scope} className="icon-button" aria-label={`Chat with ${who}`} title="Chat" onClick={open} disabled={pending}>
         <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path d="M4 5h16v11H9l-5 4z" />
         </svg>

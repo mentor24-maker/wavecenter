@@ -8,7 +8,7 @@
  * spins as it floats up to the total; when it arrives the total counts up to
  * its new value. The disc is fixed to the screen, ignores clicks, and is gone
  * once it lands, so it never covers the menu. When the total is scrolled out
- * of sight, the page jumps up to it first.
+ * of sight there is no flight and the page does not move: the total just updates.
  *
  * Anything plays it with `playToken` (a browser event, so the caller needs no
  * hold on the header). A preview counts up, holds a moment, then settles back
@@ -162,7 +162,7 @@ export default function TokenAnimation({ points }: { points: HeaderPoints }) {
       const box = el.getBoundingClientRect();
       const x = box.left + box.width / 2;
       const y = box.top + box.height / 2;
-      const start = hidden ? undefined : from;
+      const start = from;
       setDisc({
         key: performance.now(),
         style: {

@@ -115,7 +115,7 @@ export default function ProposalList({ proposals, projects }: { proposals: ListP
                     </td>
                   </tr>
                 ) : (
-                  <tr>
+                  <tr data-message-scope={`proposal:${p.id}`}>
                     <td>
                       <b>{p.title}</b>
                       {p.projectId && projects && (

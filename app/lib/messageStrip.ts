@@ -95,3 +95,27 @@ export function workingFor(state: StripState, scope: string): string | null {
 export function orphanedErrors(state: StripState, mounted: readonly string[]): Message[] {
   return state.displaced.filter((m) => !mounted.some((scope) => m.scope.startsWith(scope)));
 }
+
+/** Within this many pixels of the top of the page, the reader is "at the top". */
+export const TOP_PX = 8;
+
+/**
+ * Whether the strip floats over the page (takes no room) or takes its own room
+ * between the header and the page. At the top there is no place to hold, so it
+ * takes room and covers nothing clickable; scrolled down it floats, so a result
+ * never pushes the reader's place. Decided when the strip goes from empty to
+ * showing something, and flipped to taking room if the reader scrolls back to the top.
+ */
+export function stripFloats(scrollY: number): boolean {
+  return scrollY > TOP_PX;
+}
+
+/**
+ * How far to scroll so a row the reader is working on stays where it was on
+ * screen after the layout above it changed (an old error drawn above it, the
+ * strip growing). Zero at the top of the page, where pushing down is wanted.
+ */
+export function holdShift(topBefore: number, topAfter: number, scrollY: number): number {
+  if (scrollY <= TOP_PX) return 0;
+  return topAfter - topBefore;
+}

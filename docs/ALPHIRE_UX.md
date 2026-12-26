@@ -294,8 +294,10 @@ WC-394, WC-395 and WC-396.
   `finally`, so every way a step can end clears them (`track`, `WorkingLine`).
 - **Each message names its thing**: the proposal's title, the member's name.
 - **Exception to 7.2 (a card after a Save):** a save inside a row or a long
-  list shows its result in the strip, which sticks to the top of the window and
-  takes no room of its own, so the reader's place never moves (a score token
+  list shows its result in the strip, which sticks to the top of the window. At
+  the top of the page it takes its own room and covers nothing; scrolled down it
+  floats over the list, and an old error drawn above the row being worked on
+  never moves that row on screen, so the reader's place never moves (a score token
   no longer scrolls up to the total either: the total just updates) and the result is still in view.
 - **Exception: the Message dialog.** A modal dialog covers the strip, so the
   Message form in a member's row keeps its own result inside the dialog.

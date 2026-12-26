@@ -20,3 +20,5 @@ being held back until the save ended). An error whose form or row has gone
 (cancelled, deleted, filtered away) is now drawn by the message strip itself,
 so it is never lost. The strip no longer pushes the page down, and a score
 token no longer scrolls the reader to the top when the total is out of sight.
+
+**Round 2 fixes.** The message strip no longer sits on top of the page title and the Add Proposal button: at the top of the page it now takes its own room, and it only floats over the list once the reader has scrolled down. When an old error gets written beside its row, the row the reader is working on is held still on screen, so nothing jumps. A stale comment in the score animation was corrected.

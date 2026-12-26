@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { displacedFor, emptyStrip, orphanedErrors, stripReducer, workingFor, type StripAction } from "./messageStrip.ts";
+import { holdShift, stripFloats, displacedFor, emptyStrip, orphanedErrors, stripReducer, workingFor, type StripAction } from "./messageStrip.ts";
 
 const run = (...actions: StripAction[]) => actions.reduce(stripReducer, emptyStrip);
 const error = (scope: string, text: string): StripAction => ({ type: "show", kind: "error", text, scope });
@@ -70,4 +70,16 @@ test("a slow step shows its working line at once: it is started outside any tran
   const before = source.slice(0, source.indexOf("startTransition(async"));
   assert.match(before, /messages\.track\(/, "RolePicker must start its working line before the transition");
   assert.doesNotMatch(source.slice(source.indexOf("startTransition(async")), /messages\.track\(/);
+});
+
+test("the strip takes room at the top and floats once the reader has scrolled", () => {
+  assert.equal(stripFloats(0), false);
+  assert.equal(stripFloats(8), false);
+  assert.equal(stripFloats(300), true);
+});
+
+test("a row is held still when layout above it grows, except at the top of the page", () => {
+  assert.equal(holdShift(400, 470, 1300), 70);
+  assert.equal(holdShift(400, 400, 1300), 0);
+  assert.equal(holdShift(400, 442, 0), 0);
 });

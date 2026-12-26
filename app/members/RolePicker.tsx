@@ -54,7 +54,7 @@ export default function RolePicker({ memberId, initial, who }: { memberId: strin
 
   return (
     <>
-      <select aria-label={`Change role for ${who}`} value={role} disabled={pending} onChange={(e) => change(e.target.value)}>
+      <select data-message-scope={scope} aria-label={`Change role for ${who}`} value={role} disabled={pending} onChange={(e) => change(e.target.value)}>
         {ROLES.map((r) => (
           <option key={r.key} value={r.key}>{r.name}</option>
         ))}

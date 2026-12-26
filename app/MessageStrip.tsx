@@ -3,16 +3,17 @@
 /**
  * The message strip (Alphire UX 7.1): one place between the header and the
  * page where a screen's results show. An error stays until its ×; a success
- * closes after four seconds. The strip sticks to the top of the window, so a
- * save far down a long list still shows its result without moving the
+ * closes after four seconds. At the top of the page the strip takes its own
+ * room and covers nothing; scrolled down it floats at the top of the window,
+ * so a save far down a long list still shows its result without moving the
  * reader's place (an exception to 7.2's scroll-to-card, recorded in
  * docs/ALPHIRE_UX.md). The rule for showing and clearing is the plain module
  * app/lib/messageStrip.ts; this file only draws it.
  *
  * A screen wraps its content in <MessageProvider>; forms call useMessages().
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useState, type ReactNode } from "react";
-import { displacedFor, emptyStrip, orphanedErrors, stripReducer, SUCCESS_MS, workingFor, type Message, type StripState } from "./lib/messageStrip.ts";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
+import { displacedFor, emptyStrip, holdShift, stripFloats, TOP_PX, orphanedErrors, stripReducer, SUCCESS_MS, workingFor, type Message, type StripState } from "./lib/messageStrip.ts";
 
 interface Messages {
   state: StripState;
@@ -40,9 +41,20 @@ export function useMessages(): Messages {
 
 export function MessageProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(stripReducer, emptyStrip);
-  const success = useCallback((scope: string, text: string) => dispatch({ type: "show", kind: "success", scope, text }), []);
-  const error = useCallback((scope: string, text: string) => dispatch({ type: "show", kind: "error", scope, text }), []);
-  const retry = useCallback((scope: string) => dispatch({ type: "retry", scope }), []);
+  // The row the reader is working on: where it sits before a message changes
+  // the layout above it, so it can be held still afterwards.
+  const anchor = useRef<{ scope: string; top: number } | null>(null);
+  const hold = useCallback((scope: string) => {
+    const el = document.querySelector(`[data-message-scope="${CSS.escape(scope)}"]`);
+    if (!el) return;
+    const mine = { scope, top: el.getBoundingClientRect().top };
+    anchor.current = mine;
+    // A message that changes nothing drawn must not leave a stale position behind.
+    setTimeout(() => { if (anchor.current === mine) anchor.current = null; }, 200);
+  }, []);
+  const success = useCallback((scope: string, text: string) => { hold(scope); dispatch({ type: "show", kind: "success", scope, text }); }, [hold]);
+  const error = useCallback((scope: string, text: string) => { hold(scope); dispatch({ type: "show", kind: "error", scope, text }); }, [hold]);
+  const retry = useCallback((scope: string) => { hold(scope); dispatch({ type: "retry", scope }); }, [hold]);
   const dismiss = useCallback((id: number) => dispatch({ type: "dismiss", id }), []);
   const track = useCallback(async <T,>(scope: string, text: string, step: () => Promise<T>): Promise<T> => {
     dispatch({ type: "begin", scope, text });
@@ -71,12 +83,40 @@ export function MessageProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [current, dismiss]);
 
+  const orphans = orphanedErrors(state, mounted);
+  const showing = Boolean(current) || orphans.length > 0;
+
+  // At the top the strip takes its own room; scrolled down it floats.
+  const [floating, setFloating] = useState(false);
+  const [wasShowing, setWasShowing] = useState(false);
+  if (showing !== wasShowing) {
+    setWasShowing(showing);
+    if (showing) setFloating(typeof window !== "undefined" && stripFloats(window.scrollY));
+  }
+  useEffect(() => {
+    if (!floating) return;
+    const onScroll = () => { if (window.scrollY <= TOP_PX) setFloating(false); };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [floating]);
+
+  // Hold the worked-on row still when what is drawn above it changed height.
+  useLayoutEffect(() => {
+    const held = anchor.current;
+    if (!held) return;
+    anchor.current = null;
+    const el = document.querySelector(`[data-message-scope="${CSS.escape(held.scope)}"]`);
+    if (!el) return;
+    const shift = holdShift(held.top, el.getBoundingClientRect().top, window.scrollY);
+    if (shift) window.scrollBy(0, shift);
+  }, [state, floating]);
+
   const value = useMemo(() => ({ state, success, error, retry, dismiss, track, mounted, watch }), [state, success, error, retry, dismiss, track, mounted, watch]);
   return (
     <Context.Provider value={value}>
-      <div className="message-strip" role="region" aria-label="Messages">
+      <div className={floating ? "message-strip floating" : "message-strip"} role="region" aria-label="Messages">
         {current && <StripMessage message={current} onClose={() => dismiss(current.id)} />}
-        {orphanedErrors(state, mounted).map((m) => (
+        {orphans.map((m) => (
           <StripMessage key={m.id} message={m} onClose={() => dismiss(m.id)} />
         ))}
       </div>
