@@ -11,6 +11,7 @@
  * typed and says why; nothing is called saved unless the database took it
  * (engineering rule 6).
  */
+import Icon from "../Icon";
 import Link from "next/link";
 import { Fragment, useId, useState, useTransition, type FormEvent } from "react";
 import { AVATARS } from "../../core/profiles.ts";
@@ -198,7 +199,7 @@ function TeamForm({
       {error && <p className="error" role="alert">{error}</p>}
       <div className="line">
         <button type="submit" disabled={pending}>{pending ? "Saving…" : submitLabel}</button>{" "}
-        <button type="button" className="link" disabled={pending} onClick={() => onDone(false)}>Cancel</button>
+        <button type="button" className="btn btn-sm" disabled={pending} onClick={() => onDone(false)}>Cancel</button>
       </div>
     </form>
   );
@@ -227,13 +228,13 @@ function RowActions({ team, onEdit, onDeleted }: { team: TeamView; onEdit: () =>
       {confirming ? (
         <>
           <span className="note block">Delete {team.name}? Its members keep their accounts.</span>
-          <button type="button" className="link" disabled={pending} onClick={remove}>{pending ? "Deleting…" : "Yes, Delete"}</button>{" "}
-          <button type="button" className="link" disabled={pending} onClick={() => setConfirming(false)}>Keep It</button>
+          <button type="button" className="btn btn-sm btn-danger" disabled={pending} onClick={remove}>{pending ? "Deleting…" : "Yes, Delete"}</button>{" "}
+          <button type="button" className="btn btn-sm" disabled={pending} onClick={() => setConfirming(false)}>Keep It</button>
         </>
       ) : (
         <>
-          <button type="button" className="link" onClick={onEdit}>Edit</button>{" "}
-          <button type="button" className="link" onClick={() => { setConfirming(true); setError(null); }}>Delete</button>
+          <button type="button" className="icon-button" aria-label={`Edit ${team.name}`} title="Edit" onClick={onEdit}><Icon name="edit" /></button>
+          <button type="button" className="icon-button danger" aria-label={`Delete ${team.name}`} title="Delete" onClick={() => { setConfirming(true); setError(null); }}><Icon name="delete" /></button>
         </>
       )}
       {error && <span className="error block" role="alert">{error}</span>}

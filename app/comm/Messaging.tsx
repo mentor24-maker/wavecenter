@@ -187,7 +187,7 @@ function SendMessage({ recipients, blocked, draft }: { recipients: Recipient[]; 
             )}
             <div className="buttons">
               <button type="submit" disabled={pending}>Send</button>
-              <button type="button" className="quiet" onClick={cancel} disabled={pending}>Cancel</button>
+              <button type="button" className="btn btn-sm" onClick={cancel} disabled={pending}>Cancel</button>
             </div>
           </form>
         ))}
@@ -315,7 +315,7 @@ function MessageTable({
           Show Trash{inTrash > 0 ? ` (${inTrash})` : ""}
         </label>
         {(filtering || filter.showTrash) && (
-          <button type="button" className="link" onClick={() => setFilter(NO_MESSAGE_FILTER)}>Clear Filters</button>
+          <button type="button" className="btn btn-sm" onClick={() => setFilter(NO_MESSAGE_FILTER)}>Clear Filters</button>
         )}
       </form>
       {filtering && (
@@ -339,7 +339,7 @@ function MessageTable({
                 <td colSpan={5}>
                   <span className="note" role="status">{emptyWhy} </span>
                   {filtering && (
-                    <button type="button" className="link" onClick={() => setFilter({ ...NO_MESSAGE_FILTER, showTrash: filter.showTrash })}>
+                    <button type="button" className="btn btn-sm" onClick={() => setFilter({ ...NO_MESSAGE_FILTER, showTrash: filter.showTrash })}>
                       Clear the Filters
                     </button>
                   )}
@@ -383,7 +383,7 @@ function MessageTable({
                         <Icon name="star" filled={m.starred} />
                       </button>
                       {m.trashed ? (
-                        <button type="button" className="link" disabled={busy} onClick={() => mark(m, { trashed: false })} aria-label={`Restore ${about} from your trash`}>
+                        <button type="button" className="btn btn-sm" disabled={busy} onClick={() => mark(m, { trashed: false })} aria-label={`Restore ${about} from your trash`}>
                           Restore
                         </button>
                       ) : (

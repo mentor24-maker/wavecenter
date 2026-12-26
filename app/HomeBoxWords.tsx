@@ -58,7 +58,7 @@ export default function HomeBoxWords({
         {error && <p className="error" role="alert">{error} What you typed is still in the box above.</p>}
         <span>
           <button type="submit" disabled={pending || !draft.trim()}>{pending ? "Saving…" : "Save"}</button>{" "}
-          <button type="button" className="link" disabled={pending} onClick={() => setEditing(false)}>Cancel</button>
+          <button type="button" className="btn btn-sm" disabled={pending} onClick={() => setEditing(false)}>Cancel</button>
         </span>
       </form>
     );

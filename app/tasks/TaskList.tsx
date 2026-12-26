@@ -36,6 +36,7 @@
  * so, cannot be ticked off or handed to AI agents, and waits for an admin,
  * who sees an Approve button on it. Whoever added it is told so straight away.
  */
+import Icon from "../Icon";
 import Link from "next/link";
 import { useRef, useState, useTransition, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { agentOrder } from "../../core/agents.ts";
@@ -376,7 +377,7 @@ export default function TaskList({
   const noMatch = (which: string) => (
     <p className="note">
       No {which} tasks match this filter.{" "}
-      <button type="button" className="link" onClick={() => chooseFilter(DEFAULT_FILTER)}>Clear the Filter</button>
+      <button type="button" className="btn btn-sm" onClick={() => chooseFilter(DEFAULT_FILTER)}>Clear the Filter</button>
     </p>
   );
 
@@ -488,7 +489,7 @@ export default function TaskList({
                 {draftFiles.map((f, i) => (
                   <span key={i} className="chip">
                     {f.name}{" "}
-                    <button type="button" className="link" aria-label={`Do not attach "${f.name}"`} onClick={() => setDraftFiles((now) => now.filter((_, j) => j !== i))}>×</button>
+                    <button type="button" className="btn btn-sm" aria-label={`Do not attach "${f.name}"`} onClick={() => setDraftFiles((now) => now.filter((_, j) => j !== i))}>×</button>
                   </span>
                 ))}
               </p>
@@ -578,7 +579,7 @@ export default function TaskList({
               ))}
             </select>
             {filtering && (
-              <button type="button" className="link" onClick={() => chooseFilter(DEFAULT_FILTER)}>Clear Filters</button>
+              <button type="button" className="btn btn-sm" onClick={() => chooseFilter(DEFAULT_FILTER)}>Clear Filters</button>
             )}
           </form>
           {filtering && (
@@ -658,22 +659,6 @@ function agentsLine(on: boolean, ticked: number, handed: number): string {
   if (on) return `Agents are on, but no tasks are waiting for them. Tick a task's AI box to hand it over.${busy}`;
   if (ticked) return `Agents are off. ${count[0].toUpperCase()}${count.slice(1)} will wait until you turn them on.${busy}`;
   return `Agents are off. Tick the tasks you want AI agents to work on, then turn this on.${busy}`;
-}
-
-/** Small line icons drawn in the page's own colour; the button around each one carries its name. */
-const ICON_PATHS = {
-  edit: "M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4",
-  attach: "M20 11.5l-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4L15 7",
-  delete: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6",
-  discuss: "M4 5h16v11H9l-5 4V5zM8 9h8M8 12h5",
-};
-
-function Icon({ name }: { name: keyof typeof ICON_PATHS }) {
-  return (
-    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path d={ICON_PATHS[name]} />
-    </svg>
-  );
 }
 
 function TaskRow({
@@ -819,7 +804,7 @@ function TaskRow({
           />
           <span>
             <button type="submit" disabled={pending || !title.trim()}>Save</button>{" "}
-            <button type="button" className="link" onClick={cancelEdit}>Cancel</button>
+            <button type="button" className="btn btn-sm" onClick={cancelEdit}>Cancel</button>
           </span>
         </form>
       ) : (
@@ -842,7 +827,7 @@ function TaskRow({
               {moreLines.length > 0 && (
                 <>
                   {" "}
-                  <button type="button" className="link" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+                  <button type="button" className="btn btn-sm" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
                     {expanded ? "Less" : "More"}
                   </button>
                 </>

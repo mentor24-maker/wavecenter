@@ -76,7 +76,7 @@ export default function MemberTable({
           ))}
         </select>
         {filtering && (
-          <button type="button" className="link" onClick={() => setFilter(NO_MEMBER_FILTER)}>Clear Filters</button>
+          <button type="button" className="btn btn-sm" onClick={() => setFilter(NO_MEMBER_FILTER)}>Clear Filters</button>
         )}
       </form>
       {filtering && (
@@ -99,7 +99,7 @@ export default function MemberTable({
             <tr>
               <td colSpan={columns}>
                 <span className="note" role="status">No member matches these filters. </span>
-                <button type="button" className="link" onClick={() => setFilter(NO_MEMBER_FILTER)}>Clear the Filters</button>
+                <button type="button" className="btn btn-sm" onClick={() => setFilter(NO_MEMBER_FILTER)}>Clear the Filters</button>
               </td>
             </tr>
           ) : (

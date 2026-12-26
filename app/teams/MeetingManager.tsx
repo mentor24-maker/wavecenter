@@ -20,6 +20,7 @@
  * typed and says why; nothing is called saved unless the database took it
  * (engineering rule 6). Dates and times are Mountain time.
  */
+import Icon from "../Icon";
 import { useEffect, useId, useRef, useState, useTransition, type FormEvent, type SyntheticEvent } from "react";
 import {
   INVITE_RESPONSES, MEETING_NOTES_MAX, MEETING_TITLE_MAX, MEETING_VENUE_MAX, RESPONSE_CHOICE, RESPONSE_LABEL, clockTime, monthGrid, shiftMonth,
@@ -108,9 +109,9 @@ export default function MeetingManager({
       {ofTeam.length === 0 && <p className="note" role="status">{team.name} has no meetings planned yet.</p>}
 
       <div className="calendar-head">
-        <button type="button" className="quiet" aria-label="Previous Month" onClick={() => setShown(shiftMonth(shown.year, shown.month, -1))}>‹</button>
+        <button type="button" className="btn btn-sm" aria-label="Previous Month" onClick={() => setShown(shiftMonth(shown.year, shown.month, -1))}>‹</button>
         <h3 aria-live="polite">{monthLabel}</h3>
-        <button type="button" className="quiet" aria-label="Next Month" onClick={() => setShown(shiftMonth(shown.year, shown.month, 1))}>›</button>
+        <button type="button" className="btn btn-sm" aria-label="Next Month" onClick={() => setShown(shiftMonth(shown.year, shown.month, 1))}>›</button>
       </div>
       <table className="calendar">
         <thead>
@@ -237,7 +238,7 @@ function MeetingDay({
             {meetings.length === 0 ? "Plan a Meeting" : "Plan Another Meeting"}
           </button>
         )}
-        <button type="button" className="quiet" disabled={busy} onClick={() => dialog.current?.close()}>Close</button>
+        <button type="button" className="btn btn-sm" disabled={busy} onClick={() => dialog.current?.close()}>Close</button>
       </div>
     </dialog>
   );
@@ -309,13 +310,13 @@ function MeetingItem({
         (confirming ? (
           <p>
             <span className="note block">Delete {meeting.title}? Its invitations go with it.</span>
-            <button type="button" className="link" disabled={pending} onClick={remove}>{pending ? "Deleting…" : "Yes, Delete"}</button>{" "}
-            <button type="button" className="link" disabled={pending} onClick={() => setConfirming(false)}>Keep It</button>
+            <button type="button" className="btn btn-sm btn-danger" disabled={pending} onClick={remove}>{pending ? "Deleting…" : "Yes, Delete"}</button>{" "}
+            <button type="button" className="btn btn-sm" disabled={pending} onClick={() => setConfirming(false)}>Keep It</button>
           </p>
         ) : (
           <p>
-            <button type="button" className="link" onClick={onEdit}>Edit</button>{" "}
-            <button type="button" className="link" onClick={() => { setConfirming(true); setError(null); }}>Delete</button>
+            <button type="button" className="icon-button" aria-label={`Edit ${meeting.title}`} title="Edit" onClick={onEdit}><Icon name="edit" /></button>
+            <button type="button" className="icon-button danger" aria-label={`Delete ${meeting.title}`} title="Delete" onClick={() => { setConfirming(true); setError(null); }}><Icon name="delete" /></button>
           </p>
         ))}
       {error && <p className="error" role="alert">{error}</p>}
@@ -471,7 +472,7 @@ function MeetingForm({
       {error && <p className="error" role="alert">{error}</p>}
       <div className="line">
         <button type="submit" disabled={pending}>{pending ? "Saving…" : "Save Meeting"}</button>{" "}
-        <button type="button" className="link" disabled={pending} onClick={onCancel}>Cancel</button>
+        <button type="button" className="btn btn-sm" disabled={pending} onClick={onCancel}>Cancel</button>
       </div>
     </form>
   );

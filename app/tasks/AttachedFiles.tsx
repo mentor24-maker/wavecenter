@@ -36,7 +36,7 @@ export default function AttachedFiles({
             <a href={f.url}>{f.name}</a>
           )}
           {removable && (
-            <button type="button" className="link" aria-label={`Remove "${f.name}"`} disabled={pending} onClick={() => run(() => removeAttachment(f.id))}>
+            <button type="button" className="btn btn-sm" aria-label={`Remove "${f.name}"`} disabled={pending} onClick={() => run(() => removeAttachment(f.id))}>
               Remove
             </button>
           )}

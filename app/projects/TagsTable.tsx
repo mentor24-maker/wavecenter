@@ -11,6 +11,7 @@
  * anyway. Delete asks first. Filtering and sorting work on the tags already
  * loaded (tagView.ts). An empty table always says why (rule 7).
  */
+import Icon from "../Icon";
 import Link from "next/link";
 import { Fragment, useState, useTransition } from "react";
 import { deleteTag } from "./actions";
@@ -62,7 +63,7 @@ export default function TagsTable({ tags }: { tags: ViewTag[] }) {
           onChange={(e) => setFilter(e.target.value)}
         />
         {filtering && (
-          <button type="button" className="link" onClick={() => setFilter("")}>Clear Filter</button>
+          <button type="button" className="btn btn-sm" onClick={() => setFilter("")}>Clear Filter</button>
         )}
       </form>
       {filtering && <p className="note" role="status">Showing {shown.length} of {tags.length} tags.</p>}
@@ -88,7 +89,7 @@ export default function TagsTable({ tags }: { tags: ViewTag[] }) {
             <tr>
               <td colSpan={5}>
                 <span className="note" role="status">No tags match this filter. </span>
-                <button type="button" className="link" onClick={() => setFilter("")}>Clear the Filter</button>
+                <button type="button" className="btn btn-sm" onClick={() => setFilter("")}>Clear the Filter</button>
               </td>
             </tr>
           ) : (
@@ -112,19 +113,19 @@ export default function TagsTable({ tags }: { tags: ViewTag[] }) {
                 <td className="member-actions project-actions">
                   <Link href={`/projects/tags/${t.id}`} aria-label={`View ${t.name}`}>View</Link>
                   {t.mayChange ? (
-                    <Link href={`/projects/tags/${t.id}/edit`} aria-label={`Edit ${t.name}`}>Edit</Link>
+                    <Link href={`/projects/tags/${t.id}/edit`} className="icon-button" aria-label={`Edit ${t.name}`} title="Edit"><Icon name="edit" /></Link>
                   ) : (
-                    <span className="note" title={NOT_YOURS} aria-disabled="true">Edit</span>
+                    <span className="icon-button disabled" title={NOT_YOURS} role="img" aria-label={`Edit ${t.name} (not yours)`} aria-disabled="true"><Icon name="edit" /></span>
                   )}
                   <button
                     type="button"
-                    className="link danger"
+                    className="icon-button danger"
                     aria-label={`Delete ${t.name}`}
-                    title={t.mayChange ? undefined : NOT_YOURS}
+                    title={t.mayChange ? "Delete" : NOT_YOURS}
                     disabled={!t.mayChange || pending}
                     onClick={() => remove(t)}
                   >
-                    Delete
+                    <Icon name="delete" />
                   </button>
                 </td>
               </tr>

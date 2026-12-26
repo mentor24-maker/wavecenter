@@ -111,7 +111,7 @@ export default function ThreadPosts({
           {mayDeleteThread ? (
             <>
               if it is still empty, you can{" "}
-              <button type="button" className="link" disabled={pending} onClick={removeThread}>Delete the Thread</button>.
+              <button type="button" className="btn btn-sm" disabled={pending} onClick={removeThread}>Delete the Thread</button>.
             </>
           ) : (
             "if it is still empty, ask an admin to delete it."
@@ -134,7 +134,7 @@ export default function ThreadPosts({
                   <CommentEditor label="Edit the Post" value={edited} autoFocus onChange={setEdited} disabled={pending} />
                   <span>
                     <button type="submit" disabled={pending || !edited.trim()}>Save</button>{" "}
-                    <button type="button" className="link" disabled={pending} onClick={() => setEditing(null)}>Cancel</button>
+                    <button type="button" className="btn btn-sm" disabled={pending} onClick={() => setEditing(null)}>Cancel</button>
                   </span>
                 </form>
               ) : (
@@ -144,16 +144,16 @@ export default function ThreadPosts({
                     <p className="comment-actions">
                       {p.mayEdit && (
                         <>
-                          <button type="button" className="link" disabled={pending} onClick={() => { setEditing(p.id); setEdited(p.body); setError(null); }}>
+                          <button type="button" className="btn btn-sm" disabled={pending} onClick={() => { setEditing(p.id); setEdited(p.body); setError(null); }}>
                             Edit
                           </button>{" "}
                         </>
                       )}
                       {p.mayDelete && (
-                        <button type="button" className="link" disabled={pending} onClick={() => remove(p)}>Delete</button>
+                        <button type="button" className="btn btn-sm" disabled={pending} onClick={() => remove(p)}>Delete</button>
                       )}
                       {p.opening && mayDeleteThread && (
-                        <button type="button" className="link" disabled={pending} onClick={removeThread}>Delete the Thread</button>
+                        <button type="button" className="btn btn-sm" disabled={pending} onClick={removeThread}>Delete the Thread</button>
                       )}
                     </p>
                   )}

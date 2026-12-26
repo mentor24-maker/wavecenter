@@ -607,13 +607,15 @@ table.members button.sort, table.members [aria-sort] button.sort { color: var(--
 .hint { font-size: var(--text-base); margin-bottom: var(--space-3); }
 
 /* Edit, attach and delete: icon buttons, each named for screen readers and with a tooltip. */
-button.icon-button {
+button.icon-button, a.icon-button, span.icon-button {
   background: none; color: var(--accent); padding: 0.35rem; border-radius: 0.375rem;
   display: inline-flex; align-items: center; justify-content: center; line-height: 0;
 }
-button.icon-button:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+button.icon-button:hover:not(:disabled), a.icon-button:hover { background: color-mix(in srgb, var(--accent) 15%, transparent); }
 button.icon-button.danger:hover:not(:disabled) { color: var(--error); background: var(--error-bg); }
-.icon { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+span.icon-button.disabled { color: var(--muted); cursor: not-allowed; }
+a.icon-button { text-decoration: none; }
+.icon { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
 
 /* The filter bar above the list. */
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin: var(--space) 0 0.5rem; }
@@ -1399,8 +1401,7 @@ table.project-tags th:nth-child(4), table.project-tags td:nth-child(4) { width: 
 table.project-tags th:nth-child(5), table.project-tags td:nth-child(5) { width: 9rem; padding-left: 0.5rem; }
 table.project-tags th .sort { white-space: nowrap; }
 td.project-actions > * + * { margin-left: 0.6rem; }
-td.project-actions button.link.danger { color: var(--error); }
-td.project-actions button.link:disabled { color: var(--muted); cursor: not-allowed; text-decoration: none; }
+td.project-actions button.icon-button.danger { color: var(--error); }
 .project-filters { margin-top: 0; }
 /* One project's page and its edit form. */
 .project-facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space); margin: 0 0 var(--space); }

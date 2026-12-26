@@ -76,7 +76,7 @@ export default function TextDialog({
         {error && <p className="error" role="alert">{error}</p>}
         <div className="buttons">
           <button type="submit" disabled={pending}>{saveLabel}</button>
-          <button type="button" className="quiet" onClick={close} disabled={pending}>Cancel</button>
+          <button type="button" className="btn btn-sm" onClick={close} disabled={pending}>Cancel</button>
         </div>
       </form>
     </dialog>

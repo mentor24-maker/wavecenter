@@ -120,7 +120,7 @@ export default function Discussion({
             <option value="ai">AI only</option>
           </select>
           {filtering && (
-            <button type="button" className="link" onClick={() => setFilter(NO_COMMENT_FILTER)}>Clear</button>
+            <button type="button" className="btn btn-sm" onClick={() => setFilter(NO_COMMENT_FILTER)}>Clear</button>
           )}
         </form>
       )}
@@ -130,7 +130,7 @@ export default function Discussion({
       ) : shown.length === 0 ? (
         <p className="note" role="status">
           {noMatch(filter)}{" "}
-          <button type="button" className="link" onClick={() => setFilter(NO_COMMENT_FILTER)}>Show Every Comment</button>
+          <button type="button" className="btn btn-sm" onClick={() => setFilter(NO_COMMENT_FILTER)}>Show Every Comment</button>
         </p>
       ) : (
         <ol className="comments">
@@ -150,7 +150,7 @@ export default function Discussion({
                     <CommentEditor label="Edit the Comment" value={edited} autoFocus onChange={setEdited} />
                     <span>
                       <button type="submit" disabled={pending || !edited.trim()}>Save</button>{" "}
-                      <button type="button" className="link" onClick={() => setEditing(null)}>Cancel</button>
+                      <button type="button" className="btn btn-sm" onClick={() => setEditing(null)}>Cancel</button>
                     </span>
                   </form>
                 ) : (
@@ -163,12 +163,12 @@ export default function Discussion({
                         {/* Only a person's comment is edited here: editing an AI one would relabel it Human (core/comments.ts). */}
                         {kind === "human" && (
                           <>
-                            <button type="button" className="link" disabled={pending} onClick={() => { setEditing(c.id); setEdited(c.body); }}>
+                            <button type="button" className="btn btn-sm" disabled={pending} onClick={() => { setEditing(c.id); setEdited(c.body); }}>
                               Edit
                             </button>{" "}
                           </>
                         )}
-                        <button type="button" className="link" disabled={pending} onClick={() => run(() => deleteComment(c.id))}>
+                        <button type="button" className="btn btn-sm" disabled={pending} onClick={() => run(() => deleteComment(c.id))}>
                           Delete
                         </button>
                       </p>
@@ -205,7 +205,7 @@ export default function Discussion({
             {draftFiles.map((f, i) => (
               <span key={i} className="chip">
                 {f.name}{" "}
-                <button type="button" className="link" aria-label={`Do not attach "${f.name}"`} onClick={() => setDraftFiles((now) => now.filter((_, j) => j !== i))}>×</button>
+                <button type="button" className="btn btn-sm" aria-label={`Do not attach "${f.name}"`} onClick={() => setDraftFiles((now) => now.filter((_, j) => j !== i))}>×</button>
               </span>
             ))}
           </p>
