@@ -72,8 +72,10 @@ export default function ThreadPosts({
    */
   function save(scope: string, what: string, done: string, action: () => Promise<ProjectSaveResult>, then: () => void) {
     messages.retry(scope);
+    // Started outside the transition: React holds a transition's own updates back, which hid "Saving…".
+    const saving = messages.track(scope, "Saving…", () => attempt(action));
     startTransition(async () => {
-      const result = await messages.track(scope, "Saving…", () => attempt(action));
+      const result = await saving;
       if (!result.ok) return messages.error(scope, `${what} was not saved. ${result.error}`);
       then();
       messages.success(scope, done);
@@ -173,6 +175,7 @@ export default function ThreadPosts({
                   )}
                 </>
               )}
+              <WorkingLine scope={`post:${p.id}`} />
               <KeptErrors scope={`post:${p.id}`} />
             </li>
           ))}

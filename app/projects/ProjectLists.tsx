@@ -53,8 +53,10 @@ function Column({ kind, entries }: { kind: ProjectKind; entries: ViewProject[] |
     const typed = name;
     const kindWord = `${words.one[0].toUpperCase()}${words.one.slice(1)}`;
     const called = typed.trim() ? `${kindWord} “${typed.trim()}”` : `The new ${words.one}`;
+    // Started outside the transition: React holds a transition's own updates back, which hid "Saving…".
+    const saving = messages.track(scope, "Saving…", () => attempt(() => addProject(kind, typed)));
     startTransition(async () => {
-      const result = await messages.track(scope, "Saving…", () => attempt(() => addProject(kind, typed)));
+      const result = await saving;
       if (result.ok) {
         setName("");
         messages.success(scope, `${called} added.`);

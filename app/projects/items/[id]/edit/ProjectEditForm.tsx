@@ -30,8 +30,10 @@ export default function ProjectEditForm({ id, initial, parents }: { id: string; 
     e.preventDefault();
     messages.retry(scope);
     const typed = form;
+    // Started outside the transition: React holds a transition's own updates back, which hid "Saving…".
+    const saving = messages.track(scope, "Saving…", () => attempt(() => editProject(id, typed)));
     startTransition(async () => {
-      const result = await messages.track(scope, "Saving…", () => attempt(() => editProject(id, typed)));
+      const result = await saving;
       if (result.ok) {
         router.push(`/projects/items/${id}`);
         router.refresh();

@@ -28,8 +28,10 @@ export default function ProjectTagsEditor({ projectId, projectName, carried, all
 
   function change(save: () => Promise<{ ok: true } | { ok: false; error: string }>, said: string, failed: string, after?: () => void) {
     messages.retry(scope);
+    // Started outside the transition: React holds a transition's own updates back, which hid "Saving…".
+    const saving = messages.track(scope, "Saving…", () => attempt(save));
     startTransition(async () => {
-      const result = await messages.track(scope, "Saving…", () => attempt(save));
+      const result = await saving;
       if (result.ok) {
         messages.success(scope, said);
         after?.();

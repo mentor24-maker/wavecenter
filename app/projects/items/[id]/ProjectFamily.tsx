@@ -39,8 +39,10 @@ function Picker({ scope, label, none, choices, initial, empty, save, saved, fail
     e.preventDefault();
     messages.retry(scope);
     const pick = chosen;
+    // Started outside the transition: React holds a transition's own updates back, which hid "Saving…".
+    const saving = messages.track(scope, "Saving…", () => attempt(() => save(pick)));
     startTransition(async () => {
-      const result = await messages.track(scope, "Saving…", () => attempt(() => save(pick)));
+      const result = await saving;
       if (result.ok) {
         messages.success(scope, saved(pick));
         if (none === undefined) setChosen("");

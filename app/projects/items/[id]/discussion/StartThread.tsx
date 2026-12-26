@@ -40,8 +40,10 @@ export default function StartThread({
     if (!title.trim() || !body.trim()) return;
     messages.retry(scope);
     const called = `Thread “${title.trim()}”`;
+    // Started outside the transition: React holds a transition's own updates back, which hid "Saving…".
+    const saving = messages.track(scope, "Saving…", () => attempt(() => start(title, body)));
     startTransition(async () => {
-      const result = await messages.track(scope, "Saving…", () => attempt(() => start(title, body)));
+      const result = await saving;
       if (!result.ok) return messages.error(scope, `${called} on “${subjectName}” was not started. ${result.error}`);
       setTitle("");
       setBody("");

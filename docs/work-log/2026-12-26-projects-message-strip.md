@@ -21,3 +21,9 @@ slice.
 Checked on a made-up member against the local test database in a real browser,
 light and dark: add, delete, blank-name failures, adopt, tags, threads, replies
 and edit forms each showed their message at the top.
+
+Send-back fix (review round 1): "Saving…" never showed while a save ran, because
+React holds back a transition's own updates until it ends. Each save is now
+started just before the transition and awaited inside it, the way the Members
+role picker does it, and an edited post got its own "Saving…" line. Checked by
+`npm run verify`; the reviewer's slowed-save browser walk is the real check.
