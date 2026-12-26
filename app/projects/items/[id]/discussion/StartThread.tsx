@@ -53,6 +53,7 @@ export default function StartThread({
       <label>
         Title
         <input
+          className="w-long"
           type="text"
           value={title}
           maxLength={THREAD_TITLE_MAX}
@@ -63,6 +64,7 @@ export default function StartThread({
       </label>
       <CommentEditor
         label="Opening Message"
+        visibleLabel="Opening Message"
         placeholder="Write the opening message. Select words, then use the buttons above for bold, italic, lists or a link."
         value={body}
         onChange={setBody}

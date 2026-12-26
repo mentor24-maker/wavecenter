@@ -11,6 +11,7 @@
  * already loaded (projectView.ts). An empty table always says why (rule 7).
  */
 import ConfirmDialog from "../ConfirmDialog";
+import { Field } from "../Field";
 import Icon from "../Icon";
 import Link from "next/link";
 import { useState } from "react";
@@ -69,21 +70,24 @@ export default function ProjectsTable({ projects }: { projects: ViewProject[] })
   return (
     <>
       <form className="filters project-filters" aria-label="Filter projects" onSubmit={(e) => e.preventDefault()}>
-        <input
-          type="search"
-          aria-label="Filter projects by name, slug or description"
-          placeholder="Filter projects"
-          value={filter.text}
-          onChange={(e) => setFilter({ ...filter, text: e.target.value })}
-        />
-        <select aria-label="Filter by parent project" value={filter.parent} onChange={(e) => setFilter({ ...filter, parent: e.target.value })}>
-          <option value="any">Any parent</option>
-          <option value="none">No parent</option>
-          {parents.map((p) => (
-            <option key={p.id} value={p.id}>Under {p.name}</option>
-          ))}
-          {chosenGone && <option value={filter.parent}>Under a project with no sub-projects now</option>}
-        </select>
+        <Field label="Search">
+          <input
+            type="search"
+            placeholder="Filter projects"
+            value={filter.text}
+            onChange={(e) => setFilter({ ...filter, text: e.target.value })}
+          />
+        </Field>
+        <Field label="Parent">
+          <select value={filter.parent} onChange={(e) => setFilter({ ...filter, parent: e.target.value })}>
+            <option value="any">Any parent</option>
+            <option value="none">No parent</option>
+            {parents.map((p) => (
+              <option key={p.id} value={p.id}>Under {p.name}</option>
+            ))}
+            {chosenGone && <option value={filter.parent}>Under a project with no sub-projects now</option>}
+          </select>
+        </Field>
         {filtering && (
           <button type="button" className="btn btn-sm" onClick={() => setFilter(NO_PROJECT_FILTER)}>Clear Filters</button>
         )}

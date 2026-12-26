@@ -30,6 +30,7 @@ import { fullDate } from "./listView.ts";
 import RichText from "./RichText";
 import type { ListFile } from "./TaskList";
 import { picked, screenFiles, uploadFiles } from "./upload";
+import { Field } from "../Field";
 
 const KIND_LABEL = { human: "Human", ai: "AI" } as const;
 
@@ -105,22 +106,24 @@ export default function Discussion({
       <h3>Discussion</h3>
       {comments.length > 0 && (
         <form className="filters" aria-label={`Filter the discussion on "${taskTitle}"`} onSubmit={(e) => e.preventDefault()}>
-          <input
-            type="search"
-            aria-label="Search the comments"
-            placeholder="Search comments"
-            value={filter.text}
-            onChange={(e) => setFilter({ ...filter, text: e.target.value })}
-          />
-          <select
-            aria-label="Show comments by"
-            value={filter.kind}
-            onChange={(e) => setFilter({ ...filter, kind: e.target.value as CommentFilter["kind"] })}
-          >
-            <option value="both">Human and AI</option>
-            <option value="human">Human only</option>
-            <option value="ai">AI only</option>
-          </select>
+          <Field label="Search">
+            <input
+              type="search"
+              placeholder="Search comments"
+              value={filter.text}
+              onChange={(e) => setFilter({ ...filter, text: e.target.value })}
+            />
+          </Field>
+          <Field label="Show">
+            <select
+              value={filter.kind}
+              onChange={(e) => setFilter({ ...filter, kind: e.target.value as CommentFilter["kind"] })}
+            >
+              <option value="both">Human and AI</option>
+              <option value="human">Human only</option>
+              <option value="ai">AI only</option>
+            </select>
+          </Field>
           {filtering && (
             <button type="button" className="btn btn-sm" onClick={() => setFilter(NO_COMMENT_FILTER)}>Clear</button>
           )}
@@ -149,7 +152,7 @@ export default function Discussion({
                 </p>
                 {editing === c.id ? (
                   <form onSubmit={(e) => saveEdit(e, c)} className="edit">
-                    <CommentEditor label="Edit the Comment" value={edited} autoFocus onChange={setEdited} />
+                    <CommentEditor label="Edit the Comment" visibleLabel="Comment" value={edited} autoFocus onChange={setEdited} />
                     <span>
                       <button className="btn btn-save btn-sm" type="submit" disabled={pending || !edited.trim()}>Save</button>{" "}
                       <button type="button" className="btn btn-sm" onClick={() => setEditing(null)}>Cancel</button>
@@ -186,6 +189,7 @@ export default function Discussion({
       <form onSubmit={post} className="add-comment" aria-label={`Comment on "${taskTitle}"`}>
         <CommentEditor
           label={`New Comment on "${taskTitle}"`}
+          visibleLabel="New Comment"
           placeholder="Write a comment. Select words, then use the buttons above for bold, italic, lists or a link."
           value={draft}
           onChange={setDraft}

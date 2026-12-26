@@ -41,20 +41,20 @@ export default function ProjectEditForm({ id, initial, parents }: { id: string; 
     <form className="project-form" onSubmit={submit} aria-label="Edit project" noValidate>
       <label htmlFor={`${f}-name`}>
         Name
-        <input id={`${f}-name`} type="text" maxLength={PROJECT_NAME_MAX} value={form.name} disabled={pending} onChange={(e) => set("name")(e.target.value)} />
+        <input id={`${f}-name`} className="w-long" type="text" maxLength={PROJECT_NAME_MAX} value={form.name} disabled={pending} onChange={(e) => set("name")(e.target.value)} />
       </label>
       <label htmlFor={`${f}-slug`}>
         <span>
           Slug <span className="note hint">Lower-case letters, digits and hyphens; leave blank to make one from the name</span>
         </span>
-        <input id={`${f}-slug`} type="text" maxLength={PROJECT_SLUG_MAX} value={form.slug} placeholder={projectSlug(form.name)} disabled={pending}
+        <input id={`${f}-slug`} className="w-long" type="text" maxLength={PROJECT_SLUG_MAX} value={form.slug} placeholder={projectSlug(form.name)} disabled={pending}
           onChange={(e) => set("slug")(e.target.value)} />
       </label>
       <label htmlFor={`${f}-description`}>
         <span>
           Description <span className="note hint">One line, at most {PROJECT_DESCRIPTION_MAX} characters</span>
         </span>
-        <input id={`${f}-description`} type="text" maxLength={PROJECT_DESCRIPTION_MAX} value={form.description} disabled={pending}
+        <input id={`${f}-description`} className="w-long" type="text" maxLength={PROJECT_DESCRIPTION_MAX} value={form.description} disabled={pending}
           onChange={(e) => set("description")(e.target.value)} />
       </label>
       <div className="project-form-details">

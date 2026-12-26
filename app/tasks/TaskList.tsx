@@ -60,6 +60,7 @@ import {
   type SaveResult,
 } from "./actions";
 import AttachedFiles from "./AttachedFiles";
+import { Field } from "../Field";
 import Discussion from "./Discussion";
 import { picked, screenFiles, UNREACHABLE, uploadFiles } from "./upload";
 import {
@@ -429,55 +430,68 @@ export default function TaskList({
         {addShown && (
           <div id="add-task-fields" className="add-fields">
             <div className="line">
-              <input
-                aria-label="New task"
-                placeholder="Add a task and press Enter"
-                value={draft.title}
-                onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-              />
+              <Field label="Title">
+                <input
+                  className="w-long"
+                  placeholder="Add a task and press Enter"
+                  value={draft.title}
+                  onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+                />
+              </Field>
               <button className="btn btn-primary" type="submit" disabled={pending || !draft.title.trim()}>Add</button>
             </div>
-            <textarea
-              aria-label="Details of the new task"
-              placeholder="Details (optional)"
-              rows={2}
-              value={draft.notes}
-              onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
-            />
+            <Field label="Details">
+              <textarea
+                className="w-long"
+                placeholder="Optional: what the task involves"
+                rows={2}
+                value={draft.notes}
+                onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
+              />
+            </Field>
             <div className="line">
-              <select
-                aria-label="Parent of the new task"
-                value={draft.parentTaskId}
-                onChange={(e) => setDraft({ ...draft, parentTaskId: e.target.value })}
-              >
-                <option value="">Not a sub-task</option>
-                {topLevel.map((p) => (
-                  <option key={p.id} value={p.id}>Sub-task of: {p.title}</option>
-                ))}
-              </select>
-              <select
-                aria-label="Priority of the new task"
-                value={draft.priority}
-                onChange={(e) => setDraft({ ...draft, priority: e.target.value as TaskPriority })}
-              >
-                {TASK_PRIORITIES.map((p) => (
-                  <option key={p} value={p}>{PRIORITY_LABEL[p]} priority</option>
-                ))}
-              </select>
-              <select
-                aria-label="Project of the new task"
-                value={draft.projectId}
-                onChange={(e) => setDraft({ ...draft, projectId: e.target.value })}
-              >
-                <option value="">No project</option>
-                {projects.projects.map((p) => (
-                  <option key={p.id} value={p.id}>Project: {p.name}</option>
-                ))}
-              </select>
-              <label className="btn btn-sm attach">
-                Attach
-                <input type="file" multiple hidden aria-label="Attach files to the new task" disabled={pending} onChange={pickForNew} />
-              </label>
+              <Field label="Parent">
+                <select
+                  className="w-short"
+                  value={draft.parentTaskId}
+                  onChange={(e) => setDraft({ ...draft, parentTaskId: e.target.value })}
+                >
+                  <option value="">Not a sub-task</option>
+                  {topLevel.map((p) => (
+                    <option key={p.id} value={p.id}>Sub-task of: {p.title}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Priority">
+                <select
+                  className="w-short"
+                  value={draft.priority}
+                  onChange={(e) => setDraft({ ...draft, priority: e.target.value as TaskPriority })}
+                >
+                  {TASK_PRIORITIES.map((p) => (
+                    <option key={p} value={p}>{PRIORITY_LABEL[p]} priority</option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Project">
+                <select
+                  className="w-short"
+                  value={draft.projectId}
+                  onChange={(e) => setDraft({ ...draft, projectId: e.target.value })}
+                >
+                  <option value="">No project</option>
+                  {projects.projects.map((p) => (
+                    <option key={p.id} value={p.id}>Project: {p.name}</option>
+                  ))}
+                </select>
+              </Field>
+              <div className="field">
+                <span className="field-label">Files</span>
+                <label className="btn btn-sm attach">
+                  Attach
+                  <input type="file" multiple hidden aria-label="Attach files to the new task" disabled={pending} onChange={pickForNew} />
+                </label>
+              </div>
             </div>
             {projects.error && (
               <p className="error" role="alert">
@@ -522,63 +536,68 @@ export default function TaskList({
       ) : (
         <>
           <form className="filters task-filters" aria-label="Filter tasks" onSubmit={(e) => e.preventDefault()}>
-            <input
-              type="search"
-              aria-label="Filter by words in the title or details"
-              placeholder="Filter by title or details"
-              value={filter.text}
-              onChange={(e) => setFilter({ ...filter, text: e.target.value })}
-            />
-            <select
-              aria-label="Filter by priority"
-              value={filter.priority}
-              onChange={(e) => setFilter({ ...filter, priority: e.target.value as Filter["priority"] })}
-            >
-              <option value="all">Any priority</option>
-              {TASK_PRIORITIES.map((p) => (
-                <option key={p} value={p}>{PRIORITY_LABEL[p]}</option>
-              ))}
-            </select>
-            <select
-              aria-label="Filter by status"
-              value={filter.status}
-              onChange={(e) => chooseFilter({ ...filter, status: e.target.value as Filter["status"] })}
-            >
-              {STATUS_FILTERS.map((s) => (
-                <option key={s} value={s}>{STATUS_FILTER_LABEL[s]}</option>
-              ))}
-            </select>
+            <Field label="Search">
+              <input
+                type="search"
+                placeholder="Words in the title or details"
+                value={filter.text}
+                onChange={(e) => setFilter({ ...filter, text: e.target.value })}
+              />
+            </Field>
+            <Field label="Priority">
+              <select
+                value={filter.priority}
+                onChange={(e) => setFilter({ ...filter, priority: e.target.value as Filter["priority"] })}
+              >
+                <option value="all">Any priority</option>
+                {TASK_PRIORITIES.map((p) => (
+                  <option key={p} value={p}>{PRIORITY_LABEL[p]}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Status">
+              <select
+                value={filter.status}
+                onChange={(e) => chooseFilter({ ...filter, status: e.target.value as Filter["status"] })}
+              >
+                {STATUS_FILTERS.map((s) => (
+                  <option key={s} value={s}>{STATUS_FILTER_LABEL[s]}</option>
+                ))}
+              </select>
+            </Field>
             <span className="range">
-              <span className="note">Points</span>
-              <input
-                type="number"
-                step="1"
-                inputMode="numeric"
-                aria-label="Fewest points"
-                placeholder="from"
-                value={filter.minPoints}
-                onChange={(e) => setFilter({ ...filter, minPoints: e.target.value })}
-              />
-              <input
-                type="number"
-                step="1"
-                inputMode="numeric"
-                aria-label="Most points"
-                placeholder="to"
-                value={filter.maxPoints}
-                onChange={(e) => setFilter({ ...filter, maxPoints: e.target.value })}
-              />
+              <Field label="Fewest Points">
+                <input
+                  type="number"
+                  step="1"
+                  inputMode="numeric"
+                  placeholder="From"
+                  value={filter.minPoints}
+                  onChange={(e) => setFilter({ ...filter, minPoints: e.target.value })}
+                />
+              </Field>
+              <Field label="Most Points">
+                <input
+                  type="number"
+                  step="1"
+                  inputMode="numeric"
+                  placeholder="To"
+                  value={filter.maxPoints}
+                  onChange={(e) => setFilter({ ...filter, maxPoints: e.target.value })}
+                />
+              </Field>
             </span>
-            <select
-              aria-label="Filter by who created the task"
-              value={filter.creator}
-              onChange={(e) => setFilter({ ...filter, creator: e.target.value })}
-            >
-              <option value="all">Created by anyone</option>
-              {creators.map((id) => (
-                <option key={id} value={id}>Created by {id === userId ? "you" : `member ${id.slice(0, 8)}`}</option>
-              ))}
-            </select>
+            <Field label="Created By">
+              <select
+                value={filter.creator}
+                onChange={(e) => setFilter({ ...filter, creator: e.target.value })}
+              >
+                <option value="all">Created by anyone</option>
+                {creators.map((id) => (
+                  <option key={id} value={id}>Created by {id === userId ? "you" : `member ${id.slice(0, 8)}`}</option>
+                ))}
+              </select>
+            </Field>
             {filtering && (
               <button type="button" className="btn btn-sm" onClick={() => chooseFilter(DEFAULT_FILTER)}>Clear Filters</button>
             )}

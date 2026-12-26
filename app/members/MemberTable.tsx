@@ -27,6 +27,7 @@ import {
 import ChatButton from "./ChatButton";
 import MessageButton from "./MessageButton";
 import RolePicker from "./RolePicker";
+import { Field } from "../Field";
 
 /** `email` and `signIn` are filled in only for an admin (maySeeMemberEmails); nobody else's page is ever sent them. */
 export type MemberTableRow = MemberRow & { joinedLabel: string; email?: string | null; signIn?: string | null };
@@ -58,23 +59,25 @@ export default function MemberTable({
   return (
     <>
       <form className="filters" aria-label="Filter members" onSubmit={(e) => e.preventDefault()}>
-        <input
-          type="search"
-          aria-label={showEmails ? "Filter by member name or email" : "Filter by member name"}
-          placeholder={showEmails ? "Filter by name or email" : "Filter by name"}
-          value={filter.text}
-          onChange={(e) => setFilter({ ...filter, text: e.target.value })}
-        />
-        <select
-          aria-label="Filter by role"
-          value={filter.role}
-          onChange={(e) => setFilter({ ...filter, role: e.target.value as MemberFilter["role"] })}
-        >
-          <option value="all">All roles</option>
-          {ROLES.map((r) => (
-            <option key={r.key} value={r.key}>{r.name}</option>
-          ))}
-        </select>
+        <Field label={showEmails ? "Name or Email" : "Name"}>
+          <input
+            type="search"
+            placeholder={showEmails ? "Filter by name or email" : "Filter by name"}
+            value={filter.text}
+            onChange={(e) => setFilter({ ...filter, text: e.target.value })}
+          />
+        </Field>
+        <Field label="Role">
+          <select
+            value={filter.role}
+            onChange={(e) => setFilter({ ...filter, role: e.target.value as MemberFilter["role"] })}
+          >
+            <option value="all">All roles</option>
+            {ROLES.map((r) => (
+              <option key={r.key} value={r.key}>{r.name}</option>
+            ))}
+          </select>
+        </Field>
         {filtering && (
           <button type="button" className="btn btn-sm" onClick={() => setFilter(NO_MEMBER_FILTER)}>Clear Filters</button>
         )}

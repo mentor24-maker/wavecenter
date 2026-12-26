@@ -18,6 +18,7 @@ import { Fragment, useState } from "react";
 import { deleteTag } from "./actions";
 import { attempt, DATE } from "./projectClient";
 import { filterTags, nextTagSort, sortTags, type TagSort, type TagSortKey, type ViewTag } from "./tagView";
+import { Field } from "../Field";
 
 const NOT_YOURS = "Only the member who added this tag, or an admin, can change or delete it.";
 
@@ -55,13 +56,14 @@ export default function TagsTable({ tags }: { tags: ViewTag[] }) {
   return (
     <>
       <form className="filters project-filters" aria-label="Filter tags" onSubmit={(e) => e.preventDefault()}>
-        <input
-          type="search"
-          aria-label="Filter tags by name, slug or description"
-          placeholder="Filter tags"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        />
+        <Field label="Search">
+          <input
+            type="search"
+            placeholder="Filter tags"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          />
+        </Field>
         {filtering && (
           <button type="button" className="btn btn-sm" onClick={() => setFilter("")}>Clear Filter</button>
         )}
