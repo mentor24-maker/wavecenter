@@ -9,9 +9,11 @@
  * nothing changed. Once final, the section says since when and by whom.
  * A failure says why and that nothing changed (engineering rule 6).
  */
+import DialogClose from "../DialogClose";
 import { useRef, useState, useTransition, type MouseEvent } from "react";
 import { FINAL_CONFIRMATION, type ScoringPhase as Phase } from "../../core/game.ts";
 import { finalWhen, finalWho } from "../lib/scoringPhaseText";
+import { focusFirstField } from "../focusField";
 import { makeScoringFinalAction } from "./actions";
 
 export default function ScoringPhase({ phase, phaseError, me }: { phase: Phase | null; phaseError: string | null; me: string }) {
@@ -40,6 +42,7 @@ export default function ScoringPhase({ phase, phaseError, me }: { phase: Phase |
     setTyped("");
     setError(null);
     dialog.current?.showModal();
+    focusFirstField(dialog.current);
   }
 
   // A click on the backdrop lands on the dialog itself, outside its box.
@@ -69,7 +72,8 @@ export default function ScoringPhase({ phase, phaseError, me }: { phase: Phase |
       <p>
         <button className="btn btn-save" type="button" onClick={open}>Make Points Final</button>
       </p>
-      <dialog ref={dialog} className="text-dialog factor-dialog" aria-label="Make points final" onClick={onClick}>
+      <dialog ref={dialog} className="text-dialog factor-dialog" aria-label="Make points final" onClick={onClick} onCancel={(e) => { if (pending) e.preventDefault(); }}>
+        <DialogClose onClick={() => dialog.current?.close()} disabled={pending} />
         <h2>Make Points Final?</h2>
         <p>
           <b>This cannot be undone.</b> Once points are final, “Rescore past points” stops working for good: every point a

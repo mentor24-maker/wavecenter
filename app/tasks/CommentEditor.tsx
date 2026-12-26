@@ -11,6 +11,9 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { MAX_COMMENT_LENGTH } from "../../core/comments.ts";
 import { applyFormat, applyLink, insertAtCursor, type RichFormat, type TextEdit } from "../../core/richText.ts";
 import EmojiPicker from "../comm/EmojiPicker";
+import DialogClose from "../DialogClose";
+import { outsideBox } from "../ConfirmDialog";
+import { focusFirstField } from "../focusField";
 import RichText from "./RichText";
 
 const BUTTONS: { format: RichFormat; label: string; title: string; shown: ReactNode }[] = [
@@ -79,16 +82,25 @@ export default function CommentEditor({
     commit(applyFormat(current(), f));
   }
 
+  // The words picked in the box are remembered when the link dialog opens: clicking into the dialog moves the selection away.
+  const [linking, setLinking] = useState<TextEdit | null>(null);
+  const latest = useRef(value);
+  latest.current = value;
+
   function link() {
-    const edit = current();
-    const url = window.prompt("Link to which address? (starts with https://, http:// or mailto:)", "https://");
-    if (url === null || url.trim() === "" || url.trim() === "https://") return;
+    setLinking(current());
+  }
+
+  /** Returns the plain reason the address cannot be a link, or null once the link is in. */
+  function addLink(edit: TextEdit, url: string): string | null {
+    // The words were remembered when this opened. If the box has changed since
+    // (a post finished and emptied it), writing them back would resurrect them.
+    if (latest.current !== edit.value) return "The comment box changed while this was open, so no link was added. Cancel and try again.";
+    if (url.trim() === "" || url.trim() === "https://") return "Type the address first, starting with https://, http:// or mailto:.";
     const next = applyLink(edit, url);
-    if (!next) {
-      setProblem(`“${url.trim()}” cannot be a link. A link must start with https://, http:// or mailto:.`);
-      return;
-    }
+    if (!next) return `“${url.trim()}” cannot be a link. A link must start with https://, http:// or mailto:.`;
     commit(next);
+    return null;
   }
 
   function keys(e: KeyboardEvent<HTMLTextAreaElement>) {
@@ -141,6 +153,71 @@ export default function CommentEditor({
         />
       )}
       {problem && <p className="error" role="alert">{problem}</p>}
+      {linking && <LinkDialog onAdd={(url) => addLink(linking, url)} onClose={() => setLinking(null)} />}
     </div>
+  );
+}
+
+/**
+ * Asks for a link's address in WaveCenter's own dialog, not the browser's box
+ * (Alphire UX 9). It is drawn inside the comment form, so it is not a form of
+ * its own (a form inside a form is not allowed): Enter adds the link here and
+ * never posts the comment.
+ */
+function LinkDialog({ onAdd, onClose }: { onAdd: (url: string) => string | null; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [url, setUrl] = useState("https://");
+  const [error, setError] = useState<string | null>(null);
+  const pressedOutside = useRef(false);
+
+  useEffect(() => {
+    if (!dialog.current?.open) dialog.current?.showModal();
+    focusFirstField(dialog.current, true);
+  }, []);
+
+  function add() {
+    const refused = onAdd(url);
+    if (refused === null) dialog.current?.close();
+    else setError(refused);
+  }
+
+  return (
+    <dialog
+      ref={dialog}
+      className="confirm-dialog link-dialog"
+      aria-label="Add Link"
+      onClose={onClose}
+      onMouseDown={(e) => {
+        pressedOutside.current = outsideBox(dialog.current, e);
+      }}
+      onClick={(e) => {
+        if (pressedOutside.current && outsideBox(dialog.current, e)) dialog.current?.close();
+      }}
+    >
+      <DialogClose onClick={() => dialog.current?.close()} />
+      <h2>Add Link</h2>
+      <label htmlFor="link-address">Link to Which Address?</label>
+      <input
+        id="link-address"
+        type="text"
+        value={url}
+        onChange={(e) => {
+          setUrl(e.target.value);
+          setError(null);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            add();
+          }
+        }}
+      />
+      <p className="note">It starts with https://, http:// or mailto:.</p>
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="buttons">
+        <button type="button" className="btn btn-save" onClick={add}>Add Link</button>
+        <button type="button" className="btn" onClick={() => dialog.current?.close()}>Cancel</button>
+      </div>
+    </dialog>
   );
 }

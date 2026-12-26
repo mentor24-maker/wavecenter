@@ -1,0 +1,13 @@
+## 2026-12-26 — Ask before anything is removed on WaveCenter, in one shared dialog (#343)
+
+Before this, deleting a task, a comment, an attached file or a team member happened the moment you pressed the button, and the other deletes asked in two different ways: the browser's grey pop-up, or a question squeezed into the row.
+
+Now every removal asks the same way, in one WaveCenter dialog. It names what you are removing and says what goes with it (for a task: its comments, votes, ratings and files go, its sub-tasks stay). The red button does it; Cancel, the × in the corner, Escape or a click outside change nothing. If the server refuses, the question stays open and says why, and nothing was removed. The link button in the comment editor now asks for its address in a matching dialog instead of the browser's box, and the other dialogs (Message, Edit Text, Points, Explore, Meeting) gained the same × in the corner.
+
+One thing is left as it was on purpose: the Timeline's full-size screenshot, because published website pages draw it too and they must not change. A check now fails the build if anyone brings the browser's own pop-ups back.
+
+**After review:** Cancelling Delete Meeting no longer also closes the day's pop-up behind it. Message, Edit Text, Add Link and Make Points Final now open with the cursor in the box to type in (it used to land on the ×), and Add Link selects its starting "https://" so a pasted address replaces it. Every removal now waits for the server before it closes, so a refusal keeps the question open with its reason (before, comments, files, members, replies and threads closed first). Delete Team and Delete Page now list everything that goes with them (meetings, threads, votes, quiz attempts). Cancel and Close are the same height as the button beside them in eight forms and dialogs.
+
+**After the second review:** Planning a meeting opens with the cursor in Title (typing a space no longer shuts the pop-up). Add Link no longer brings back a comment that was just posted, fits a phone's width, and stays open when you press inside its margin or drag to select the address and let go outside. While a removal is working, Escape is blocked at the key itself, so a refusal's reason always shows. A removal that cannot reach the server now says "nothing was removed" instead of the save wording.
+
+**Third review round.** The "hold Escape while a removal is working" guard now listens on the whole page, because the red button turns itself off and the keyboard leaves the question, so the old guard never heard the key. Every removal question that cannot reach WaveCenter now says "nothing was removed", in one place.

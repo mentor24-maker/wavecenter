@@ -5,6 +5,8 @@
  * shows as a small thumbnail that opens it, any other file as a download
  * link. Each link is short-lived and signed, as the bucket is private.
  */
+import { useState } from "react";
+import ConfirmDialog, { removalReason } from "../ConfirmDialog";
 import { removeAttachment, type SaveResult } from "./actions";
 import type { ListFile } from "./TaskList";
 
@@ -20,7 +22,9 @@ export default function AttachedFiles({
   pending: boolean;
   run: (action: () => Promise<SaveResult>) => Promise<boolean>;
 }) {
+  const [asking, setAsking] = useState<ListFile | null>(null);
   return (
+    <>
     <ul className="files">
       {files.map((f) => (
         <li key={f.id}>
@@ -36,12 +40,25 @@ export default function AttachedFiles({
             <a href={f.url}>{f.name}</a>
           )}
           {removable && (
-            <button type="button" className="btn btn-danger btn-sm" aria-label={`Remove "${f.name}"`} disabled={pending} onClick={() => run(() => removeAttachment(f.id))}>
+            <button type="button" className="btn btn-danger btn-sm" aria-label={`Remove "${f.name}"`} disabled={pending} onClick={() => setAsking(f)}>
               Remove
             </button>
           )}
         </li>
       ))}
     </ul>
+    {asking && (
+      <ConfirmDialog
+        title="Remove File"
+        onClose={() => setAsking(null)}
+        onConfirm={async () => {
+          // A refusal keeps this question open and says why; the file stays.
+          return removalReason(run, () => removeAttachment(asking.id));
+        }}
+      >
+        <p>Remove &ldquo;{asking.name}&rdquo;? The file is deleted from storage and cannot be brought back.</p>
+      </ConfirmDialog>
+    )}
+    </>
   );
 }

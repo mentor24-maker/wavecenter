@@ -211,3 +211,36 @@ root. So the look names that point at `--surface`, `--accent`, `--line`,
 every element then works them out from the values it really has (a nested box,
 the Add Task box, Home). A new look name that points at one of those five must
 be added there; the test says so if it is not.
+
+## Dialogs (WC-384: Alphire UX 9)
+
+- **One removal question**, `app/ConfirmDialog.tsx`: a modal dialog (so Escape
+  closes it, the keyboard stays inside, and focus goes back to the button that
+  opened it), as wide as its words (`width: max-content`, floor 20rem, never
+  past 75vw: 9.1), on the box background (`--level-1`, 9.3), with the corner ×
+  (`app/DialogClose.tsx`, an `icon-button`, listed as such in the button check).
+  The red button says what it does ("Delete Task"); Cancel is outlined and holds
+  the focus when it opens. It names the thing and says what goes with it, read
+  from the database's `on delete` rules: a task's comments, votes, AI ratings
+  and files go, its sub-tasks stay as tasks of their own; a comment's files go;
+  a project's threads and posts go; a tag's links to items and to related tags
+  go; a meeting's invitations go; a team's meetings (with their invitations)
+  and its discussion threads and posts go, its members keep their accounts; a
+  website page's sections, poll votes and quiz attempts go.
+- It asks for: a task, a comment, an attached file, a team, a team member, a
+  meeting, a proposal, a project, a tag, a reply, a thread, a token size and a
+  website page. A refusal keeps the question open and says why, and nothing was
+  removed. While the removal is under way it will not close.
+- **No browser boxes**: `scripts/lib/dialogs.test.mjs` fails on `window.confirm`,
+  `window.alert` or `window.prompt` anywhere in `app/` except the page editor
+  (held at its present look). The comment editor's link button asks in an Add
+  Link dialog.
+- **Every dialog has the corner ×** (Message, Edit Text, Points, Explore,
+  Meeting, factor reasons, Make Points Final), checked by the same test. A
+  dialog still refuses to close while a save is under way.
+- **Making points final** keeps its own typed-word confirmation and its
+  "This cannot be undone" warning.
+- **Exception (held at its present look):** the Timeline's full-size Screenshot
+  dialog (`app/tasks/Evolution.tsx`) is also drawn on published website pages,
+  which must not change, so it keeps its own Close link for now.
+- Moving a message to the trash can be undone, so it does not ask.

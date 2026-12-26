@@ -10,9 +10,10 @@
  * them anyway. Delete asks first. Filtering and sorting work on the projects
  * already loaded (projectView.ts). An empty table always says why (rule 7).
  */
+import ConfirmDialog from "../ConfirmDialog";
 import Icon from "../Icon";
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { deleteProject } from "./actions";
 import { attempt, DATE } from "./projectClient";
 import {
@@ -35,7 +36,7 @@ export default function ProjectsTable({ projects }: { projects: ViewProject[] })
   const [filter, setFilter] = useState<ProjectFilter>(NO_PROJECT_FILTER);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [asking, setAsking] = useState<ViewProject | null>(null);
   const filtering = isFilteringProjects(filter);
   const shown = filterProjects(sortProjects(projects, sort), filter);
   const parents = parentChoices(projects);
@@ -54,17 +55,15 @@ export default function ProjectsTable({ projects }: { projects: ViewProject[] })
     );
   };
 
-  function remove(project: ViewProject) {
-    if (!window.confirm(`Delete project "${project.name}"? Its discussion threads and their posts are deleted with it, and its sub-projects will have no parent.`)) return;
+  // A refusal stays in the question, which says why; the project is still there.
+  async function remove(project: ViewProject): Promise<string | null> {
     setError(null);
     setNotice(null);
-    startTransition(async () => {
-      const result = await attempt(() => deleteProject(project.id));
-      if (result.ok) {
-        setNotice(`Deleted "${project.name}".`);
-        if (filter.parent === project.id) setFilter({ ...filter, parent: "any" });
-      } else setError(`Not deleted. ${result.error}`);
-    });
+    const result = await attempt(() => deleteProject(project.id));
+    if (!result.ok) return `Not deleted. ${result.error}`;
+    setNotice(`Deleted "${project.name}".`);
+    if (filter.parent === project.id) setFilter({ ...filter, parent: "any" });
+    return null;
   }
 
   return (
@@ -138,8 +137,8 @@ export default function ProjectsTable({ projects }: { projects: ViewProject[] })
                     className="icon-button danger"
                     aria-label={`Delete ${t.name}`}
                     title={t.mayChange ? "Delete" : NOT_YOURS}
-                    disabled={!t.mayChange || pending}
-                    onClick={() => remove(t)}
+                    disabled={!t.mayChange}
+                    onClick={() => setAsking(t)}
                   >
                     <Icon name="delete" />
                   </button>
@@ -149,6 +148,11 @@ export default function ProjectsTable({ projects }: { projects: ViewProject[] })
           )}
         </tbody>
       </table>
+      {asking && (
+        <ConfirmDialog title="Delete Project" onConfirm={() => remove(asking)} onClose={() => setAsking(null)}>
+          <p>Delete the project &ldquo;{asking.name}&rdquo;? Its discussion threads and their posts are deleted with it, and its sub-projects will have no parent.</p>
+        </ConfirmDialog>
+      )}
     </>
   );
 }

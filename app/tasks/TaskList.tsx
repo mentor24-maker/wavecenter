@@ -36,6 +36,7 @@
  * so, cannot be ticked off or handed to AI agents, and waits for an admin,
  * who sees an Approve button on it. Whoever added it is told so straight away.
  */
+import ConfirmDialog, { removalReason } from "../ConfirmDialog";
 import Icon from "../Icon";
 import Link from "next/link";
 import { useRef, useState, useTransition, type ChangeEvent, type FormEvent, type ReactNode } from "react";
@@ -724,6 +725,7 @@ function TaskRow({
   const [notes, setNotes] = useState(task.notes ?? "");
   const [expanded, setExpanded] = useState(false);
   const [discussing, setDiscussing] = useState(false);
+  const [askingDelete, setAskingDelete] = useState(false);
   // The owner's box holds their own score (an owner's 0 is "not set"), not the final score.
   const ownScore = String(task.ownerPoints ?? 0);
   const [points, setPointsText] = useState(ownScore);
@@ -985,10 +987,22 @@ function TaskRow({
           aria-label={`Delete "${task.title}"`}
           title="Delete"
           disabled={pending}
-          onClick={() => run(() => removeTask(task.id))}
+          onClick={() => setAskingDelete(true)}
         >
           <Icon name="delete" />
         </button>
+        )}
+        {askingDelete && (
+          <ConfirmDialog
+            title="Delete Task"
+            onClose={() => setAskingDelete(false)}
+            onConfirm={async () => {
+              // A refusal keeps this question open and says why; the task stays where it is.
+              return removalReason(run, () => removeTask(task.id));
+            }}
+          >
+            <p>Delete &ldquo;{task.title}&rdquo;? Its comments, votes, ratings and attached files are deleted with it. Any sub-tasks stay, as tasks of their own.</p>
+          </ConfirmDialog>
         )}
       </span>
       {files.length > 0 && (

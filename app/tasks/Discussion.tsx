@@ -22,6 +22,7 @@ import {
   type CommentFilter,
   type TaskComment,
 } from "../../core/comments.ts";
+import ConfirmDialog, { removalReason } from "../ConfirmDialog";
 import { changeComment, deleteComment, postComment, type SaveResult } from "./actions";
 import AttachedFiles from "./AttachedFiles";
 import CommentEditor from "./CommentEditor";
@@ -58,6 +59,7 @@ export default function Discussion({
   const [refused, setRefused] = useState("");
   const [filter, setFilter] = useState<CommentFilter>(NO_COMMENT_FILTER);
   const [editing, setEditing] = useState<string | null>(null);
+  const [asking, setAsking] = useState<string | null>(null);
   const [edited, setEdited] = useState("");
   const shown = filterComments(comments, filter);
   const filtering = filter.text.trim() !== "" || filter.kind !== "both";
@@ -168,7 +170,7 @@ export default function Discussion({
                             </button>{" "}
                           </>
                         )}
-                        <button type="button" className="btn btn-danger btn-sm" disabled={pending} onClick={() => run(() => deleteComment(c.id))}>
+                        <button type="button" className="btn btn-danger btn-sm" disabled={pending} onClick={() => setAsking(c.id)}>
                           Delete
                         </button>
                       </p>
@@ -212,8 +214,26 @@ export default function Discussion({
         )}
         {refused && <p className="error" role="alert">{refused}</p>}
       </form>
+      {asking && (
+        <ConfirmDialog
+          title="Delete Comment"
+          onClose={() => setAsking(null)}
+          onConfirm={async () => {
+            // A refusal keeps this question open and says why; the comment stays.
+            return removalReason(run, () => deleteComment(asking));
+          }}
+        >
+          <p>Delete the comment &ldquo;{excerpt(comments.find((x) => x.id === asking)?.body ?? "")}&rdquo;? Any files attached to it are deleted with it, and it cannot be brought back.</p>
+        </ConfirmDialog>
+      )}
     </section>
   );
+}
+
+/** The first words of a comment, to name it in the removal question. */
+function excerpt(body: string): string {
+  const flat = body.replace(/\s+/g, " ").trim();
+  return flat.length > 60 ? `${flat.slice(0, 60)}…` : flat;
 }
 
 /** What the thread says when the filter hides every comment. */

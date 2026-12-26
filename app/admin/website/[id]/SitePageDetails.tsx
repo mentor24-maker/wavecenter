@@ -15,6 +15,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition, type FormEvent } from "react";
 import { SITE_PAGE_NAME_MAX, SITE_PAGE_SLUG_MAX, sitePagePath, type SitePage } from "../../../../core/website.ts";
+import ConfirmDialog from "../../../ConfirmDialog";
 import { changePage, deletePage, setHomePage } from "../actions";
 import TitleRow from "../../../TitleRow";
 
@@ -90,18 +91,14 @@ export default function SitePageDetails({ page: initial }: { page: SitePage }) {
     });
   }
 
-  function remove() {
+  // A refusal stays in the question, which says why; the page is still there.
+  async function remove(): Promise<string | null> {
     begin();
-    startTransition(async () => {
-      const result = await reach(() => deletePage(page.id));
-      if (result.ok) {
-        router.push("/admin/website");
-        router.refresh();
-      } else {
-        setConfirming(false);
-        setError(`Not deleted. ${result.error}`);
-      }
-    });
+    const result = await reach(() => deletePage(page.id));
+    if (!result.ok) return `Not deleted. ${result.error}`;
+    router.push("/admin/website");
+    router.refresh();
+    return null;
   }
 
   const changed = page.updatedAt !== page.createdAt;
@@ -163,22 +160,14 @@ export default function SitePageDetails({ page: initial }: { page: SitePage }) {
               {page.isPublished ? "Back to Draft" : "Publish"}
             </button>{" "}</>
           )}
-          {!confirming && (
-            <button className="btn btn-danger" type="button" disabled={pending} onClick={() => { begin(); setConfirming(true); }}>Delete</button>
-          )}
+          <button className="btn btn-danger" type="button" disabled={pending} onClick={() => { begin(); setConfirming(true); }}>Delete Page</button>
         </p>
       )}
 
       {confirming && !editing && (
-        <div role="alertdialog" aria-label="Delete this page?">
-          <p>
-            Delete the page &quot;{page.name}&quot;? It is removed for good and cannot be brought back.
-          </p>
-          <p>
-            <button className="btn btn-danger" type="button" disabled={pending} onClick={remove}>{pending ? "Deleting…" : "Yes, Delete It"}</button>{" "}
-            <button className="btn" type="button" disabled={pending} onClick={() => setConfirming(false)}>Keep It</button>
-          </p>
-        </div>
+        <ConfirmDialog title="Delete Page" onConfirm={remove} onClose={() => setConfirming(false)}>
+          <p>Delete the page &quot;{page.name}&quot;? Its sections, and the poll votes and quiz attempts on them, go with it; it is removed for good and cannot be brought back.</p>
+        </ConfirmDialog>
       )}
 
       {error && <p className="error" role="alert">{error}</p>}
