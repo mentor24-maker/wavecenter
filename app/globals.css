@@ -612,6 +612,7 @@ button.icon-button, a.icon-button, span.icon-button {
   display: inline-flex; align-items: center; justify-content: center; line-height: 0;
 }
 button.icon-button:hover:not(:disabled), a.icon-button:hover { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+button.icon-button.danger { color: var(--error); }
 button.icon-button.danger:hover:not(:disabled) { color: var(--error); background: var(--error-bg); }
 span.icon-button.disabled { color: var(--muted); cursor: not-allowed; }
 a.icon-button { text-decoration: none; }
@@ -782,7 +783,7 @@ table.game .block { display: block; font-size: 0.9rem; }
 .pod-facts dt { font-size: var(--text-sm); color: var(--muted); font-weight: 600; }
 .pod-facts dd { margin: 0; font-size: var(--text-2xl); font-weight: 700; line-height: 1.2; color: var(--accent); }
 .pod-latest { overflow-wrap: anywhere; }
-button.pod-explore { align-self: flex-start; margin-top: auto; padding-top: 0.35rem; font-weight: 600; }
+button.pod-explore { align-self: flex-start; margin-top: auto; }
 dialog.explore-dialog {
   --surface: var(--level-1);
   background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: var(--radius);
@@ -1313,7 +1314,7 @@ table.rule-table .col-factors .factor-reason.empty { opacity: 0.55; font-style: 
 .chat-date { display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
 .chat-date input[type="date"] { width: 8.75rem; }
 .chat-date select { width: auto; }
-.chat-dates-clear { font-size: var(--text-base); }
+.chat-dates-clear { white-space: nowrap; }
 .chat-list-count { margin: 0 0 var(--space-3); font-size: var(--text-sm); }
 .chat-start-error { display: block; margin-top: var(--space-1); font-size: var(--text-sm); }
 @media (max-width: 48rem) {

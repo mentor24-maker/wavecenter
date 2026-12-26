@@ -1044,7 +1044,7 @@ function TaskRow({
             {myVote && (
               <button
                 type="button"
-                className="link"
+                className="btn btn-sm"
                 disabled={pending}
                 onClick={() => run(() => vote(task.id, { points: null, priority: null }))}
               >

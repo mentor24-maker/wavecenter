@@ -119,7 +119,7 @@ export default function TeamManager({
                     <td className="num">
                       <button
                         type="button"
-                        className="link"
+                        className="link member-count"
                         aria-expanded={open === t.id}
                         aria-label={`${open === t.id ? "Hide" : "Show"} the ${t.members.length} ${t.members.length === 1 ? "member" : "members"} of ${t.name}`}
                         onClick={() => setOpen(open === t.id ? null : t.id)}
@@ -290,7 +290,7 @@ function TeamMembers({
                   {" "}
                   <button
                     type="button"
-                    className="link"
+                    className="btn btn-sm"
                     disabled={pending}
                     aria-label={`Remove ${m.you ? "you" : m.name} from ${team.name}`}
                     onClick={() => change(() => removeTeamMemberAction(team.id, m.memberId), "Member removed.", "Not removed.")}

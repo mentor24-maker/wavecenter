@@ -123,9 +123,9 @@ in `app/globals.css`.
 ## Buttons (WC-383, slice A: Alphire UX 3)
 
 Dane chose slice A on the ticket: the four kinds, two sizes and the check
-come first; the screens move onto them in the slices after (green Save, red
-Delete, one blue per screen, icons for row actions, links drawn as buttons).
-So **no screen changes yet**: every existing button keeps its look.
+came first (slice A); the screens move onto them in the slices after (green
+Save, red Delete, one blue per screen). The row-action icons and the text
+links drawn as small buttons are done (WC-392): see the last bullet.
 
 - **Four kinds** (3.2), drawn in `app/globals.css` after `button:disabled`:
   `btn` (outlined: the box's own colour, black text, gold border; hover
@@ -153,15 +153,24 @@ So **no screen changes yet**: every existing button keeps its look.
   (`evolution-arrow`, `evolution-thumb`), a Game table cell (`cell-edit`),
   the calendar's days (`calendar-day`), the emoji picker's emojis
   (`emoji-choice`), the word cloud's tabs and the factor dialog's reason
-  cells. The header's links are links, not buttons.
+  cells, and three numbers that open something (`member-count`, `points-open`,
+  `factor-score`: they read as the number). The header's links are links, not
+  buttons.
 - **The check** (`scripts/lib/buttons.test.mjs`, in `npm run verify`) reads
   every `<button>` in `app/` with the TypeScript parser. One with no kind
   and not on that list fails, **except** the ones counted in
   `scripts/lib/buttons.pending.json`, per file: buttons not yet moved onto a
   kind. That list only shrinks; the test fails if a count is too low too, so
   each later slice lowers it and it ends empty.
-- The slices after this one: the green, red and one-blue colouring across the
-  screens; then the row-action icons and the text links drawn as buttons.
+- **Row actions and links (WC-392).** Edit and Delete in the tables on
+  Proposals, Teams, Meetings, Projects, Tags and Tasks are `icon-button`s with
+  a Lucide-style 1px icon from `app/Icon.tsx` and an aria-label; the bin is red
+  on every screen (`button.icon-button.danger`). Text links that do something
+  are `btn btn-sm`; real links to another page stay links. Left alone because
+  published pages share them: the header, the emoji toggle and the Timeline
+  slider's Close.
+- The slice still to come: the green, red and one-blue colouring across the
+  screens.
 
 ## Taking newer shared values
 

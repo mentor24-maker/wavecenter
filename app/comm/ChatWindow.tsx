@@ -272,7 +272,7 @@ function DateFilter({
         </select>
       </span>
       {isDateFiltering(range) && (
-        <button type="button" className="link chat-dates-clear" onClick={() => onRange(() => ANY_DATE)}>Clear Dates</button>
+        <button type="button" className="btn btn-sm chat-dates-clear" onClick={() => onRange(() => ANY_DATE)}>Clear Dates</button>
       )}
     </div>
   );

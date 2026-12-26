@@ -31,6 +31,9 @@ export const NOT_A_KIND = {
   'emoji-choice': 'one emoji in the emoji picker\'s small grid (3.11)',
   'word-cloud-tab': 'a tab of the word cloud module on a published page (3.11)',
   'factor-reason': 'a reason cell in the points factor dialog, shown as text until clicked (3.11)',
+  'member-count': 'a number in a Teams row that opens the member list: it reads as the number (3.11)',
+  'points-open': 'the points number that opens how it was worked out: it reads as the number (3.11)',
+  'factor-score': 'a factor score in the recalculation table that opens its reason: it reads as the number (3.11)',
 };
 
 // Buttons not yet on a kind, per file. WC-383 slice A draws the kinds; the

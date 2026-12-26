@@ -11,3 +11,9 @@ the like) are now small outlined buttons; "Yes, Delete" is a red one. Links
 to another page are still links. The header, the emoji button and the
 Timeline slider's Close button are left alone, since the slider also shows on
 published pages. The list of buttons not yet moved onto a kind got shorter.
+
+After review sent it back: five more links that do something (Withdraw My
+Vote, Remove a team member, Clear Dates, Explore, Preview) are now small
+buttons. Three numbers that open something (member count, points, factor
+score) stay as numbers, named on the check's list with the reason. The bin is
+now red on every screen, not blue on some.
