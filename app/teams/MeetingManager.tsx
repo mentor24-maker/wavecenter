@@ -16,7 +16,9 @@
  * Declined or Pending) shows beside their name, and an invitee answers their
  * own invitation here too.
  *
- * Every save waits for the server's answer. A refused save keeps what was
+ * Every save waits for the server's answer. Its result shows in the message
+ * strip, drawn inside this pop-up while it is open (the pop-up covers the page),
+ * naming the meeting. A refused save keeps what was
  * typed and says why; nothing is called saved unless the database took it
  * (engineering rule 6). Dates and times are Mountain time.
  */
@@ -24,6 +26,7 @@ import ConfirmDialog from "../ConfirmDialog";
 import DialogClose from "../DialogClose";
 import Icon from "../Icon";
 import { focusFirstField } from "../focusField";
+import { DialogStrip, KeptErrors, useMessages, WorkingLine } from "../MessageStrip";
 import { useEffect, useId, useRef, useState, useTransition, type FormEvent, type SyntheticEvent } from "react";
 import {
   INVITE_RESPONSES, MEETING_NOTES_MAX, MEETING_TITLE_MAX, MEETING_VENUE_MAX, RESPONSE_CHOICE, RESPONSE_LABEL, clockTime, monthGrid, shiftMonth,
@@ -178,7 +181,7 @@ function MeetingDay({
   const dialog = useRef<HTMLDialogElement>(null);
   // "new", a meeting's id, or null for the list.
   const [editing, setEditing] = useState<string | null>(() => (meetings.length === 0 && team.mine ? "new" : null));
-  const [notice, setNotice] = useState<string | null>(null);
+  const messages = useMessages();
   const [busy, setBusy] = useState(false);
   const heading = `${team.name}: ${LONG_DAY.format(atNoon(date))}`;
   const nameOf = new Map((people ?? []).map((p) => [p.memberId, p.name]));
@@ -205,7 +208,7 @@ function MeetingDay({
     <dialog ref={dialog} className="text-dialog meeting-dialog" aria-label={heading} onCancel={onCancel} onClose={onClose}>
       <DialogClose onClick={() => dialog.current?.close()} disabled={busy} />
       <h2>{heading}</h2>
-      {notice && <p className="note" role="status">{notice}</p>}
+      <DialogStrip />
 
       {editing ? (
         <MeetingForm
@@ -217,8 +220,13 @@ function MeetingDay({
           peopleError={peopleError}
           nameOf={nameOf}
           onBusy={setBusy}
-          onSaved={(text) => { setEditing(null); setNotice(text); }}
-          onCancel={() => { setEditing(null); setNotice(null); }}
+          onSaved={(text, complete, scope) => {
+            setEditing(null);
+            // News that needs reading (an invitation that did not go) stays until closed.
+            if (complete) messages.success(scope, text);
+            else messages.error(scope, text);
+          }}
+          onCancel={() => setEditing(null)}
         />
       ) : meetings.length === 0 ? (
         <p className="note" role="status">
@@ -234,8 +242,8 @@ function MeetingDay({
               team={team}
               nameOf={nameOf}
               you={you}
-              onEdit={() => { setEditing(m.id); setNotice(null); }}
-              onDeleted={() => setNotice(`${m.title} deleted.`)}
+              onEdit={() => setEditing(m.id)}
+              onDeleted={() => messages.success(`meeting:${m.id}`, `Meeting “${m.title}” deleted.`)}
               onBusy={setBusy}
             />
           ))}
@@ -244,7 +252,7 @@ function MeetingDay({
 
       <div className="buttons">
         {team.mine && !editing && (
-          <button className="btn" type="button" onClick={() => { setEditing("new"); setNotice(null); }}>
+          <button className="btn" type="button" onClick={() => setEditing("new")}>
             {meetings.length === 0 ? "Plan a Meeting" : "Plan Another Meeting"}
           </button>
         )}
@@ -308,7 +316,7 @@ function MeetingItem({
         </dd>
       </dl>
       {meeting.invitees.includes(you) && (
-        <MyAnswer meetingId={meeting.id} answer={answers[you] ?? "pending"} onAnswered={setMine} onBusy={onBusy} />
+        <MyAnswer meetingId={meeting.id} title={meeting.title} answer={answers[you] ?? "pending"} onAnswered={setMine} onBusy={onBusy} />
       )}
       {team.mine && (
         <p>
@@ -328,28 +336,32 @@ function MeetingItem({
 /** The viewer's own answer to a meeting they are invited to: Accept, Decline or Pending, saved on click. */
 function MyAnswer({
   meetingId,
+  title,
   answer,
   onAnswered,
   onBusy,
 }: {
   meetingId: string;
+  title: string;
   answer: InviteResponse;
   onAnswered: (answer: InviteResponse) => void;
   onBusy: (busy: boolean) => void;
 }) {
-  const [notice, setNotice] = useState<{ error: boolean; text: string } | null>(null);
+  const messages = useMessages();
+  const scope = `answer:${meetingId}`;
   const [pending, startTransition] = useTransition();
 
   function choose(response: InviteResponse) {
-    setNotice(null);
+    messages.retry(scope);
     onBusy(true);
+    const saving = messages.track(scope, "Saving…", () => attempt(() => answerMeetingAction(meetingId, response)));
     startTransition(async () => {
-      const result: MeetingAnswerResult = await attempt(() => answerMeetingAction(meetingId, response));
+      const result: MeetingAnswerResult | { ok: false; error: string } = await saving;
       onBusy(false);
       if (result.ok) {
         onAnswered(result.response);
-        setNotice({ error: false, text: `Your answer is saved: ${RESPONSE_LABEL[result.response]}.` });
-      } else setNotice({ error: true, text: `Your answer was not saved. ${result.error}` });
+        messages.success(scope, `Your answer to “${title}” is saved: ${RESPONSE_LABEL[result.response]}.`);
+      } else messages.error(scope, `Your answer to “${title}” was not saved. ${result.error}`);
     });
   }
 
@@ -364,7 +376,8 @@ function MyAnswer({
           </button>
         ))}
       </p>
-      {notice && <p className={notice.error ? "error" : "note"} role={notice.error ? "alert" : "status"}>{notice.text}</p>}
+      <WorkingLine scope={scope} />
+      <KeptErrors scope={scope} />
     </div>
   );
 }
@@ -388,7 +401,8 @@ function MeetingForm({
   peopleError: string | null;
   nameOf: Map<string, string>;
   onBusy: (busy: boolean) => void;
-  onSaved: (notice: string) => void;
+  /** `complete` is false when the meeting saved but an invitation did not reach someone. */
+  onSaved: (notice: string, complete: boolean, scope: string) => void;
   onCancel: () => void;
 }) {
   const [fields, setFields] = useState({
@@ -400,24 +414,31 @@ function MeetingForm({
   const [invited, setInvited] = useState<Set<string>>(() => new Set(meeting?.invitees ?? []));
   // Set once the meeting exists, so a second Save changes it rather than making another.
   const [savedId, setSavedId] = useState<string | null>(meeting?.id ?? null);
-  const [error, setError] = useState<string | null>(null);
+  const messages = useMessages();
   const [pending, startTransition] = useTransition();
   const id = useId();
+  // A refused new meeting is filed under one steady scope, so planning it
+  // again (even in a fresh form) clears the old error. Once the meeting
+  // exists its news moves to the meeting's own scope, the one an Edit uses.
+  const scope = savedId ? `meeting:${savedId}` : `meeting:new:${team.id}:${date}`;
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    setError(null);
+    messages.retry(scope);
     onBusy(true);
+    const saving = messages.track(scope, "Saving…", () =>
+      attempt(() => saveMeetingAction(savedId, team.id, { ...fields, date }, [...invited])),
+    );
     startTransition(async () => {
-      const result: MeetingSaveResult | { ok: false; error: string } = await attempt(() =>
-        saveMeetingAction(savedId, team.id, { ...fields, date }, [...invited]),
-      );
+      const result: MeetingSaveResult | { ok: false; error: string } = await saving;
       onBusy(false);
-      if (result.ok) onSaved(savedText(fields.title.trim(), result.sent, result.missed, (id) => nameOf.get(id) ?? "A member"));
-      else {
+      if (result.ok) {
+        onSaved(savedText(fields.title.trim(), result.sent, result.missed, (id) => nameOf.get(id) ?? "A member"), result.missed.length === 0, `meeting:${result.meetingId}`);
+      } else {
         // A new meeting that saved without its invitations now exists: the next Save changes it.
-        if ("meetingId" in result && result.meetingId) setSavedId(result.meetingId);
-        setError(saveFailureText(result));
+        const made = "meetingId" in result && result.meetingId ? result.meetingId : null;
+        if (made) setSavedId(made);
+        messages.error(made ? `meeting:${made}` : scope, `Meeting “${fields.title.trim() || "untitled"}”: ${saveFailureText(result)}`);
       }
     });
   }
@@ -470,7 +491,8 @@ function MeetingForm({
           </>
         )}
       </fieldset>
-      {error && <p className="error" role="alert">{error}</p>}
+      <WorkingLine scope={scope} />
+      <KeptErrors scope={scope} />
       <div className="line">
         <button className="btn btn-save" type="submit" disabled={pending}>{pending ? "Saving…" : "Save Meeting"}</button>{" "}
         <button type="button" className="btn" disabled={pending} onClick={onCancel}>Cancel</button>

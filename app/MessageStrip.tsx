@@ -29,6 +29,9 @@ interface Messages {
   /** @internal KeptErrors tells the strip which scopes it is drawing. */
   mounted: readonly string[];
   watch: (scope: string) => () => void;
+  /** @internal A modal pop-up covers the page strip; <DialogStrip> tells the provider to draw it inside the pop-up instead. */
+  dialogs: number;
+  claimDialog: () => () => void;
 }
 
 const Context = createContext<Messages | null>(null);
@@ -83,6 +86,14 @@ export function MessageProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [current, dismiss]);
 
+  // A modal pop-up sits above the page strip, so while one is open the strip is
+  // drawn inside it (<DialogStrip>) and not behind it, never in both.
+  const [dialogs, setDialogs] = useState(0);
+  const claimDialog = useCallback(() => {
+    setDialogs((n) => n + 1);
+    return () => setDialogs((n) => n - 1);
+  }, []);
+
   const orphans = orphanedErrors(state, mounted);
   const showing = Boolean(current) || orphans.length > 0;
 
@@ -111,15 +122,17 @@ export function MessageProvider({ children }: { children: ReactNode }) {
     if (shift) window.scrollBy(0, shift);
   }, [state, floating]);
 
-  const value = useMemo(() => ({ state, success, error, retry, dismiss, track, mounted, watch }), [state, success, error, retry, dismiss, track, mounted, watch]);
+  const value = useMemo(() => ({ state, success, error, retry, dismiss, track, mounted, watch, dialogs, claimDialog }), [state, success, error, retry, dismiss, track, mounted, watch, dialogs, claimDialog]);
   return (
     <Context.Provider value={value}>
-      <div className={floating ? "message-strip floating" : "message-strip"} role="region" aria-label="Messages">
-        {current && <StripMessage message={current} onClose={() => dismiss(current.id)} />}
-        {orphans.map((m) => (
-          <StripMessage key={m.id} message={m} onClose={() => dismiss(m.id)} />
-        ))}
-      </div>
+      {dialogs === 0 && (
+        <div className={floating ? "message-strip floating" : "message-strip"} role="region" aria-label="Messages">
+          {current && <StripMessage message={current} onClose={() => dismiss(current.id)} />}
+          {orphans.map((m) => (
+            <StripMessage key={m.id} message={m} onClose={() => dismiss(m.id)} />
+          ))}
+        </div>
+      )}
       {children}
     </Context.Provider>
   );
@@ -134,6 +147,25 @@ function StripMessage({ message, onClose }: { message: Message; onClose: () => v
         <button type="button" className="message-close" aria-label="Close this message" onClick={onClose}>×</button>
       )}
     </p>
+  );
+}
+
+/**
+ * The strip, drawn inside a modal pop-up (put it near the top of the dialog).
+ * While it is on screen the page strip steps aside, so a result made inside the
+ * pop-up shows where the reader can see it, once.
+ */
+export function DialogStrip() {
+  const { state, dismiss, mounted, claimDialog } = useMessages();
+  useEffect(() => claimDialog(), [claimDialog]);
+  const orphans = orphanedErrors(state, mounted);
+  return (
+    <div className="message-strip in-dialog" role="region" aria-label="Messages">
+      {state.current && <StripMessage message={state.current} onClose={() => dismiss(state.current!.id)} />}
+      {orphans.map((m) => (
+        <StripMessage key={m.id} message={m} onClose={() => dismiss(m.id)} />
+      ))}
+    </div>
   );
 }
 
