@@ -1436,7 +1436,7 @@ table.rule-table .col-factors .factor-reason.empty { opacity: 0.55; font-style: 
 .project-lists h2 { margin: 0 0 var(--space-3); }
 .project-add { margin: 0 0 var(--space); }
 .project-add summary { cursor: pointer; color: var(--accent); font-weight: 600; }
-.project-add-form { display: flex; gap: var(--space-3); margin-top: var(--space-3); }
+.project-add-form { display: flex; gap: var(--space-3); align-items: flex-end; margin-top: var(--space-3); }
 .project-add-form input { flex: 1; min-width: 0; }
 table.project-table { table-layout: fixed; }
 table.project-table th:nth-child(2), table.project-table td:nth-child(2) { width: 30%; }
@@ -1465,8 +1465,8 @@ td.project-actions > * + * { margin-left: 0.6rem; }
 .project-details { margin: 0 0 var(--space); }
 .project-details p { white-space: pre-wrap; margin: 0 0 var(--space-2); }
 .project-details ul, .project-details ol { margin: 0 0 var(--space-2); padding-left: var(--space-6); }
-.project-form { display: grid; gap: var(--space); max-width: 46rem; }
-.project-form label { display: grid; gap: var(--space-1); font-weight: 600; }
+.project-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space); max-width: 46rem; }
+.project-form label { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); font-weight: 600; }
 .project-form .hint { font-weight: normal; }
 .project-form .comment-editor textarea { min-height: 10rem; }
 .project-form .buttons { display: flex; gap: var(--space-4); align-items: center; }
@@ -1690,7 +1690,7 @@ table.game.leaderboard td:last-child, table.game.leaderboard th:last-child { pad
 .start-thread { margin: 0 0 var(--space); padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .start-thread h2 { margin: 0 0 var(--space-2); font-size: var(--text-md); }
 .start-thread label { display: block; margin-bottom: var(--space-2); }
-.start-thread input[type="text"] { display: block; width: 100%; margin-top: var(--space-1); }
+.start-thread input[type="text"] { display: block; width: var(--field-w-long); margin-top: var(--space-1); }
 .start-thread p { margin: var(--space-2) 0 0; }
 .project-threads { list-style: none; padding: 0; margin: 0; }
 .project-thread-row { padding: var(--space-3) 0; border-bottom: 1px solid var(--line); }

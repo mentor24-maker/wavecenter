@@ -19,3 +19,8 @@ of the new box rules and look as on `main` again (checked in a browser, light an
 dark). The Start a Thread, project and tag edit boxes are sized to what goes in.
 The lists inside task rows keep their old size, because the new box rules now sit
 before every screen's own rules.
+
+**Review round 2 (fixes):** the project and tag edit pages no longer scroll
+sideways on a phone (their grid column may now shrink), the Start a Thread title
+is sized to what goes in instead of the full width, and the Add buttons beside
+New Project's and New Tag's Name line up with the box instead of stretching.
