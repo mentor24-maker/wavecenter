@@ -23,14 +23,16 @@ import {
   type TaskComment,
 } from "../../core/comments.ts";
 import ConfirmDialog, { removalReason } from "../ConfirmDialog";
-import { changeComment, deleteComment, postComment, type SaveResult } from "./actions";
+import { changeComment, deleteComment, postComment } from "./actions";
 import AttachedFiles from "./AttachedFiles";
 import CommentEditor from "./CommentEditor";
+import { quoted, type RunSave } from "./saveNote";
 import { fullDate } from "./listView.ts";
 import RichText from "./RichText";
 import type { ListFile } from "./TaskList";
 import { picked, screenFiles, uploadFiles } from "./upload";
 import { Field } from "../Field";
+import { useMessages } from "../MessageStrip";
 
 const KIND_LABEL = { human: "Human", ai: "AI" } as const;
 
@@ -53,11 +55,11 @@ export default function Discussion({
   /** Files go only on comments on the member's own tasks; elsewhere the attach link is replaced by a note saying so. */
   canAttach?: boolean;
   pending: boolean;
-  run: (action: () => Promise<SaveResult>) => Promise<boolean>;
+  run: RunSave;
 }) {
+  const messages = useMessages();
   const [draft, setDraft] = useState("");
   const [draftFiles, setDraftFiles] = useState<File[]>([]);
-  const [refused, setRefused] = useState("");
   const [filter, setFilter] = useState<CommentFilter>(NO_COMMENT_FILTER);
   const [editing, setEditing] = useState<string | null>(null);
   const [asking, setAsking] = useState<string | null>(null);
@@ -68,6 +70,7 @@ export default function Discussion({
   async function post(e: FormEvent) {
     e.preventDefault();
     if (!draft.trim()) return;
+    const on = quoted(taskTitle);
     // Cleared only on a confirmed save; a failed one keeps the words as typed.
     const posted = await run(async () => {
       const result = await postComment(taskId, draft);
@@ -77,7 +80,7 @@ export default function Discussion({
       const attached = await uploadFiles(taskId, draftFiles, result.id);
       setDraftFiles([]);
       return attached.ok ? attached : { ok: false, error: `The comment was posted, but not every file: ${attached.error}` };
-    });
+    }, { key: "comment-post", failed: `Your comment on ${on} was not posted.`, done: `Your comment on ${on} posted.` });
     if (posted) {
       setDraft("");
       setDraftFiles([]);
@@ -88,13 +91,16 @@ export default function Discussion({
   function pickFiles(e: ChangeEvent<HTMLInputElement>) {
     const { ok, refused } = screenFiles(picked(e));
     setDraftFiles((now) => [...now, ...ok]);
-    setRefused(refused.join(" "));
+    const scope = `task:${taskId}:comment-files`;
+    messages.retry(scope);
+    if (refused.length) messages.error(scope, `Files for the new comment on ${quoted(taskTitle)} were not attached. ${refused.join(" ")}`);
   }
 
   async function saveEdit(e: FormEvent, comment: TaskComment) {
     e.preventDefault();
     if (edited.trim() === comment.body) return setEditing(null);
-    if (await run(() => changeComment(comment.id, edited))) setEditing(null);
+    const on = quoted(taskTitle);
+    if (await run(() => changeComment(comment.id, edited), { key: `comment-edit:${comment.id}`, failed: `Your comment on ${on} was not saved.`, done: `Your comment on ${on}: changes saved.` })) setEditing(null);
   }
 
   /** Who wrote it: you or another member through WaveCenter, or the AI tool by name. */
@@ -162,7 +168,7 @@ export default function Discussion({
                   <>
                     {/* Drawn as React elements from text nodes: markup shows as typed and never runs. */}
                     <RichText body={c.body} className="body" />
-                    {files.has(c.id) && <AttachedFiles files={files.get(c.id)!} removable={c.ownerId === userId} pending={pending} run={run} />}
+                    {files.has(c.id) && <AttachedFiles files={files.get(c.id)!} removable={c.ownerId === userId} pending={pending} run={run} of={`a comment on ${quoted(taskTitle)}`} />}
                     {c.ownerId === userId && (
                       <p className="comment-actions">
                         {/* Only a person's comment is edited here: editing an AI one would relabel it Human (core/comments.ts). */}
@@ -216,7 +222,6 @@ export default function Discussion({
             ))}
           </p>
         )}
-        {refused && <p className="error" role="alert">{refused}</p>}
       </form>
       {asking && (
         <ConfirmDialog
@@ -224,7 +229,11 @@ export default function Discussion({
           onClose={() => setAsking(null)}
           onConfirm={async () => {
             // A refusal keeps this question open and says why; the comment stays.
-            return removalReason(run, () => deleteComment(asking));
+            const on = quoted(taskTitle);
+            return removalReason(
+              (action) => run(action, { key: `comment-delete:${asking}`, failed: `Your comment on ${on} was not deleted.`, done: `Your comment on ${on} deleted.`, asked: true }),
+              () => deleteComment(asking),
+            );
           }}
         >
           <p>Delete the comment &ldquo;{excerpt(comments.find((x) => x.id === asking)?.body ?? "")}&rdquo;? Any files attached to it are deleted with it, and it cannot be brought back.</p>

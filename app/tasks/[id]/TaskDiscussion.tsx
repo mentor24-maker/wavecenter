@@ -10,7 +10,8 @@
  * this task being posted, edited or deleted, by anyone, and reloads the
  * page's data when one is. The server stays the one source of what the thread
  * shows, so a comment appears once, in its place, with its files, and your
- * own post never shows twice. When the live connection cannot start, is
+ * own post never shows twice. Results go to the message strip, naming the
+ * comment's task. When the live connection cannot start, is
  * slow to start, or drops, one plain line says so (rule 7).
  *
  * Every time the listen becomes live (the first time and after any rejoin) the
@@ -21,8 +22,9 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import type { TaskComment } from "../../../core/comments.ts";
-import type { SaveResult } from "../actions";
+import { KeptErrors, useMessages } from "../../MessageStrip";
 import Discussion from "../Discussion";
+import type { RunSave } from "../saveNote";
 import type { ListFile } from "../TaskList";
 import { UNREACHABLE } from "../upload";
 import { listenToTable, type LiveSettings, type LiveState } from "../../lib/realtimeClient";
@@ -51,7 +53,7 @@ export default function TaskDiscussion({
   live: LiveSettings;
 }) {
   const router = useRouter();
-  const [failure, setFailure] = useState<string | null>(null);
+  const messages = useMessages();
   const [pending, startTransition] = useTransition();
   const [liveState, setLiveState] = useState<LiveState>("connecting");
   // The comments on screen, for telling whether a delete (which names only an id) is one of ours.
@@ -93,31 +95,42 @@ export default function TaskDiscussion({
   const filesByComment = new Map<string, ListFile[]>();
   for (const f of files) if (f.commentId) filesByComment.set(f.commentId, [...(filesByComment.get(f.commentId) ?? []), f]);
 
-  /** Run one save; resolves true only on a confirmed save. */
-  function run(action: () => Promise<SaveResult>): Promise<boolean> {
+  /** Run one save and tell the strip how it went; resolves true only on a confirmed save. */
+  const run: RunSave = (action, note) => {
+    const scope = `task:${taskId}:${note.key}`;
+    messages.retry(scope);
+    // Started outside the transition, which holds its own updates back until it ends.
+    const saving = messages.track(scope, "Saving…", async () => {
+      try {
+        return await action();
+      } catch {
+        return { ok: false as const, error: UNREACHABLE };
+      }
+    });
     return new Promise((resolve) => {
       startTransition(async () => {
-        let result: SaveResult;
-        try {
-          result = await action();
-        } catch {
-          result = { ok: false, error: UNREACHABLE };
+        const result = await saving;
+        if (result.ok) {
+          messages.success(scope, note.done);
+          router.refresh();
+        } else if (!note.asked) {
+          messages.error(scope, `${note.failed} ${result.error}`);
         }
-        setFailure(result.ok ? null : result.error);
-        if (result.ok) router.refresh();
         resolve(result.ok);
       });
     });
-  }
+  };
 
   return (
+    <>
     <details className="task-discussion box">
       <summary>
         Discussion{comments.length > 0 && ` (${comments.length} ${comments.length === 1 ? "Comment" : "Comments"})`}
       </summary>
       {liveState === "paused" && <p className="note live-paused" role="status">{DISCUSSION_PAUSED}</p>}
       <Discussion taskId={taskId} taskTitle={taskTitle} comments={comments} files={filesByComment} userId={userId} canAttach={canAttach} pending={pending} run={run} />
-      {failure && <p className="error" role="alert">{failure}</p>}
     </details>
+    <KeptErrors scope={`task:${taskId}`} />
+    </>
   );
 }
