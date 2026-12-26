@@ -30,3 +30,5 @@ Game moved to the nearest shared step.
 - The readability test now works names out the way a browser does and also reads the look names in the Add Task box and on Home.
 - On narrow Tasks, a title shares its line with the AI tick box again at any text size.
 
+
+**Send-back fixes (review round 3).** The writing box that task comments and the page editor's Text module share (`.comment-editor`, the preview, and the emoji list) is back at exactly the values it had on `main`, so the page editor's module settings look as they did; round 2's comparison had not opened a module's settings. The Home pencil's room is `2.6rem` again, so it follows the reader's text size. Five more shared names that point at the look names (`--ink-error` and four `--btn-secondary-*` ones) now follow the box they are in, and the test follows pointers in the shared file too. The readability test tries all seven text colours in the Add Task box and on Home, and the light warning colour was darkened to pass 4.5 to 1. The dimming behind dialogs keeps a plain fallback for older browsers.

@@ -188,7 +188,8 @@ test('WaveCenter redefines only the look names, and every one of them', () => {
   assert.deepEqual([...LOOK].filter((n) => !redefined.includes(n)), [], 'every look name needs a value of WaveCenter\'s own');
   // Elsewhere only the `*` rule may set a shared name, and only a look name that points at another name.
   const rules = own.filter((d) => d.block === 'rule' && d.name.startsWith('--') && sharedNames.has(d.name)
-    && !(d.selector === '*' && LOOK.has(d.name) && /^var\(--[\w-]+\)$/.test(d.value)));
+    && !(d.selector === '*' && /^var\(--[\w-]+\)$/.test(d.value)
+      && (LOOK.has(d.name) || shared.find((s) => s.name === d.name)?.value === d.value)));
   assert.deepEqual(rules.map((d) => `${d.selector}: ${d.name}`), [], 'a shared name is set in :root only (a look name that points at another may also be set again in the `*` rule)');
 });
 
@@ -224,11 +225,21 @@ test('a look name that points at --surface, --accent, --line, --muted or --error
     const m = d.value.match(/^var\(\s*(--[\w-]+)\s*\)$/);
     if (m && follows.includes(m[1]) && !repointed.has(d.name)) missing.push(`${d.name} -> ${m[1]}`);
   }
+  // A shared name that points (through any chain) at a name the `*` rule sets again must be set there too.
+  const sharedValue = new Map(shared.map((d) => [d.name, d.value]));
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const [name, value] of sharedValue) {
+      const m = value.match(/^var\(\s*(--[\w-]+)\s*\)$/);
+      if (m && repointed.has(m[1]) && !repointed.has(name)) { missing.push(`${name} -> ${m[1]} (shared)`); repointed.add(name); grew = true; }
+    }
+  }
   assert.deepEqual(missing, [], 'add these to the `*` rule in app/globals.css so a box that sets --surface, --accent, --line, --muted or --error gives the right colour');
   // The boxes that set them again, measured as the browser does.
   for (const mode of ['light', 'dark']) {
     const nested = resolver(mode, { '--surface': 'var(--level-2)' });
     assert.equal(nested('--bg-surface'), nested('--level-2'), `${mode}: --bg-surface in a level 2 box`);
+    assert.equal(nested('--btn-secondary-bg'), nested('--level-2'), `${mode}: --btn-secondary-bg in a level 2 box`);
     const add = resolver(mode, { '--surface': 'var(--add-bg)', '--accent': 'var(--add-accent)', '--line': 'var(--add-line)' });
     assert.equal(add('--link-ink'), add('--add-accent'), `${mode}: --link-ink in the Add Task box`);
     assert.equal(add('--border-light'), add('--add-line'), `${mode}: --border-light in the Add Task box`);
@@ -236,6 +247,7 @@ test('a look name that points at --surface, --accent, --line, --muted or --error
     assert.equal(home('--ink-secondary'), home('--home-muted'), `${mode}: --ink-secondary on Home`);
     assert.equal(home('--link-ink'), home('--home-accent'), `${mode}: --link-ink on Home`);
     assert.equal(home('--btn-danger-flat'), home('--home-error'), `${mode}: --btn-danger-flat on Home`);
+    assert.equal(home('--ink-error'), home('--home-error'), `${mode}: --ink-error on Home`);
   }
 });
 
@@ -275,7 +287,7 @@ test('every text and background pair is readable (4.5 to 1), on every box level 
     ]) {
       const inBox = resolver(mode, ctx);
       const ground = box === 'Home' ? inBox('--bg-surface') : inBox('--add-bg');
-      for (const fg of ['--ink-primary', '--ink-secondary', '--link-ink']) {
+      for (const fg of ON_SURFACE) {
         const ratio = contrast(inBox(fg), box === 'Home' ? inBox('--level-1') : ground);
         if (ratio < 4.5) low.push(`${mode}: ${fg} ${inBox(fg)} in ${box} is ${ratio.toFixed(2)}`);
       }
