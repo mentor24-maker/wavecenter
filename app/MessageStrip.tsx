@@ -11,8 +11,8 @@
  *
  * A screen wraps its content in <MessageProvider>; forms call useMessages().
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, type ReactNode } from "react";
-import { displacedFor, emptyStrip, stripReducer, SUCCESS_MS, workingFor, type Message, type StripState } from "./lib/messageStrip.ts";
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useState, type ReactNode } from "react";
+import { displacedFor, emptyStrip, orphanedErrors, stripReducer, SUCCESS_MS, workingFor, type Message, type StripState } from "./lib/messageStrip.ts";
 
 interface Messages {
   state: StripState;
@@ -25,6 +25,9 @@ interface Messages {
   dismiss: (id: number) => void;
   /** Run a step with a working line that every way of ending clears. */
   track: <T>(scope: string, text: string, step: () => Promise<T>) => Promise<T>;
+  /** @internal KeptErrors tells the strip which scopes it is drawing. */
+  mounted: readonly string[];
+  watch: (scope: string) => () => void;
 }
 
 const Context = createContext<Messages | null>(null);
@@ -50,6 +53,16 @@ export function MessageProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // Which scopes have a form or row on screen to draw their kept errors.
+  const [mounted, setMounted] = useState<string[]>([]);
+  const watch = useCallback((scope: string) => {
+    setMounted((list) => [...list, scope]);
+    return () => setMounted((list) => {
+      const at = list.indexOf(scope);
+      return at < 0 ? list : [...list.slice(0, at), ...list.slice(at + 1)];
+    });
+  }, []);
+
   // A success closes by itself after four seconds.
   const current = state.current;
   useEffect(() => {
@@ -58,11 +71,14 @@ export function MessageProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [current, dismiss]);
 
-  const value = useMemo(() => ({ state, success, error, retry, dismiss, track }), [state, success, error, retry, dismiss, track]);
+  const value = useMemo(() => ({ state, success, error, retry, dismiss, track, mounted, watch }), [state, success, error, retry, dismiss, track, mounted, watch]);
   return (
     <Context.Provider value={value}>
       <div className="message-strip" role="region" aria-label="Messages">
         {current && <StripMessage message={current} onClose={() => dismiss(current.id)} />}
+        {orphanedErrors(state, mounted).map((m) => (
+          <StripMessage key={m.id} message={m} onClose={() => dismiss(m.id)} />
+        ))}
       </div>
       {children}
     </Context.Provider>
@@ -83,7 +99,8 @@ function StripMessage({ message, onClose }: { message: Message; onClose: () => v
 
 /** Errors the strip no longer shows, drawn beside the form that made them. */
 export function KeptErrors({ scope }: { scope: string }) {
-  const { state, dismiss } = useMessages();
+  const { state, dismiss, watch } = useMessages();
+  useEffect(() => watch(scope), [watch, scope]);
   return (
     <>
       {displacedFor(state, scope).map((m) => (

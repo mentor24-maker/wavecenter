@@ -85,3 +85,13 @@ export function displacedFor(state: StripState, scopePrefix: string): Message[] 
 export function workingFor(state: StripState, scope: string): string | null {
   return state.working.find((w) => w.scope === scope)?.text ?? null;
 }
+
+/**
+ * Errors that were pushed out of the strip and have no form or row on the
+ * screen to draw them (it was cancelled, deleted or filtered away). The strip
+ * draws these itself, so an error is never lost. `mounted` is every scope a
+ * form or row is currently drawing errors for.
+ */
+export function orphanedErrors(state: StripState, mounted: readonly string[]): Message[] {
+  return state.displaced.filter((m) => !mounted.some((scope) => m.scope.startsWith(scope)));
+}

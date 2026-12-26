@@ -152,10 +152,11 @@ export default function TokenAnimation({ points }: { points: HeaderPoints }) {
         } else countTo(to, then);
       };
 
-      // Scrolled down the page, the total is out of sight: jump up to it first, and rise from below it.
+      // Scrolled down the page, the total is out of sight. Never move the
+      // reader's place (Alphire UX 7.2): the total just updates, with no flight.
       const seen = el.getBoundingClientRect();
       const hidden = seen.bottom < 0 || seen.top > window.innerHeight;
-      if (hidden) window.scrollTo({ top: 0, behavior: "instant" });
+      if (hidden) return arrive();
       const size = tokenSizeFor(points, sizes);
       if (!size || reducedMotion()) return arrive();
       const box = el.getBoundingClientRect();

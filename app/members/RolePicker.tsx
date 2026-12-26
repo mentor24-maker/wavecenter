@@ -32,9 +32,12 @@ export default function RolePicker({ memberId, initial, who }: { memberId: strin
     const before = role;
     setRole(next as RoleKey);
     messages.retry(scope);
+    // Started here, outside the transition: React holds a transition's own
+    // updates back until it ends, which hid "Saving…" the whole time.
+    const saving = messages.track(scope, "Saving…", () => changeMemberRole(memberId, next));
     startTransition(async () => {
       try {
-        const result = await messages.track(scope, "Saving…", () => changeMemberRole(memberId, next));
+        const result = await saving;
         if (result.ok) {
           setRole(result.role);
           messages.success(scope, `${whose} role saved as ${ROLES.find((r) => r.key === result.role)?.name ?? result.role}.`);

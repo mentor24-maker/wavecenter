@@ -288,13 +288,15 @@ WC-394, WC-395 and WC-396.
   tried again; a success closes after four seconds; one message shows at a time.
 - **An error is never lost.** When another message takes the strip, the error
   is written again, in the error colour, beside the form it came from
-  (`KeptErrors`), until its × or that action is tried again.
+  (`KeptErrors`), until its × or that action is tried again. When that form or row
+  is gone (cancelled, deleted, filtered away) the strip draws it itself.
 - **Working lines** ("Saving…") are kept apart from results and clear in a
   `finally`, so every way a step can end clears them (`track`, `WorkingLine`).
 - **Each message names its thing**: the proposal's title, the member's name.
 - **Exception to 7.2 (a card after a Save):** a save inside a row or a long
-  list shows its result in the strip, which sticks to the top of the window, so
-  the reader's place never moves and the result is still in view.
+  list shows its result in the strip, which sticks to the top of the window and
+  takes no room of its own, so the reader's place never moves (a score token
+  no longer scrolls up to the total either: the total just updates) and the result is still in view.
 - **Exception: the Message dialog.** A modal dialog covers the strip, so the
   Message form in a member's row keeps its own result inside the dialog.
 - Colours are WaveCenter's: the existing `.error` box and `--message-success`.

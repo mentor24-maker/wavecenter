@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { displacedFor, emptyStrip, stripReducer, workingFor, type StripAction } from "./messageStrip.ts";
+import { displacedFor, emptyStrip, orphanedErrors, stripReducer, workingFor, type StripAction } from "./messageStrip.ts";
 
 const run = (...actions: StripAction[]) => actions.reduce(stripReducer, emptyStrip);
 const error = (scope: string, text: string): StripAction => ({ type: "show", kind: "error", text, scope });
@@ -53,4 +53,21 @@ test("a slow step keeps its working line until it ends, whatever else is shown",
   const s = run({ type: "begin", scope: "role:a", text: "Saving…" }, error("role:b", "bad"), success("role:c", "ok"));
   assert.equal(workingFor(s, "role:a"), "Saving…");
   assert.equal(workingFor(stripReducer(s, { type: "end", scope: "role:a" }), "role:a"), null);
+});
+
+test("a kept error whose form or row is gone is drawn by the strip, and not twice", () => {
+  const s = run(error("proposal:a", "Ann's edit was not saved."), success("proposal:b", "Added."));
+  // Its form is on screen: the form draws it, the strip does not.
+  assert.equal(orphanedErrors(s, ["proposal:a"]).length, 0);
+  // Cancelled, deleted or filtered away: the strip draws it, until its ×.
+  assert.deepEqual(orphanedErrors(s, ["proposal:b"]).map((m) => m.text), ["Ann's edit was not saved."]);
+  assert.equal(orphanedErrors(stripReducer(s, { type: "dismiss", id: s.displaced[0].id }), []).length, 0);
+});
+
+test("a slow step shows its working line at once: it is started outside any transition", async () => {
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync(new URL("../members/RolePicker.tsx", import.meta.url), "utf8");
+  const before = source.slice(0, source.indexOf("startTransition(async"));
+  assert.match(before, /messages\.track\(/, "RolePicker must start its working line before the transition");
+  assert.doesNotMatch(source.slice(source.indexOf("startTransition(async")), /messages\.track\(/);
 });

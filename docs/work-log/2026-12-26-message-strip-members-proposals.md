@@ -14,3 +14,9 @@ long list still shows its result without moving the page.
 
 The rule for showing and clearing lives in one small file with its own tests, so
 the Projects, Teams and Tasks screens (WC-394, WC-395, WC-396) can use the same one.
+
+**Review round 1.** The "Saving…" line on Members now shows at once (it was
+being held back until the save ended). An error whose form or row has gone
+(cancelled, deleted, filtered away) is now drawn by the message strip itself,
+so it is never lost. The strip no longer pushes the page down, and a score
+token no longer scrolls the reader to the top when the total is out of sight.
