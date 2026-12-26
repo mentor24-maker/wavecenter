@@ -178,6 +178,27 @@ test('every look name has a value in light mode and in dark mode', () => {
   }
 });
 
+// A look name that is meant to be the same colour in both modes, so it has no
+// dark value of its own (each with why).
+export const SAME_IN_BOTH_MODES = {
+  '--table-head-bg': 'the dark blue heading bar is Dane\'s own choice and keeps its colour in dark mode',
+  '--table-head-ink': 'white text on that same bar in both modes',
+};
+
+/** Whether a name has a dark-mode value: its own, or by pointing at a name that has one. */
+function hasDarkValue(name, seen = []) {
+  if (seen.includes(name)) return false;
+  if (own.some((d) => d.block === 'dark-root' && d.name === name)) return true;
+  const light = own.find((d) => d.block === 'root' && d.name === name);
+  const pointer = light && light.value.match(/^var\(\s*(--[\w-]+)\s*\)$/);
+  return pointer ? hasDarkValue(pointer[1], [...seen, name]) : false;
+}
+
+test('every look name has a dark value of its own, or points at one', () => {
+  const missing = LOOK_COLOURS.filter((n) => !(n in SAME_IN_BOTH_MODES) && !hasDarkValue(n));
+  assert.deepEqual(missing, [], 'these look names have no dark-mode value (give one in the dark :root block of app/globals.css, or list it in SAME_IN_BOTH_MODES with why)');
+});
+
 const ON_SURFACE = ['--ink-primary', '--ink-secondary', '--ink-muted', '--ink-warning', '--link-ink', '--ink-error', '--tab-selected'];
 const PAIRS = [
   ['--btn-text', '--btn-green'], ['--btn-text', '--btn-blue'], ['--btn-text', '--btn-danger-flat'],
@@ -189,6 +210,7 @@ const PAIRS = [
   ['--ink-error', '--error-bg'],
   ['--fg', '--add-bg'], ['--muted', '--add-bg'], ['--add-accent', '--add-bg'],
   ['--done-fg', '--done-bg'], ['--muted', '--done-bg'],
+  ['--error', '--add-bg'], ['--error', '--done-bg'], ['--accent', '--done-bg'],
 ];
 
 test('every text and background pair is readable (4.5 to 1), on every box level it sits on', () => {

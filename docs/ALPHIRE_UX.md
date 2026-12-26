@@ -61,7 +61,8 @@ dark.
   **the page editor** (`/admin/website/[id]/edit`) take their sizes from the
   same stylesheet, so every rule they can reach keeps its present size,
   including the plain element rules (`h1` to `h3`, `label`, `input`, `button`,
-  `ul.plain`, `.note`, `.error`, `.quiet`...). Those move to the shared sizes
+  `ul.plain`, `.note`, `.error`, `.quiet`...) and the Timeline slider's
+  `.evolution-*` rules, which a published page draws. Those move to the shared sizes
   in the tickets that restyle titles, buttons, forms and tables, each of which
   must show a published page unchanged. Checked by comparing computed styles
   of a page built from all 14 module kinds, light and dark, before and after.

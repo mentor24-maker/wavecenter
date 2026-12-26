@@ -20,3 +20,5 @@ share. Compared in a real browser, light and dark, with made-up data: no colour
 changed anywhere, and a published page with all 14 module kinds and the editor
 came out identical. Only some sizes and gaps on Home, Tasks, Members, Projects and
 Game moved to the nearest shared step.
+
+**Send-back fixes (review round 1).** The Timeline slider's rules (`.evolution-*`), which a published page draws, are back at exactly the values they had on `main`; the first build had moved seven of them to shared sizes, which made a published page with timeline entries 5.7px taller. The test now also requires every look name to have a dark value (its own, or by pointing at a name that has one; the dark blue heading bar and its white text are listed as the same in both modes), and three more readability pairs are held: the error red on the Add Task box and on the done row, and the link colour on the done row.

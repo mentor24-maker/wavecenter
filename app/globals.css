@@ -1028,7 +1028,7 @@ main > .tasks-heading { margin: 0 0 0.35rem; }
    that picture plus the same padding and borders. A narrow screen caps a card
    at the row's width between the arrows, so one whole card always shows. */
 .evolution {
-  list-style: none; margin: 0 0 var(--space-5); padding: var(--space-1) var(--space-1) var(--space-4);
+  list-style: none; margin: 0 0 var(--space-5); padding: 0.25rem 0.25rem 0.75rem;
   display: flex; gap: var(--space-5); overflow-x: auto; scroll-snap-type: x proximity;
   overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch;
 }
@@ -1039,7 +1039,7 @@ main > .tasks-heading { margin: 0 0 0.35rem; }
    `contain: inline-size` a grid or flex box around it (a website page's
    column) grew to fit every card side by side and the whole page scrolled
    sideways. Contained, only the card row scrolls, between the arrows. */
-.evolution-rail { display: flex; align-items: center; gap: var(--space-3); margin: 0 0 var(--space-5); min-width: 0; contain: inline-size; }
+.evolution-rail { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 var(--space-5); min-width: 0; contain: inline-size; }
 .evolution-rail .evolution { flex: 1; min-width: 0; margin: 0; }
 button.evolution-arrow {
   flex: none; display: grid; place-items: center; width: 3rem; height: 3rem; padding: 0; border-radius: 50%;
@@ -1050,20 +1050,20 @@ button.evolution-arrow:disabled { opacity: 0.35; cursor: default; box-shadow: no
 @media (max-width: 30rem) { button.evolution-arrow { width: 2.25rem; height: 2.25rem; } }
 .evolution-card {
   flex: 0 0 min(calc(1.5 * (18rem - 1.7rem - 4px) + 1.7rem + 4px), 100%); scroll-snap-align: center;
-  display: flex; flex-direction: column; gap: var(--space-3);
+  display: flex; flex-direction: column; gap: 0.5rem;
 }
-.evolution-thumb { display: block; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-chip); background: var(--field); cursor: zoom-in; overflow: hidden; }
+.evolution-thumb { display: block; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--field); cursor: zoom-in; overflow: hidden; }
 .evolution-thumb img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top; }
-.evolution-text { margin: 0; aspect-ratio: 16 / 10; display: flex; align-items: center; padding: var(--space-4); border: 1px dashed var(--line); border-radius: var(--radius-chip); }
-.evolution-facts .evolution-words { margin: 0 0 var(--space-2); font-size: var(--text-md); line-height: 1.35; color: var(--fg); white-space: pre-line; }
-blockquote.evolution-words { padding-left: var(--space-3); border-left: 3px solid var(--accent); }
+.evolution-text { margin: 0; aspect-ratio: 16 / 10; display: flex; align-items: center; padding: 0.75rem; border: 1px dashed var(--line); border-radius: 6px; }
+.evolution-facts .evolution-words { margin: 0 0 0.35rem; font-size: 1rem; line-height: 1.35; color: var(--fg); white-space: pre-line; }
+blockquote.evolution-words { padding-left: 0.6rem; border-left: 3px solid var(--accent); }
 .evolution-words.clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; line-clamp: 5; overflow: hidden; }
-.evolution-facts p { margin: 0 0 var(--space-1); font-size: var(--text-base); }
-.evolution-links { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }
-.evolution-facts .evolution-credit { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin-bottom: var(--space-2); }
-.evolution-avatar { font-size: var(--text-xl); line-height: 1; }
+.evolution-facts p { margin: 0 0 0.25rem; font-size: 0.9rem; }
+.evolution-links { display: flex; flex-wrap: wrap; gap: 0.25rem 0.85rem; }
+.evolution-facts .evolution-credit { display: flex; align-items: center; flex-wrap: wrap; gap: 0.25rem 0.5rem; margin-bottom: 0.4rem; }
+.evolution-avatar { font-size: 1.35rem; line-height: 1; }
 .evolution-creator-name { font-weight: 600; color: var(--fg); }
-.evolution-points { margin-left: auto; padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill); background: var(--accent); color: var(--bg); font-weight: 600; font-size: var(--text-sm); white-space: nowrap; }
+.evolution-points { margin-left: auto; padding: 0.05rem 0.5rem; border-radius: 999px; background: var(--accent); color: var(--bg); font-weight: 600; font-size: 0.85rem; white-space: nowrap; }
 dialog.evolution-full {
   --surface: var(--level-1);
   background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: var(--radius);
