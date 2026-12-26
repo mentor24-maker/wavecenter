@@ -417,11 +417,10 @@ function MeetingForm({
   const messages = useMessages();
   const [pending, startTransition] = useTransition();
   const id = useId();
-  // A new-meeting form has its own scope (so planning another never clears
-  // this one's news); once the meeting exists its errors move to the meeting's
-  // own scope, the one an Edit of it uses.
-  const [formKey] = useState(() => `new:${team.id}:${date}:${Math.random().toString(36).slice(2, 8)}`);
-  const scope = `meeting:${savedId ?? formKey}`;
+  // A refused new meeting is filed under one steady scope, so planning it
+  // again (even in a fresh form) clears the old error. Once the meeting
+  // exists its news moves to the meeting's own scope, the one an Edit uses.
+  const scope = savedId ? `meeting:${savedId}` : `meeting:new:${team.id}:${date}`;
 
   function submit(e: FormEvent) {
     e.preventDefault();

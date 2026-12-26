@@ -79,11 +79,11 @@ test("a slow step shows its working line at once: it is started outside any tran
   }
 });
 
-test("an old error is cleared by the same meeting's next save, and two new-meeting forms never share a scope", async () => {
+test("a refused new meeting has one steady scope, and saved news uses the meeting's id", async () => {
   const { readFileSync } = await import("node:fs");
   const source = readFileSync(new URL("../teams/MeetingManager.tsx", import.meta.url), "utf8");
-  assert.match(source, /const scope = `meeting:\$\{savedId \?\? formKey\}`/);
-  assert.match(source, /Math\.random\(\)/);
+  assert.match(source, /const scope = savedId \? `meeting:\$\{savedId\}` : `meeting:new:\$\{team\.id\}:\$\{date\}`;/);
+  assert.doesNotMatch(source, /Math\.random\(\)/);
   const css = readFileSync(new URL("../globals.css", import.meta.url), "utf8");
   assert.match(css, /\.message-strip\.in-dialog \{ position: sticky; top: 0;/);
 });
