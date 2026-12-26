@@ -120,6 +120,9 @@ source "$REPO/scripts/lib/gh_auth.sh"
 # only once the old one is really gone.
 # shellcheck source=lib/launchd_reload.sh
 source "$REPO/scripts/lib/launchd_reload.sh"
+# lane_state: is a looping lane's live runner asleep between passes or working?
+# shellcheck source=lib/lane_state.sh
+source "$REPO/scripts/lib/lane_state.sh"
 
 label_of() { echo "$PREFIX.$1"; }
 plist_of() { echo "$HOME/Library/LaunchAgents/$(label_of "$1").plist"; }
@@ -146,9 +149,23 @@ status_one() {
   else
     echo "loaded:   no"
   fi
+  local state=""
   if [ -d "$lock" ]; then
     local pid; pid="$(cat "$lock/pid" 2>/dev/null || true)"
-    if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then echo "lock:     held by live pid $pid — a pass is working"
+    if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+      # Only the four looping lanes sleep between passes inside one long-lived
+      # runner. The others are one pass per launchd start (WC-390).
+      case " ${SKILLS[*]} " in
+        *" $job "*)
+          state="$(lane_state "$pid" "$log" 2>/dev/null || echo unknown)"
+          case "$state" in
+            "asleep unknown") echo "lock:     held by live pid $pid — asleep between passes (next pass time unknown)" ;;
+            asleep\ *)        echo "lock:     held by live pid $pid — asleep between passes, next pass due $(date -r "${state#asleep }" '+%Y-%m-%d %H:%M')" ;;
+            working)          echo "lock:     held by live pid $pid — a pass is working" ;;
+            *)                echo "lock:     held by live pid $pid — cannot tell whether it is asleep or working"; state=unknown ;;
+          esac ;;
+        *) echo "lock:     held by live pid $pid — a pass is working" ;;
+      esac
     else echo "lock:     STALE (pid ${pid:-unrecorded} is gone) — the next start clears it"; fi
   else
     echo "lock:     none"
@@ -156,7 +173,17 @@ status_one() {
   # A lane's wake file (SP-219): the runner ends its sleep on it within seconds,
   # so one still here means the runner is mid-pass, or not running at all.
   if [ "$job" != "$RELAY" ] && [ -e "$(wake_of "$job")" ]; then
-    echo "wake:     waiting at $(wake_of "$job") (sent $(date -r "$(wake_of "$job")" '+%Y-%m-%d %H:%M')) — the next pass starts as soon as this one ends"
+    local sent; sent="$(date -r "$(wake_of "$job")" '+%Y-%m-%d %H:%M')"
+    if [ "$job" = "loop-handoff" ]; then
+      # scripts/project_lane_runner.sh never reads or clears a wake file.
+      echo "wake:     file at $(wake_of "$job") (sent $sent) is ignored — this lane does not use wake files and starts its next pass at its normal time"
+    else
+      case "$state" in
+        asleep*)  echo "wake:     waiting at $(wake_of "$job") (sent $sent) — the lane is asleep and wakes within seconds" ;;
+        working)  echo "wake:     waiting at $(wake_of "$job") (sent $sent) — the next pass starts as soon as this one ends" ;;
+        *)        echo "wake:     waiting at $(wake_of "$job") (sent $sent) — cannot tell whether the lane is asleep or mid-pass; it is read at the next gap between passes" ;;
+      esac
+    fi
   fi
   if [ -f "$log" ]; then
     echo "log:      $log (last modified $(date -r "$log" '+%Y-%m-%d %H:%M'))"

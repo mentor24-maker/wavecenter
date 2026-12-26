@@ -1,0 +1,59 @@
+# lane_state.sh (WC-390): is a live looping-lane runner asleep between passes,
+# or working? A runner holds its lock for its whole life, so the lock alone
+# cannot say. Sourced by scripts/install_loop_runner.sh; read-only, it starts,
+# stops and deletes nothing.
+#
+# lane_state <runner pid> <log file>   prints exactly one line:
+#   asleep <epoch>   asleep, next pass due at that time (epoch seconds)
+#   asleep unknown   asleep, but the due time cannot be worked out
+#   working          a pass is working (or has begun and waits on the sync lock)
+#   unknown          cannot tell
+#
+# Two signs are used together, because each is wrong alone:
+#  * the runner's only child process is `sleep`;
+#  * the last log line is its `sleeping <n>s` line, written when it began to
+#    sleep, so the due time is the log's modified time plus n.
+# A runner waiting on the shared sync lock also has only a `sleep` child, but
+# its sleeping line's time has passed, so that is working, not asleep.
+
+# The base names of a process's child commands, one per line.
+# Tests replace this function.
+lane_children() {
+  ps -axo ppid=,comm= 2>/dev/null | awk -v p="$1" '$1 == p { n = split($2, a, "/"); print a[n] }'
+}
+
+# The current time in epoch seconds. LANE_NOW overrides it for the tests.
+lane_now() { echo "${LANE_NOW:-$(date +%s)}"; }
+
+# The log's modified time in epoch seconds, or nothing.
+lane_mtime() { stat -f %m "$1" 2>/dev/null || stat -c %Y "$1" 2>/dev/null || true; }
+
+lane_state() {
+  local pid="$1" log="$2" tries=0 kids=""
+  case "$pid" in ''|*[!0-9]*) echo unknown; return 0 ;; esac
+  # Between 5-second sleep steps the runner has no child for an instant: look
+  # again before deciding.
+  while [ "$tries" -lt 4 ]; do
+    kids="$(lane_children "$pid" || true)"
+    [ -n "$kids" ] && break
+    tries=$((tries + 1)); sleep "${LANE_RETRY_DELAY:-0.3}"
+  done
+  [ -n "$kids" ] || { echo unknown; return 0; }
+  if [ "$(printf '%s\n' "$kids" | grep -cv '^sleep$' || true)" -gt 0 ]; then
+    echo working; return 0
+  fi
+  # Only `sleep` children. Now the log.
+  local last="" secs="" mtime="" now
+  if [ -r "$log" ]; then last="$(tail -n 1 "$log" 2>/dev/null || true)"; fi
+  case "$last" in
+    *"] "*" sleeping "*"s before the next /"*)
+      secs="$(printf '%s' "$last" | sed -n 's/.* sleeping \([0-9][0-9]*\)s before the next.*/\1/p')"
+      mtime="$(lane_mtime "$log")"
+      if [ -z "$secs" ] || [ -z "$mtime" ]; then echo "asleep unknown"; return 0; fi
+      now="$(lane_now)"
+      if [ "$now" -gt $((mtime + secs + 10)) ]; then echo working; return 0; fi
+      echo "asleep $((mtime + secs))" ;;
+    "") echo "asleep unknown" ;;   # a sleep child, but no log line to date it by
+    *)  echo working ;;            # a pass began after the last sleeping line
+  esac
+}
