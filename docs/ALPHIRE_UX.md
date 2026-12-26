@@ -86,6 +86,7 @@ dark.
   `h3` a sub-section (`--text-base`, 700). No spaced capitals.
 - **One tab bar**, `.tabs`: links with `aria-current="page"`. The Game menu
   (My Points, Leaderboard, Manage) and Comm's Sync and Async both use it.
+- **Exception:** the Members permissions table's column names (`PERMISSIONS` in `core/members.ts`, such as "Read task") are also stored in and matched against the database by a migration test, so they stay as written. Help text beside a field (class `hint`) stays in sentence case (1.2).
 - **Title Case** (1.1 to 1.3, `scripts/lib/titleCase.mjs`) for headings,
   buttons, links drawn as buttons, `<summary>` toggles, column headings,
   labels, legends, captions and an icon button's `title`. `npm run verify`

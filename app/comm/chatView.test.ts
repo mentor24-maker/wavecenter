@@ -328,7 +328,7 @@ test("the chat list's lines name the dates and say why it is empty", () => {
 });
 
 test("the toggle offers Messages, Chat list and Both, and each narrows what it names", () => {
-  assert.deepEqual(DATES_APPLY_TO.map((o) => o.label), ["Messages", "Chat list", "Both"]);
+  assert.deepEqual(DATES_APPLY_TO.map((o) => o.label), ["Messages", "Chat List", "Both"]);
   assert.deepEqual(DATES_APPLY_TO.map((o) => [datesNarrowMessages(o.value), datesNarrowChats(o.value)]), [[true, false], [false, true], [true, true]]);
 });
 

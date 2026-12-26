@@ -14,7 +14,7 @@ import { sendMemberMessage } from "./actions";
 
 const UNREACHABLE = "Could not reach WaveCenter, so nothing was sent. Check your connection and try again.";
 
-export default function MessageButton({ memberId, label }: { memberId: string; label: string }) {
+export default function MessageButton({ memberId, who }: { memberId: string; who: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
@@ -61,7 +61,7 @@ export default function MessageButton({ memberId, label }: { memberId: string; l
         // Stored: empty the fields now, so the same message cannot go twice.
         setSubject("");
         setBody("");
-        if (result.emailed) setMessage({ kind: "sent", text: `Sent. The message is saved and was emailed to ${label}.` });
+        if (result.emailed) setMessage({ kind: "sent", text: `Sent. The message is saved and was emailed to ${who}.` });
         else setMessage({ kind: "saved", text: `The message is saved in WaveCenter, but it was not emailed. ${result.reason}` });
       } catch {
         setMessage({ kind: "error", text: UNREACHABLE });
@@ -72,14 +72,14 @@ export default function MessageButton({ memberId, label }: { memberId: string; l
   const done = message !== null && message.kind !== "error";
   return (
     <>
-      <button type="button" className="icon-button" aria-label={`Message ${label}`} title="Message" onClick={open}>
+      <button type="button" className="icon-button" aria-label={`Message ${who}`} title="Message" onClick={open}>
         <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path d="M3 6h18v12H3zM3 6l9 7 9-7" />
         </svg>
       </button>
-      <dialog ref={dialog} className="message-form" aria-label={`Message ${label}`} onCancel={onCancel} onClose={close}>
+      <dialog ref={dialog} className="message-form" aria-label={`Message ${who}`} onCancel={onCancel} onClose={close}>
         <form onSubmit={send}>
-          <h2>Message {label}</h2>
+          <h2>Message {who === "yourself" ? "Yourself" : who}</h2>
           <label>
             Subject
             <input type="text" value={subject} maxLength={200} disabled={pending || done} onChange={(e) => setSubject(e.target.value)} />

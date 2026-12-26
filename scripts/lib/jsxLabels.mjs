@@ -48,9 +48,18 @@ export function findLabels(source, fileName = 'x.tsx') {
       }
       return;
     }
+    // a template string inside a condition, brackets, && or || is read the same way
+    if (ts.isParenthesizedExpression(e)) return fromExprDeep(e.expression, tag, out);
+    if (ts.isConditionalExpression(e)) { fromExprDeep(e.whenTrue, tag, out); fromExprDeep(e.whenFalse, tag, out); return; }
+    if (ts.isBinaryExpression(e) && [ts.SyntaxKind.AmpersandAmpersandToken, ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken].includes(e.operatorToken.kind)) return fromExprDeep(e.right, tag, out);
     const tmp = [];
     fromExpr(e, tag, tmp);
     out.push(...tmp);
+  };
+  // A hint (className has "hint") is help text, kept in sentence case (Alphire UX 1.2).
+  const isHint = (opening) => {
+    const cls = opening.attributes.properties.find((p) => ts.isJsxAttribute(p) && p.name.getText() === 'className');
+    return Boolean(cls && cls.initializer && /(^|[\s"'`])hint([\s"'`]|$)/.test(cls.initializer.getText()));
   };
   const isPlainWords = (e) => {
     const t = []; return fromExpr(e, 'x', t);
@@ -69,6 +78,8 @@ export function findLabels(source, fileName = 'x.tsx') {
         if (c.expression) fromExprDeep(c.expression, tag, out);
         // something filled in at run time (not a plain string) sits here: the words either side are in the middle
         if (c.expression && !(out.length > before && isPlainWords(c.expression))) out.push({ gap: true });
+      } else if (ts.isJsxElement(c) && INLINE.has(tagName(c.openingElement)) && isHint(c.openingElement)) {
+        out.push({ gap: true });
       } else if (ts.isJsxElement(c) && INLINE.has(tagName(c.openingElement))) {
         collect(c, tag, out);
       } else if (!ts.isJsxSelfClosingElement(c)) { ok = false; out.push({ gap: true }); }
@@ -86,6 +97,8 @@ export function findLabels(source, fileName = 'x.tsx') {
     });
     found.push(...out.filter((o) => !o.gap));
   };
+  // Helper functions whose argument (counting from 0) is the words drawn as a heading.
+  const HELPER_LABEL_ARG = { sortHeading: 1 };
   const LABEL_PROPS = new Set(['heading', 'submitLabel', 'label', 'confirmLabel', 'buttonLabel', 'tabLabel']);
   const fromProp = (p, tag) => {
     if (!ts.isJsxAttribute(p) || !p.initializer) return;
@@ -132,6 +145,11 @@ export function findLabels(source, fileName = 'x.tsx') {
     }
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && /^(title|heading|label)$/i.test(node.name.text) && node.initializer && ts.isStringLiteral(node.initializer)) {
       found.push({ text: node.initializer.text, start: node.initializer.getStart() + 1, end: node.initializer.getEnd() - 1, tag: node.name.text, opens: true, closes: true });
+    }
+    // Words handed to a helper that draws them as a heading: sortHeading("by", "Added By").
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text in HELPER_LABEL_ARG) {
+      const arg = node.arguments[HELPER_LABEL_ARG[node.expression.text]];
+      if (arg) { const out = []; fromExprDeep(arg, 'th', out); found.push(...out.map((o) => ({ ...o, opens: o.opens !== false, closes: o.closes !== false }))); }
     }
     ts.forEachChild(node, visit);
   };

@@ -30,3 +30,7 @@ last word of a label is always capitalised ("Email You Registered With"). The
 "Add Proposal" and "Create Team" buttons now sit in the title row beside the
 title, and the website page's trail shows Admin › Website › the page's name. The
 guide's notes on the signed-out pages were corrected to say what actually changed.
+
+### Second send-back (2026-12-25)
+
+Review found a few more labels still in lower case ("Featured Content", "Confirm My Answer", "Added By"), and help text that had wrongly been capitalised. All fixed; the hints beside Slug and Description are back to sentence case, and "Message Yourself" is capitalised only in its heading. The Title Case check now also reads words kept in `.ts` files, template strings inside conditions, and words passed to the column-heading helper, and it skips hints; each has a test sample. The Members permissions names stay as written because a database test matches them; that is listed in the Alphire UX doc.

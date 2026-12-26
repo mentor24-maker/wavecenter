@@ -113,7 +113,7 @@ export default function TaskDiscussion({
   return (
     <details className="task-discussion box">
       <summary>
-        Discussion{comments.length > 0 && ` (${comments.length} comment${comments.length === 1 ? "" : "s"})`}
+        Discussion{comments.length > 0 && ` (${comments.length} ${comments.length === 1 ? "Comment" : "Comments"})`}
       </summary>
       {liveState === "paused" && <p className="note live-paused" role="status">{DISCUSSION_PAUSED}</p>}
       <Discussion taskId={taskId} taskTitle={taskTitle} comments={comments} files={filesByComment} userId={userId} canAttach={canAttach} pending={pending} run={run} />

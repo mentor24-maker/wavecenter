@@ -97,7 +97,7 @@ export default function ProjectsTable({ projects }: { projects: ViewProject[] })
           <tr>
             {sortHeading("name", "Project")}
             {sortHeading("parent", "Parent")}
-            {sortHeading("by", "Added by")}
+            {sortHeading("by", "Added By")}
             {sortHeading("added", "Added", "num")}
             <th scope="col" className="actions">Actions</th>
           </tr>

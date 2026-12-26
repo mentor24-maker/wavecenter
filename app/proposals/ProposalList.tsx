@@ -79,7 +79,7 @@ export default function ProposalList({ proposals, projects }: { proposals: ListP
 
       {proposals.length === 0 ? (
         <p className="note" role="status">
-          No proposals yet: nobody has proposed a change. Click Add proposal to make the first one.
+          No proposals yet: nobody has proposed a change. Click Add Proposal to make the first one.
         </p>
       ) : (
         <table className="game members proposals">

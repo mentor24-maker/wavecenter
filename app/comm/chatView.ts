@@ -325,7 +325,7 @@ export type DatesApplyTo = "messages" | "chats" | "both";
 /** The toggle's choices, in the order it offers them. Messages first: what the dates did before the toggle (WC-245). */
 export const DATES_APPLY_TO: readonly { value: DatesApplyTo; label: string }[] = [
   { value: "messages", label: "Messages" },
-  { value: "chats", label: "Chat list" },
+  { value: "chats", label: "Chat List" },
   { value: "both", label: "Both" },
 ];
 

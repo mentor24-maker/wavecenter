@@ -79,7 +79,7 @@ export default function TeamManager({
       {teams.length === 0 ? (
         <p className="note" role="status">
           No teams yet.{" "}
-          {manage ? "Click Create team to make the first one." : "An admin or an editor can make the first one."}{" "}
+          {manage ? "Click Create Team to make the first one." : "An admin or an editor can make the first one."}{" "}
           Some example teams: {EXAMPLE_TEAMS.join(", ")}.
         </p>
       ) : (

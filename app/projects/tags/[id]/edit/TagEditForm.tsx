@@ -49,14 +49,14 @@ export default function TagEditForm({ id, initial, others }: { id: string; initi
       </label>
       <label htmlFor={`${f}-slug`}>
         <span>
-          Slug <span className="note hint">Lower-case Letters, Digits and Hyphens; Leave Blank to Make One from the Name</span>
+          Slug <span className="note hint">Lower-case letters, digits and hyphens; leave blank to make one from the name</span>
         </span>
         <input id={`${f}-slug`} type="text" maxLength={PROJECT_SLUG_MAX} value={form.slug} placeholder={projectSlug(form.name, "tag")} disabled={pending}
           onChange={(e) => set("slug")(e.target.value)} />
       </label>
       <label htmlFor={`${f}-description`}>
         <span>
-          Description <span className="note hint">One Line, at Most {PROJECT_DESCRIPTION_MAX} Characters</span>
+          Description <span className="note hint">One line, at most {PROJECT_DESCRIPTION_MAX} characters</span>
         </span>
         <input id={`${f}-description`} type="text" maxLength={PROJECT_DESCRIPTION_MAX} value={form.description} disabled={pending}
           onChange={(e) => set("description")(e.target.value)} />

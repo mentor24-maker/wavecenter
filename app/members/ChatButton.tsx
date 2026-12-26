@@ -12,7 +12,7 @@ import { startChatWith } from "../comm/actions";
 
 const UNREACHABLE = "Could not reach WaveCenter, so no chat was started. Check your connection and try again.";
 
-export default function ChatButton({ memberId, label }: { memberId: string; label: string }) {
+export default function ChatButton({ memberId, who }: { memberId: string; who: string }) {
   const router = useRouter();
   const [failure, setFailure] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -35,7 +35,7 @@ export default function ChatButton({ memberId, label }: { memberId: string; labe
 
   return (
     <>
-      <button type="button" className="icon-button" aria-label={`Chat with ${label}`} title="Chat" onClick={open} disabled={pending}>
+      <button type="button" className="icon-button" aria-label={`Chat with ${who}`} title="Chat" onClick={open} disabled={pending}>
         <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path d="M4 5h16v11H9l-5 4z" />
         </svg>

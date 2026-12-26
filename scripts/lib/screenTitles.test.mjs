@@ -23,7 +23,7 @@ function sources(dir, out = []) {
   for (const name of readdirSync(`${root}${dir}`)) {
     const rel = `${dir}/${name}`;
     if (statSync(`${root}${rel}`).isDirectory()) sources(rel, out);
-    else if (rel.endsWith('.tsx')) out.push(rel);
+    else if (rel.endsWith('.tsx') || (rel.endsWith('.ts') && !rel.endsWith('.test.ts') && !rel.endsWith('.d.ts'))) out.push(rel);
   }
   return out;
 }
@@ -31,7 +31,11 @@ const screens = sources('app');
 
 // Held at their present words (Dane's limits on WC-382): published website
 // pages and the page editor, which must not change.
-export const KEPT_AS_THEY_WERE = (file) => file.startsWith('app/site/') || /^app\/admin\/website\/\[id\]\/edit\//.test(file);
+// Words kept in .ts files are read too (they are drawn on screens), except these, which feed published pages and
+// the page editor: core/website.ts and the site* files must not change.
+export const KEPT_AS_THEY_WERE = (file) => file.startsWith('app/site/') || /(^|\/)site[A-Za-z]*\.ts$/.test(file) || file === 'core/website.ts' ||
+  // database column names, not words on a screen
+  file === 'app/lib/proposalStore.ts' || file === 'app/lib/taskStore.ts' || /^app\/admin\/website\/\[id\]\/edit\//.test(file);
 
 test('the capital-letter rule is the one in Alphire UX 1.3', () => {
   // A small word that is part of the verb ("Log In") is capitalised by hand; the check cannot tell.
@@ -73,6 +77,11 @@ test('the label check also sees words in nested tags, template strings, props an
   // the last word is capitalised even when it is a small word; the filled-in part is left alone
   assert.deepEqual(problems('const A = () => <label>Email you registered with</label>;'), ['Email you registered with']);
   assert.deepEqual(problems('const A = () => <label>Chat With {name}</label>;'), []);
+  // a template inside a condition, words handed to a heading helper, and a hint kept in sentence case
+  assert.deepEqual(problems('const A = () => <button>{pending ? "Saving…" : `Confirm my answer: ${c}`}</button>;'), ['Confirm my answer:']);
+  assert.deepEqual(problems('const A = () => <th>{sortHeading("by", "Added by")}</th>;'), ['Added by']);
+  assert.deepEqual(problems('const A = () => <label>Slug <span className="note hint">one line, at most {n} characters</span></label>;'), []);
+  assert.deepEqual(problems('const PERMS = [{ key: "a", label: "Read task" }];'), ['Read task']);
   assert.deepEqual(problems('const A = () => <label>{n} of 5</label>;'), []);
 });
 

@@ -74,7 +74,7 @@ export default function TagsTable({ tags }: { tags: ViewTag[] }) {
           <tr>
             {sortHeading("name", "Tag")}
             {sortHeading("related", "Related Tags")}
-            {sortHeading("by", "Added by")}
+            {sortHeading("by", "Added By")}
             {sortHeading("added", "Added", "num")}
             <th scope="col" className="actions">Actions</th>
           </tr>
