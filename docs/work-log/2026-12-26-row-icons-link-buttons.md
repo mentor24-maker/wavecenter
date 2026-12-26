@@ -1,0 +1,13 @@
+## 2026-12-26 — Turn row actions into icons and text links into buttons (#342)
+
+The Edit and Delete actions in the tables on Proposals, Teams, Meetings,
+Projects and Tags are now small pencil and bin pictures, like the ones Tasks
+already had, drawn from one shared icon set with a thin 1px line. Each has a
+name that screen readers read and a tooltip. View stays a word, because a
+picture would not say clearly where it leads.
+
+Links that actually do something (Cancel, Clear Filter, Keep It, Close, and
+the like) are now small outlined buttons; "Yes, Delete" is a red one. Links
+to another page are still links. The header, the emoji button and the
+Timeline slider's Close button are left alone, since the slider also shows on
+published pages. The list of buttons not yet moved onto a kind got shorter.
