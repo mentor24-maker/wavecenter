@@ -120,9 +120,9 @@ export default function MemberTable({
                   {actions.length > 0 && (
                     <td className="member-actions">
                       {actions.includes("change-role") && (
-                        <RolePicker memberId={m.memberId} initial={m.role} label={you ? "you" : name} />
+                        <RolePicker memberId={m.memberId} initial={m.role} label={you ? "You" : name} />
                       )}
-                      {actions.includes("message") && <MessageButton memberId={m.memberId} label={you ? "yourself" : name} />}
+                      {actions.includes("message") && <MessageButton memberId={m.memberId} label={you ? "Yourself" : name} />}
                       {actions.includes("chat") && !you && <ChatButton memberId={m.memberId} label={name} />}
                     </td>
                   )}

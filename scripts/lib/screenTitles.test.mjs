@@ -61,9 +61,24 @@ test('the label check sees what it should, and names a lower-case label', () => 
   assert.deepEqual(names.sort(), ['Add a thing', 'Save it', 'Your total', 'go home']);
 });
 
+test('the label check also sees words in nested tags, template strings, props and lists (1.4)', () => {
+  const problems = (src) => labelProblems(src, 'sample.tsx').map((p) => p.text);
+  assert.deepEqual(problems('const A = () => <label><strong>Add a tag</strong></label>;'), ['Add a tag']);
+  assert.deepEqual(problems('const A = () => <label>Hint <span>one line</span></label>;'), ['one line']);
+  assert.deepEqual(problems('const A = () => <label>Show trash{n > 0 ? ` (${n})` : ""}</label>;'), ['Show trash']);
+  assert.deepEqual(problems('const A = () => <label>{`The words in ${name}`}</label>;'), ['The words in']);
+  assert.deepEqual(problems('const A = () => <label>Password (at least {n} characters)</label>;'), ['Password (at least', 'characters)']);
+  assert.deepEqual(problems('const A = () => <F heading="Add a proposal" submitLabel="Save changes" label="Parent project" />;'), ['Add a proposal', 'Save changes', 'Parent project']);
+  assert.deepEqual(problems('const title = "Your finished tasks"; const x = [{ label: "Bulleted list" }];'), ['Your finished tasks', 'Bulleted list']);
+  // the last word is capitalised even when it is a small word; the filled-in part is left alone
+  assert.deepEqual(problems('const A = () => <label>Email you registered with</label>;'), ['Email you registered with']);
+  assert.deepEqual(problems('const A = () => <label>Chat With {name}</label>;'), []);
+  assert.deepEqual(problems('const A = () => <label>{n} of 5</label>;'), []);
+});
+
 test('a screen draws its one title through the shared title row', () => {
   // Written <h1> elements are kept for the signed-out picture pages (their
-  // large titles keep their size), the published page, the page editor, and
+  // titles went from 28px to 24px; the held look keeps Home's), the published page, the page editor, and
   // the title row itself.
   const OWN_H1 = new Set([
     'app/TitleRow.tsx', 'app/page.tsx', 'app/sign-in/page.tsx', 'app/register/page.tsx', 'app/forgot-password/page.tsx',

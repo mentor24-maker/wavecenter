@@ -182,7 +182,7 @@ function NewSizeRow() {
   return (
     <>
       {form ? (
-        <EditRow formId="token-new" form={form} setForm={(f) => { setForm(f); setMessage(null); }} label="the new size" saveLabel="Save" pending={pending} onSave={save}
+        <EditRow formId="token-new" form={form} setForm={(f) => { setForm(f); setMessage(null); }} label="New Size" saveLabel="Save" pending={pending} onSave={save}
           onCancel={() => { setForm(null); setMessage(null); }} />
       ) : (
         <tr>

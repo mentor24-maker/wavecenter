@@ -131,7 +131,7 @@ export default function ThreadPosts({
               </p>
               {editing === p.id ? (
                 <form onSubmit={(e) => saveEdit(e, p)} className="edit">
-                  <CommentEditor label="Edit the post" value={edited} autoFocus onChange={setEdited} disabled={pending} />
+                  <CommentEditor label="Edit the Post" value={edited} autoFocus onChange={setEdited} disabled={pending} />
                   <span>
                     <button type="submit" disabled={pending || !edited.trim()}>Save</button>{" "}
                     <button type="button" className="link" disabled={pending} onClick={() => setEditing(null)}>Cancel</button>

@@ -17,6 +17,7 @@ import { Fragment, useId, useState, useTransition, type FormEvent } from "react"
 import { PROPOSAL_STATUSES, type ProposalStatus } from "../../core/proposals.ts";
 import { TASK_PRIORITIES, type TaskPriority } from "../../core/tasks.ts";
 import { fullDate, PRIORITY_LABEL, shortDate } from "../tasks/listView.ts";
+import TitleAction from "../TitleAction";
 import { addProposal, editProposal, removeProposal, type ProposalFields, type ProposalSaveResult } from "./actions";
 
 export interface ListProposal {
@@ -58,19 +59,19 @@ export default function ProposalList({ proposals, projects }: { proposals: ListP
 
   return (
     <div className="panel">
-      <div className="title-row">
-        <h2>Every Proposal</h2>
-        {!adding && (
+      <h2>Every Proposal</h2>
+      {!adding && (
+        <TitleAction>
           <button type="button" onClick={() => { setAdding(true); setNotice(null); }}>Add Proposal</button>
-        )}
-      </div>
+        </TitleAction>
+      )}
       {notice && <p className="note" role="status">{notice}</p>}
       {adding && (
         <ProposalForm
-          heading="Add a proposal"
+          heading="Add a Proposal"
           projects={projects}
           initial={{ title: "", notes: "", points: 0, priority: "normal", projectId: "" }}
-          submitLabel="Add proposal"
+          submitLabel="Add Proposal"
           save={(fields) => addProposal(fields)}
           onDone={(saved) => { setAdding(false); if (saved) setNotice("Proposal added."); }}
         />
@@ -102,7 +103,7 @@ export default function ProposalList({ proposals, projects }: { proposals: ListP
                         heading={`Edit “${p.title}”`}
                         projects={projects}
                         initial={{ title: p.title, notes: p.notes ?? "", points: p.points, priority: p.priority, status: p.status, projectId: p.projectId ?? "" }}
-                        submitLabel="Save changes"
+                        submitLabel="Save Changes"
                         save={(fields) => editProposal(p.id, fields)}
                         onDone={(saved) => { setEditing(null); if (saved) setNotice(`“${p.title}”: changes saved.`); }}
                       />

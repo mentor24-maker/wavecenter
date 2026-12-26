@@ -18,3 +18,15 @@ one and the same tab bar, drawn as links.
 What did not change, on purpose: published website pages (including Home when a
 page is set as home), the page editor, the signed-out picture pages and Home's
 glass boxes keep their old sizes and capitals.
+
+### Rework after review (2026-12-25)
+
+Review found the capital-letter check was missing words it should have caught.
+It now also reads words inside bold or span tags, in template strings, passed
+through props such as `heading=` and `submitLabel=`, and kept in lists
+(`label:`, `title:`). Everything it then found was put in Title Case (for
+example "Your Finished Tasks", "Add a Proposal", "Parent Project"), and the
+last word of a label is always capitalised ("Email You Registered With"). The
+"Add Proposal" and "Create Team" buttons now sit in the title row beside the
+title, and the website page's trail shows Admin › Website › the page's name. The
+guide's notes on the signed-out pages were corrected to say what actually changed.

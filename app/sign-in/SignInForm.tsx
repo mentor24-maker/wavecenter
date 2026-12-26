@@ -76,7 +76,7 @@ export default function SignInForm({
             <label htmlFor="password">Password</label>
             <input id="password" name="password" type="password" autoComplete="current-password" required />
             {siteKey && <BotCheck siteKey={siteKey} />}
-            <button type="submit">Log in</button>
+            <button type="submit">Log In</button>
           </form>
         </>
       )}

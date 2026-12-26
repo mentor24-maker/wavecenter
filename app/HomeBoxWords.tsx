@@ -54,7 +54,7 @@ export default function HomeBoxWords({
   if (editing) {
     return (
       <form className="home-box-edit" onSubmit={save} aria-label={`Edit the words in ${name}`}>
-        <CommentEditor label={`The words in ${name}`} value={draft} onChange={setDraft} maxLength={HOME_BOX_MAX} autoFocus />
+        <CommentEditor label={`The Words in ${name}`} value={draft} onChange={setDraft} maxLength={HOME_BOX_MAX} autoFocus />
         {error && <p className="error" role="alert">{error} What you typed is still in the box above.</p>}
         <span>
           <button type="submit" disabled={pending || !draft.trim()}>{pending ? "Saving…" : "Save"}</button>{" "}

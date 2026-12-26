@@ -80,7 +80,7 @@ export default function RuleVoteCells({ kind, name, summary: stored }: { kind: s
           <button type="submit" disabled={pending}>Vote</button>
           {summary.mine !== null && (
             <button type="button" className="link" disabled={pending} onClick={() => send(null)}>
-              Withdraw<span className="sr-only"> your vote on "{name}"</span>
+              Withdraw<span className="sr-only"> Your Vote on "{name}"</span>
             </button>
           )}
         </form>

@@ -223,7 +223,7 @@ function FinishedTasks({ finished, breakdowns }: {
   finished: Read<Task[]>;
   breakdowns: { breakdowns: Map<string, ScoreBreakdown>; error: string | null };
 }) {
-  const title = "Your finished tasks";
+  const title = "Your Finished Tasks";
   if (finished.error !== null) {
     return (
       <Pod id="finished" title={title}>
@@ -296,7 +296,7 @@ const NO_VOTES: ScoringRuleVoteSummary = { average: null, voters: 0, mine: null 
  * has no vote boxes.
  */
 function RulesTable({ rules, votes }: { rules: Read<ScoringRule[]>; votes: Read<Map<string, ScoringRuleVoteSummary>> }) {
-  const title = "How points are earned";
+  const title = "How Points Are Earned";
   if (rules.error !== null) {
     return (
       <Pod id="rules" title={title}>
@@ -369,7 +369,7 @@ function RulesTable({ rules, votes }: { rules: Read<ScoringRule[]>; votes: Read<
 }
 
 function History({ latest, rules }: { latest: Read<Engagement[]>; rules: ScoringRule[] }) {
-  const title = "Your latest engagements";
+  const title = "Your Latest Engagements";
   if (latest.error !== null) {
     return (
       <Pod id="engagements" title={title}>

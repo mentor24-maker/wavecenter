@@ -79,7 +79,7 @@ export default function SocialLinksForm({ initial, profileVisibility }: { initia
           />
           <label className="choice">
             <input type="checkbox" checked={r.shown} onChange={(e) => change(r.key, { shown: e.target.checked })} />
-            <span>Show on my profile</span>
+            <span>Show on My Profile</span>
           </label>
           <button type="button" onClick={() => { setRows((rs) => rs.filter((x) => x.key !== r.key)); setMessage(null); }}>
             Remove

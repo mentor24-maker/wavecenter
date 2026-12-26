@@ -85,7 +85,7 @@ export default function ProjectFamily({ projectId, parentId, mayMoveThis, parent
     <div className="project-family">
       {mayMoveThis ? (
         <Picker
-        label="Parent project"
+        label="Parent Project"
         none="None (a top-level project)"
         choices={parents}
         initial={parentId}
@@ -96,7 +96,7 @@ export default function ProjectFamily({ projectId, parentId, mayMoveThis, parent
         <p className="note">Only the member who added this project, or an admin, can set its parent.</p>
       )}
       <Picker
-        label="Adopt a sub-project"
+        label="Adopt a Sub-project"
         choices={adoptable}
         initial=""
         empty="No project can be adopted here: each one is already under this project, sits above it, or was added by another member (only they or an admin can move it)."

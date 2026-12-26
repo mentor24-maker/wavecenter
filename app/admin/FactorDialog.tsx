@@ -44,9 +44,9 @@ export default function FactorDialog({
     <dialog ref={dialog} className="text-dialog factor-dialog" aria-label={`${action}, ${title}`} onClose={onClose} onClick={onClick}>
       <h2>{title}</h2>
       <p className="note">{action}</p>
-      <h3>What {test.name.toLowerCase()} {score} means</h3>
+      <h3>What {test.name.toLowerCase()} {score} Means</h3>
       <p>{test.levels[score] ?? `${score} is not a level ${test.name.toLowerCase()} has.`}</p>
-      <h3>Why this action got {score}</h3>
+      <h3>Why This Action Got {score}</h3>
       {reason ? <p>{reason}</p> : <p className="note">{NO_REASON}</p>}
       {factor === "farmRisk" && <p className="note">{FARM_RISK_NOTE}</p>}
       <div className="buttons">

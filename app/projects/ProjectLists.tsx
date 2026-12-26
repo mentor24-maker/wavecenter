@@ -65,7 +65,7 @@ function Column({ kind, entries }: { kind: ProjectKind; entries: ViewProject[] |
       <details className={`project-add projects-${kind}-add`}>
         <summary>{words.add}</summary>
         <form className="project-add-form" onSubmit={submit} aria-label={words.add} noValidate>
-          <label htmlFor={`${id}-name`} className="sr-only">{`New ${words.one}'s name`}</label>
+          <label htmlFor={`${id}-name`} className="sr-only">{`New ${words.one}'s Name`}</label>
           <input id={`${id}-name`} type="text" maxLength={80} value={name} placeholder={`New ${words.one}`}
             onChange={(e) => setName(e.target.value)} disabled={pending} />
           <button type="submit" disabled={pending}>{pending ? "Adding…" : "Add"}</button>

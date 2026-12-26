@@ -69,7 +69,7 @@ export default function ProjectTagsEditor({ projectId, carried, all }: { project
         <p className="note">This project carries every tag there is.</p>
       ) : (
         <form className="project-picker" onSubmit={add} aria-label="Add a tag">
-          <label htmlFor={id}><strong>Add a tag</strong></label>
+          <label htmlFor={id}><strong>Add a Tag</strong></label>
           <div className="project-picker-row">
             <select id={id} value={chosen} disabled={pending} onChange={(e) => { setChosen(e.target.value); setDone(null); }}>
               <option value="">Choose a tag…</option>

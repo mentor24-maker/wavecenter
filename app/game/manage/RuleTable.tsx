@@ -276,7 +276,7 @@ export function RuleRow({ rule: stored, active, detail }: { rule: ScoringRule; a
               {shown || <span className="note">Empty, click to add</span>}
             </button>
           )}
-          {isText && <ExpandButton label={`Open ${label} in a large box`} onClick={() => setPopup(field)} disabled={pending} />}
+          {isText && <ExpandButton label={`Open ${label} in a Large Box`} onClick={() => setPopup(field)} disabled={pending} />}
         </div>
       </td>
     );
@@ -379,7 +379,7 @@ export function NewRuleRow() {
           ) : (
             <textarea rows={2} maxLength={FIELD_MAX[field]} value={form[field]} aria-label={label} readOnly={pending} onKeyDown={onKey} onChange={(e) => set(field, e.target.value)} />
           )}
-          <ExpandButton label={`Open ${label} in a large box`} onClick={() => setPopup(field)} disabled={pending} />
+          <ExpandButton label={`Open ${label} in a Large Box`} onClick={() => setPopup(field)} disabled={pending} />
         </div>
       </td>
     );
@@ -396,7 +396,7 @@ export function NewRuleRow() {
         <FactorCell
           form={factors}
           reasons={reasons}
-          label="the new action"
+          label="New Action"
           disabled={pending}
           onChange={(key, value) => {
             setFactors((f) => ({ ...f, [key]: value }));

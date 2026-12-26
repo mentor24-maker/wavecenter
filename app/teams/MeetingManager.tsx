@@ -429,7 +429,7 @@ function MeetingForm({
 
   return (
     <form className="stack meeting-form" onSubmit={submit} aria-label={meeting ? `Edit ${meeting.title}` : "Plan a meeting"}>
-      <h3>{meeting ? `Edit ${meeting.title}` : "Plan a meeting"}</h3>
+      <h3>{meeting ? `Edit ${meeting.title}` : "Plan a Meeting"}</h3>
       <label htmlFor={`${id}-title`}>Title</label>
       <input id={`${id}-title`} required maxLength={MEETING_TITLE_MAX} value={fields.title} autoFocus
         onChange={(e) => setFields({ ...fields, title: e.target.value })} />

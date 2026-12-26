@@ -78,7 +78,7 @@ export default function ContactSettingsForm({ contacts, dingOn }: { contacts: { 
           <legend>Filters</legend>
           <label className="choice">
             <input type="checkbox" checked={on.has(contactId)} disabled={pending} onChange={(e) => switchDing(e.target.checked)} />
-            <span>Hear a ding when you receive a message from them</span>
+            <span>Hear a Ding When You Receive a Message from Them</span>
           </label>
           <p className="note">
             The bell rings for their chat messages while WaveCenter is open. Browsers block sound until you have clicked

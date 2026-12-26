@@ -45,14 +45,14 @@ export default function ProjectEditForm({ id, initial, parents }: { id: string; 
       </label>
       <label htmlFor={`${f}-slug`}>
         <span>
-          Slug <span className="note hint">lower-case letters, digits and hyphens; leave blank to make one from the name</span>
+          Slug <span className="note hint">Lower-case Letters, Digits and Hyphens; Leave Blank to Make One from the Name</span>
         </span>
         <input id={`${f}-slug`} type="text" maxLength={PROJECT_SLUG_MAX} value={form.slug} placeholder={projectSlug(form.name)} disabled={pending}
           onChange={(e) => set("slug")(e.target.value)} />
       </label>
       <label htmlFor={`${f}-description`}>
         <span>
-          Description <span className="note hint">one line, at most {PROJECT_DESCRIPTION_MAX} characters</span>
+          Description <span className="note hint">One Line, at Most {PROJECT_DESCRIPTION_MAX} Characters</span>
         </span>
         <input id={`${f}-description`} type="text" maxLength={PROJECT_DESCRIPTION_MAX} value={form.description} disabled={pending}
           onChange={(e) => set("description")(e.target.value)} />

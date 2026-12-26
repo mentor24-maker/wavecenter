@@ -312,7 +312,7 @@ function MessageTable({
         </label>
         <label className="check">
           <input type="checkbox" checked={filter.showTrash} onChange={(e) => setFilter({ ...filter, showTrash: e.target.checked })} />
-          Show trash{inTrash > 0 ? ` (${inTrash})` : ""}
+          Show Trash{inTrash > 0 ? ` (${inTrash})` : ""}
         </label>
         {(filtering || filter.showTrash) && (
           <button type="button" className="link" onClick={() => setFilter(NO_MESSAGE_FILTER)}>Clear Filters</button>

@@ -32,22 +32,67 @@ export function findLabels(source, fileName = 'x.tsx') {
     if (ts.isStringLiteral(e) || ts.isNoSubstitutionTemplateLiteral(e)) { out.push({ text: e.text, start: e.getStart() + 1, end: e.getEnd() - 1, tag }); return true; }
     return false;
   };
-  const children = (el, tag) => {
-    const out = [];
-    let mixed = false;
+  // Words around something filled in are checked; the filled-in part is not (Alphire UX 1.4).
+  // Pieces carry whether they open / close the whole label, so "Total {n} Tasks" is judged piece by piece.
+  const INLINE = new Set(['strong', 'span', 'em', 'b', 'i', 'small', 'code']);
+  const piece = (out, text, start, end, tag, opens, closes) => { if (text) out.push({ text, start, end, tag, opens, closes }); };
+  const fromExprDeep = (e, tag, out) => {
+    if (!e) return;
+    if (ts.isTemplateExpression(e)) {
+      const parts = [[e.head, true, false], ...e.templateSpans.map((sp, i) => [sp.literal, false, i === e.templateSpans.length - 1])];
+      for (const [lit, opens, closes] of parts) {
+        const raw = lit.text; const lead = raw.length - raw.trimStart().length; const body = raw.trim();
+        // a literal's text offsets match its source when it has no escapes (true for labels)
+        const base = lit.getStart() + 1 + (ts.isTemplateHead(lit) ? 0 : 0);
+        piece(out, body, base + lead, base + lead + body.length, tag, opens && lead === 0, closes && body.length === raw.length);
+      }
+      return;
+    }
+    const tmp = [];
+    fromExpr(e, tag, tmp);
+    out.push(...tmp);
+  };
+  const isPlainWords = (e) => {
+    const t = []; return fromExpr(e, 'x', t);
+  };
+  const collect = (el, tag, out) => {
+    // Returns false when something other than words, a filled-in value or a plain inline element sits inside.
+    let ok = true;
     for (const c of el.children) {
       if (ts.isJsxText(c)) {
         const t = c.getText();
         const lead = t.length - t.trimStart().length;
         const body = t.trim();
-        if (body) out.push({ text: body, start: c.getStart() + lead, end: c.getStart() + lead + body.length, tag });
+        if (body) piece(out, body, c.getStart() + lead, c.getStart() + lead + body.length, tag, true, true);
       } else if (ts.isJsxExpression(c)) {
-        if (c.expression && !fromExpr(c.expression, tag, out)) mixed = true;
-      } else if (!ts.isJsxSelfClosingElement(c)) mixed = true; // an element inside the label: its words are a sentence, not a label (a self-closing icon is not words)
-      // an element, or anything else inside the label: its words are a sentence, not a label
+        const before = out.length;
+        if (c.expression) fromExprDeep(c.expression, tag, out);
+        // something filled in at run time (not a plain string) sits here: the words either side are in the middle
+        if (c.expression && !(out.length > before && isPlainWords(c.expression))) out.push({ gap: true });
+      } else if (ts.isJsxElement(c) && INLINE.has(tagName(c.openingElement))) {
+        collect(c, tag, out);
+      } else if (!ts.isJsxSelfClosingElement(c)) { ok = false; out.push({ gap: true }); }
     }
-    // Words broken up by something filled in while the app runs are not checked (Alphire UX 1.4).
-    if (!mixed) found.push(...out);
+    return ok;
+  };
+  const children = (el, tag) => {
+    const out = [];
+    collect(el, tag, out);
+    // Judge each run of words as it sits: the first piece opens the label, the last closes it, others are in the middle.
+    out.forEach((o, i) => {
+      if (o.gap) return;
+      o.opens = i === 0 && o.opens !== false;
+      o.closes = i === out.length - 1 && o.closes !== false;
+    });
+    found.push(...out.filter((o) => !o.gap));
+  };
+  const LABEL_PROPS = new Set(['heading', 'submitLabel', 'label', 'confirmLabel', 'buttonLabel', 'tabLabel']);
+  const fromProp = (p, tag) => {
+    if (!ts.isJsxAttribute(p) || !p.initializer) return;
+    const out = [];
+    if (ts.isStringLiteral(p.initializer)) out.push({ text: p.initializer.text, start: p.initializer.getStart() + 1, end: p.initializer.getEnd() - 1, tag, opens: true, closes: true });
+    else if (ts.isJsxExpression(p.initializer)) fromExprDeep(p.initializer.expression, tag, out);
+    found.push(...out);
   };
 
   const visit = (node) => {
@@ -78,6 +123,16 @@ export function findLabels(source, fileName = 'x.tsx') {
         }
       }
     }
+    // Words handed over through a prop that the screen draws as a heading, label or button.
+    const attrs = ts.isJsxElement(node) ? node.openingElement.attributes : ts.isJsxSelfClosingElement(node) ? node.attributes : null;
+    if (attrs) for (const p of attrs.properties) if (ts.isJsxAttribute(p) && LABEL_PROPS.has(p.name.getText())) fromProp(p, p.name.getText());
+    // Words kept in a list or constant that names itself a title, heading or label.
+    if (ts.isPropertyAssignment(node) && ts.isIdentifier(node.name) && ['label', 'heading', 'title'].includes(node.name.text) && ts.isStringLiteral(node.initializer)) {
+      found.push({ text: node.initializer.text, start: node.initializer.getStart() + 1, end: node.initializer.getEnd() - 1, tag: node.name.text, opens: true, closes: true });
+    }
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && /^(title|heading|label)$/i.test(node.name.text) && node.initializer && ts.isStringLiteral(node.initializer)) {
+      found.push({ text: node.initializer.text, start: node.initializer.getStart() + 1, end: node.initializer.getEnd() - 1, tag: node.name.text, opens: true, closes: true });
+    }
     ts.forEachChild(node, visit);
   };
   visit(sf);
@@ -88,7 +143,7 @@ export function findLabels(source, fileName = 'x.tsx') {
 export function labelProblems(source, fileName) {
   return findLabels(source, fileName)
     .filter((l) => /[A-Za-z]/.test(l.text) && !/^[a-z]+:\/\//.test(l.text))
-    .map((l) => ({ ...l, fixed: toTitleCase(l.text) }))
+    .map((l) => ({ ...l, fixed: toTitleCase(l.text, { start: l.opens !== false, end: l.closes !== false }) }))
     .filter((l) => l.fixed !== l.text);
 }
 

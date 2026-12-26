@@ -16,8 +16,8 @@ import RichText from "./RichText";
 const BUTTONS: { format: RichFormat; label: string; title: string; shown: ReactNode }[] = [
   { format: "bold", label: "Bold", title: "Bold (Ctrl or ⌘ + B)", shown: <strong>B</strong> },
   { format: "italic", label: "Italic", title: "Italic (Ctrl or ⌘ + I)", shown: <em>I</em> },
-  { format: "bullets", label: "Bulleted list", title: "Bulleted list", shown: "• List" },
-  { format: "numbers", label: "Numbered list", title: "Numbered list", shown: "1. List" },
+  { format: "bullets", label: "Bulleted List", title: "Bulleted List", shown: "• List" },
+  { format: "numbers", label: "Numbered List", title: "Numbered List", shown: "1. List" },
 ];
 
 export default function CommentEditor({

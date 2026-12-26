@@ -52,7 +52,7 @@ export default async function ResetPassword({ searchParams }: { searchParams: Pr
             </>
           ) : user ? (
             <form action={setNewPassword} className="stack panel">
-              <label htmlFor="password">New password (at least {MIN_PASSWORD_LENGTH} characters)</label>
+              <label htmlFor="password">New Password (At Least {MIN_PASSWORD_LENGTH} Characters)</label>
               <input id="password" name="password" type="password" autoComplete="new-password" required />
               <label htmlFor="confirm">Confirm New Password</label>
               <input id="confirm" name="confirm" type="password" autoComplete="new-password" required />

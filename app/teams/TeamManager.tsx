@@ -15,6 +15,7 @@ import Link from "next/link";
 import { Fragment, useId, useState, useTransition, type FormEvent } from "react";
 import { AVATARS } from "../../core/profiles.ts";
 import { TEAM_DESCRIPTION_MAX, TEAM_NAME_MAX, TEAM_SLUG_MAX, type Team, type TeamInput } from "../../core/teams.ts";
+import TitleAction from "../TitleAction";
 import {
   addTeamMemberAction, createTeamAction, deleteTeamAction, removeTeamMemberAction, updateTeamAction, type TeamSaveResult,
 } from "./actions";
@@ -58,18 +59,18 @@ export default function TeamManager({
 
   return (
     <div className="panel">
-      <div className="title-row">
-        <h2>Teams</h2>
-        {manage && !creating && (
+      <h2>Teams</h2>
+      {manage && !creating && (
+        <TitleAction>
           <button type="button" onClick={() => { setCreating(true); setNotice(null); }}>Create Team</button>
-        )}
-      </div>
+        </TitleAction>
+      )}
       {notice && <p className="note" role="status">{notice}</p>}
       {manage && creating && (
         <TeamForm
-          heading="Create a team"
+          heading="Create a Team"
           initial={{ name: "", slug: "", description: "" }}
-          submitLabel="Save team"
+          submitLabel="Save Team"
           save={(input) => createTeamAction(input)}
           onDone={(saved) => { setCreating(false); if (saved) setNotice("Team saved."); }}
         />
@@ -101,7 +102,7 @@ export default function TeamManager({
                       <TeamForm
                         heading={`Edit ${t.name}`}
                         initial={{ name: t.name, slug: t.slug, description: t.description ?? "" }}
-                        submitLabel="Save changes"
+                        submitLabel="Save Changes"
                         save={(input) => updateTeamAction(t.id, input)}
                         onDone={(saved) => { setEditing(null); if (saved) setNotice(`${t.name}: changes saved.`); }}
                       />

@@ -68,7 +68,7 @@ export default async function Register({ searchParams }: { searchParams: Promise
             <details className="panel resend" open={resendFormOpen({ resend, resent, error })}>
               <summary>Resend Confirmation Email</summary>
               <form action={resendConfirmation} className="stack">
-                <label htmlFor="resend-email">Email You Registered with</label>
+                <label htmlFor="resend-email">Email You Registered With</label>
                 <input id="resend-email" name="email" type="email" autoComplete="email" required />
                 {siteKey && <BotCheck siteKey={siteKey} />}
                 <button type="submit">Send</button>
@@ -80,7 +80,7 @@ export default async function Register({ searchParams }: { searchParams: Promise
               <form action={register} className="stack panel">
                 <label htmlFor="email">Email</label>
                 <input id="email" name="email" type="email" autoComplete="email" required />
-                <label htmlFor="password">Password (at least {MIN_PASSWORD_LENGTH} characters)</label>
+                <label htmlFor="password">Password (At Least {MIN_PASSWORD_LENGTH} Characters)</label>
                 <input id="password" name="password" type="password" autoComplete="new-password" required />
                 <label htmlFor="confirm">Confirm Password</label>
                 <input id="confirm" name="confirm" type="password" autoComplete="new-password" required />

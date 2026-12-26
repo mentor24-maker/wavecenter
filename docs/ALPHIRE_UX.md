@@ -91,8 +91,17 @@ dark.
   labels, legends, captions and an icon button's `title`. `npm run verify`
   checks them (`scripts/lib/screenTitles.test.mjs`, which reads the source
   with the TypeScript parser). A small word that is part of the verb ("Log
-  **In**") is capitalised by hand; the check cannot tell. Words broken up by
-  something filled in while the app runs are not checked (1.4). The browser
+  **In**") is capitalised by hand; the check cannot tell. The last word of a
+  label is always capitalised (1.3). The check also reads words inside
+  `<strong>` or `<span>`, in template strings, and handed over through a
+  prop (`heading=`, `submitLabel=`, `label=`) or a `label:`, `title:` or
+  `heading:` entry (Alphire UX 1.4, WC-382 rework). When something is filled
+  in while the app runs, the words around it are checked and the filled-in part
+  is not.
+- **A panel's main button sits in the title row.** A panel that owns the
+  state ("Add Proposal", "Create Team") draws its button there through
+  `app/TitleAction.tsx`, which puts it in the title row's button area once the
+  page runs in the browser. The browser
   tab keeps the one title, "WaveCenter".
 
 **Exceptions (these keep their old look and words):** a published website page
@@ -101,8 +110,10 @@ dark.
 `.keeps-look`, which holds the old `h1` to `h3` values (1.75rem title, small
 spaced capitals for `h2`, the browser's own `h3`). The signed-out picture pages
 (`.landing`) and Home's glass boxes (`.home-page .dashboard`) hold the same
-values, so their large titles keep their size. Their words are not changed
-either. The held rule is `:where(.keeps-look, .landing, .home-page .dashboard)`
+values, so Home's boxes keep their large titles. The wording of the
+signed-out pages and Home's boxes was changed to Title Case along with the
+rest (for example "The Hub of the DEO Movement"); the sign-in, register and
+forgot-password titles went from 28px to 24px. The held rule is `:where(.keeps-look, .landing, .home-page .dashboard)`
 in `app/globals.css`.
 
 ## Taking newer shared values

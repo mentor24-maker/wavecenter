@@ -109,7 +109,7 @@ export default function TaskChats({
         <p className="note" role="status">There is nobody else to chat with yet: you are the only member.</p>
       ) : (
         <form className="task-chat-start" onSubmit={start}>
-          <label htmlFor="task-chat-partner">Chat with</label>
+          <label htmlFor="task-chat-partner">Chat With</label>
           <select id="task-chat-partner" value={partner} onChange={(e) => setPartner(e.target.value)}>
             {partners.map((p) => (
               <option key={p.id} value={p.id}>{p.isMaker ? `${p.name} (made this task)` : p.name}</option>

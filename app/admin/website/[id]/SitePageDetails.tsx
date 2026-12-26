@@ -108,7 +108,7 @@ export default function SitePageDetails({ page: initial }: { page: SitePage }) {
 
   return (
     <section aria-label="Page details">
-      <TitleRow title={page.name} trail={[{ label: "Admin", href: "/admin" }, { label: "Website", href: "/admin/website" }]} />
+      <TitleRow title={page.name} trail={[{ label: "Admin", href: "/admin" }, { label: "Website", href: "/admin/website" }, { label: page.name }]} />
       <dl className="project-facts">
         <dt>Name</dt>
         <dd>{page.name}</dd>

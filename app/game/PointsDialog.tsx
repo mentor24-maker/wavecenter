@@ -25,7 +25,7 @@ export default function PointsDialog({ title, points, children }: { title: strin
     <>
       <button type="button" className="link points-open" onClick={() => dialog.current?.showModal()}>
         {points}
-        <span className="sr-only"> points: how they were worked out for {title}</span>
+        <span className="sr-only"> Points: How They Were Worked Out for {title}</span>
       </button>
       <dialog ref={dialog} className="points-dialog" aria-label={`How ${title} is scored`} onClick={onClick}>
         <div className="points-inner">

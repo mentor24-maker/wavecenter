@@ -36,7 +36,7 @@ export default function TitleRow({
       ) : null}
       <div className="title-row">
         <h1>{title}</h1>
-        {children ? <div className="title-actions">{children}</div> : null}
+        <div className="title-actions" id="title-actions">{children}</div>
       </div>
       {description ? <p className="page-desc">{description}</p> : null}
     </>

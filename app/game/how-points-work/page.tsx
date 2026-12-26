@@ -88,7 +88,7 @@ export default async function HowPointsWork() {
             </tr>
           </thead>
           <tbody>
-            <tr><th scope="row">What for</th><td>Small, everyday actions: voting, commenting, attaching a file, making a task</td><td>Real work, judged with thought: what a finished task is worth</td></tr>
+            <tr><th scope="row">What For</th><td>Small, everyday actions: voting, commenting, attaching a file, making a task</td><td>Real work, judged with thought: what a finished task is worth</td></tr>
             <tr><th scope="row">How They Are Set</th><td>One fixed value for each kind of action</td><td>Each task gets its own value</td></tr>
             <tr><th scope="row">When You Get Them</th><td>Instantly, as you act</td><td>When the task is finished</td></tr>
           </tbody>

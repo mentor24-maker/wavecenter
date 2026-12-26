@@ -77,7 +77,7 @@ export default function ScoringPhase({ phase, phaseError, me }: { phase: Phase |
         </p>
         <p>
           <label>
-            Type {FINAL_CONFIRMATION} to confirm{" "}
+            Type {FINAL_CONFIRMATION} to Confirm{" "}
             <input type="text" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} disabled={pending} />
           </label>
         </p>

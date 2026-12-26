@@ -147,7 +147,7 @@ export default function Discussion({
                 </p>
                 {editing === c.id ? (
                   <form onSubmit={(e) => saveEdit(e, c)} className="edit">
-                    <CommentEditor label="Edit the comment" value={edited} autoFocus onChange={setEdited} />
+                    <CommentEditor label="Edit the Comment" value={edited} autoFocus onChange={setEdited} />
                     <span>
                       <button type="submit" disabled={pending || !edited.trim()}>Save</button>{" "}
                       <button type="button" className="link" onClick={() => setEditing(null)}>Cancel</button>
@@ -183,7 +183,7 @@ export default function Discussion({
 
       <form onSubmit={post} className="add-comment" aria-label={`Comment on "${taskTitle}"`}>
         <CommentEditor
-          label={`New comment on "${taskTitle}"`}
+          label={`New Comment on "${taskTitle}"`}
           placeholder="Write a comment. Select words, then use the buttons above for bold, italic, lists or a link."
           value={draft}
           onChange={setDraft}
