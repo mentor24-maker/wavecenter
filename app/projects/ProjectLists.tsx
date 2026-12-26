@@ -14,6 +14,7 @@
  * empty table says it is empty and how to fill it (rule 7).
  */
 import { useId, useState, useTransition, type FormEvent } from "react";
+import { Field } from "../Field";
 import type { ProjectKind } from "../../core/projects.ts";
 import { addProject } from "./actions";
 import { attempt } from "./projectClient";
@@ -65,9 +66,10 @@ function Column({ kind, entries }: { kind: ProjectKind; entries: ViewProject[] |
       <details className={`project-add projects-${kind}-add`}>
         <summary>{words.add}</summary>
         <form className="project-add-form" onSubmit={submit} aria-label={words.add} noValidate>
-          <label htmlFor={`${id}-name`} className="sr-only">{words.nameLabel}</label>
-          <input id={`${id}-name`} type="text" maxLength={80} value={name} placeholder={`New ${words.one}`}
+          <Field label={words.nameLabel}>
+          <input id={`${id}-name`} className="w-long" type="text" maxLength={80} value={name} placeholder={`New ${words.one}`}
             onChange={(e) => setName(e.target.value)} disabled={pending} />
+          </Field>
           <button className="btn" type="submit" disabled={pending}>{pending ? "Adding…" : "Add"}</button>
         </form>
         {error && <p className="error" role="alert">{error}</p>}

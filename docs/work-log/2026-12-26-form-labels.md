@@ -11,3 +11,11 @@ in them, and a tick box sits to the left of its words. Published website pages
 and the page editor are left exactly as they were. A new check stops a box
 with no label from being added; boxes inside table rows, which take their name
 from the column heading, are listed with the reason.
+
+**Review round 1 (fixes):** the Add Project, Add Tag and chat message boxes now
+show their label instead of hiding it, and the check no longer counts a hidden
+label. The signed-out picture pages (Home signed out, Reset Password) are left out
+of the new box rules and look as on `main` again (checked in a browser, light and
+dark). The Start a Thread, project and tag edit boxes are sized to what goes in.
+The lists inside task rows keep their old size, because the new box rules now sit
+before every screen's own rules.

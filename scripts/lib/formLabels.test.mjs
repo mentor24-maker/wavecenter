@@ -48,7 +48,8 @@ export function boxesIn(source, fileName = 'x.tsx') {
   const first = (n) => {
     if ((ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n)) && n.tagName.getText() === 'label') {
       const a = attr(n, 'htmlFor');
-      if (a) htmlFors.add(text(a));
+      // A label nobody can see (class sr-only) is no label (6.1).
+      if (a && !/sr-only/.test(text(attr(n, 'className')))) htmlFors.add(text(a));
     }
     ts.forEachChild(n, first);
   };
@@ -101,11 +102,12 @@ test('the check fails for a box with no label', () => {
   assert.equal(boxesIn('const a = <Field label="Name"><input /></Field>;').filter((b) => !b.labelled).length, 0);
   assert.equal(boxesIn('const a = <label>Name <input /></label>;').filter((b) => !b.labelled).length, 0);
   assert.equal(boxesIn('const a = <><label htmlFor="n">Name</label><input id="n" /></>;').filter((b) => !b.labelled).length, 0);
+  assert.equal(boxesIn('const a = <><label htmlFor="n" className="sr-only">Name</label><input id="n" /></>;').filter((b) => !b.labelled).length, 1);
 });
 
 test('one box style and the three box widths, held to main without keeps-look', () => {
   const css = declarations(readFileSync(`${root}app/globals.css`, 'utf8'));
-  const on = (sel, name) => css.find((d) => d.selector.startsWith(':where(main:not(.keeps-look)) :is(input, select, textarea)') ? d.selector.endsWith(sel) && d.name === name : d.selector.startsWith(sel) && d.name === name)?.value;
+  const on = (sel, name) => css.find((d) => d.selector.startsWith(':where(main:not(.keeps-look)) :is(input, select, textarea)') ? d.selector.includes(sel) && d.name === name : d.selector.startsWith(sel) && d.name === name)?.value;
   const box = ':where(main:not(.keeps-look)) :is(input:not(';
   assert.equal(on(box, 'padding'), 'var(--field-pad-y) var(--field-pad-x)');
   assert.equal(on(box, 'border'), '1px solid var(--border-light)');
@@ -114,7 +116,12 @@ test('one box style and the three box widths, held to main without keeps-look', 
   assert.equal(on('.w-number', 'width'), 'var(--field-w-number)');
   assert.equal(on('.w-short', 'width'), 'var(--field-w-short)');
   assert.equal(on('.w-long', 'width'), 'var(--field-w-long)');
-  assert.equal(css.find((d) => d.selector === ':where(main:not(.keeps-look)) :is(input, select, textarea):focus-visible' && d.name === 'border-color')?.value, 'var(--ink-primary)');
+  assert.equal(css.find((d) => d.selector === ':where(main:not(.keeps-look)) :is(input, select, textarea):focus-visible:not(:where(.landing *))' && d.name === 'border-color')?.value, 'var(--ink-primary)');
+  // The signed-out picture pages (.landing) are left out of every box rule.
+  assert.ok(css.filter((d) => d.selector.startsWith(':where(main:not(.keeps-look)) :is(input')).every((d) => d.selector.endsWith(':not(:where(.landing *))')));
+  // The block sits before the task rows' own rules, so `.task select` keeps winning.
+  const text = readFileSync(`${root}app/globals.css`, 'utf8');
+  assert.ok(text.indexOf(':where(main:not(.keeps-look)) :is(input') < text.indexOf('.task select {'));
   // The plain element rules a published page reads are unchanged.
   assert.equal(css.find((d) => d.selector === 'input, select, textarea' && d.name === 'padding')?.value, '0.45rem 0.65rem');
 });

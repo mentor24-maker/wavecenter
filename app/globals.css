@@ -466,6 +466,23 @@ button.section-toggle {
 button.section-toggle:hover { color: var(--accent); }
 textarea { width: 100%; resize: vertical; }
 button:disabled, input:disabled, select:disabled { opacity: 0.5; cursor: default; }
+/* Form boxes (Alphire UX 6, WC-385). One style, sized to what goes in (6.4), with a
+   label you can see (6.1): above a text box, beside a short setting (6.2). Held to
+   `main` without `.keeps-look`, so published pages and the page editor keep the plain
+   element rules above, and the signed-out picture pages (`.landing`) too. This block sits
+   right after those plain rules and before every screen's own, so a screen's rule of the
+   same weight wins (a `.task select` stays as it was). */
+:where(main:not(.keeps-look)) :is(input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"], [type="color"], [type="range"]), select, textarea):not(:where(.landing *)) {
+  padding: var(--field-pad-y) var(--field-pad-x); border-radius: var(--radius-input);
+  border: 1px solid var(--border-light); background: var(--bg-input); color: var(--ink-primary);
+  max-width: 100%;
+}
+:where(main:not(.keeps-look)) :is(input, select, textarea):focus-visible:not(:where(.landing *)) { border-color: var(--ink-primary); outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
+:where(main:not(.keeps-look)) :is(input, select, textarea):is(:disabled, [readonly]):not(:where(.landing *)) { color: var(--ink-secondary); }
+:where(main:not(.keeps-look)) :is(input, select, textarea).w-number:not(:where(.landing *)) { width: var(--field-w-number); }
+:where(main:not(.keeps-look)) :is(input, select, textarea).w-short:not(:where(.landing *)) { width: var(--field-w-short); }
+:where(main:not(.keeps-look)) :is(input, select, textarea).w-long:not(:where(.landing *)) { width: var(--field-w-long); }
+
 
 /* Buttons (Alphire UX 3, WC-383): four kinds and two sizes. A button is
    `btn` plus one kind: plain `btn` (outlined), `btn-primary` (the one main
@@ -623,20 +640,6 @@ span.icon-button.disabled { color: var(--muted); cursor: not-allowed; }
 a.icon-button { text-decoration: none; }
 .icon { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
 
-/* Form boxes (Alphire UX 6, WC-385). One style, sized to what goes in (6.4), with a
-   label you can see (6.1): above a text box, beside a short setting (6.2). Held to
-   `main` without `.keeps-look`, so published pages and the page editor keep the plain
-   element rules above. `:where` keeps these rules from outweighing a screen's own. */
-:where(main:not(.keeps-look)) :is(input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"], [type="color"], [type="range"]), select, textarea) {
-  padding: var(--field-pad-y) var(--field-pad-x); border-radius: var(--radius-input);
-  border: 1px solid var(--border-light); background: var(--bg-input); color: var(--ink-primary);
-  max-width: 100%;
-}
-:where(main:not(.keeps-look)) :is(input, select, textarea):focus-visible { border-color: var(--ink-primary); outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
-:where(main:not(.keeps-look)) :is(input, select, textarea):is(:disabled, [readonly]) { color: var(--ink-secondary); }
-:where(main:not(.keeps-look)) :is(input, select, textarea).w-number { width: var(--field-w-number); }
-:where(main:not(.keeps-look)) :is(input, select, textarea).w-short { width: var(--field-w-short); }
-:where(main:not(.keeps-look)) :is(input, select, textarea).w-long { width: var(--field-w-long); }
 /* A field: its visible label and its box (`app/Field.tsx`). The label sits above a text box and beside a short setting. */
 .field { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); max-width: 100%; min-width: 0; }
 .field-label { font-size: var(--text-sm); font-weight: 600; color: var(--ink-primary); }

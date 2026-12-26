@@ -262,8 +262,11 @@ be added there; the test says so if it is not.
 - **One box style** (6.5) in WaveCenter's colours: 1px `--border-light`,
   `--radius-input`, `--field-pad-y` and `--field-pad-x`, `--bg-input`; the border
   turns `--ink-primary` on focus, with the ring; a locked box is muted. The rules
-  are written `:where(main:not(.keeps-look))`, so **published pages, Home and the
-  page editor keep the plain element rules** and look as before.
+  are written `:where(main:not(.keeps-look))` and leave out `.landing`, so
+  **published pages, the page editor and the signed-out picture pages (Home signed
+  out, Reset Password) keep the plain element rules** and look as before. The
+  block sits before every screen's own rules, so a screen's rule of equal weight
+  (`.task select`) still wins.
 - **Tick boxes and switches** put the control on the left of its words (6.7).
   **A form dialog never scrolls sideways** (9.2): `main:not(.keeps-look) dialog form`.
 - **The check** (`scripts/lib/formLabels.test.mjs`, in `npm run verify`) reads

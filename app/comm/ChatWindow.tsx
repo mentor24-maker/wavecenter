@@ -47,6 +47,7 @@ import { listenToTable, type LiveSettings, type LiveState } from "../lib/realtim
 import { addToChat, markChatReadNow, sendChat, startChatWith } from "./actions";
 import { useCommDates } from "./CommDates";
 import EmojiPicker from "./EmojiPicker";
+import { Field } from "../Field";
 import {
   A_TASK,
   addableMembers,
@@ -511,7 +512,7 @@ export function Conversation({
 
   const sendForm = (
     <form className="chat-send" onSubmit={send}>
-      <label className="sr-only" htmlFor={`chat-box-${chat.id}`}>Message {chat.otherName}</label>
+      <Field label={`Message ${chat.otherName}`}>
       <textarea
         id={`chat-box-${chat.id}`}
         ref={typing}
@@ -522,6 +523,7 @@ export function Conversation({
         onChange={(e) => setText(e.target.value)}
         onKeyDown={onKeyDown}
       />
+      </Field>
       <div className="chat-send-actions">
         {noticeOption && (
           <label className="chat-notice">

@@ -53,6 +53,7 @@ export default function StartThread({
       <label>
         Title
         <input
+          className="w-long"
           type="text"
           value={title}
           maxLength={THREAD_TITLE_MAX}
