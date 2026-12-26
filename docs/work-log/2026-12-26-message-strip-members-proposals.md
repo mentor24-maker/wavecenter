@@ -1,4 +1,4 @@
-## 2026-12-26 — Show results on WaveCenter's member screens in one message strip (#PR)
+## 2026-12-26 — Show results on WaveCenter's member screens in one message strip (#345)
 
 Until now every screen printed its own notes and errors in its own place, and a
 success looked like ordinary grey text. Dane chose to build this in four slices;
