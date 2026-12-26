@@ -1399,13 +1399,13 @@ table.project-table th:last-child, table.project-table td:last-child { padding-r
 table.project-projects th:nth-child(2), table.project-projects td:nth-child(2) { width: 22%; }
 table.project-projects th:nth-child(3), table.project-projects td:nth-child(3) { width: 18%; }
 table.project-projects th:nth-child(4), table.project-projects td:nth-child(4) { width: 7.5rem; }
-table.project-projects th:nth-child(5), table.project-projects td:nth-child(5) { width: 12.5rem; padding-left: 1rem; }
+table.project-projects th:nth-child(5), table.project-projects td:nth-child(5) { width: 10.25rem; padding-left: 1rem; }
 table.project-projects th .sort { white-space: nowrap; }
 /* The Tags table (WC-186): Tag, Related Tags, Added by, Added, Actions. */
 table.project-tags th:nth-child(2), table.project-tags td:nth-child(2) { width: 24%; }
 table.project-tags th:nth-child(3), table.project-tags td:nth-child(3) { width: 13%; }
 table.project-tags th:nth-child(4), table.project-tags td:nth-child(4) { width: 6.5rem; }
-table.project-tags th:nth-child(5), table.project-tags td:nth-child(5) { width: 11.5rem; padding-left: 0.5rem; }
+table.project-tags th:nth-child(5), table.project-tags td:nth-child(5) { width: 9.75rem; padding-left: 0.5rem; }
 table.project-tags th .sort { white-space: nowrap; }
 td.project-actions > * + * { margin-left: 0.6rem; }
 .project-filters { margin-top: 0; }
