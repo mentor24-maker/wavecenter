@@ -20,6 +20,7 @@ import { listTeamMembers, supabaseTeamStore } from "../lib/teamStore";
 import { countTeamThreads } from "../lib/teamThreadStore";
 import { shownName } from "../members/memberView";
 import { projectNamer } from "../projects/projectNames";
+import { MessageProvider } from "../MessageStrip";
 import SiteHeader from "../SiteHeader";
 import TitleRow from "../TitleRow";
 
@@ -126,9 +127,11 @@ export function TeamShell({ header, children }: { header: Header; children: Reac
   return (
     <>
       <SiteHeader name={header.name} isAdmin={header.isAdmin} points={header.points} />
-      <main>
-        {children}
-      </main>
+      <MessageProvider>
+        <main>
+          {children}
+        </main>
+      </MessageProvider>
     </>
   );
 }

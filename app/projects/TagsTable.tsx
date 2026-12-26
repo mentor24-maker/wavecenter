@@ -13,6 +13,7 @@
  */
 import ConfirmDialog from "../ConfirmDialog";
 import Icon from "../Icon";
+import { useMessages } from "../MessageStrip";
 import Link from "next/link";
 import { Fragment, useState } from "react";
 import { deleteTag } from "./actions";
@@ -25,9 +26,8 @@ const NOT_YOURS = "Only the member who added this tag, or an admin, can change o
 export default function TagsTable({ tags }: { tags: ViewTag[] }) {
   const [sort, setSort] = useState<TagSort>(null);
   const [filter, setFilter] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const messages = useMessages();
   const [asking, setAsking] = useState<ViewTag | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const filtering = filter.trim() !== "";
   const shown = filterTags(sortTags(tags, sort), filter);
 
@@ -45,11 +45,9 @@ export default function TagsTable({ tags }: { tags: ViewTag[] }) {
 
   // A refusal stays in the question, which says why; the tag is still there.
   async function remove(tag: ViewTag): Promise<string | null> {
-    setError(null);
-    setNotice(null);
     const result = await attempt(() => deleteTag(tag.id));
     if (!result.ok) return `Not deleted. ${result.error}`;
-    setNotice(`Deleted "${tag.name}".`);
+    messages.success(`tag:${tag.id}`, `Tag “${tag.name}” deleted.`);
     return null;
   }
 
@@ -69,8 +67,6 @@ export default function TagsTable({ tags }: { tags: ViewTag[] }) {
         )}
       </form>
       {filtering && <p className="note" role="status">Showing {shown.length} of {tags.length} tags.</p>}
-      {error && <p className="error" role="alert">{error}</p>}
-      {notice && <p className="note" role="status">{notice}</p>}
 
       <table className="game members project-table project-tags">
         <thead>
@@ -96,7 +92,7 @@ export default function TagsTable({ tags }: { tags: ViewTag[] }) {
             </tr>
           ) : (
             shown.map((t) => (
-              <tr key={t.id}>
+              <tr key={t.id} data-message-scope={`tag:${t.id}`}>
                 <td title={t.description || t.name}>
                   <Link href={`/projects/tags/${t.id}`}>{t.name}</Link>
                 </td>

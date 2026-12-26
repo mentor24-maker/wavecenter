@@ -11,6 +11,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 import ConfirmDialog from "../../../../../ConfirmDialog";
+import { KeptErrors, useMessages, WorkingLine } from "../../../../../MessageStrip";
 import CommentEditor from "../../../../../tasks/CommentEditor";
 import RichText from "../../../../../tasks/RichText";
 import type { ProjectSaveResult } from "../../../../actions";
@@ -60,7 +61,7 @@ export default function ThreadPosts({
   const [reply, setReply] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const [edited, setEdited] = useState("");
-  const [error, setError] = useState<{ where: string; text: string } | null>(null);
+  const messages = useMessages();
   const [pending, startTransition] = useTransition();
   const router = useRouter();
 
@@ -69,26 +70,29 @@ export default function ThreadPosts({
    * happened. Deleting the thread leaves the page instead (`redraw` false): a
    * redraw there would draw the deleted thread's page and flash "No such thread".
    */
-  function save(where: string, action: () => Promise<ProjectSaveResult>, then: () => void, redraw = true) {
-    setError(null);
+  function save(scope: string, what: string, done: string, action: () => Promise<ProjectSaveResult>, then: () => void, verb = "was") {
+    messages.retry(scope);
+    // Started outside the transition: React holds a transition's own updates back, which hid "Saving…".
+    const saving = messages.track(scope, "Saving…", () => attempt(action));
     startTransition(async () => {
-      const result = await attempt(action);
-      if (!result.ok) return setError({ where, text: `Not saved. ${result.error}` });
+      const result = await saving;
+      if (!result.ok) return messages.error(scope, `${what} ${verb} not saved. ${result.error}`);
       then();
-      if (redraw) router.refresh();
+      messages.success(scope, done);
+      router.refresh();
     });
   }
 
   function postReply(e: FormEvent) {
     e.preventDefault();
     if (!reply.trim()) return;
-    save("reply", () => actions.reply(reply), () => setReply(""));
+    save("reply", `Your reply in “${threadTitle}”`, `Reply posted in “${threadTitle}”.`, () => actions.reply(reply), () => setReply(""));
   }
 
   function saveEdit(e: FormEvent, post: ShownPost) {
     e.preventDefault();
     if (edited.trim() === post.body) return setEditing(null);
-    save(post.id, () => actions.edit(post.id, edited), () => setEditing(null));
+    save(`post:${post.id}`, `Your changes to ${post.author === "you" ? "your" : `${post.author}’s`} post in “${threadTitle}”`, `Post by ${post.author} in “${threadTitle}”: changes saved.`, () => actions.edit(post.id, edited), () => setEditing(null), "were");
   }
 
   // What is being asked about: one reply, or the whole thread. A refusal shows
@@ -104,15 +108,13 @@ export default function ThreadPosts({
   }
 
   function remove(post: ShownPost) {
-    return removal(() => actions.deletePost(post.id), () => router.refresh());
+    return removal(() => actions.deletePost(post.id), () => { messages.success(`post:${post.id}`, `Post by ${post.author} in “${threadTitle}” deleted.`); router.refresh(); });
   }
 
   // Leaving the page instead of a redraw: a redraw would draw the deleted thread's page and flash "No such thread".
   function removeThread() {
     return removal(() => actions.deleteThread(), () => router.replace(board));
   }
-
-  const problem = (where: string) => error?.where === where && <p className="error" role="alert">{error.text}</p>;
 
   return (
     <section className="discussion project-thread" aria-label={`Posts in "${threadTitle}"`}>
@@ -131,7 +133,7 @@ export default function ThreadPosts({
       ) : (
         <ol className="comments">
           {posts.map((p) => (
-            <li key={p.id} id={`post-${p.id}`} className="comment">
+            <li key={p.id} id={`post-${p.id}`} className="comment" data-message-scope={`post:${p.id}`}>
               <p className="meta">
                 <strong>{p.author}</strong>
                 {p.opening && <span className="note"> · opening message</span>}{" "}
@@ -155,7 +157,7 @@ export default function ThreadPosts({
                     <p className="comment-actions">
                       {p.mayEdit && (
                         <>
-                          <button type="button" className="btn btn-sm" disabled={pending} onClick={() => { setEditing(p.id); setEdited(p.body); setError(null); }}>
+                          <button type="button" className="btn btn-sm" disabled={pending} onClick={() => { setEditing(p.id); setEdited(p.body); messages.retry(`post:${p.id}`); }}>
                             Edit
                           </button>{" "}
                         </>
@@ -173,14 +175,15 @@ export default function ThreadPosts({
                   )}
                 </>
               )}
-              {problem(p.id)}
+              <WorkingLine scope={`post:${p.id}`} />
+              <KeptErrors scope={`post:${p.id}`} />
             </li>
           ))}
         </ol>
       )}
-      {problem("thread")}
+      <KeptErrors scope="thread" />
 
-      <form onSubmit={postReply} className="add-comment" aria-label={`Reply to "${threadTitle}"`}>
+      <form onSubmit={postReply} className="add-comment" data-message-scope="reply" aria-label={`Reply to "${threadTitle}"`}>
         <CommentEditor
           label={`Reply to "${threadTitle}"`}
           visibleLabel="Reply"
@@ -192,7 +195,8 @@ export default function ThreadPosts({
         <span>
           <button className="btn" type="submit" disabled={pending || !reply.trim()}>{pending ? "Saving…" : "Post the Reply"}</button>
         </span>
-        {problem("reply")}
+        <WorkingLine scope="reply" />
+        <KeptErrors scope="reply" />
       </form>
       {asking === "thread" && (
         <ConfirmDialog

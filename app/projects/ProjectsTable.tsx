@@ -13,6 +13,7 @@
 import ConfirmDialog from "../ConfirmDialog";
 import { Field } from "../Field";
 import Icon from "../Icon";
+import { useMessages } from "../MessageStrip";
 import Link from "next/link";
 import { useState } from "react";
 import { deleteProject } from "./actions";
@@ -35,8 +36,7 @@ const NOT_YOURS = "Only the member who added this project, or an admin, can chan
 export default function ProjectsTable({ projects }: { projects: ViewProject[] }) {
   const [sort, setSort] = useState<ProjectSort>(null);
   const [filter, setFilter] = useState<ProjectFilter>(NO_PROJECT_FILTER);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const messages = useMessages();
   const [asking, setAsking] = useState<ViewProject | null>(null);
   const filtering = isFilteringProjects(filter);
   const shown = filterProjects(sortProjects(projects, sort), filter);
@@ -58,11 +58,9 @@ export default function ProjectsTable({ projects }: { projects: ViewProject[] })
 
   // A refusal stays in the question, which says why; the project is still there.
   async function remove(project: ViewProject): Promise<string | null> {
-    setError(null);
-    setNotice(null);
     const result = await attempt(() => deleteProject(project.id));
     if (!result.ok) return `Not deleted. ${result.error}`;
-    setNotice(`Deleted "${project.name}".`);
+    messages.success(`project:${project.id}`, `Project “${project.name}” deleted.`);
     if (filter.parent === project.id) setFilter({ ...filter, parent: "any" });
     return null;
   }
@@ -93,8 +91,6 @@ export default function ProjectsTable({ projects }: { projects: ViewProject[] })
         )}
       </form>
       {filtering && <p className="note" role="status">Showing {shown.length} of {projects.length} projects.</p>}
-      {error && <p className="error" role="alert">{error}</p>}
-      {notice && <p className="note" role="status">{notice}</p>}
 
       <table className="game members project-table project-projects">
         <thead>
@@ -120,7 +116,7 @@ export default function ProjectsTable({ projects }: { projects: ViewProject[] })
             </tr>
           ) : (
             shown.map((t) => (
-              <tr key={t.id}>
+              <tr key={t.id} data-message-scope={`project:${t.id}`}>
                 <td title={t.description || t.name}>
                   <Link href={`/projects/items/${t.id}`}>{t.name}</Link>
                 </td>
