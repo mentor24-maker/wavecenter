@@ -9,6 +9,7 @@ import { listMembers, myRole, readRolesAndPermissions } from "../lib/memberRoleS
 import { currentUser, SIGN_IN_CHECK_FAILED, supabaseForRequest } from "../lib/supabase";
 import { listTeamMembers, listTeams } from "../lib/teamStore";
 import { shownName } from "../members/memberView";
+import { MessageProvider } from "../MessageStrip";
 import SiteHeader from "../SiteHeader";
 import MeetingManager, { type Invitable, type MeetingTeam } from "./MeetingManager";
 import TeamManager, { type Candidate, type TeamView } from "./TeamManager";
@@ -110,6 +111,7 @@ export default async function Teams() {
   const candidates: Candidate[] | null =
     everyone.value?.map((m) => ({
       memberId: m.memberId,
+      name: shownName(m),
       label: `${shownName(m)}${m.memberId === user.id ? " (you)" : ""} · joined ${DAY.format(new Date(m.joinedAt))}`,
     })) ?? null;
   const invitable: Invitable[] | null =
@@ -119,6 +121,7 @@ export default async function Teams() {
   return (
     <>
       <SiteHeader name={name} points={points} />
+      <MessageProvider>
       <main>
         <TitleRow title="Team Manager" />
         <p>
@@ -154,6 +157,7 @@ export default async function Teams() {
           </div>
         )}
       </main>
+      </MessageProvider>
     </>
   );
 }
