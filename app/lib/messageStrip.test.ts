@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { holdShift, stripFloats, displacedFor, emptyStrip, orphanedErrors, stripReducer, workingFor, type StripAction } from "./messageStrip.ts";
+import { holdShift, roomKept, stripFloats, displacedFor, emptyStrip, orphanedErrors, stripReducer, workingFor, type StripAction } from "./messageStrip.ts";
 
 const run = (...actions: StripAction[]) => actions.reduce(stripReducer, emptyStrip);
 const error = (scope: string, text: string): StripAction => ({ type: "show", kind: "error", text, scope });
@@ -82,4 +82,18 @@ test("a row is held still when layout above it grows, except at the top of the p
   assert.equal(holdShift(400, 470, 1300), 70);
   assert.equal(holdShift(400, 400, 1300), 0);
   assert.equal(holdShift(400, 442, 0), 0);
+});
+
+test("a closed strip keeps its room while the reader is scrolled down, and gives it back at the top", () => {
+  assert.equal(roomKept(42, 600), 42);
+  assert.equal(roomKept(42, 0), 0);
+  assert.equal(roomKept(42, 8), 0);
+});
+
+test("a long unbroken title wraps inside the strip and a kept error, and the close button keeps its size", async () => {
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync(new URL("../globals.css", import.meta.url), "utf8");
+  assert.match(css, /\.message-strip-item > span[^{]*\{[^}]*min-width: 0;[^}]*overflow-wrap: anywhere/);
+  assert.match(css, /\.kept-error[^{]*\{[^}]*overflow-wrap: anywhere/);
+  assert.match(css, /\.message-close \{[^}]*flex: none/);
 });

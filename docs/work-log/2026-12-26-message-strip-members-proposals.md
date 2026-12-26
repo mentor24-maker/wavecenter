@@ -22,3 +22,5 @@ so it is never lost. The strip no longer pushes the page down, and a score
 token no longer scrolls the reader to the top when the total is out of sight.
 
 **Round 2 fixes.** The message strip no longer sits on top of the page title and the Add Proposal button: at the top of the page it now takes its own room, and it only floats over the list once the reader has scrolled down. When an old error gets written beside its row, the row the reader is working on is held still on screen, so nothing jumps. A stale comment in the score animation was corrected.
+
+**Review round 3.** A very long word in a message (such as a web address used as a title) now wraps instead of stretching the page sideways, so the × stays on screen. And when a message that opened at the top of the page closes after the reader has scrolled down, the strip keeps its room, empty and out of sight, until they scroll back to the top, so the list never jumps in any browser.

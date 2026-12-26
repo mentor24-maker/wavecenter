@@ -1719,5 +1719,6 @@ table.game.leaderboard td:last-child, table.game.leaderboard th:last-child { pad
   color: var(--message-success); background: var(--surface);
   border: 1px solid var(--message-success); border-left-width: 4px; padding: 0.5rem 0.75rem;
 }
+.message-strip-item > span { min-width: 0; overflow-wrap: anywhere; }
 .message-close { flex: none; border: 0; background: transparent; color: inherit; font-size: 1.25rem; line-height: 1; cursor: pointer; padding: 0 0.25rem; }
-.kept-error { display: flex; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-1); }
+.kept-error { min-width: 0; overflow-wrap: anywhere; display: flex; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-1); }

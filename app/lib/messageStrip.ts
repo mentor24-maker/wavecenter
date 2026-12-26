@@ -119,3 +119,14 @@ export function holdShift(topBefore: number, topAfter: number, scrollY: number):
   if (scrollY <= TOP_PX) return 0;
   return topAfter - topBefore;
 }
+
+/**
+ * The room a strip that took its own room keeps after it closes. If the reader
+ * has scrolled down meanwhile, giving the room back would move the list by the
+ * strip's height in a browser that does not adjust the scroll itself, so the
+ * room stays (empty, off screen) until they return to the top. At the top the
+ * room is simply given back. Nothing is scrolled, so no browser is corrected twice.
+ */
+export function roomKept(heightTaken: number, scrollY: number): number {
+  return scrollY > TOP_PX ? heightTaken : 0;
+}
