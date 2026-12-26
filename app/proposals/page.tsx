@@ -6,6 +6,7 @@ import { headerIsAdmin } from "../lib/memberRoleStore";
 import { listProjects } from "../lib/projectStore";
 import { listProposals } from "../lib/proposalStore";
 import { currentUser, SIGN_IN_CHECK_FAILED, supabaseForRequest } from "../lib/supabase";
+import { MessageProvider } from "../MessageStrip";
 import SiteHeader from "../SiteHeader";
 import ProposalList from "./ProposalList";
 import TitleRow from "../TitleRow";
@@ -56,6 +57,7 @@ export default async function Proposals() {
   return (
     <>
       <SiteHeader name={name} isAdmin={isAdmin} points={points} />
+      <MessageProvider>
       <main>
         <TitleRow title="Proposals" />
         <p className="note">
@@ -89,6 +91,7 @@ export default async function Proposals() {
           />
         )}
       </main>
+      </MessageProvider>
     </>
   );
 }

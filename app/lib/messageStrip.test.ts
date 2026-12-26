@@ -1,0 +1,56 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { displacedFor, emptyStrip, stripReducer, workingFor, type StripAction } from "./messageStrip.ts";
+
+const run = (...actions: StripAction[]) => actions.reduce(stripReducer, emptyStrip);
+const error = (scope: string, text: string): StripAction => ({ type: "show", kind: "error", text, scope });
+const success = (scope: string, text: string): StripAction => ({ type: "show", kind: "success", text, scope });
+
+test("a failure followed by a success elsewhere is still readable", () => {
+  const s = run(error("role:a", "Not saved. Ann's role was not changed."), success("role:b", "Ben's role saved."));
+  assert.equal(s.current?.text, "Ben's role saved.");
+  assert.deepEqual(displacedFor(s, "role:a").map((m) => m.text), ["Not saved. Ann's role was not changed."]);
+});
+
+test("a displaced error goes only on its ×", () => {
+  const s = run(error("role:a", "bad"), success("role:b", "ok"));
+  const id = s.displaced[0].id;
+  assert.equal(stripReducer(s, { type: "dismiss", id }).displaced.length, 0);
+  // Closing the success does not touch it.
+  assert.equal(stripReducer(s, { type: "dismiss", id: s.current!.id }).displaced.length, 1);
+});
+
+test("a displaced error goes when the same action is tried again, and not for another action", () => {
+  const s = run(error("role:a", "bad"), success("role:b", "ok"));
+  assert.equal(stripReducer(s, { type: "retry", scope: "role:a" }).displaced.length, 0);
+  assert.equal(stripReducer(s, { type: "retry", scope: "role:b" }).displaced.length, 1);
+});
+
+test("an error in the strip stays when a success for another action closes; retry clears it", () => {
+  const s = run(error("x", "bad"));
+  assert.equal(s.current?.kind, "error");
+  assert.equal(stripReducer(s, { type: "retry", scope: "x" }).current, null);
+});
+
+test("one error replaced by another error is kept beside its own form", () => {
+  const s = run(error("a", "first"), error("b", "second"));
+  assert.equal(s.current?.text, "second");
+  assert.equal(displacedFor(s, "a")[0].text, "first");
+});
+
+test("the same action's newer result replaces its older one, shown once", () => {
+  const s = run(error("a", "first"), error("a", "again"), success("a", "fine"));
+  assert.equal(s.displaced.length, 0);
+  assert.equal(s.current?.text, "fine");
+});
+
+test("a result survives with no row to hold it: the state belongs to the page, not the row", () => {
+  const s = run(success("proposal:p1", "“Idea” deleted."));
+  assert.equal(s.current?.text, "“Idea” deleted.");
+});
+
+test("a slow step keeps its working line until it ends, whatever else is shown", () => {
+  const s = run({ type: "begin", scope: "role:a", text: "Saving…" }, error("role:b", "bad"), success("role:c", "ok"));
+  assert.equal(workingFor(s, "role:a"), "Saving…");
+  assert.equal(workingFor(stripReducer(s, { type: "end", scope: "role:a" }), "role:a"), null);
+});
