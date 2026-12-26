@@ -461,6 +461,45 @@ button.section-toggle:hover { color: var(--accent); }
 textarea { width: 100%; resize: vertical; }
 button:disabled, input:disabled, select:disabled { opacity: 0.5; cursor: default; }
 
+/* Buttons (Alphire UX 3, WC-383): four kinds and two sizes. A button is
+   `btn` plus one kind: plain `btn` (outlined), `btn-primary` (the one main
+   action, blue), `btn-save` (Save and go-ahead, green) or `btn-danger` (what
+   removes, red). `btn-sm` is the small size, inside a table row. A kind sets
+   the fill, border and hover; disabled is a colour of its own, never a fade. */
+.btn {
+  --kind-bg: var(--btn-secondary-bg); --kind-ink: var(--ink-primary);
+  --kind-border: var(--btn-secondary-border);
+  --kind-hover-bg: var(--bg-hover); --kind-hover-border: var(--btn-secondary-hover-border);
+  --kind-off-bg: var(--btn-secondary-bg); --kind-off-ink: var(--btn-secondary-disabled-ink);
+  --kind-off-border: var(--btn-secondary-disabled-border);
+  display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
+  min-height: var(--btn-height); padding: 0 var(--btn-pad-x);
+  font-size: var(--text-sm); font-weight: 600; line-height: 1.2; white-space: nowrap;
+  flex: 0 0 auto; min-width: fit-content; text-decoration: none; cursor: pointer;
+  background: var(--kind-bg); color: var(--kind-ink);
+  border: 1px solid var(--kind-border); border-radius: var(--radius-btn);
+}
+.btn-primary {
+  --kind-bg: var(--btn-blue); --kind-ink: var(--btn-text); --kind-border: var(--btn-blue);
+  --kind-hover-bg: var(--btn-blue-hover); --kind-hover-border: var(--btn-blue-hover);
+  --kind-off-bg: var(--btn-blue-disabled); --kind-off-ink: var(--btn-text); --kind-off-border: var(--btn-blue-disabled);
+}
+.btn-save {
+  --kind-bg: var(--btn-green); --kind-ink: var(--btn-text); --kind-border: var(--btn-green);
+  --kind-hover-bg: var(--btn-green-hover); --kind-hover-border: var(--btn-green-hover);
+  --kind-off-bg: var(--btn-green-disabled); --kind-off-ink: var(--btn-text); --kind-off-border: var(--btn-green-disabled);
+}
+.btn-danger {
+  --kind-bg: var(--btn-danger-flat); --kind-ink: var(--btn-text); --kind-border: var(--btn-danger-flat);
+  --kind-hover-bg: var(--btn-danger-flat-hover); --kind-hover-border: var(--btn-danger-flat-hover);
+  --kind-off-bg: var(--btn-danger-flat-disabled); --kind-off-ink: var(--btn-text); --kind-off-border: var(--btn-danger-flat-disabled);
+}
+.btn:hover:not(:disabled) { background: var(--kind-hover-bg); border-color: var(--kind-hover-border); }
+.btn-primary:hover:not(:disabled), .btn-save:hover:not(:disabled), .btn-danger:hover:not(:disabled) { color: var(--kind-ink); }
+.btn:disabled { opacity: 1; cursor: not-allowed; background: var(--kind-off-bg); color: var(--kind-off-ink); border-color: var(--kind-off-border); }
+.btn:focus-visible { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
+.btn-sm { min-height: var(--btn-height-sm); padding: 0 var(--btn-pad-x-sm); font-size: var(--text-xs); }
+
 /* The profile page: an avatar picker and the visibility choices. */
 .stack.profile { max-width: 32rem; }
 .profile fieldset { border: 0; padding: 0; margin: var(--space-3) 0; display: flex; flex-direction: column; gap: var(--space-3); }
