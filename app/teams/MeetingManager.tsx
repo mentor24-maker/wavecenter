@@ -23,6 +23,7 @@
 import ConfirmDialog from "../ConfirmDialog";
 import DialogClose from "../DialogClose";
 import Icon from "../Icon";
+import { focusFirstField } from "../focusField";
 import { useEffect, useId, useRef, useState, useTransition, type FormEvent, type SyntheticEvent } from "react";
 import {
   INVITE_RESPONSES, MEETING_NOTES_MAX, MEETING_TITLE_MAX, MEETING_VENUE_MAX, RESPONSE_CHOICE, RESPONSE_LABEL, clockTime, monthGrid, shiftMonth,
@@ -185,6 +186,12 @@ function MeetingDay({
   useEffect(() => {
     if (!dialog.current?.open) dialog.current?.showModal();
   }, []);
+
+  // The browser puts the keyboard on the corner × when a dialog opens. When the
+  // form is showing (planning, planning another, editing), start in its first box.
+  useEffect(() => {
+    if (editing) focusFirstField(dialog.current);
+  }, [editing]);
 
   // The browser shuts a dialog on Escape by itself. Refuse while a save is
   // under way, so its answer always lands where the member can read it.

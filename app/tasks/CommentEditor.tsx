@@ -12,6 +12,7 @@ import { MAX_COMMENT_LENGTH } from "../../core/comments.ts";
 import { applyFormat, applyLink, insertAtCursor, type RichFormat, type TextEdit } from "../../core/richText.ts";
 import EmojiPicker from "../comm/EmojiPicker";
 import DialogClose from "../DialogClose";
+import { outsideBox } from "../ConfirmDialog";
 import { focusFirstField } from "../focusField";
 import RichText from "./RichText";
 
@@ -83,6 +84,8 @@ export default function CommentEditor({
 
   // The words picked in the box are remembered when the link dialog opens: clicking into the dialog moves the selection away.
   const [linking, setLinking] = useState<TextEdit | null>(null);
+  const latest = useRef(value);
+  latest.current = value;
 
   function link() {
     setLinking(current());
@@ -90,6 +93,9 @@ export default function CommentEditor({
 
   /** Returns the plain reason the address cannot be a link, or null once the link is in. */
   function addLink(edit: TextEdit, url: string): string | null {
+    // The words were remembered when this opened. If the box has changed since
+    // (a post finished and emptied it), writing them back would resurrect them.
+    if (latest.current !== edit.value) return "The comment box changed while this was open, so no link was added. Cancel and try again.";
     if (url.trim() === "" || url.trim() === "https://") return "Type the address first, starting with https://, http:// or mailto:.";
     const next = applyLink(edit, url);
     if (!next) return `“${url.trim()}” cannot be a link. A link must start with https://, http:// or mailto:.`;
@@ -162,6 +168,7 @@ function LinkDialog({ onAdd, onClose }: { onAdd: (url: string) => string | null;
   const dialog = useRef<HTMLDialogElement>(null);
   const [url, setUrl] = useState("https://");
   const [error, setError] = useState<string | null>(null);
+  const pressedOutside = useRef(false);
 
   useEffect(() => {
     if (!dialog.current?.open) dialog.current?.showModal();
@@ -180,8 +187,11 @@ function LinkDialog({ onAdd, onClose }: { onAdd: (url: string) => string | null;
       className="confirm-dialog link-dialog"
       aria-label="Add Link"
       onClose={onClose}
+      onMouseDown={(e) => {
+        pressedOutside.current = outsideBox(dialog.current, e);
+      }}
       onClick={(e) => {
-        if (e.target === dialog.current) dialog.current?.close();
+        if (pressedOutside.current && outsideBox(dialog.current, e)) dialog.current?.close();
       }}
     >
       <DialogClose onClick={() => dialog.current?.close()} />

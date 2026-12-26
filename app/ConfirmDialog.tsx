@@ -13,8 +13,10 @@
  * the plain reason it did not: then the question stays open and says why
  * (engineering rule 6), and the thing is still in place.
  */
-import { useEffect, useRef, useState, useTransition, type ReactNode, type SyntheticEvent } from "react";
+import { useEffect, useRef, useState, useTransition, type KeyboardEvent, type MouseEvent, type ReactNode, type SyntheticEvent } from "react";
 import DialogClose from "./DialogClose";
+
+const UNREACHABLE_REMOVAL = "Could not reach WaveCenter, so nothing was removed. Check your connection and try again.";
 
 export default function ConfirmDialog({
   title,
@@ -55,6 +57,16 @@ export default function ConfirmDialog({
     if (pending) e.preventDefault();
   }
 
+  // Chrome lets a page block Escape only so many times in a row, so also stop
+  // the key itself while the removal is under way.
+  function onKeyDown(e: KeyboardEvent) {
+    if (pending && e.key === "Escape") e.preventDefault();
+  }
+
+  // A click counts as outside only when the press began outside the box too:
+  // a drag that ends on the margin, or a click on its inside margin, keeps it open.
+  const pressedOutside = useRef(false);
+
   function go() {
     setError(null);
     startTransition(async () => {
@@ -62,7 +74,7 @@ export default function ConfirmDialog({
       try {
         refused = await onConfirm();
       } catch {
-        refused = "Could not reach WaveCenter, so nothing was removed. Check your connection and try again.";
+        refused = UNREACHABLE_REMOVAL;
       }
       if (refused === null) dialog.current?.close();
       else setError(refused);
@@ -75,12 +87,16 @@ export default function ConfirmDialog({
       className="confirm-dialog"
       aria-label={title}
       onCancel={onCancel}
+      onKeyDown={onKeyDown}
       onClose={(e) => {
         e.stopPropagation();
         onClose();
       }}
+      onMouseDown={(e) => {
+        pressedOutside.current = outsideBox(dialog.current, e);
+      }}
       onClick={(e) => {
-        if (e.target === dialog.current) close();
+        if (e.target === dialog.current && pressedOutside.current && outsideBox(dialog.current, e)) close();
       }}
     >
       <DialogClose onClick={close} disabled={pending} />
@@ -94,6 +110,13 @@ export default function ConfirmDialog({
       </div>
     </dialog>
   );
+}
+
+/** True when the pointer is on the backdrop, outside the dialog's box (its margin counts as inside). */
+export function outsideBox(dialog: HTMLDialogElement | null, e: MouseEvent): boolean {
+  if (!dialog || e.target !== dialog) return false;
+  const r = dialog.getBoundingClientRect();
+  return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
 }
 
 /**
@@ -112,5 +135,7 @@ export async function removalReason<R extends { ok: boolean }>(
     return result;
   });
   if (done) return null;
-  return reason ?? "Could not reach WaveCenter, so nothing was removed. Check your connection and try again.";
+  // A save's own "nothing was saved ... what you typed is still here" does not fit a removal.
+  if (reason === null || /^Could not reach WaveCenter/.test(reason)) return UNREACHABLE_REMOVAL;
+  return reason;
 }
