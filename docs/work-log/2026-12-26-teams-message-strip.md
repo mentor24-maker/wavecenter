@@ -1,4 +1,4 @@
-## 2026-12-26 — Show Teams screens' results in WaveCenter's message strip (#PR)
+## 2026-12-26 — Show Teams screens' results in WaveCenter's message strip (#347)
 
 Second slice of the message-strip work (WC-386 was the first): the Teams page now
 uses the same strip as Proposals and Members instead of printing its own notes.
