@@ -13,7 +13,7 @@
  * the plain reason it did not: then the question stays open and says why
  * (engineering rule 6), and the thing is still in place.
  */
-import { useEffect, useRef, useState, useTransition, type KeyboardEvent, type MouseEvent, type ReactNode, type SyntheticEvent } from "react";
+import { useEffect, useRef, useState, useTransition, type MouseEvent, type ReactNode, type SyntheticEvent } from "react";
 import DialogClose from "./DialogClose";
 
 const UNREACHABLE_REMOVAL = "Could not reach WaveCenter, so nothing was removed. Check your connection and try again.";
@@ -58,10 +58,17 @@ export default function ConfirmDialog({
   }
 
   // Chrome lets a page block Escape only so many times in a row, so also stop
-  // the key itself while the removal is under way.
-  function onKeyDown(e: KeyboardEvent) {
-    if (pending && e.key === "Escape") e.preventDefault();
-  }
+  // the key itself while the removal is under way. The red button disables
+  // itself, which moves the keyboard to the page body, so the dialog never
+  // hears the key: listen on the document instead.
+  useEffect(() => {
+    if (!pending) return;
+    const stop = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") e.preventDefault();
+    };
+    document.addEventListener("keydown", stop, true);
+    return () => document.removeEventListener("keydown", stop, true);
+  }, [pending]);
 
   // A click counts as outside only when the press began outside the box too:
   // a drag that ends on the margin, or a click on its inside margin, keeps it open.
@@ -77,7 +84,8 @@ export default function ConfirmDialog({
         refused = UNREACHABLE_REMOVAL;
       }
       if (refused === null) dialog.current?.close();
-      else setError(refused);
+      // A save's own "nothing was saved ... what you typed is still here" does not fit a removal.
+      else setError(/Could not reach WaveCenter/.test(refused) ? UNREACHABLE_REMOVAL : refused);
     });
   }
 
@@ -87,7 +95,6 @@ export default function ConfirmDialog({
       className="confirm-dialog"
       aria-label={title}
       onCancel={onCancel}
-      onKeyDown={onKeyDown}
       onClose={(e) => {
         e.stopPropagation();
         onClose();
