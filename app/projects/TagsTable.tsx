@@ -11,9 +11,10 @@
  * anyway. Delete asks first. Filtering and sorting work on the tags already
  * loaded (tagView.ts). An empty table always says why (rule 7).
  */
+import ConfirmDialog from "../ConfirmDialog";
 import Icon from "../Icon";
 import Link from "next/link";
-import { Fragment, useState, useTransition } from "react";
+import { Fragment, useState } from "react";
 import { deleteTag } from "./actions";
 import { attempt, DATE } from "./projectClient";
 import { filterTags, nextTagSort, sortTags, type TagSort, type TagSortKey, type ViewTag } from "./tagView";
@@ -24,8 +25,8 @@ export default function TagsTable({ tags }: { tags: ViewTag[] }) {
   const [sort, setSort] = useState<TagSort>(null);
   const [filter, setFilter] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [asking, setAsking] = useState<ViewTag | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
   const filtering = filter.trim() !== "";
   const shown = filterTags(sortTags(tags, sort), filter);
 
@@ -41,15 +42,14 @@ export default function TagsTable({ tags }: { tags: ViewTag[] }) {
     );
   };
 
-  function remove(tag: ViewTag) {
-    if (!window.confirm(`Delete tag "${tag.name}"?`)) return;
+  // A refusal stays in the question, which says why; the tag is still there.
+  async function remove(tag: ViewTag): Promise<string | null> {
     setError(null);
     setNotice(null);
-    startTransition(async () => {
-      const result = await attempt(() => deleteTag(tag.id));
-      if (result.ok) setNotice(`Deleted "${tag.name}".`);
-      else setError(`Not deleted. ${result.error}`);
-    });
+    const result = await attempt(() => deleteTag(tag.id));
+    if (!result.ok) return `Not deleted. ${result.error}`;
+    setNotice(`Deleted "${tag.name}".`);
+    return null;
   }
 
   return (
@@ -122,8 +122,8 @@ export default function TagsTable({ tags }: { tags: ViewTag[] }) {
                     className="icon-button danger"
                     aria-label={`Delete ${t.name}`}
                     title={t.mayChange ? "Delete" : NOT_YOURS}
-                    disabled={!t.mayChange || pending}
-                    onClick={() => remove(t)}
+                    disabled={!t.mayChange}
+                    onClick={() => setAsking(t)}
                   >
                     <Icon name="delete" />
                   </button>
@@ -133,6 +133,11 @@ export default function TagsTable({ tags }: { tags: ViewTag[] }) {
           )}
         </tbody>
       </table>
+      {asking && (
+        <ConfirmDialog title="Delete Tag" onConfirm={() => remove(asking)} onClose={() => setAsking(null)}>
+          <p>Delete the tag &ldquo;{asking.name}&rdquo;? It is taken off every item it is on, and its links to related tags go too.</p>
+        </ConfirmDialog>
+      )}
     </>
   );
 }

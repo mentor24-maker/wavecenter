@@ -9,6 +9,7 @@
  * than the screen. Close, Escape and a click on the backdrop shut it, leaving
  * the table beneath still open. It only reads.
  */
+import DialogClose from "../DialogClose";
 import { useRef, type MouseEvent, type ReactNode } from "react";
 
 export default function PointsDialog({ title, points, children }: { title: string; points: number; children: ReactNode }) {
@@ -31,7 +32,7 @@ export default function PointsDialog({ title, points, children }: { title: strin
         <div className="points-inner">
           <div className="explore-bar">
             <h2>{title}</h2>
-            <button className="btn" type="button" onClick={() => dialog.current?.close()}>Close</button>
+            <DialogClose onClick={() => dialog.current?.close()} />
           </div>
           {children}
         </div>

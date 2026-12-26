@@ -7,6 +7,7 @@
  * score with no reason written says so, never a blank box (engineering
  * rule 7). Looks like the Game Manager's text pop-up (TextDialog).
  */
+import DialogClose from "../DialogClose";
 import { useEffect, useRef, type MouseEvent } from "react";
 import { FACTOR_TESTS, type FactorKey } from "../../core/game.ts";
 
@@ -46,6 +47,7 @@ export default function FactorDialog({
 
   return (
     <dialog ref={dialog} className="text-dialog factor-dialog" aria-label={`${action}, ${title}`} onClose={onClose} onClick={onClick}>
+      <DialogClose onClick={() => dialog.current?.close()} />
       <h2>{title}</h2>
       <p className="note">{action}</p>
       <h3>What {factorHeading(test.name)} {score} Means</h3>
@@ -53,9 +55,6 @@ export default function FactorDialog({
       <h3>Why This Action Got {score}</h3>
       {reason ? <p>{reason}</p> : <p className="note">{NO_REASON}</p>}
       {factor === "farmRisk" && <p className="note">{FARM_RISK_NOTE}</p>}
-      <div className="buttons">
-        <button className="btn" type="button" autoFocus onClick={() => dialog.current?.close()}>Close</button>
-      </div>
     </dialog>
   );
 }

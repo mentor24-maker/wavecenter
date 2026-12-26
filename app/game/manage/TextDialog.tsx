@@ -7,6 +7,7 @@
  * not; on a refusal the box stays open with what was typed (engineering
  * rule 6). Cancel, Escape and the backdrop change nothing.
  */
+import DialogClose from "../../DialogClose";
 import { useEffect, useRef, useState, useTransition, type FormEvent, type SyntheticEvent } from "react";
 
 export default function TextDialog({
@@ -56,6 +57,7 @@ export default function TextDialog({
   return (
     <dialog ref={dialog} className="text-dialog" aria-label={title} onCancel={onCancel} onClose={onClose}>
       <form onSubmit={save} noValidate>
+        <DialogClose onClick={close} disabled={pending} />
         <h2>{title}</h2>
         <textarea
           rows={14}

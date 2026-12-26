@@ -955,7 +955,7 @@ td.member-actions .block { white-space: normal; }
 dialog.message-form {
   --surface: var(--level-1);
   background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: var(--radius);
-  padding: 1rem 1.25rem; width: min(32rem, calc(100vw - 2rem)); white-space: normal; text-align: left;
+  padding: 1rem 1.25rem; width: max-content; min-width: min(32rem, 100%); max-width: min(75vw, 100%); white-space: normal; text-align: left;
 }
 dialog.message-form::backdrop { background: var(--black-45, rgb(0 0 0 / 0.45)); }
 dialog.message-form h2 { margin-top: 0; }
@@ -1034,13 +1034,29 @@ table.rule-table tr:has(+ tr.rule-message) td { border-bottom: 0; }
 dialog.text-dialog {
   --surface: var(--level-1);
   background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: var(--radius);
-  padding: 1rem 1.25rem; width: min(48rem, calc(100vw - 2rem)); white-space: normal; text-align: left;
+  padding: 1rem 1.25rem; width: max-content; min-width: min(48rem, 100%); max-width: min(75vw, 100%); white-space: normal; text-align: left;
 }
 dialog.text-dialog::backdrop { background: var(--black-45, rgb(0 0 0 / 0.45)); }
 dialog.text-dialog h2 { margin-top: 0; }
 dialog.text-dialog textarea { display: block; width: 100%; }
 dialog.text-dialog p { margin: 0.5rem 0; }
 dialog.text-dialog .buttons { display: flex; gap: 1rem; align-items: center; margin-top: 0.75rem; }
+/* The corner × of every dialog (Alphire UX 9.3), and the one removal question (WC-384, 9.1): as wide as its words, never wider than three quarters of the screen. */
+button.icon-button.dialog-close { position: absolute; top: var(--space-2); right: var(--space-2); }
+dialog.confirm-dialog {
+  --surface: var(--level-1);
+  background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 1rem 1.25rem; width: max-content; min-width: min(20rem, 100%); max-width: min(75vw, 100%);
+  white-space: normal; text-align: left;
+}
+dialog.confirm-dialog::backdrop { background: var(--black-45, rgb(0 0 0 / 0.45)); }
+dialog.confirm-dialog h2 { margin-top: 0; padding-right: 2.5rem; }
+dialog.confirm-dialog .confirm-words { max-width: 56ch; overflow-wrap: anywhere; }
+dialog.confirm-dialog .confirm-words p { margin: 0 0 0.5rem; }
+dialog.link-dialog label { display: block; font-weight: 600; margin-bottom: 0.25rem; }
+dialog.link-dialog input { display: block; width: 100%; min-width: 20rem; max-width: 100%; }
+.explore-bar button.dialog-close, .evolution-full-bar button.dialog-close { position: static; }
+dialog.confirm-dialog .buttons { display: flex; gap: 1rem; align-items: center; margin-top: 0.75rem; }
 /* Game management's Tokens section: one row per disc size, each with a
    swatch drawn at its own size and colour. */
 table.token-table { min-width: 40rem; margin: 0; }
@@ -1055,7 +1071,7 @@ table.token-table tr.token-message td { padding-top: 0; }
 table.token-table tr.token-message p { margin: 0; }
 table.token-table tr:has(+ tr.token-message) td, table.token-table tr:has(+ tr.token-message) th { border-bottom: 0; }
 /* The read-only reason behind one factor score (app/admin/FactorDialog.tsx). */
-dialog.factor-dialog { width: min(32rem, calc(100vw - 2rem)); }
+dialog.factor-dialog { width: max-content; min-width: min(32rem, 100%); max-width: min(75vw, 100%); }
 dialog.factor-dialog h3 { font-size: 1rem; margin: 1rem 0 0.25rem; }
 
 /* The signed-out home page (Dane, 2026-10-31): his water-drop picture over

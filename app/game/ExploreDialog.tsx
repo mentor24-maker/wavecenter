@@ -6,6 +6,7 @@
  * server and handed in as children, so nothing is read in the browser. It
  * only reads. Close, Escape and a click on the backdrop shut it.
  */
+import DialogClose from "../DialogClose";
 import { useRef, type MouseEvent, type ReactNode } from "react";
 
 export default function ExploreDialog({ title, children }: { title: string; children: ReactNode }) {
@@ -26,7 +27,7 @@ export default function ExploreDialog({ title, children }: { title: string; chil
         <div className="explore-inner">
           <div className="explore-bar">
             <h2>{title}</h2>
-            <button className="btn" type="button" onClick={() => dialog.current?.close()}>Close</button>
+            <DialogClose onClick={() => dialog.current?.close()} />
           </div>
           <div className="explore-body">{children}</div>
         </div>

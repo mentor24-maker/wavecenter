@@ -12,6 +12,7 @@
  * never answered; nothing is called saved unless the database took it
  * (engineering rule 6). An empty table says why it is empty (rule 7).
  */
+import ConfirmDialog from "../ConfirmDialog";
 import Icon from "../Icon";
 import Link from "next/link";
 import { Fragment, useId, useState, useTransition, type FormEvent } from "react";
@@ -235,36 +236,24 @@ function ProposalForm({
 /** Edit and Delete for one of the member's own proposals. Delete asks once more before it goes. */
 function RowActions({ proposal, onEdit, onDeleted }: { proposal: ListProposal; onEdit: () => void; onDeleted: () => void }) {
   const [confirming, setConfirming] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
 
-  function remove() {
-    setError(null);
-    startTransition(async () => {
-      const result = await attempt(() => removeProposal(proposal.id));
-      if (result.ok) onDeleted();
-      else {
-        setConfirming(false);
-        setError(`Not deleted. ${result.error}`);
-      }
-    });
+  // A refusal stays in the question, which says why; the proposal is still there.
+  async function remove(): Promise<string | null> {
+    const result = await attempt(() => removeProposal(proposal.id));
+    if (!result.ok) return `Not deleted. ${result.error}`;
+    onDeleted();
+    return null;
   }
 
   return (
     <>
-      {confirming ? (
-        <>
-          <span className="note block">Delete &ldquo;{proposal.title}&rdquo;?</span>
-          <button type="button" className="btn btn-danger btn-sm" disabled={pending} onClick={remove}>{pending ? "Deleting…" : "Yes, Delete"}</button>{" "}
-          <button type="button" className="btn btn-sm" disabled={pending} onClick={() => setConfirming(false)}>Keep It</button>
-        </>
-      ) : (
-        <>
-          <button type="button" className="icon-button" aria-label={`Edit “${proposal.title}”`} title="Edit" onClick={onEdit}><Icon name="edit" /></button>
-          <button type="button" className="icon-button danger" aria-label={`Delete “${proposal.title}”`} title="Delete" onClick={() => { setConfirming(true); setError(null); }}><Icon name="delete" /></button>
-        </>
+      <button type="button" className="icon-button" aria-label={`Edit “${proposal.title}”`} title="Edit" onClick={onEdit}><Icon name="edit" /></button>
+      <button type="button" className="icon-button danger" aria-label={`Delete “${proposal.title}”`} title="Delete" onClick={() => setConfirming(true)}><Icon name="delete" /></button>
+      {confirming && (
+        <ConfirmDialog title="Delete Proposal" onConfirm={remove} onClose={() => setConfirming(false)}>
+          <p>Delete &ldquo;{proposal.title}&rdquo;? The proposal is removed for good.</p>
+        </ConfirmDialog>
       )}
-      {error && <span className="error block" role="alert">{error}</span>}
     </>
   );
 }

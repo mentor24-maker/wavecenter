@@ -20,6 +20,8 @@
  * typed and says why; nothing is called saved unless the database took it
  * (engineering rule 6). Dates and times are Mountain time.
  */
+import ConfirmDialog from "../ConfirmDialog";
+import DialogClose from "../DialogClose";
 import Icon from "../Icon";
 import { useEffect, useId, useRef, useState, useTransition, type FormEvent, type SyntheticEvent } from "react";
 import {
@@ -194,6 +196,7 @@ function MeetingDay({
 
   return (
     <dialog ref={dialog} className="text-dialog meeting-dialog" aria-label={heading} onCancel={onCancel} onClose={onClose}>
+      <DialogClose onClick={() => dialog.current?.close()} disabled={busy} />
       <h2>{heading}</h2>
       {notice && <p className="note" role="status">{notice}</p>}
 
@@ -263,25 +266,19 @@ function MeetingItem({
   onBusy: (busy: boolean) => void;
 }) {
   const [confirming, setConfirming] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
   // The viewer's own answer once they change it here, before the page reloads.
   const [mine, setMine] = useState<InviteResponse | null>(null);
   const answers = mine ? { ...meeting.answers, [you]: mine } : meeting.answers;
   const named = (id: string) => (id === you ? "You" : nameOf.get(id) ?? "A member");
 
-  function remove() {
-    setError(null);
+  // A refusal stays in the question, which says why; the meeting is still there.
+  async function remove(): Promise<string | null> {
     onBusy(true);
-    startTransition(async () => {
-      const result: MeetingDeleteResult = await attempt(() => deleteMeetingAction(meeting.id));
-      onBusy(false);
-      if (result.ok) onDeleted();
-      else {
-        setConfirming(false);
-        setError(`Not deleted. ${result.error}`);
-      }
-    });
+    const result: MeetingDeleteResult = await attempt(() => deleteMeetingAction(meeting.id));
+    onBusy(false);
+    if (!result.ok) return `Not deleted. ${result.error}`;
+    onDeleted();
+    return null;
   }
 
   return (
@@ -306,20 +303,17 @@ function MeetingItem({
       {meeting.invitees.includes(you) && (
         <MyAnswer meetingId={meeting.id} answer={answers[you] ?? "pending"} onAnswered={setMine} onBusy={onBusy} />
       )}
-      {team.mine &&
-        (confirming ? (
-          <p>
-            <span className="note block">Delete {meeting.title}? Its invitations go with it.</span>
-            <button type="button" className="btn btn-danger btn-sm" disabled={pending} onClick={remove}>{pending ? "Deleting…" : "Yes, Delete"}</button>{" "}
-            <button type="button" className="btn btn-sm" disabled={pending} onClick={() => setConfirming(false)}>Keep It</button>
-          </p>
-        ) : (
-          <p>
-            <button type="button" className="icon-button" aria-label={`Edit ${meeting.title}`} title="Edit" onClick={onEdit}><Icon name="edit" /></button>
-            <button type="button" className="icon-button danger" aria-label={`Delete ${meeting.title}`} title="Delete" onClick={() => { setConfirming(true); setError(null); }}><Icon name="delete" /></button>
-          </p>
-        ))}
-      {error && <p className="error" role="alert">{error}</p>}
+      {team.mine && (
+        <p>
+          <button type="button" className="icon-button" aria-label={`Edit ${meeting.title}`} title="Edit" onClick={onEdit}><Icon name="edit" /></button>
+          <button type="button" className="icon-button danger" aria-label={`Delete ${meeting.title}`} title="Delete" onClick={() => setConfirming(true)}><Icon name="delete" /></button>
+        </p>
+      )}
+      {confirming && (
+        <ConfirmDialog title="Delete Meeting" onConfirm={remove} onClose={() => setConfirming(false)}>
+          <p>Delete the meeting &ldquo;{meeting.title}&rdquo;? Its invitations and answers are deleted with it.</p>
+        </ConfirmDialog>
+      )}
     </li>
   );
 }

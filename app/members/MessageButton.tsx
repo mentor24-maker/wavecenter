@@ -8,6 +8,7 @@
  * (engineering rule 6). The member's email address never comes to the
  * browser.
  */
+import DialogClose from "../DialogClose";
 import { useRef, useState, useTransition, type FormEvent, type SyntheticEvent } from "react";
 import { messageProblem } from "../../core/messages.ts";
 import { sendMemberMessage } from "./actions";
@@ -79,6 +80,7 @@ export default function MessageButton({ memberId, who }: { memberId: string; who
       </button>
       <dialog ref={dialog} className="message-form" aria-label={`Message ${who}`} onCancel={onCancel} onClose={close}>
         <form onSubmit={send}>
+          <DialogClose onClick={close} disabled={pending} />
           <h2>Message {who === "yourself" ? "Yourself" : who}</h2>
           <label>
             Subject

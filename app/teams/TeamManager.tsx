@@ -11,6 +11,7 @@
  * typed and says why; nothing is called saved unless the database took it
  * (engineering rule 6).
  */
+import ConfirmDialog from "../ConfirmDialog";
 import Icon from "../Icon";
 import Link from "next/link";
 import { Fragment, useId, useState, useTransition, type FormEvent } from "react";
@@ -208,36 +209,24 @@ function TeamForm({
 /** Edit and Delete for one team. Delete asks once more before it goes. */
 function RowActions({ team, onEdit, onDeleted }: { team: TeamView; onEdit: () => void; onDeleted: () => void }) {
   const [confirming, setConfirming] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
 
-  function remove() {
-    setError(null);
-    startTransition(async () => {
-      const result = await attempt(() => deleteTeamAction(team.id));
-      if (result.ok) onDeleted();
-      else {
-        setConfirming(false);
-        setError(`Not deleted. ${result.error}`);
-      }
-    });
+  // A refusal stays in the question, which says why; the team is still there.
+  async function remove(): Promise<string | null> {
+    const result = await attempt(() => deleteTeamAction(team.id));
+    if (!result.ok) return `Not deleted. ${result.error}`;
+    onDeleted();
+    return null;
   }
 
   return (
     <>
-      {confirming ? (
-        <>
-          <span className="note block">Delete {team.name}? Its members keep their accounts.</span>
-          <button type="button" className="btn btn-danger btn-sm" disabled={pending} onClick={remove}>{pending ? "Deleting…" : "Yes, Delete"}</button>{" "}
-          <button type="button" className="btn btn-sm" disabled={pending} onClick={() => setConfirming(false)}>Keep It</button>
-        </>
-      ) : (
-        <>
-          <button type="button" className="icon-button" aria-label={`Edit ${team.name}`} title="Edit" onClick={onEdit}><Icon name="edit" /></button>
-          <button type="button" className="icon-button danger" aria-label={`Delete ${team.name}`} title="Delete" onClick={() => { setConfirming(true); setError(null); }}><Icon name="delete" /></button>
-        </>
+      <button type="button" className="icon-button" aria-label={`Edit ${team.name}`} title="Edit" onClick={onEdit}><Icon name="edit" /></button>
+      <button type="button" className="icon-button danger" aria-label={`Delete ${team.name}`} title="Delete" onClick={() => setConfirming(true)}><Icon name="delete" /></button>
+      {confirming && (
+        <ConfirmDialog title="Delete Team" onConfirm={remove} onClose={() => setConfirming(false)}>
+          <p>Delete the team &ldquo;{team.name}&rdquo;? Its members keep their accounts.</p>
+        </ConfirmDialog>
       )}
-      {error && <span className="error block" role="alert">{error}</span>}
     </>
   );
 }
@@ -257,6 +246,7 @@ function TeamMembers({
   const [picked, setPicked] = useState("");
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
+  const [removing, setRemoving] = useState<{ memberId: string; name: string; you: boolean } | null>(null);
   const onTeam = new Set(team.members.map((m) => m.memberId));
   const addable = (candidates ?? []).filter((c) => !onTeam.has(c.memberId));
 
@@ -273,6 +263,19 @@ function TeamMembers({
 
   return (
     <div className="team-members">
+      {removing && (
+        <ConfirmDialog
+          title="Remove Member"
+          onClose={() => setRemoving(null)}
+          onConfirm={async () => {
+            // The answer shows in the members' message line; the member stays on the team if it was refused.
+            change(() => removeTeamMemberAction(team.id, removing.memberId), "Member removed.", "Not removed.");
+            return null;
+          }}
+        >
+          <p>Remove {removing.you ? "yourself" : removing.name} from the team &ldquo;{team.name}&rdquo;? {removing.you ? "You keep" : "They keep"} {removing.you ? "your" : "their"} account and can be added again.</p>
+        </ConfirmDialog>
+      )}
       <h3>Members of {team.name}</h3>
       <p className="note">Members show only what their profile lets others see: their avatar, and their name if their profile is public.</p>
       {team.members.length === 0 ? (
@@ -293,7 +296,7 @@ function TeamMembers({
                     className="btn btn-danger btn-sm"
                     disabled={pending}
                     aria-label={`Remove ${m.you ? "you" : m.name} from ${team.name}`}
-                    onClick={() => change(() => removeTeamMemberAction(team.id, m.memberId), "Member removed.", "Not removed.")}
+                    onClick={() => setRemoving(m)}
                   >
                     Remove
                   </button>

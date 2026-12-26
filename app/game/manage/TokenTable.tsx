@@ -14,6 +14,7 @@
  */
 import { useState, useTransition, type FormEvent } from "react";
 import { TOKEN_DIAMETER_MAX, TOKEN_DIAMETER_MIN, TOKEN_NAME_MAX, type TokenSize } from "../../../core/tokens.ts";
+import ConfirmDialog from "../../ConfirmDialog";
 import { playToken } from "../../TokenAnimation";
 import { deleteTokenSize, saveTokenSize, type TokenForm } from "./actions";
 
@@ -91,6 +92,7 @@ function EditRow({ formId, form, setForm, label, saveLabel, pending, onSave, onC
 
 function SizeRow({ size }: { size: TokenSize }) {
   const [form, setForm] = useState<TokenForm | null>(null);
+  const [asking, setAsking] = useState(false);
   const [message, setMessage] = useState<Message>(null);
   const [pending, startTransition] = useTransition();
 
@@ -112,17 +114,11 @@ function SizeRow({ size }: { size: TokenSize }) {
     });
   }
 
-  function remove() {
-    if (!window.confirm(`Remove the token size "${size.name}"?`)) return;
+  // A refusal stays in the question, which says why; the size is still there.
+  async function remove(): Promise<string | null> {
     setMessage(null);
-    startTransition(async () => {
-      try {
-        const result = await deleteTokenSize(size.id);
-        if (!result.ok) setMessage({ ok: false, text: `Not removed. ${result.error}` });
-      } catch {
-        setMessage({ ok: false, text: "Could not reach WaveCenter, so nothing was removed. Check your connection and try again." });
-      }
-    });
+    const result = await deleteTokenSize(size.id);
+    return result.ok ? null : `Not removed. ${result.error}`;
   }
 
   return (
@@ -147,7 +143,12 @@ function SizeRow({ size }: { size: TokenSize }) {
               playToken({ points: size.minPoints, sizes: [size], from: { x: box.left + box.width / 2, y: box.top + box.height / 2 }, preview: true });
             }}>Preview</button>
             <button type="button" className="btn btn-sm" onClick={() => { setForm(formOf(size)); setMessage(null); }} disabled={pending}>Edit</button>
-            <button type="button" className="btn btn-danger btn-sm" onClick={remove} disabled={pending}>{pending ? "Removing…" : "Remove"}</button>
+            <button type="button" className="btn btn-danger btn-sm" onClick={() => setAsking(true)} disabled={pending}>Remove</button>
+            {asking && (
+              <ConfirmDialog title="Remove Token Size" onConfirm={remove} onClose={() => setAsking(false)}>
+                <p>Remove the token size &ldquo;{size.name}&rdquo;? It is taken off the list of sizes.</p>
+              </ConfirmDialog>
+            )}
           </td>
         </tr>
       )}

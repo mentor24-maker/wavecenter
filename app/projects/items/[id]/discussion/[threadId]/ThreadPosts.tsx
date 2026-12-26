@@ -10,6 +10,7 @@
  */
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
+import ConfirmDialog from "../../../../../ConfirmDialog";
 import CommentEditor from "../../../../../tasks/CommentEditor";
 import RichText from "../../../../../tasks/RichText";
 import type { ProjectSaveResult } from "../../../../actions";
@@ -90,14 +91,15 @@ export default function ThreadPosts({
     save(post.id, () => actions.edit(post.id, edited), () => setEditing(null));
   }
 
+  // What is being asked about: one reply, or the whole thread. A refusal shows
+  // under the reply, or at the thread, where the screen shows its other failures.
+  const [asking, setAsking] = useState<ShownPost | "thread" | null>(null);
+
   function remove(post: ShownPost) {
-    if (!window.confirm("Delete this reply? This cannot be undone.")) return;
     save(post.id, () => actions.deletePost(post.id), () => {});
   }
 
   function removeThread() {
-    const others = posts.length > 1 ? ` and all ${posts.length} of its posts` : "";
-    if (!window.confirm(`Delete the thread "${threadTitle}"${others}? This cannot be undone.`)) return;
     save("thread", () => actions.deleteThread(), () => router.replace(board), false);
   }
 
@@ -111,7 +113,7 @@ export default function ThreadPosts({
           {mayDeleteThread ? (
             <>
               if it is still empty, you can{" "}
-              <button type="button" className="btn btn-danger btn-sm" disabled={pending} onClick={removeThread}>Delete the Thread</button>.
+              <button type="button" className="btn btn-danger btn-sm" disabled={pending} onClick={() => setAsking("thread")}>Delete the Thread</button>.
             </>
           ) : (
             "if it is still empty, ask an admin to delete it."
@@ -150,10 +152,10 @@ export default function ThreadPosts({
                         </>
                       )}
                       {p.mayDelete && (
-                        <button type="button" className="btn btn-danger btn-sm" disabled={pending} onClick={() => remove(p)}>Delete</button>
+                        <button type="button" className="btn btn-danger btn-sm" disabled={pending} onClick={() => setAsking(p)}>Delete</button>
                       )}
                       {p.opening && mayDeleteThread && (
-                        <button type="button" className="btn btn-danger btn-sm" disabled={pending} onClick={removeThread}>Delete the Thread</button>
+                        <button type="button" className="btn btn-danger btn-sm" disabled={pending} onClick={() => setAsking("thread")}>Delete the Thread</button>
                       )}
                     </p>
                   )}
@@ -182,6 +184,30 @@ export default function ThreadPosts({
         </span>
         {problem("reply")}
       </form>
+      {asking === "thread" && (
+        <ConfirmDialog
+          title="Delete Thread"
+          onClose={() => setAsking(null)}
+          onConfirm={async () => {
+            removeThread();
+            return null;
+          }}
+        >
+          <p>Delete the thread &ldquo;{threadTitle}&rdquo;{posts.length > 1 ? ` and all ${posts.length} of its posts` : ""}? It cannot be brought back.</p>
+        </ConfirmDialog>
+      )}
+      {asking && asking !== "thread" && (
+        <ConfirmDialog
+          title="Delete Reply"
+          onClose={() => setAsking(null)}
+          onConfirm={async () => {
+            remove(asking);
+            return null;
+          }}
+        >
+          <p>Delete this reply? It cannot be brought back.</p>
+        </ConfirmDialog>
+      )}
     </section>
   );
 }
