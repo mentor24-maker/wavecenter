@@ -81,7 +81,7 @@ function EditRow({ formId, form, setForm, label, saveLabel, pending, onSave, onC
       </td>
       <td>
         <form id={formId} onSubmit={submit} noValidate className="token-buttons">
-          <button className="btn btn-save" type="submit" disabled={pending}>{pending ? "Saving…" : saveLabel}</button>
+          <button className="btn btn-save btn-sm" type="submit" disabled={pending}>{pending ? "Saving…" : saveLabel}</button>
           {onCancel && <button type="button" className="btn btn-sm" onClick={onCancel} disabled={pending}>Cancel</button>}
         </form>
       </td>

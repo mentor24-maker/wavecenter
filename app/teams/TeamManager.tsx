@@ -198,7 +198,7 @@ function TeamForm({
       {error && <p className="error" role="alert">{error}</p>}
       <div className="line">
         <button className="btn btn-save" type="submit" disabled={pending}>{pending ? "Saving…" : submitLabel}</button>{" "}
-        <button type="button" className="btn btn-sm" disabled={pending} onClick={() => onDone(false)}>Cancel</button>
+        <button type="button" className="btn" disabled={pending} onClick={() => onDone(false)}>Cancel</button>
       </div>
     </form>
   );

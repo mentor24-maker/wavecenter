@@ -471,7 +471,7 @@ function MeetingForm({
       {error && <p className="error" role="alert">{error}</p>}
       <div className="line">
         <button className="btn btn-save" type="submit" disabled={pending}>{pending ? "Saving…" : "Save Meeting"}</button>{" "}
-        <button type="button" className="btn btn-sm" disabled={pending} onClick={onCancel}>Cancel</button>
+        <button type="button" className="btn" disabled={pending} onClick={onCancel}>Cancel</button>
       </div>
     </form>
   );
