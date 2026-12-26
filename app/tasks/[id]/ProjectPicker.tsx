@@ -7,7 +7,7 @@
  */
 import { useState, useTransition } from "react";
 import { changeProject } from "../actions";
-import { KeptErrors, useMessages } from "../../MessageStrip";
+import { KeptErrors, useMessages, WorkingLine } from "../../MessageStrip";
 import { quoted } from "../saveNote";
 import { UNREACHABLE } from "../upload";
 
@@ -53,6 +53,7 @@ export default function ProjectPicker({
           <option key={p.id} value={p.id}>{p.name}</option>
         ))}
       </select>
+      <WorkingLine scope={scope} />
       <KeptErrors scope={scope} />
     </>
   );

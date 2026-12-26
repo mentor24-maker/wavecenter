@@ -20,3 +20,7 @@ somewhere you cannot see. Things that are facts about the page (a list that
 could not be loaded, why you may not add) stay in the page.
 
 Checked in a real browser with made-up tasks, light and dark.
+
+### Review fixes (same day)
+
+Review sent this back with four faults, now fixed. A failed project change no longer shows twice on a task's page: the Discussion's results have their own name, so only the Discussion draws them. A comment that was saved but whose file failed now says it posted and a file is missing, and tick-all no longer claims nothing was handed over when most tasks were. After a failed add, the Add Task heading folds the form shut again. "Saving…" on a row now floats over the row's corner instead of adding a line, so a click is not moved out from under the pointer by a saving score. "Saving…" is also drawn for Add, the Launch AI Agents switch, tick-all, the Project box and the page's Discussion.

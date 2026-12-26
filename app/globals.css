@@ -1725,3 +1725,7 @@ table.game.leaderboard td:last-child, table.game.leaderboard th:last-child { pad
 
 /* A row's room for its working line and older errors: none when it has neither. */
 .task .row-notes:empty { display: none; }
+/* "Saving…" sits over the row's lower right corner and takes no room, so the rows below do not move
+   between a press and its release (WC-396 review). */
+.task { position: relative; }
+.task .row-working { position: absolute; right: var(--space-2); bottom: 0; margin: 0; padding: 0 var(--space-2); background: var(--surface); border-radius: var(--radius); pointer-events: none; }

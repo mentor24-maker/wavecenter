@@ -72,15 +72,22 @@ export default function Discussion({
     if (!draft.trim()) return;
     const on = quoted(taskTitle);
     // Cleared only on a confirmed save; a failed one keeps the words as typed.
+    let stored = false;
     const posted = await run(async () => {
       const result = await postComment(taskId, draft);
       if (!result.ok || !result.id || !draftFiles.length) return result;
       // The comment exists now, so clear the box even if a file fails: posting again would make it twice.
+      stored = true;
       setDraft("");
       const attached = await uploadFiles(taskId, draftFiles, result.id);
       setDraftFiles([]);
-      return attached.ok ? attached : { ok: false, error: `The comment was posted, but not every file: ${attached.error}` };
-    }, { key: "comment-post", failed: `Your comment on ${on} was not posted.`, done: `Your comment on ${on} posted.` });
+      return attached;
+    }, {
+      key: "comment-post",
+      // Read after the save ends: a comment that is stored with a file missing is a part-success, not "not posted".
+      get failed() { return stored ? `Your comment on ${on} posted, but not every file was attached.` : `Your comment on ${on} was not posted.`; },
+      done: `Your comment on ${on} posted.`,
+    });
     if (posted) {
       setDraft("");
       setDraftFiles([]);
@@ -91,7 +98,8 @@ export default function Discussion({
   function pickFiles(e: ChangeEvent<HTMLInputElement>) {
     const { ok, refused } = screenFiles(picked(e));
     setDraftFiles((now) => [...now, ...ok]);
-    const scope = `task:${taskId}:comment-files`;
+    // Under "discussion", so a task page draws it once, with the thread, and a list row draws it with the row.
+    const scope = `task:${taskId}:discussion:comment-files`;
     messages.retry(scope);
     if (refused.length) messages.error(scope, `Files for the new comment on ${quoted(taskTitle)} were not attached. ${refused.join(" ")}`);
   }

@@ -167,9 +167,9 @@ export function KeptErrors({ scope }: { scope: string }) {
   );
 }
 
-/** The working line for one step, or nothing. */
-export function WorkingLine({ scope }: { scope: string }) {
+/** The working line for one step, or nothing. With `under`, the line of any step whose scope starts with it. */
+export function WorkingLine({ scope, under = false }: { scope: string; under?: boolean }) {
   const { state } = useMessages();
-  const text = workingFor(state, scope);
+  const text = under ? state.working.find((w) => w.scope.startsWith(scope))?.text ?? null : workingFor(state, scope);
   return text ? <span className="note block" role="status">{text}</span> : null;
 }

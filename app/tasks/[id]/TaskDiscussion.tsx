@@ -22,7 +22,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import type { TaskComment } from "../../../core/comments.ts";
-import { KeptErrors, useMessages } from "../../MessageStrip";
+import { KeptErrors, useMessages, WorkingLine } from "../../MessageStrip";
 import Discussion from "../Discussion";
 import type { RunSave } from "../saveNote";
 import type { ListFile } from "../TaskList";
@@ -97,7 +97,7 @@ export default function TaskDiscussion({
 
   /** Run one save and tell the strip how it went; resolves true only on a confirmed save. */
   const run: RunSave = (action, note) => {
-    const scope = `task:${taskId}:${note.key}`;
+    const scope = `task:${taskId}:discussion:${note.key}`;
     messages.retry(scope);
     // Started outside the transition, which holds its own updates back until it ends.
     const saving = messages.track(scope, "Saving…", async () => {
@@ -130,7 +130,8 @@ export default function TaskDiscussion({
       {liveState === "paused" && <p className="note live-paused" role="status">{DISCUSSION_PAUSED}</p>}
       <Discussion taskId={taskId} taskTitle={taskTitle} comments={comments} files={filesByComment} userId={userId} canAttach={canAttach} pending={pending} run={run} />
     </details>
-    <KeptErrors scope={`task:${taskId}`} />
+    <WorkingLine scope={`task:${taskId}:discussion`} under />
+    <KeptErrors scope={`task:${taskId}:discussion`} />
     </>
   );
 }

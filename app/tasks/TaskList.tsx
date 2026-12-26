@@ -38,7 +38,7 @@
  */
 import ConfirmDialog, { removalReason } from "../ConfirmDialog";
 import Icon from "../Icon";
-import { KeptErrors, useMessages } from "../MessageStrip";
+import { KeptErrors, useMessages, WorkingLine } from "../MessageStrip";
 import { quoted, type RunSave, type SaveNote } from "./saveNote";
 import Link from "next/link";
 import { useRef, useState, useTransition, type ChangeEvent, type FormEvent, type ReactNode } from "react";
@@ -428,6 +428,7 @@ export default function TaskList({
               </div>
             </>
           )}
+          <WorkingLine scope={AGENTS_SCOPE} />
           <KeptErrors scope={AGENTS_SCOPE} />
         </section>
       </div>
@@ -438,7 +439,7 @@ export default function TaskList({
       ) : (
       <form onSubmit={add} className="add box level-3" aria-labelledby="add-task-heading">
         <h2 id="add-task-heading">
-          <button type="button" className="section-toggle" aria-expanded={addShown} aria-controls="add-task-fields" onClick={() => setAddOpen(!addShown)}>
+          <button type="button" className="section-toggle" aria-expanded={addShown} aria-controls="add-task-fields" onClick={() => { setAddFailed(false); setAddOpen(!addShown); }}>
             <span aria-hidden="true">{addShown ? "▾" : "▸"}</span> Add Task
           </button>
         </h2>
@@ -526,6 +527,7 @@ export default function TaskList({
             )}
           </div>
         )}
+        <WorkingLine scope={NEW_SCOPE} />
         <KeptErrors scope={NEW_SCOPE} />
       </form>
       )}
@@ -642,7 +644,7 @@ export default function TaskList({
                       disabled={pending || !tickable.length}
                       onChange={() => run(ALL_SCOPE, () => chooseForAgents(tickable.map((t) => t.id), !allTicked), {
                         key: "all",
-                        failed: `Your open tasks were not ${allTicked ? "taken back from" : "handed to"} AI agents.`,
+                        failed: `${allTicked ? "Taking your open tasks back from" : "Handing your open tasks to"} AI agents did not finish cleanly.`,
                         done: `Your ${tickable.length} open task${tickable.length === 1 ? "" : "s"} ${allTicked ? "taken back from" : "handed to"} AI agents.`,
                       })}
                     />,
@@ -652,6 +654,7 @@ export default function TaskList({
               ) : (
                 noMatch("open")
               )}
+              <WorkingLine scope={ALL_SCOPE} />
               <KeptErrors scope={ALL_SCOPE} />
             </>
           )}
@@ -1160,11 +1163,14 @@ function TaskRow({
 function RowNotes({ scope }: { scope: string }) {
   const { state } = useMessages();
   return (
-    <div className="full row-notes" role="cell">
+    <>
+      {/* Over the row, not in it: a line added to the row would push the rows below it down. */}
       {state.working.filter((w) => w.scope.startsWith(scope)).map((w) => (
-        <span key={w.scope} className="note block" role="status">{w.text}</span>
+        <span key={w.scope} className="note row-working" role="status">{w.text}</span>
       ))}
-      <KeptErrors scope={scope} />
-    </div>
+      <div className="full row-notes" role="cell">
+        <KeptErrors scope={scope} />
+      </div>
+    </>
   );
 }
