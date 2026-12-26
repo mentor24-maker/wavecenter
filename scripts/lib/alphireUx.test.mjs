@@ -301,6 +301,27 @@ test('every text and background pair is readable (4.5 to 1), on every box level 
   assert.deepEqual(low, []);
 });
 
+// WC-383: the text on each filled button kind, readable (4.5 to 1) on every box
+// it can sit in: the main action's blue follows the box's own accent.
+test('the text on every button kind is readable in the Add Task box and on Home, in both modes', () => {
+  const low = [];
+  for (const mode of ['light', 'dark']) {
+    for (const [box, ctx] of [
+      ['the Add Task box', { '--surface': 'var(--add-bg)', '--accent': 'var(--add-accent)', '--line': 'var(--add-line)' }],
+      ['Home', { '--muted': 'var(--home-muted)', '--accent': 'var(--home-accent)', '--error': 'var(--home-error)' }],
+    ]) {
+      const inBox = resolver(mode, ctx);
+      for (const fill of ['--btn-blue', '--btn-blue-hover', '--btn-green', '--btn-green-hover', '--btn-danger-flat', '--btn-danger-flat-hover']) {
+        const ratio = contrast(inBox('--btn-text'), inBox(fill));
+        if (ratio < 4.5) low.push(`${mode}: --btn-text on ${fill} in ${box} is ${ratio.toFixed(2)}`);
+      }
+      const plain = contrast(inBox('--ink-primary'), inBox('--bg-hover'));
+      if (plain < 4.5) low.push(`${mode}: the outlined button's text on its hover in ${box} is ${plain.toFixed(2)}`);
+    }
+  }
+  assert.deepEqual(low, []);
+});
+
 test('the Save green is a sea green, plainly not the accent, in both modes', () => {
   for (const mode of ['light', 'dark']) {
     const value = resolver(mode);

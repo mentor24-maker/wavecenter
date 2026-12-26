@@ -125,7 +125,7 @@ export default function MeetingManager({
                 const label = `${LONG_DAY.format(atNoon(date))}${date === today ? ", today" : ""}${count ? `, ${count} meeting${count === 1 ? "" : "s"}` : ""}`;
                 return (
                   <td key={j} className={[date === today ? "today" : "", count ? "has-meeting" : ""].filter(Boolean).join(" ") || undefined}>
-                    <button type="button" aria-label={label} onClick={() => setOpenDate(date)}>
+                    <button type="button" className="calendar-day" aria-label={label} onClick={() => setOpenDate(date)}>
                       <span>{Number(date.slice(8))}</span>
                       {count > 0 && <span className="meeting-dot" aria-hidden="true">●{count > 1 ? count : ""}</span>}
                     </button>

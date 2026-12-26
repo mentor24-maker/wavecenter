@@ -67,6 +67,7 @@ export default function EmojiPicker({ onPick, disabled = false }: { onPick: (emo
               key={emoji}
               ref={i === 0 ? first : undefined}
               type="button"
+              className="emoji-choice"
               aria-label={name}
               title={name}
               onClick={() => {

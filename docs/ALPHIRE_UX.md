@@ -14,8 +14,9 @@ action) says which kind of button it is; the shade is WaveCenter's. No Alphire
 colour is brought in.
 
 WC-381 took section 2, the base values. WC-382 took sections 1, 4 and 5:
-capital letters, the title row and headings, and tabs (below). Buttons,
-dialogs, forms, messages and tables follow in WC-383 to WC-389.
+capital letters, the title row and headings, and tabs (below). WC-383 takes section 3,
+buttons (below), in slices. Dialogs, forms, messages and tables follow in
+WC-384 to WC-389.
 
 ## Where the values live
 
@@ -118,6 +119,49 @@ signed-out pages and Home's boxes was changed to Title Case along with the
 rest (for example "The Hub of the DEO Movement"); the sign-in, register and
 forgot-password titles went from 28px to 24px. The held rule is `:where(.keeps-look, .landing, .home-page .dashboard)`
 in `app/globals.css`.
+
+## Buttons (WC-383, slice A: Alphire UX 3)
+
+Dane chose slice A on the ticket: the four kinds, two sizes and the check
+come first; the screens move onto them in the slices after (green Save, red
+Delete, one blue per screen, icons for row actions, links drawn as buttons).
+So **no screen changes yet**: every existing button keeps its look.
+
+- **Four kinds** (3.2), drawn in `app/globals.css` after `button:disabled`:
+  `btn` (outlined: the box's own colour, black text, gold border; hover
+  `--bg-hover`), `btn btn-primary` (the one main action, `--btn-blue`),
+  `btn btn-save` (Save and go-ahead, `--btn-green`) and `btn btn-danger`
+  (what removes, `--btn-danger-flat`). **Two sizes** (3.3): 32px
+  (`--btn-height`, `--btn-pad-x`), and `btn-sm` 24px (`--btn-height-sm`,
+  `--btn-pad-x-sm`, `--text-xs`) in a table row. Text `--text-sm`, weight 600,
+  1px border, `--radius-btn`, never wrapping.
+- **Hover, disabled and focus** on every kind. Hover is the kind's own
+  `-hover` colour. Disabled is a colour (`-disabled`), never a fade (3.5): the
+  old `opacity: 0.5` is turned off on `.btn`. Focus is a 2px
+  `--focus-ring-color` outline, 2px off (3.6).
+- **Measured** (text `--btn-text` on the fill; light / dark): blue 7.1 / 10.2,
+  hover 9.7 / 11.6; green 5.3 / 9.2, hover 7.6 / 11.2; red 8.2 / 8.5, hover
+  12.0 / 10.2; outlined text on its hover 12.6 / 10.1. A disabled button's
+  text is deliberately dim (about 2 to 1 on its fill, as the rulebook allows
+  for a control that cannot be used). The pairs are held in
+  `scripts/lib/alphireUx.test.mjs`, also in the Add Task box and on Home,
+  where the blue follows the box's own accent.
+- **Not a kind** (3.11), each named in `NOT_A_KIND` in
+  `scripts/lib/buttons.test.mjs` with its reason: icon buttons (`icon-button`,
+  `home-box-pencil`), table sort buttons (`sort`), section toggles
+  (`section-toggle`), the Timeline slider's arrows and handle
+  (`evolution-arrow`, `evolution-thumb`), a Game table cell (`cell-edit`),
+  the calendar's days (`calendar-day`), the emoji picker's emojis
+  (`emoji-choice`), the word cloud's tabs and the factor dialog's reason
+  cells. The header's links are links, not buttons.
+- **The check** (`scripts/lib/buttons.test.mjs`, in `npm run verify`) reads
+  every `<button>` in `app/` with the TypeScript parser. One with no kind
+  and not on that list fails, **except** the ones counted in
+  `scripts/lib/buttons.pending.json`, per file: buttons not yet moved onto a
+  kind. That list only shrinks; the test fails if a count is too low too, so
+  each later slice lowers it and it ends empty.
+- The slices after this one: the green, red and one-blue colouring across the
+  screens; then the row-action icons and the text links drawn as buttons.
 
 ## Taking newer shared values
 
