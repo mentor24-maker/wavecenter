@@ -122,7 +122,7 @@ export default function TaskDiscussion({
   };
 
   return (
-    <>
+    <div data-message-scope={`task:${taskId}:discussion`}>
     <details className="task-discussion box">
       <summary>
         Discussion{comments.length > 0 && ` (${comments.length} ${comments.length === 1 ? "Comment" : "Comments"})`}
@@ -132,6 +132,6 @@ export default function TaskDiscussion({
     </details>
     <WorkingLine scope={`task:${taskId}:discussion`} under />
     <KeptErrors scope={`task:${taskId}:discussion`} />
-    </>
+    </div>
   );
 }

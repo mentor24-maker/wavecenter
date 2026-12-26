@@ -34,6 +34,7 @@ import { picked, screenFiles, uploadFiles } from "./upload";
 import { Field } from "../Field";
 import { useMessages } from "../MessageStrip";
 
+const FILES_SCOPE = (taskId: string) => `task:${taskId}:discussion:comment-files`;
 const KIND_LABEL = { human: "Human", ai: "AI" } as const;
 
 export default function Discussion({
@@ -75,6 +76,8 @@ export default function Discussion({
     let stored = false;
     const posted = await run(async () => {
       const result = await postComment(taskId, draft);
+      // The comment is stored: a refused file's old error is no longer about anything pending.
+      if (result.ok) messages.retry(FILES_SCOPE(taskId));
       if (!result.ok || !result.id || !draftFiles.length) return result;
       // The comment exists now, so clear the box even if a file fails: posting again would make it twice.
       stored = true;
@@ -99,7 +102,7 @@ export default function Discussion({
     const { ok, refused } = screenFiles(picked(e));
     setDraftFiles((now) => [...now, ...ok]);
     // Under "discussion", so a task page draws it once, with the thread, and a list row draws it with the row.
-    const scope = `task:${taskId}:discussion:comment-files`;
+    const scope = FILES_SCOPE(taskId);
     messages.retry(scope);
     if (refused.length) messages.error(scope, `Files for the new comment on ${quoted(taskTitle)} were not attached. ${refused.join(" ")}`);
   }

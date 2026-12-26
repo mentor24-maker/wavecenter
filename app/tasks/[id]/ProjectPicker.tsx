@@ -47,14 +47,16 @@ export default function ProjectPicker({
   return (
     <>
       <br />
-      <select aria-label="Project of this task" value={chosen} disabled={pending} onChange={(e) => choose(e.target.value)}>
-        <option value="">No project</option>
-        {projects.map((p) => (
-          <option key={p.id} value={p.id}>{p.name}</option>
-        ))}
-      </select>
-      <WorkingLine scope={scope} />
-      <KeptErrors scope={scope} />
+      <div data-message-scope={scope}>
+        <select aria-label="Project of this task" value={chosen} disabled={pending} onChange={(e) => choose(e.target.value)}>
+          <option value="">No project</option>
+          {projects.map((p) => (
+            <option key={p.id} value={p.id}>{p.name}</option>
+          ))}
+        </select>
+        <WorkingLine scope={scope} />
+        <KeptErrors scope={scope} />
+      </div>
     </>
   );
 }

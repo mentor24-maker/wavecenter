@@ -24,3 +24,15 @@ Checked in a real browser with made-up tasks, light and dark.
 ### Review fixes (same day)
 
 Review sent this back with four faults, now fixed. A failed project change no longer shows twice on a task's page: the Discussion's results have their own name, so only the Discussion draws them. A comment that was saved but whose file failed now says it posted and a file is missing, and tick-all no longer claims nothing was handed over when most tasks were. After a failed add, the Add Task heading folds the form shut again. "Saving…" on a row now floats over the row's corner instead of adding a line, so a click is not moved out from under the pointer by a saving score. "Saving…" is also drawn for Add, the Launch AI Agents switch, tick-all, the Project box and the page's Discussion.
+
+### Second send-back (review round 2)
+
+Five more faults were fixed, then walked in a real browser, light and dark:
+
+- A refused file's red error no longer lingers after the task (or comment) it was meant for is stored.
+- A score or vote saved by clicking away now clears its old error when the result arrives, so the click that caused the save still lands on the task title.
+- A member who is not an admin and adds a task whose file fails is still told an admin must approve it.
+- Tick-all's "Saving…" and its kept errors now show over the table's header row, in view.
+- The task page's Project box, Chat and Discussion are marked, so a result in one never moves the reader's place when they post a comment lower down.
+
+Known limit: at the very top of the page, a save result that lands in the middle of a slow click can still shift the rows, because the strip takes its own room there by design.

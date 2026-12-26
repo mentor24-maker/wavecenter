@@ -107,7 +107,7 @@ export default function TaskChats({
   }
 
   return (
-    <aside className="task-chats box" aria-label="Chat about this task">
+    <aside className="task-chats box" aria-label="Chat about this task" data-message-scope={scope}>
       <h2>Chat About This Task</h2>
       <p className="note">{TASK_CHATS_PRIVATE}</p>
       {liveState === "paused" && <p className="note live-paused" role="status">{CHAT_PAUSED}</p>}

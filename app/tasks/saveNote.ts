@@ -15,6 +15,8 @@ export interface SaveNote {
   done: string;
   /** A removal asks in its own dialog, which says why it was refused: the strip then shows only the success. */
   asked?: boolean;
+  /** A save made as the reader's pointer goes down elsewhere (a box saved on blur): its old error clears when the result arrives, not when the save starts, so nothing moves under the click. */
+  late?: boolean;
 }
 
 /** A save as the list and the Discussion run it: resolves true only on a confirmed save. */

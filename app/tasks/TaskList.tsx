@@ -208,7 +208,8 @@ export default function TaskList({
 
   /** Run one save and tell the message strip how it went. Resolves true only on a confirmed save. */
   function run(scope: string, action: () => Promise<SaveResult>, note: SaveNote): Promise<boolean> {
-    messages.retry(scope);
+    // A save made on blur clears its old error when its result arrives (note.late), so nothing moves between the press and the release of the click that caused it.
+    if (!note.late) messages.retry(scope);
     // Started here, outside the transition: React holds a transition's own updates back until it ends, which would hide "Saving…".
     const saving = messages.track(scope, "Saving…", async (): Promise<SaveResult> => {
       try {
@@ -220,6 +221,7 @@ export default function TaskList({
     return new Promise((resolve) => {
       startTransition(async () => {
         const result = await saving;
+        if (note.late) messages.retry(scope);
         if (result.ok) messages.success(scope, note.done);
         else if (!note.asked) messages.error(scope, `${note.failed} ${result.error}`);
         resolve(result.ok);
@@ -238,20 +240,26 @@ export default function TaskList({
     const sent = { ...draft, parentTaskId, projectId };
     const name = quoted(draft.title);
     let proposed = false;
+    let stored = false;
     // Cleared only on a confirmed save; a failed one keeps every field as typed.
     const added = await run(NEW_SCOPE, async () => {
       const result = await addTask(sent);
       if (result.ok && result.proposed) proposed = true;
+      // The task is stored: a refused file's old error is no longer about anything pending.
+      if (result.ok) {
+        stored = true;
+        messages.retry(`${NEW_SCOPE}:files`);
+      }
       if (!result.ok || !result.id || !draftFiles.length) return result;
       // The task exists now, so clear the form even if a file fails: adding again would make it twice.
       setDraft(EMPTY_DRAFT);
       const attached = await uploadFiles(result.id, draftFiles);
       setDraftFiles([]);
-      return attached.ok ? attached : { ok: false, error: `The task was added, but not every file: ${attached.error}` };
+      return attached;
     }, {
       key: "add",
-      failed: `Adding task ${name} did not finish cleanly.`,
-      // Read after the save ends, once `proposed` is known.
+      // Read after the save ends, once `stored` and `proposed` are known: a stored task with a file missing is a part-success.
+      get failed() { return stored ? `Task ${name} was added${proposed ? " as Proposed (an admin needs to approve it before work starts)" : ""}, but not every file was attached.` : `Adding task ${name} did not finish cleanly.`; },
       get done() { return proposed ? `Task ${name} added as Proposed. An admin needs to approve it before work starts.` : `Task ${name} added.`; },
     });
     setAddFailed(!added);
@@ -374,8 +382,8 @@ export default function TaskList({
   };
 
   /** The header row of a section: column names, the sortable ones as buttons. */
-  const head = (tickAll: ReactNode) => (
-    <li className="task head" role="row">
+  const head = (tickAll: ReactNode, scope?: string) => (
+    <li className="task head" role="row" data-message-scope={scope}>
       <span className="cell" role="columnheader">{tickAll}<small>AI</small></span>
       {sortHeader("title", "Title")}
       {sortHeader("priority", "Priority")}
@@ -383,6 +391,8 @@ export default function TaskList({
       {sortHeader("created", "Created")}
       <span className="col-parent note" role="columnheader">Parent</span>
       <span className="col-actions note" role="columnheader">Actions</span>
+      {/* Tick-all's working line and older errors sit with its box, over the header and never in it, so the rows below stay where they are. */}
+      {scope && <HeadNotes scope={scope} />}
     </li>
   );
 
@@ -400,7 +410,7 @@ export default function TaskList({
         {heading}
         {/* The explanation pops up only while the switch is hovered or
             focused (Dane, 2026-10-29); errors always show (rule 6). */}
-        <section className="agents" aria-label="AI agents">
+        <section className="agents" aria-label="AI agents" data-message-scope={AGENTS_SCOPE}>
           {agents.on === null ? (
             <p className="error" role="alert">
               Could not read whether AI agents are on: {agents.error}. Agents are treated as off; try reloading the page.
@@ -437,7 +447,7 @@ export default function TaskList({
       {!mayAdd ? (
         <p className="note add-blocked">{addBlockedLine(access)}</p>
       ) : (
-      <form onSubmit={add} className="add box level-3" aria-labelledby="add-task-heading">
+      <form onSubmit={add} className="add box level-3" aria-labelledby="add-task-heading" data-message-scope={NEW_SCOPE}>
         <h2 id="add-task-heading">
           <button type="button" className="section-toggle" aria-expanded={addShown} aria-controls="add-task-fields" onClick={() => { setAddFailed(false); setAddOpen(!addShown); }}>
             <span aria-hidden="true">{addShown ? "▾" : "▸"}</span> Add Task
@@ -648,14 +658,13 @@ export default function TaskList({
                         done: `Your ${tickable.length} open task${tickable.length === 1 ? "" : "s"} ${allTicked ? "taken back from" : "handed to"} AI agents.`,
                       })}
                     />,
+                    ALL_SCOPE,
                   )}
                   {section(shownOpen)}
                 </ul>
               ) : (
                 noMatch("open")
               )}
-              <WorkingLine scope={ALL_SCOPE} />
-              <KeptErrors scope={ALL_SCOPE} />
             </>
           )}
           {!done.length ? (
@@ -799,7 +808,7 @@ function TaskRow({
     const saved = await run(async () =>
       points.trim() === "" || !Number.isInteger(value)
         ? { ok: false, error: `Points must be a whole number, like 0, 3 or 10; "${points}" is not one.` }
-        : changePoints(task.id, value), { key: "points", failed: `Your score for ${name} was not saved.`, done: `Your score for ${name} saved as ${value}.` });
+        : changePoints(task.id, value), { key: "points", late: true, failed: `Your score for ${name} was not saved.`, done: `Your score for ${name} saved as ${value}.` });
     // A refused number goes back to what is stored; the message says why.
     if (!saved) setPointsText(ownScore);
   }
@@ -816,7 +825,7 @@ function TaskRow({
         : !Number.isInteger(value)
           ? { ok: false, error: `A points vote must be a whole number, like 0, 3 or 10; "${votePoints}" is not one.` }
           : vote(task.id, { points: value }),
-      { key: "vote-points", failed: `Your points vote on ${name} was not saved.`, done: votePoints.trim() === "" ? `Your points vote on ${name} withdrawn.` : `Your points vote on ${name} saved as ${value}.` });
+      { key: "vote-points", late: true, failed: `Your points vote on ${name} was not saved.`, done: votePoints.trim() === "" ? `Your points vote on ${name} withdrawn.` : `Your points vote on ${name} saved as ${value}.` });
     if (!saved) setVotePoints(was);
   }
 
@@ -1156,6 +1165,21 @@ function TaskRow({
       )}
       <RowNotes scope={rowScope(task.id)} />
     </li>
+  );
+}
+
+/** Tick-all's working line (over the header, like a row's) and its older errors. */
+function HeadNotes({ scope }: { scope: string }) {
+  const { state } = useMessages();
+  return (
+    <>
+      {state.working.filter((w) => w.scope === scope).map((w) => (
+        <span key={w.scope} className="note row-working" role="status">{w.text}</span>
+      ))}
+      <div className="full row-notes" role="cell">
+        <KeptErrors scope={scope} />
+      </div>
+    </>
   );
 }
 
