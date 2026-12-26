@@ -54,7 +54,7 @@ export default function FactorDialog({
       {reason ? <p>{reason}</p> : <p className="note">{NO_REASON}</p>}
       {factor === "farmRisk" && <p className="note">{FARM_RISK_NOTE}</p>}
       <div className="buttons">
-        <button type="button" autoFocus onClick={() => dialog.current?.close()}>Close</button>
+        <button className="btn" type="button" autoFocus onClick={() => dialog.current?.close()}>Close</button>
       </div>
     </dialog>
   );

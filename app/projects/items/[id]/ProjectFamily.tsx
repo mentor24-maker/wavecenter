@@ -64,7 +64,7 @@ function Picker({ label, none, choices, initial, empty, save }: {
             <option key={c.id} value={c.id}>{c.name}</option>
           ))}
         </select>
-        <button type="submit" disabled={pending || unchanged}>{pending ? "Saving…" : "Save"}</button>
+        <button className="btn btn-save" type="submit" disabled={pending || unchanged}>{pending ? "Saving…" : "Save"}</button>
       </div>
       {none !== undefined && choices.length === 0 && <p className="note">{empty}</p>}
       {done && <p className="note" role="status">Saved.</p>}

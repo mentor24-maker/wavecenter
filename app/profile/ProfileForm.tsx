@@ -113,7 +113,7 @@ export default function ProfileForm({ initial }: { initial: MemberProfile }) {
         ))}
       </fieldset>
 
-      <button type="submit" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
+      <button className="btn btn-save" type="submit" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
       {message && (
         <p className={message.ok ? "note" : "error"} role={message.ok ? "status" : "alert"}>{message.text}</p>
       )}

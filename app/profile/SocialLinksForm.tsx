@@ -81,19 +81,19 @@ export default function SocialLinksForm({ initial, profileVisibility }: { initia
             <input type="checkbox" checked={r.shown} onChange={(e) => change(r.key, { shown: e.target.checked })} />
             <span>Show on My Profile</span>
           </label>
-          <button type="button" onClick={() => { setRows((rs) => rs.filter((x) => x.key !== r.key)); setMessage(null); }}>
+          <button className="btn btn-danger" type="button" onClick={() => { setRows((rs) => rs.filter((x) => x.key !== r.key)); setMessage(null); }}>
             Remove
           </button>
         </fieldset>
       ))}
-      <button
+      <button className="btn"
         type="button"
         disabled={rows.length >= SOCIAL_LINKS_MAX}
         onClick={() => { setRows((rs) => [...rs, { key: nextKey++, site: "x", url: "", shown: false }]); setMessage(null); }}
       >
         Add a Link
       </button>
-      <button type="submit" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
+      <button className="btn btn-save" type="submit" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
       {message && (
         <p className={message.ok ? "note" : "error"} role={message.ok ? "status" : "alert"}>{message.text}</p>
       )}

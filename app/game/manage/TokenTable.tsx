@@ -81,8 +81,8 @@ function EditRow({ formId, form, setForm, label, saveLabel, pending, onSave, onC
       </td>
       <td>
         <form id={formId} onSubmit={submit} noValidate className="token-buttons">
-          <button type="submit" disabled={pending}>{pending ? "Saving…" : saveLabel}</button>
-          {onCancel && <button type="button" className="quiet" onClick={onCancel} disabled={pending}>Cancel</button>}
+          <button className="btn btn-save btn-sm" type="submit" disabled={pending}>{pending ? "Saving…" : saveLabel}</button>
+          {onCancel && <button type="button" className="btn btn-sm" onClick={onCancel} disabled={pending}>Cancel</button>}
         </form>
       </td>
     </tr>
@@ -142,12 +142,12 @@ function SizeRow({ size }: { size: TokenSize }) {
           <td>{size.diameter} px</td>
           <td>{size.minPoints}+ points</td>
           <td className="token-buttons">
-            <button type="button" className="quiet" aria-label={`Preview ${size.name}`} onClick={(e) => {
+            <button type="button" className="btn btn-sm" aria-label={`Preview ${size.name}`} onClick={(e) => {
               const box = e.currentTarget.getBoundingClientRect();
               playToken({ points: size.minPoints, sizes: [size], from: { x: box.left + box.width / 2, y: box.top + box.height / 2 }, preview: true });
             }}>Preview</button>
-            <button type="button" className="quiet" onClick={() => { setForm(formOf(size)); setMessage(null); }} disabled={pending}>Edit</button>
-            <button type="button" className="quiet" onClick={remove} disabled={pending}>{pending ? "Removing…" : "Remove"}</button>
+            <button type="button" className="btn btn-sm" onClick={() => { setForm(formOf(size)); setMessage(null); }} disabled={pending}>Edit</button>
+            <button type="button" className="btn btn-danger btn-sm" onClick={remove} disabled={pending}>{pending ? "Removing…" : "Remove"}</button>
           </td>
         </tr>
       )}
@@ -187,7 +187,7 @@ function NewSizeRow() {
       ) : (
         <tr>
           <td colSpan={5}>
-            <button type="button" onClick={() => { setForm(BLANK); setMessage(null); }}>Add Size</button>
+            <button className="btn" type="button" onClick={() => { setForm(BLANK); setMessage(null); }}>Add Size</button>
           </td>
         </tr>
       )}

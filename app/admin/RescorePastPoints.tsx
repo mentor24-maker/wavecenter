@@ -123,7 +123,7 @@ export default function RescorePastPoints({
         </p>
       )}
       <p>
-        <button type="button" onClick={load} disabled={pending || isFinal}>Preview</button>
+        <button className="btn" type="button" onClick={load} disabled={pending || isFinal}>Preview</button>
         {pending && <span className="note"> Working…</span>}
       </p>
       {message && <p className={message.ok ? "note" : "error"} role={message.ok ? "status" : "alert"}>{message.text}</p>}
@@ -209,7 +209,7 @@ export default function RescorePastPoints({
             </table>
           </div>
           <p>
-            <button type="button" onClick={rescore} disabled={pending || !chosen.length}>Rescore These</button>
+            <button className="btn btn-save" type="button" onClick={rescore} disabled={pending || !chosen.length}>Rescore These</button>
           </p>
         </>
       )}

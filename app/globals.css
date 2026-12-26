@@ -86,6 +86,7 @@
   --level-3: #aae1f2;
   --add-bg: #8ccfeb;
   --add-accent: #004d68;
+  --add-blue-hover: #00323f;
   --add-line: #7d5c10;
   --done-bg: #e6e6e6;
   --done-fg: #000000;
@@ -109,6 +110,8 @@
   --home-muted: #1f3b48;
   --home-accent: #003a50;
   --home-error: #6e120b;
+  --home-blue-hover: #00283a;
+  --home-danger-hover: #470b06;
   --on-picture: #ffffff;
   --picture-black: #000000;
   --picture-base: #2c4a63;
@@ -202,6 +205,7 @@
     --level-3: #184755;
     --add-bg: #0e3a56;
     --add-accent: var(--accent);
+    --add-blue-hover: #8fe6ee;
     --add-line: var(--line);
     --done-bg: #2a2f31;
     --done-fg: var(--fg);
@@ -216,6 +220,8 @@
     --home-muted: #c4e0e6;
     --home-accent: #8fe6ee;
     --home-error: #ffbab3;
+  --home-blue-hover: #b8f0f5;
+  --home-danger-hover: #ffd6d2;
     /* The look names that differ by mode. */
     --ink-warning: #f2c14e;
     --border-black: var(--fg);
@@ -481,7 +487,7 @@ button:disabled, input:disabled, select:disabled { opacity: 0.5; cursor: default
 }
 .btn-primary {
   --kind-bg: var(--btn-blue); --kind-ink: var(--btn-text); --kind-border: var(--btn-blue);
-  --kind-hover-bg: var(--btn-blue-hover); --kind-hover-border: var(--btn-blue-hover);
+  --kind-hover-bg: var(--kind-blue-hover, var(--btn-blue-hover)); --kind-hover-border: var(--kind-blue-hover, var(--btn-blue-hover));
   --kind-off-bg: var(--btn-blue-disabled); --kind-off-ink: var(--btn-text); --kind-off-border: var(--btn-blue-disabled);
 }
 .btn-save {
@@ -491,7 +497,7 @@ button:disabled, input:disabled, select:disabled { opacity: 0.5; cursor: default
 }
 .btn-danger {
   --kind-bg: var(--btn-danger-flat); --kind-ink: var(--btn-text); --kind-border: var(--btn-danger-flat);
-  --kind-hover-bg: var(--btn-danger-flat-hover); --kind-hover-border: var(--btn-danger-flat-hover);
+  --kind-hover-bg: var(--kind-danger-hover, var(--btn-danger-flat-hover)); --kind-hover-border: var(--kind-danger-hover, var(--btn-danger-flat-hover));
   --kind-off-bg: var(--btn-danger-flat-disabled); --kind-off-ink: var(--btn-text); --kind-off-border: var(--btn-danger-flat-disabled);
 }
 .btn:hover:not(:disabled) { background: var(--kind-hover-bg); border-color: var(--kind-hover-border); }
@@ -524,6 +530,7 @@ button:disabled, input:disabled, select:disabled { opacity: 0.5; cursor: default
 .add {
   display: flex; flex-direction: column; gap: var(--space-3); margin: var(--space) 0 0.5rem;
   --surface: var(--add-bg); --accent: var(--add-accent); --line: var(--add-line);
+  --kind-blue-hover: var(--add-blue-hover);
 }
 .add h2 { margin: 0; }
 .add-fields { display: flex; flex-direction: column; gap: var(--space-3); }
@@ -689,7 +696,7 @@ button.icon-button.danger:hover:not(:disabled) { color: var(--error); background
 .badge { color: var(--accent); font-size: var(--text-sm); font-weight: 600; white-space: nowrap; }
 /* A proposed task waits for an admin: a muted label, and the admin's small Approve button. */
 .badge.proposed { color: var(--muted); font-style: italic; }
-.task button.approve { padding: var(--space-1) var(--space-3); font-size: var(--text-sm); margin-right: var(--space-2); white-space: nowrap; }
+.task button.approve { margin-right: var(--space-2); }
 
 /* Attached files: pictures as small thumbnails, other files as links. A long
    file name wraps instead of pushing the page sideways on a phone. */
@@ -901,9 +908,11 @@ table.teams .num { padding-right: 1.5rem; }
   isolation: isolate;
   --glass: var(--glass-light-30); --frost: blur(12px) contrast(0.35) brightness(1.6);
   --muted: var(--home-muted); --accent: var(--home-accent); --error: var(--home-error);
+  /* Hover shades that differ from the Home colours they sit on (white text: 4.5 to 1 or more). */
+  --kind-blue-hover: var(--home-blue-hover); --kind-danger-hover: var(--home-danger-hover);
 }
 @media (prefers-color-scheme: dark) {
-  .home-page { --glass: var(--glass-dark-30); --frost: blur(12px) contrast(0.45) brightness(0.55); --muted: var(--home-muted); --accent: var(--home-accent); --error: var(--home-error); }
+  .home-page { --glass: var(--glass-dark-30); --frost: blur(12px) contrast(0.45) brightness(0.55); --muted: var(--home-muted); --accent: var(--home-accent); --error: var(--home-error); --kind-blue-hover: var(--home-blue-hover); --kind-danger-hover: var(--home-danger-hover); }
 }
 .home-page .dashboard > .box {
   background: var(--glass); -webkit-backdrop-filter: var(--frost); backdrop-filter: var(--frost);
@@ -1390,17 +1399,15 @@ table.project-table th:last-child, table.project-table td:last-child { padding-r
 table.project-projects th:nth-child(2), table.project-projects td:nth-child(2) { width: 22%; }
 table.project-projects th:nth-child(3), table.project-projects td:nth-child(3) { width: 18%; }
 table.project-projects th:nth-child(4), table.project-projects td:nth-child(4) { width: 7.5rem; }
-table.project-projects th:nth-child(5), table.project-projects td:nth-child(5) { width: 10rem; padding-left: 1rem; }
+table.project-projects th:nth-child(5), table.project-projects td:nth-child(5) { width: 10.25rem; padding-left: 1rem; }
 table.project-projects th .sort { white-space: nowrap; }
 /* The Tags table (WC-186): Tag, Related Tags, Added by, Added, Actions. */
 table.project-tags th:nth-child(2), table.project-tags td:nth-child(2) { width: 24%; }
 table.project-tags th:nth-child(3), table.project-tags td:nth-child(3) { width: 13%; }
 table.project-tags th:nth-child(4), table.project-tags td:nth-child(4) { width: 6.5rem; }
-table.project-tags th:nth-child(5), table.project-tags td:nth-child(5) { width: 9rem; padding-left: 0.5rem; }
+table.project-tags th:nth-child(5), table.project-tags td:nth-child(5) { width: 9.75rem; padding-left: 0.5rem; }
 table.project-tags th .sort { white-space: nowrap; }
 td.project-actions > * + * { margin-left: 0.6rem; }
-td.project-actions button.link.danger { color: var(--error); }
-td.project-actions button.link:disabled { color: var(--muted); cursor: not-allowed; text-decoration: none; }
 .project-filters { margin-top: 0; }
 /* One project's page and its edit form. */
 .project-facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space); margin: 0 0 var(--space); }

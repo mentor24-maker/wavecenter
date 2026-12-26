@@ -140,8 +140,8 @@ export default function SitePageDetails({ page: initial }: { page: SitePage }) {
             Lower-case letters and digits, with single hyphens between words. Leave it blank to keep the page&apos;s address.
           </p>
           <p>
-            <button type="submit" disabled={pending}>{pending ? "Saving…" : "Save"}</button>{" "}
-            <button type="button" disabled={pending}
+            <button className="btn btn-save" type="submit" disabled={pending}>{pending ? "Saving…" : "Save"}</button>{" "}
+            <button className="btn" type="button" disabled={pending}
               onClick={() => { setEditing(false); setName(page.name); setSlug(page.slug); begin(); }}>
               Cancel
             </button>
@@ -149,22 +149,22 @@ export default function SitePageDetails({ page: initial }: { page: SitePage }) {
         </form>
       ) : (
         <p>
-          <button type="button" disabled={pending} onClick={() => { begin(); setEditing(true); setConfirming(false); }}>Edit</button>{" "}
+          <button className="btn" type="button" disabled={pending} onClick={() => { begin(); setEditing(true); setConfirming(false); }}>Edit</button>{" "}
           <Link className="button" href={`/admin/website/${page.id}/edit`}>Edit Sections</Link>{" "}
           {page.isPublished && <><Link className="button" href={sitePagePath(page.slug)}>View Page</Link>{" "}</>}
           {page.isPublished && (
-            <><button type="button" disabled={pending} onClick={() => makeHome(!page.isHome)}>
+            <><button className="btn" type="button" disabled={pending} onClick={() => makeHome(!page.isHome)}>
               {page.isHome ? "Stop Being the Home Page" : "Make This the Home Page"}
             </button>{" "}</>
           )}
           {/* The home page cannot go back to a draft (WC-301): it stops being the home page first. */}
           {!page.isHome && (
-            <><button type="button" disabled={pending} onClick={() => publish(!page.isPublished)}>
+            <><button className="btn" type="button" disabled={pending} onClick={() => publish(!page.isPublished)}>
               {page.isPublished ? "Back to Draft" : "Publish"}
             </button>{" "}</>
           )}
           {!confirming && (
-            <button type="button" disabled={pending} onClick={() => { begin(); setConfirming(true); }}>Delete</button>
+            <button className="btn btn-danger" type="button" disabled={pending} onClick={() => { begin(); setConfirming(true); }}>Delete</button>
           )}
         </p>
       )}
@@ -175,8 +175,8 @@ export default function SitePageDetails({ page: initial }: { page: SitePage }) {
             Delete the page &quot;{page.name}&quot;? It is removed for good and cannot be brought back.
           </p>
           <p>
-            <button type="button" disabled={pending} onClick={remove}>{pending ? "Deleting…" : "Yes, Delete It"}</button>{" "}
-            <button type="button" disabled={pending} onClick={() => setConfirming(false)}>Keep It</button>
+            <button className="btn btn-danger" type="button" disabled={pending} onClick={remove}>{pending ? "Deleting…" : "Yes, Delete It"}</button>{" "}
+            <button className="btn" type="button" disabled={pending} onClick={() => setConfirming(false)}>Keep It</button>
           </p>
         </div>
       )}

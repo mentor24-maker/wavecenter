@@ -84,7 +84,7 @@ export default function ContactSettingsForm({ contacts, dingOn }: { contacts: { 
             The bell rings for their chat messages while WaveCenter is open. Browsers block sound until you have clicked
             on the page, so after opening or reloading WaveCenter, click anywhere once.
           </p>
-          <button type="button" onClick={tryBell}>Play the Bell</button>
+          <button className="btn" type="button" onClick={tryBell}>Play the Bell</button>
           {bellProblem && <p className="error" role="alert">{bellProblem}</p>}
         </fieldset>
       )}

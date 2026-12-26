@@ -67,7 +67,7 @@ export default function ScoringPhase({ phase, phaseError, me }: { phase: Phase |
         <b>Scoring is provisional:</b> points can still be rescored.
       </p>
       <p>
-        <button type="button" onClick={open}>Make Points Final</button>
+        <button className="btn btn-save" type="button" onClick={open}>Make Points Final</button>
       </p>
       <dialog ref={dialog} className="text-dialog factor-dialog" aria-label="Make points final" onClick={onClick}>
         <h2>Make Points Final?</h2>
@@ -83,10 +83,10 @@ export default function ScoringPhase({ phase, phaseError, me }: { phase: Phase |
         </p>
         {error && <p className="error" role="alert">{error}</p>}
         <div className="buttons">
-          <button type="button" onClick={confirm} disabled={pending || typed.trim() !== FINAL_CONFIRMATION}>
+          <button className="btn btn-save" type="button" onClick={confirm} disabled={pending || typed.trim() !== FINAL_CONFIRMATION}>
             Make Points Final
           </button>
-          <button type="button" onClick={() => dialog.current?.close()} disabled={pending}>Cancel</button>
+          <button className="btn" type="button" onClick={() => dialog.current?.close()} disabled={pending}>Cancel</button>
           {pending && <span className="note">Working…</span>}
         </div>
       </dialog>

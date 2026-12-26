@@ -63,7 +63,7 @@ export default function WebsitePages({ pages }: { pages: SitePage[] | string }) 
           <p id={`${id}-slug-help`} className="note">
             Lower-case letters and digits, with single hyphens between words. Leave it blank to make it from the name.
           </p>
-          <button type="submit" disabled={pending}>{pending ? "Making…" : "Make Page"}</button>
+          <button className="btn btn-primary" type="submit" disabled={pending}>{pending ? "Making…" : "Make Page"}</button>
         </form>
         {error && <p className="error" role="alert">{error}</p>}
         {notice && <p className="note" role="status">{notice}</p>}

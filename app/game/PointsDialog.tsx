@@ -31,7 +31,7 @@ export default function PointsDialog({ title, points, children }: { title: strin
         <div className="points-inner">
           <div className="explore-bar">
             <h2>{title}</h2>
-            <button type="button" onClick={() => dialog.current?.close()}>Close</button>
+            <button className="btn" type="button" onClick={() => dialog.current?.close()}>Close</button>
           </div>
           {children}
         </div>

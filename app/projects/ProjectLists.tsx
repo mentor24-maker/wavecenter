@@ -68,7 +68,7 @@ function Column({ kind, entries }: { kind: ProjectKind; entries: ViewProject[] |
           <label htmlFor={`${id}-name`} className="sr-only">{words.nameLabel}</label>
           <input id={`${id}-name`} type="text" maxLength={80} value={name} placeholder={`New ${words.one}`}
             onChange={(e) => setName(e.target.value)} disabled={pending} />
-          <button type="submit" disabled={pending}>{pending ? "Adding…" : "Add"}</button>
+          <button className="btn" type="submit" disabled={pending}>{pending ? "Adding…" : "Add"}</button>
         </form>
         {error && <p className="error" role="alert">{error}</p>}
         {notice && <p className="note" role="status">{notice}</p>}
