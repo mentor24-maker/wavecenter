@@ -26,7 +26,13 @@ lane_children() {
 lane_now() { echo "${LANE_NOW:-$(date +%s)}"; }
 
 # The log's modified time in epoch seconds, or nothing.
-lane_mtime() { stat -f %m "$1" 2>/dev/null || stat -c %Y "$1" 2>/dev/null || true; }
+# GNU stat (-c) first: on Linux, `stat -f` means something else and succeeds.
+lane_mtime() {
+  local m
+  for m in "$(stat -c %Y "$1" 2>/dev/null || true)" "$(stat -f %m "$1" 2>/dev/null || true)"; do
+    case "$m" in ''|*[!0-9]*) ;; *) echo "$m"; return 0 ;; esac
+  done
+}
 
 lane_state() {
   local pid="$1" log="$2" tries=0 kids=""
