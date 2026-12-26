@@ -446,15 +446,17 @@ running, so a merged change to `scripts/loop_runner.sh`,
 `scripts/lib/` does nothing until the lanes are restarted. A hand-run session
 does it, on the Mini or over `ssh mac-mini.local`:
 
-1. **Check that nothing is mid-pass.** A looping lane is idle when its runner's
-   only child process is `sleep`
+1. **Check that nothing is mid-pass.** Run
+   `~/WebApps/wavecenter/scripts/install_loop_runner.sh --status`. Under each
+   looping lane (build, review, intake, handoff) the `lock:` line says either
+   "asleep between passes, next pass due <time>" (safe to restart) or "a pass
+   is working" (wait). "Cannot tell" means look by hand: a runner is idle when
+   its only child process is `sleep`
    (`ps -axo ppid,command | awk '$1 == <runner pid>'`; the pid is in
-   `launchctl list | grep com.wavecenter`). Do not go by the lock: a runner
-   holds it while it sleeps, so `--status` says "a pass is working" for an idle
-   lane too. The installer also reloads the relay, ai-rating and evolution
-   jobs, so those must be idle as well: `launchctl list` shows `-` for their
-   pid. The last `sleeping <n>s` line in each log says when that lane starts
-   next; leave at least a minute.
+   `launchctl list | grep com.wavecenter`). The installer also reloads the
+   relay, ai-rating and evolution jobs, so those must be idle as well:
+   `launchctl list` shows `-` for their pid. Leave at least a minute before
+   the due time.
 2. **Put the merged change on disk first.** The installer never pulls `main`;
    only a lane's or the relay's own pass does, and a runner loads its
    `scripts/lib/` files before its first pull. Restarted on a checkout that is
