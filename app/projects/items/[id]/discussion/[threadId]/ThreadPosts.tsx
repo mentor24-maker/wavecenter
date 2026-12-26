@@ -111,7 +111,7 @@ export default function ThreadPosts({
           {mayDeleteThread ? (
             <>
               if it is still empty, you can{" "}
-              <button type="button" className="link" disabled={pending} onClick={removeThread}>delete the thread</button>.
+              <button type="button" className="link" disabled={pending} onClick={removeThread}>Delete the Thread</button>.
             </>
           ) : (
             "if it is still empty, ask an admin to delete it."
@@ -134,7 +134,7 @@ export default function ThreadPosts({
                   <CommentEditor label="Edit the post" value={edited} autoFocus onChange={setEdited} disabled={pending} />
                   <span>
                     <button type="submit" disabled={pending || !edited.trim()}>Save</button>{" "}
-                    <button type="button" className="link" disabled={pending} onClick={() => setEditing(null)}>cancel</button>
+                    <button type="button" className="link" disabled={pending} onClick={() => setEditing(null)}>Cancel</button>
                   </span>
                 </form>
               ) : (
@@ -145,15 +145,15 @@ export default function ThreadPosts({
                       {p.mayEdit && (
                         <>
                           <button type="button" className="link" disabled={pending} onClick={() => { setEditing(p.id); setEdited(p.body); setError(null); }}>
-                            edit
+                            Edit
                           </button>{" "}
                         </>
                       )}
                       {p.mayDelete && (
-                        <button type="button" className="link" disabled={pending} onClick={() => remove(p)}>delete</button>
+                        <button type="button" className="link" disabled={pending} onClick={() => remove(p)}>Delete</button>
                       )}
                       {p.opening && mayDeleteThread && (
-                        <button type="button" className="link" disabled={pending} onClick={removeThread}>delete the thread</button>
+                        <button type="button" className="link" disabled={pending} onClick={removeThread}>Delete the Thread</button>
                       )}
                     </p>
                   )}
@@ -178,7 +178,7 @@ export default function ThreadPosts({
           disabled={pending}
         />
         <span>
-          <button type="submit" disabled={pending || !reply.trim()}>{pending ? "Saving…" : "Post the reply"}</button>
+          <button type="submit" disabled={pending || !reply.trim()}>{pending ? "Saving…" : "Post the Reply"}</button>
         </span>
         {problem("reply")}
       </form>

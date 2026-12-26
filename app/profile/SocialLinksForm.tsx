@@ -91,7 +91,7 @@ export default function SocialLinksForm({ initial, profileVisibility }: { initia
         disabled={rows.length >= SOCIAL_LINKS_MAX}
         onClick={() => { setRows((rs) => [...rs, { key: nextKey++, site: "x", url: "", shown: false }]); setMessage(null); }}
       >
-        Add a link
+        Add a Link
       </button>
       <button type="submit" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
       {message && (

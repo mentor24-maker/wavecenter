@@ -130,7 +130,7 @@ export default function Discussion({
       ) : shown.length === 0 ? (
         <p className="note" role="status">
           {noMatch(filter)}{" "}
-          <button type="button" className="link" onClick={() => setFilter(NO_COMMENT_FILTER)}>Show every comment</button>
+          <button type="button" className="link" onClick={() => setFilter(NO_COMMENT_FILTER)}>Show Every Comment</button>
         </p>
       ) : (
         <ol className="comments">
@@ -150,7 +150,7 @@ export default function Discussion({
                     <CommentEditor label="Edit the comment" value={edited} autoFocus onChange={setEdited} />
                     <span>
                       <button type="submit" disabled={pending || !edited.trim()}>Save</button>{" "}
-                      <button type="button" className="link" onClick={() => setEditing(null)}>cancel</button>
+                      <button type="button" className="link" onClick={() => setEditing(null)}>Cancel</button>
                     </span>
                   </form>
                 ) : (
@@ -164,12 +164,12 @@ export default function Discussion({
                         {kind === "human" && (
                           <>
                             <button type="button" className="link" disabled={pending} onClick={() => { setEditing(c.id); setEdited(c.body); }}>
-                              edit
+                              Edit
                             </button>{" "}
                           </>
                         )}
                         <button type="button" className="link" disabled={pending} onClick={() => run(() => deleteComment(c.id))}>
-                          delete
+                          Delete
                         </button>
                       </p>
                     )}
@@ -192,7 +192,7 @@ export default function Discussion({
           <button type="submit" disabled={pending || !draft.trim()}>Post</button>{" "}
           {canAttach ? (
             <label className="link attach">
-              attach
+              Attach
               <input type="file" multiple hidden aria-label={`Attach files to the new comment on "${taskTitle}"`} disabled={pending} onChange={pickFiles} />
             </label>
           ) : (

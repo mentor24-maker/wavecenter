@@ -8,6 +8,7 @@ import { listProposals } from "../lib/proposalStore";
 import { currentUser, SIGN_IN_CHECK_FAILED, supabaseForRequest } from "../lib/supabase";
 import SiteHeader from "../SiteHeader";
 import ProposalList from "./ProposalList";
+import TitleRow from "../TitleRow";
 
 /**
  * Proposals: ideas for a change that could become a task, if they pass
@@ -29,7 +30,7 @@ export default async function Proposals() {
       <>
         <SiteHeader />
         <main>
-          <h1>Proposals</h1>
+          <TitleRow title="Proposals" />
           <p className="error" role="alert">
             {!supabase ? "This copy of WaveCenter has no database settings, so there are no proposals to show." : SIGN_IN_CHECK_FAILED}
           </p>
@@ -56,7 +57,7 @@ export default async function Proposals() {
     <>
       <SiteHeader name={name} isAdmin={isAdmin} points={points} />
       <main>
-        <h1>Proposals</h1>
+        <TitleRow title="Proposals" />
         <p className="note">
           A proposal is an idea for a change that could become a task. Here is every member&rsquo;s; you can add your own,
           and change or delete the ones you made.

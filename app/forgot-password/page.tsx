@@ -29,7 +29,7 @@ export default async function ForgotPassword({ searchParams }: { searchParams: P
     <>
       <SiteHeader showSignIn={false} />
       <main>
-        <h1>Forgot your password?</h1>
+        <h1>Forgot Your Password?</h1>
         {sent ? (
           <p className="lede">
             If that email has a WaveCenter account, a link to set a new password is on its way. Open it in this browser.
@@ -50,7 +50,7 @@ export default async function ForgotPassword({ searchParams }: { searchParams: P
             <label htmlFor="email">Email</label>
             <input id="email" name="email" type="email" autoComplete="email" required />
             {siteKey && <BotCheck siteKey={siteKey} />}
-            <button type="submit">{sent ? "Send another link" : "Email me a reset link"}</button>
+            <button type="submit">{sent ? "Send Another Link" : "Email Me a Reset Link"}</button>
           </form>
         )}
         <p className="note">

@@ -59,9 +59,9 @@ export default function ProposalList({ proposals, projects }: { proposals: ListP
   return (
     <div className="panel">
       <div className="title-row">
-        <h2>Every proposal</h2>
+        <h2>Every Proposal</h2>
         {!adding && (
-          <button type="button" onClick={() => { setAdding(true); setNotice(null); }}>Add proposal</button>
+          <button type="button" onClick={() => { setAdding(true); setNotice(null); }}>Add Proposal</button>
         )}
       </div>
       {notice && <p className="note" role="status">{notice}</p>}
@@ -186,7 +186,7 @@ function ProposalForm({
       <h3>{heading}</h3>
       <label htmlFor={`${id}-title`}>Title</label>
       <input id={`${id}-title`} required value={fields.title} onChange={(e) => setFields({ ...fields, title: e.target.value })} />
-      <label htmlFor={`${id}-notes`}>Details (optional)</label>
+      <label htmlFor={`${id}-notes`}>Details (Optional)</label>
       <textarea id={`${id}-notes`} rows={3} value={fields.notes} onChange={(e) => setFields({ ...fields, notes: e.target.value })} />
       {projects && (
         <div className="line">
@@ -253,8 +253,8 @@ function RowActions({ proposal, onEdit, onDeleted }: { proposal: ListProposal; o
       {confirming ? (
         <>
           <span className="note block">Delete &ldquo;{proposal.title}&rdquo;?</span>
-          <button type="button" className="link" disabled={pending} onClick={remove}>{pending ? "Deleting…" : "Yes, delete"}</button>{" "}
-          <button type="button" className="link" disabled={pending} onClick={() => setConfirming(false)}>Keep it</button>
+          <button type="button" className="link" disabled={pending} onClick={remove}>{pending ? "Deleting…" : "Yes, Delete"}</button>{" "}
+          <button type="button" className="link" disabled={pending} onClick={() => setConfirming(false)}>Keep It</button>
         </>
       ) : (
         <>

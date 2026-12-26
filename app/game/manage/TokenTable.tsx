@@ -187,7 +187,7 @@ function NewSizeRow() {
       ) : (
         <tr>
           <td colSpan={5}>
-            <button type="button" onClick={() => { setForm(BLANK); setMessage(null); }}>Add size</button>
+            <button type="button" onClick={() => { setForm(BLANK); setMessage(null); }}>Add Size</button>
           </td>
         </tr>
       )}
@@ -205,7 +205,7 @@ export default function TokenTable({ sizes }: { sizes: TokenSize[] }) {
             <th scope="col">Name</th>
             <th scope="col">Colour</th>
             <th scope="col">Size</th>
-            <th scope="col">Point level</th>
+            <th scope="col">Point Level</th>
             <th scope="col"><span className="sr-only">Change</span></th>
           </tr>
         </thead>

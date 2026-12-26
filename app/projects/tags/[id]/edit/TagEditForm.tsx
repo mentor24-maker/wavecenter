@@ -66,7 +66,7 @@ export default function TagEditForm({ id, initial, others }: { id: string; initi
         <CommentEditor label="Details" value={form.details} onChange={set("details")} maxLength={PROJECT_DETAILS_MAX} placeholder="What this tag is for, in as much depth as it needs" />
       </div>
       <fieldset className="tag-related" disabled={pending}>
-        <legend>Related tags</legend>
+        <legend>Related Tags</legend>
         {others.length === 0 ? (
           <p className="note">There are no other tags yet, so there is nothing to relate this one to. Add more tags on the Projects page.</p>
         ) : (

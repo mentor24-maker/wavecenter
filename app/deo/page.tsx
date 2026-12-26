@@ -11,31 +11,31 @@ const WHITEPAPER =
  */
 export default function Deo() {
   return (
-    <InfoPage title="What is a DEO">
-      <h2>An organization built on engagement, not capital</h2>
+    <InfoPage title="What Is a DEO">
+      <h2>An Organization Built on Engagement, Not Capital</h2>
       <p>{"A DEO is a Decentralized Engagement Organization: one in which “human engagement — rather than capital investment — is the founding resource, the operating fuel, and the ultimate purpose of the enterprise.”"}</p>
       <p>{"Every organization today begins with the question “who will pay for it?” The DEO starts from a different claim: “Human creative collaboration is the primary source of value. Coordination is the means of generating and capturing that value.” Capital is one way to coordinate people, but only one, and an organization coordinated by capital answers to capital, permanently."}</p>
       <p>{"The E in DEO stands for Engagement, not equity. Engagement between people is both the source of the organization’s value and the purpose of its existence."}</p>
 
-      <h2>The game layer</h2>
+      <h2>The Game Layer</h2>
       <p>{"What makes an organization a DEO is a single commitment: “every act of engagement, from passive content consumption to software development to governance itself, is captured, valued, and accrued to the member who performed it.”"}</p>
       <p>{"This game layer is native, woven into the technical foundation rather than bolted on, so nothing a member contributes goes unaccounted for. Members set the value of each kind of engagement themselves, by continuous vote. The same machinery that credits constructive contribution debits toxic or manipulative behaviour."}</p>
 
-      <h2>How decisions are made</h2>
+      <h2>How Decisions Are Made</h2>
       <p>{"Governance is conducted through the game layer. Voting is simply another form of engagement, so taking part in governance is rewarded rather than extracted as unpaid duty."}</p>
       <p>{"Voting power comes from tokens earned through engagement together with a reputation score that cannot be transferred, built purely from a history of constructive contribution. “Influence cannot be bought.” An outsider who buys a mountain of tokens, without a reputation earned inside the community, has minimal voting power."}</p>
 
-      <h2>No fiat pay inside</h2>
+      <h2>No Fiat Pay Inside</h2>
       <p>{"Inside a DEO, “no one is paid in USD or any other fiat currency.” There are no wages and no salaries; engagement earns value in the organization’s own points and tokens. Cash can come in only as revenue from selling what the DEO itself produces: “Never as capital investment, never as debt.”"}</p>
 
-      <h2>Your data, and who can join</h2>
+      <h2>Your Data, and Who Can Join</h2>
       <p>{"Members are anonymous by default, known to the people who invited them and to no one else. They own their personal data and interaction history outright, and share it only at their own discretion."}</p>
       <p>{"Membership is by invitation, and every member is a verified human, so that no one can pretend to be thousands of people. As the whitepaper puts it, “the system knows you are a unique human without needing to know who you are.”"}</p>
 
-      <h2>AI that helps, never replaces</h2>
+      <h2>AI That Helps, Never Replaces</h2>
       <p>{"AI is available to every member. Machines are good at fast synthesis, spotting patterns and administrative work; people bring vision, creativity, ethical judgment and lived experience. “The DEO deploys AI to augment its humans, never to replace them,” and humans have the final say over every automated decision."}</p>
 
-      <h2>The four seasons</h2>
+      <h2>The Four Seasons</h2>
       <p>
         <b>Winter</b>
         {" is where every DEO begins: “no capital, no resources, not even people yet — just plans and code.” The founding doctrine is written, the first software takes shape, and the game layer is designed to value contributions no one has made yet."}

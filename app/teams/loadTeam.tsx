@@ -8,7 +8,6 @@
  * can fail comes back as a plain-words reason for the page to show, never an
  * empty screen (rule 7).
  */
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { mayOpenAdmin, ROLES, STARTING_ROLE_PERMISSIONS } from "../../core/members.ts";
@@ -22,6 +21,7 @@ import { countTeamThreads } from "../lib/teamThreadStore";
 import { shownName } from "../members/memberView";
 import { projectNamer } from "../projects/projectNames";
 import SiteHeader from "../SiteHeader";
+import TitleRow from "../TitleRow";
 
 /** A team id is a UUID; anything else cannot be a team, so it is not asked for. */
 const TEAM_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -108,7 +108,7 @@ export async function loadTeam(id: string, title: string): Promise<TeamLoad> {
     projectNamer(supabase, user.id),
   ]);
   if (team.error !== null) return { ok: false, header, title, problem: `This team could not be loaded: ${team.error}. Nothing has been lost; try reloading the page.` };
-  if (!team.value) return { ok: false, header, title: "No such team", notFound: true, problem: "This team was not found. It may have been deleted, or the link may be wrong." };
+  if (!team.value) return { ok: false, header, title: "No Such Team", notFound: true, problem: "This team was not found. It may have been deleted, or the link may be wrong." };
   return {
     ok: true,
     header,
@@ -127,9 +127,6 @@ export function TeamShell({ header, children }: { header: Header; children: Reac
     <>
       <SiteHeader name={header.name} isAdmin={header.isAdmin} points={header.points} />
       <main>
-        <p className="note">
-          <Link href="/teams">← Back to the Teams</Link>
-        </p>
         {children}
       </main>
     </>
@@ -140,7 +137,7 @@ export function TeamShell({ header, children }: { header: Header; children: Reac
 export function TeamProblem({ load }: { load: Extract<TeamLoad, { ok: false }> }) {
   return (
     <TeamShell header={load.header}>
-      <h1>{load.title}</h1>
+      <TitleRow title={load.title} trail={[{ label: "Teams", href: "/teams" }]} />
       {load.blocked ? <p className="note" role="status">{load.problem}</p> : <p className="error" role="alert">{load.problem}</p>}
     </TeamShell>
   );

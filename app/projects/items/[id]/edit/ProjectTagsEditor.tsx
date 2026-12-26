@@ -77,7 +77,7 @@ export default function ProjectTagsEditor({ projectId, carried, all }: { project
                 <option key={t.id} value={t.id}>{t.name}</option>
               ))}
             </select>
-            <button type="submit" disabled={pending || chosen === ""}>{pending ? "Saving…" : "Add tag"}</button>
+            <button type="submit" disabled={pending || chosen === ""}>{pending ? "Saving…" : "Add Tag"}</button>
           </div>
         </form>
       )}

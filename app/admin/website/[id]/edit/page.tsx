@@ -79,7 +79,7 @@ export default async function EditSitePage({ params }: { params: Promise<{ id: s
   return (
     <>
       <SiteHeader {...load.header} />
-      <main>
+      <main className="keeps-look">
         {load.ok && ready?.problem && <p className="error" role="alert">{ready.problem}</p>}
         {load.ok && ready ? (
           <SectionEditor

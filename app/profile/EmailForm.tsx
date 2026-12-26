@@ -78,7 +78,7 @@ export default function EmailForm({ current, pending: initialPending }: { curren
           Waiting for confirmation: <strong>{waitingFor}</strong>. Open the links sent to both addresses to finish.
         </p>
       )}
-      <label htmlFor="new-email">New email address</label>
+      <label htmlFor="new-email">New Email Address</label>
       <input
         id="new-email"
         type="email"
@@ -87,7 +87,7 @@ export default function EmailForm({ current, pending: initialPending }: { curren
         value={email}
         onChange={(e) => { setEmail(e.target.value); setMessage((m) => (m?.ok ? m : null)); }}
       />
-      <button type="submit" disabled={sending}>{sending ? "Sending…" : "Change email"}</button>
+      <button type="submit" disabled={sending}>{sending ? "Sending…" : "Change Email"}</button>
       {message && (
         <p className={message.ok ? "note" : "error"} role={message.ok ? "status" : "alert"}>{message.text}</p>
       )}

@@ -38,7 +38,7 @@ export default async function ResetPassword({ searchParams }: { searchParams: Pr
       <SiteHeader name={name} points={points} />
       <main className="landing-single">
         <section className="landing-form panel" aria-labelledby="reset-heading">
-          <h1 id="reset-heading">Set a new password</h1>
+          <h1 id="reset-heading">Set a New Password</h1>
           {error && ERRORS[error] && <p className="error" role="alert">{ERRORS[error]}</p>}
           {checkFailed && <p className="error" role="alert">{SIGN_IN_CHECK_FAILED}</p>}
           {!supabase ? (
@@ -54,9 +54,9 @@ export default async function ResetPassword({ searchParams }: { searchParams: Pr
             <form action={setNewPassword} className="stack panel">
               <label htmlFor="password">New password (at least {MIN_PASSWORD_LENGTH} characters)</label>
               <input id="password" name="password" type="password" autoComplete="new-password" required />
-              <label htmlFor="confirm">Confirm new password</label>
+              <label htmlFor="confirm">Confirm New Password</label>
               <input id="confirm" name="confirm" type="password" autoComplete="new-password" required />
-              <button type="submit">Save new password</button>
+              <button type="submit">Save New Password</button>
             </form>
           ) : (
             !checkFailed && (

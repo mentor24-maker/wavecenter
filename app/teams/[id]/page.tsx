@@ -3,6 +3,7 @@ import { AVATARS } from "../../../core/profiles.ts";
 import { DATE } from "../../projects/projectClient";
 import { discussionPodLine, TEAM_PODS, teamDiscussionBoardHref } from "../../projects/projectPods";
 import { loadTeam, TeamProblem, TeamShell } from "../loadTeam";
+import TitleRow from "../../TitleRow";
 
 const symbolOf = (avatar: string | null) => AVATARS.find((a) => a.id === avatar)?.symbol ?? "👤";
 
@@ -26,7 +27,7 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
 
   return (
     <TeamShell header={load.header}>
-      <h1>{team.name}</h1>
+      <TitleRow title={team.name} trail={[{ label: "Teams", href: "/teams" }]} />
       <dl className="project-facts">
         <dt>Slug</dt>
         <dd><code>{team.slug}</code></dd>
@@ -57,7 +58,7 @@ export default async function TeamPage({ params }: { params: Promise<{ id: strin
       )}
       {mayManage ? (
         <p>
-          <Link className="button" href="/teams">Edit this team in the Team Manager</Link>
+          <Link className="button" href="/teams">Edit This Team in the Team Manager</Link>
         </p>
       ) : (
         <p className="note">Only an admin or an editor can change a team.</p>

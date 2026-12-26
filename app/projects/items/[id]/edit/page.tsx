@@ -2,6 +2,7 @@ import { possibleParents } from "../../../../../core/projects.ts";
 import { loadProject, ProjectShell } from "../../loadProject";
 import ProjectEditForm from "./ProjectEditForm";
 import ProjectTagsEditor from "./ProjectTagsEditor";
+import TitleRow from "../../../../TitleRow";
 
 /**
  * Editing one project (WC-183): Name, slug, description, details (the
@@ -18,7 +19,7 @@ export default async function EditProjectPage({ params }: { params: Promise<{ id
   if (!load.ok) {
     return (
       <ProjectShell header={load.header}>
-        <h1>Edit project</h1>
+        <TitleRow title="Edit Project" trail={[{ label: "Projects", href: "/projects" }]} />
         <p className="error" role="alert">{load.problem}</p>
       </ProjectShell>
     );
@@ -27,7 +28,7 @@ export default async function EditProjectPage({ params }: { params: Promise<{ id
   if (!mayChange) {
     return (
       <ProjectShell header={load.header}>
-        <h1>Edit project: {project.name}</h1>
+        <TitleRow title="Edit" trail={[{ label: "Projects", href: "/projects" }, { label: project.name, href: `/projects/items/${project.id}` }, { label: "Edit" }]} />
         <p className="error" role="alert">Only the member who added this project, or an admin, can change it.</p>
       </ProjectShell>
     );
@@ -35,7 +36,7 @@ export default async function EditProjectPage({ params }: { params: Promise<{ id
   const parents = possibleParents(projects, project.id).map((t) => ({ id: t.id, name: t.name }));
   return (
     <ProjectShell header={load.header}>
-      <h1>Edit project: {project.name}</h1>
+      <TitleRow title="Edit" trail={[{ label: "Projects", href: "/projects" }, { label: project.name, href: `/projects/items/${project.id}` }, { label: "Edit" }]} />
       <ProjectEditForm
         id={project.id}
         initial={{ name: project.name, slug: project.slug, description: project.description, details: project.details, parentId: project.parentId ?? "" }}

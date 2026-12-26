@@ -234,7 +234,7 @@ function MeetingDay({
       <div className="buttons">
         {team.mine && !editing && (
           <button type="button" onClick={() => { setEditing("new"); setNotice(null); }}>
-            {meetings.length === 0 ? "Plan a meeting" : "Plan another meeting"}
+            {meetings.length === 0 ? "Plan a Meeting" : "Plan Another Meeting"}
           </button>
         )}
         <button type="button" className="quiet" disabled={busy} onClick={() => dialog.current?.close()}>Close</button>
@@ -309,8 +309,8 @@ function MeetingItem({
         (confirming ? (
           <p>
             <span className="note block">Delete {meeting.title}? Its invitations go with it.</span>
-            <button type="button" className="link" disabled={pending} onClick={remove}>{pending ? "Deleting…" : "Yes, delete"}</button>{" "}
-            <button type="button" className="link" disabled={pending} onClick={() => setConfirming(false)}>Keep it</button>
+            <button type="button" className="link" disabled={pending} onClick={remove}>{pending ? "Deleting…" : "Yes, Delete"}</button>{" "}
+            <button type="button" className="link" disabled={pending} onClick={() => setConfirming(false)}>Keep It</button>
           </p>
         ) : (
           <p>
@@ -433,7 +433,7 @@ function MeetingForm({
       <label htmlFor={`${id}-title`}>Title</label>
       <input id={`${id}-title`} required maxLength={MEETING_TITLE_MAX} value={fields.title} autoFocus
         onChange={(e) => setFields({ ...fields, title: e.target.value })} />
-      <label htmlFor={`${id}-time`}>Start time (Mountain time)</label>
+      <label htmlFor={`${id}-time`}>Start Time (Mountain Time)</label>
       <input id={`${id}-time`} type="time" required value={fields.startTime}
         onChange={(e) => setFields({ ...fields, startTime: e.target.value })} />
       <label htmlFor={`${id}-venue`}>Venue</label>
@@ -443,7 +443,7 @@ function MeetingForm({
       <textarea id={`${id}-notes`} rows={3} maxLength={MEETING_NOTES_MAX} value={fields.notes}
         onChange={(e) => setFields({ ...fields, notes: e.target.value })} />
       <fieldset className="invite-picker">
-        <legend>Invite members</legend>
+        <legend>Invite Members</legend>
         {peopleError !== null ? (
           <p className="error" role="alert">The member list could not be loaded, so no one can be invited right now: {peopleError}</p>
         ) : !people || people.length === 0 ? (
@@ -470,7 +470,7 @@ function MeetingForm({
       </fieldset>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="line">
-        <button type="submit" disabled={pending}>{pending ? "Saving…" : "Save meeting"}</button>{" "}
+        <button type="submit" disabled={pending}>{pending ? "Saving…" : "Save Meeting"}</button>{" "}
         <button type="button" className="link" disabled={pending} onClick={onCancel}>Cancel</button>
       </div>
     </form>

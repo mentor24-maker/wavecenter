@@ -49,7 +49,7 @@ export default function StartThread({
 
   return (
     <form className="start-thread" onSubmit={submit} aria-label={`Start a thread on "${subjectName}"`}>
-      <h2>Start a thread</h2>
+      <h2>Start a Thread</h2>
       <label>
         Title
         <input
@@ -69,7 +69,7 @@ export default function StartThread({
         disabled={pending}
       />
       <p>
-        <button type="submit" disabled={pending || !title.trim() || !body.trim()}>{pending ? "Starting…" : "Start the thread"}</button>
+        <button type="submit" disabled={pending || !title.trim() || !body.trim()}>{pending ? "Starting…" : "Start the Thread"}</button>
       </p>
       {error && <p className="error" role="alert">{error}</p>}
     </form>

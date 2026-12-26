@@ -6,6 +6,7 @@ import { fullDate } from "../../../../tasks/listView";
 import { loadProject, ProjectShell } from "../../loadProject";
 import { startThread } from "../../../actions";
 import StartThread from "./StartThread";
+import TitleRow from "../../../../TitleRow";
 
 /**
  * A project's discussion board (WC-317): the project's name (a link back to
@@ -20,7 +21,7 @@ export default async function DiscussionBoard({ params }: { params: Promise<{ id
   if (!load.ok) {
     return (
       <ProjectShell header={load.header}>
-        <h1>{load.notFound ? "No such project" : "Discussion"}</h1>
+        <TitleRow title={load.notFound ? "No Such Project" : "Discussion"} trail={[{ label: "Projects", href: "/projects" }]} />
         <p className="error" role="alert">{load.problem}</p>
       </ProjectShell>
     );
@@ -36,10 +37,7 @@ export default async function DiscussionBoard({ params }: { params: Promise<{ id
 
   return (
     <ProjectShell header={load.header}>
-      <p className="note">
-        <Link href={`/projects/items/${project.id}`}>← {project.name}</Link>
-      </p>
-      <h1>Discussion: {project.name}</h1>
+      <TitleRow title="Discussion" trail={[{ label: "Projects", href: "/projects" }, { label: project.name, href: `/projects/items/${project.id}` }, { label: "Discussion" }]} />
       <StartThread start={startThread.bind(null, project.id)} boardHref={`/projects/items/${project.id}/discussion`} subjectName={project.name} />
       <h2>Threads</h2>
       {!read.ok ? (

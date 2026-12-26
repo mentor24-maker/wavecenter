@@ -92,7 +92,7 @@ export default function Messaging({
     <section className="panel messaging" aria-labelledby="messaging-heading">
       <h2 id="messaging-heading">Messages</h2>
       <SendMessage key={draft?.n ?? 0} recipients={recipients} blocked={sendBlocked} draft={draft} />
-      <h3>Sent and received</h3>
+      <h3>Sent and Received</h3>
       <MessageTable messages={messages} readError={readError} marksError={marksError} onReply={reply} />
     </section>
   );
@@ -308,14 +308,14 @@ function MessageTable({
         </select>
         <label className="check">
           <input type="checkbox" checked={filter.starredOnly} onChange={(e) => setFilter({ ...filter, starredOnly: e.target.checked })} />
-          Starred only
+          Starred Only
         </label>
         <label className="check">
           <input type="checkbox" checked={filter.showTrash} onChange={(e) => setFilter({ ...filter, showTrash: e.target.checked })} />
           Show trash{inTrash > 0 ? ` (${inTrash})` : ""}
         </label>
         {(filtering || filter.showTrash) && (
-          <button type="button" className="link" onClick={() => setFilter(NO_MESSAGE_FILTER)}>Clear filters</button>
+          <button type="button" className="link" onClick={() => setFilter(NO_MESSAGE_FILTER)}>Clear Filters</button>
         )}
       </form>
       {filtering && (
@@ -340,7 +340,7 @@ function MessageTable({
                   <span className="note" role="status">{emptyWhy} </span>
                   {filtering && (
                     <button type="button" className="link" onClick={() => setFilter({ ...NO_MESSAGE_FILTER, showTrash: filter.showTrash })}>
-                      Clear the filters
+                      Clear the Filters
                     </button>
                   )}
                 </td>
@@ -376,7 +376,7 @@ function MessageTable({
                         className={m.starred ? "icon-button starred" : "icon-button"}
                         aria-label={`Star ${about}`}
                         aria-pressed={m.starred}
-                        title={m.starred ? "Starred: click to unstar" : "Star: mark as important"}
+                        title={m.starred ? "Starred: Click to Unstar" : "Star: Mark as Important"}
                         disabled={busy}
                         onClick={() => mark(m, { starred: !m.starred })}
                       >
@@ -391,7 +391,7 @@ function MessageTable({
                           type="button"
                           className="icon-button danger"
                           aria-label={`Move ${about} to your trash`}
-                          title="Trash: hide from your messages (you can restore it)"
+                          title="Trash: Hide from Your Messages (You Can Restore It)"
                           disabled={busy}
                           onClick={() => mark(m, { trashed: true })}
                         >

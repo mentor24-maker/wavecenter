@@ -13,6 +13,7 @@ import {
 import { currentUser, SIGN_IN_CHECK_FAILED, supabaseForRequest } from "../lib/supabase";
 import SiteHeader from "../SiteHeader";
 import MemberTable from "./MemberTable";
+import TitleRow from "../TitleRow";
 
 /** Join dates are shown in Mountain time, Dane's own. */
 const DAY = new Intl.DateTimeFormat("en-US", { timeZone: "America/Denver", month: "short", day: "numeric", year: "numeric" });
@@ -50,7 +51,7 @@ export default async function Members() {
       <>
         <SiteHeader />
         <main>
-          <h1>Members</h1>
+          <TitleRow title="Members" />
           <p className="error" role="alert">
             {!supabase ? "This copy of WaveCenter has no database settings, so there are no members to show." : SIGN_IN_CHECK_FAILED}
           </p>
@@ -75,7 +76,7 @@ export default async function Members() {
       <>
         <SiteHeader name={name} isAdmin={role.error === null && mayOpenAdmin(role.value)} points={points} />
         <main>
-          <h1>Members</h1>
+          <TitleRow title="Members" />
           {role.error !== null ? (
             <p className="error" role="alert">Your role could not be loaded: {role.error}. Try reloading the page.</p>
           ) : (
@@ -101,8 +102,8 @@ export default async function Members() {
     <>
       <SiteHeader name={name} isAdmin={role.error === null && mayOpenAdmin(role.value)} points={points} />
       <main>
-        <h1>Members</h1>
-        <p className="lede">
+        <TitleRow title="Members" />
+        <p>
           Everyone in WaveCenter and their role.{" "}
           {actions.includes("change-role") ? "A role change saves as soon as you pick it." : "Only an admin can change a role."}
           {actions.includes("message") && ` ${messageEnvelopeNote(brevoMailer() !== null && serviceAddressBook() !== null)}`}
@@ -117,7 +118,7 @@ export default async function Members() {
           <h2>Members</h2>
           <MemberList members={members} emails={emails} me={user.id} actions={actions} />
 
-          <h2>Roles and permissions</h2>
+          <h2>Roles and Permissions</h2>
           <PermissionTable lists={lists} />
         </div>
       </main>

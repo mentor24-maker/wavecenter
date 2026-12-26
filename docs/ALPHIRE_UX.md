@@ -13,8 +13,9 @@ colour word in the rulebook (green for Save, red for Delete, blue for the main
 action) says which kind of button it is; the shade is WaveCenter's. No Alphire
 colour is brought in.
 
-This ticket (WC-381) is section 2 only, the base values. Titles, buttons,
-dialogs, forms, messages and tables follow in WC-382 to WC-389.
+WC-381 took section 2, the base values. WC-382 took sections 1, 4 and 5:
+capital letters, the title row and headings, and tabs (below). Buttons,
+dialogs, forms, messages and tables follow in WC-383 to WC-389.
 
 ## Where the values live
 
@@ -72,6 +73,37 @@ dark.
   the landing page's headline, and sizes set by the screen (`vw`, `cqw`, `ch`).
 - Corners stay WaveCenter's: `--radius` (10px) and its own `--radius-chip`,
   `--radius-pod`, `--radius-wide`, `--radius-lg`.
+
+## Titles, headings and tabs (WC-382: Alphire UX 1, 4 and 5)
+
+- **One title row per screen**, `app/TitleRow.tsx`: the plain title (`<h1>`,
+  24px, weight 800), the screen's main button at the right, and at most one
+  line under it (`.page-desc`). Where pages nest it draws a trail above the
+  bare title: Projects › the project's name › Edit; Teams › the team's name ›
+  Discussion; Admin › Website › the page's name; Game › How Points Work.
+  The Tasks page keeps its Launch AI Agents switch at the right of its row.
+- **Three heading levels under the title:** `h2` a section (`--text-lg`, 700),
+  `h3` a sub-section (`--text-base`, 700). No spaced capitals.
+- **One tab bar**, `.tabs`: links with `aria-current="page"`. The Game menu
+  (My Points, Leaderboard, Manage) and Comm's Sync and Async both use it.
+- **Title Case** (1.1 to 1.3, `scripts/lib/titleCase.mjs`) for headings,
+  buttons, links drawn as buttons, `<summary>` toggles, column headings,
+  labels, legends, captions and an icon button's `title`. `npm run verify`
+  checks them (`scripts/lib/screenTitles.test.mjs`, which reads the source
+  with the TypeScript parser). A small word that is part of the verb ("Log
+  **In**") is capitalised by hand; the check cannot tell. Words broken up by
+  something filled in while the app runs are not checked (1.4). The browser
+  tab keeps the one title, "WaveCenter".
+
+**Exceptions (these keep their old look and words):** a published website page
+(`/site/<address>`, also Home when a page is marked as home), the page editor
+`/admin/website/[id]/edit` and every file under `app/site/`: all wear
+`.keeps-look`, which holds the old `h1` to `h3` values (1.75rem title, small
+spaced capitals for `h2`, the browser's own `h3`). The signed-out picture pages
+(`.landing`) and Home's glass boxes (`.home-page .dashboard`) hold the same
+values, so their large titles keep their size. Their words are not changed
+either. The held rule is `:where(.keeps-look, .landing, .home-page .dashboard)`
+in `app/globals.css`.
 
 ## Taking newer shared values
 

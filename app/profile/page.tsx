@@ -18,6 +18,7 @@ import EmailForm from "./EmailForm";
 import PrivacySummary from "./PrivacySummary";
 import ProfileForm from "./ProfileForm";
 import SocialLinksForm from "./SocialLinksForm";
+import TitleRow from "../TitleRow";
 
 type Read<T> = { value: T; error: null } | { value: null; error: string };
 
@@ -55,7 +56,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
       <>
         <SiteHeader />
         <main>
-          <h1>Your profile</h1>
+          <TitleRow title="Your Profile" />
           <p className="error" role="alert">
             {!supabase ? "This copy of WaveCenter has no database settings, so there is no profile to show." : SIGN_IN_CHECK_FAILED}
           </p>
@@ -96,8 +97,8 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
     <>
       <SiteHeader name={profile?.displayName?.trim() || (user.email ?? "you")} isAdmin={isAdmin} points={points} />
       <main>
-        <h1>Your profile</h1>
-        <p className="lede">
+        <TitleRow title="Your Profile" />
+        <p>
           Your profile starts completely anonymous. You choose what, if anything, other members can see.{" "}
           <Link href="/privacy">Why WaveCenter puts privacy first</Link>
         </p>
@@ -117,7 +118,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
             </div>
           </>
         )}
-        <h2>Social media</h2>
+        <h2>Social Media</h2>
         {links.error !== null || links.value === null ? (
           <p className="error" role="alert">
             Your social media links could not be loaded: {links.error}. Nothing is shown so nothing wrong is saved over them; try reloading the page.
@@ -127,7 +128,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
             <SocialLinksForm initial={links.value} profileVisibility={profile?.visibility ?? null} />
           </div>
         )}
-        <h2>Your contacts</h2>
+        <h2>Your Contacts</h2>
         {members.error !== null ? (
           <p className="error" role="alert">
             Your contacts could not be loaded: {members.error}. Nothing has been lost; try reloading the page.
@@ -147,7 +148,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
             />
           </div>
         )}
-        <h2>Email address</h2>
+        <h2>Email Address</h2>
         {emailLink === "expired" && (
           <p className="error" role="alert">
             That link has expired or was already used, so it changed nothing. Your email is{" "}

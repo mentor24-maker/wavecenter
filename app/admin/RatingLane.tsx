@@ -67,7 +67,7 @@ export default function RatingLane({ pass, readError, now }: { pass: RatingPassR
       </ul>
       {pass.failed.length > 0 && (
         <>
-          <h3>Not rated in the last pass</h3>
+          <h3>Not Rated in the Last Pass</h3>
           <ul>
             {pass.failed.map((f) => (
               <li key={f.taskId}>

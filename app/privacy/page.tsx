@@ -4,6 +4,7 @@ import { headerIsAdmin } from "../lib/memberRoleStore";
 import { currentUser, supabaseForRequest } from "../lib/supabase";
 import { PRIVACY_POLICY_URL } from "../legalLinks";
 import SiteHeader from "../SiteHeader";
+import TitleRow from "../TitleRow";
 
 /**
  * Privacy and Security First: Dane's article from
@@ -24,7 +25,7 @@ export default async function Privacy() {
     <>
       <SiteHeader name={name} isAdmin={isAdmin} points={points} />
       <main>
-        <h1>Privacy and Security First</h1>
+        <TitleRow title="Privacy and Security First" />
         <p className="note">
           This is WaveCenter&rsquo;s approach to privacy. For the formal policy, read WaveCenter&rsquo;s{" "}
           <a href={PRIVACY_POLICY_URL}>Privacy Policy</a>.

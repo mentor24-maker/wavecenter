@@ -58,7 +58,7 @@ type Message = { ok: boolean; text: string } | null;
 
 function ExpandButton({ label, onClick, disabled }: { label: string; onClick: () => void; disabled?: boolean }) {
   return (
-    <button type="button" className="icon-button expand" aria-label={label} title="Open in a large box" onClick={onClick} disabled={disabled}>
+    <button type="button" className="icon-button expand" aria-label={label} title="Open in a Large Box" onClick={onClick} disabled={disabled}>
       <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
       </svg>
@@ -114,7 +114,7 @@ function FactorCell({
               </select>
             </label>
             <button type="button" className={`factor-reason${reasons[k].trim() ? "" : " empty"}`} aria-label={why} title={why} onClick={() => onReason(k)} disabled={disabled}>
-              why
+              Why
             </button>
           </div>
         );
@@ -272,7 +272,7 @@ export function RuleRow({ rule: stored, active, detail }: { rule: ScoringRule; a
               <textarea rows={3} maxLength={FIELD_MAX[field]} {...box} onChange={(e) => setDraft(e.target.value)} />
             )
           ) : (
-            <button type="button" className="cell-edit" title="Click to change" aria-label={`Change ${label}: ${shown || "empty"}`} onClick={() => start(field)} disabled={pending}>
+            <button type="button" className="cell-edit" title="Click to Change" aria-label={`Change ${label}: ${shown || "empty"}`} onClick={() => start(field)} disabled={pending}>
               {shown || <span className="note">Empty, click to add</span>}
             </button>
           )}
@@ -304,7 +304,7 @@ export function RuleRow({ rule: stored, active, detail }: { rule: ScoringRule; a
         <td className="col-status">
           {active ? <span>Active</span> : <span className="badge">Not active yet</span>}
           <details className="rule-detail">
-            <summary>{active ? "How it is recorded" : "Why not"}</summary>
+            <summary>{active ? "How It Is Recorded" : "Why Not"}</summary>
             {detail}
           </details>
           {popup && (
@@ -422,7 +422,7 @@ export function NewRuleRow() {
         {textCell("description")}
         {textCell("criteria")}
         <td className="col-status">
-          <button type="button" onClick={add} disabled={pending}>Add action</button>
+          <button type="button" onClick={add} disabled={pending}>Add Action</button>
           {pending && <span className="note"> Saving…</span>}
           {popup && (
             <TextDialog

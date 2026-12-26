@@ -85,7 +85,7 @@ export default function ProjectsTable({ projects }: { projects: ViewProject[] })
           {chosenGone && <option value={filter.parent}>Under a project with no sub-projects now</option>}
         </select>
         {filtering && (
-          <button type="button" className="link" onClick={() => setFilter(NO_PROJECT_FILTER)}>Clear filters</button>
+          <button type="button" className="link" onClick={() => setFilter(NO_PROJECT_FILTER)}>Clear Filters</button>
         )}
       </form>
       {filtering && <p className="note" role="status">Showing {shown.length} of {projects.length} projects.</p>}
@@ -111,7 +111,7 @@ export default function ProjectsTable({ projects }: { projects: ViewProject[] })
             <tr>
               <td colSpan={5}>
                 <span className="note" role="status">No projects match this filter. </span>
-                <button type="button" className="link" onClick={() => setFilter(NO_PROJECT_FILTER)}>Clear the filters</button>
+                <button type="button" className="link" onClick={() => setFilter(NO_PROJECT_FILTER)}>Clear the Filters</button>
               </td>
             </tr>
           ) : (

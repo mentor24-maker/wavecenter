@@ -3,6 +3,7 @@ import { Fragment } from "react";
 import RichText from "../../../tasks/RichText";
 import { DATE } from "../../projectClient";
 import { loadTag, relatedOf, TagShell } from "../loadTag";
+import TitleRow from "../../../TitleRow";
 
 /**
  * One Projects tag on its own page (WC-186): its name, slug, related tags,
@@ -17,7 +18,7 @@ export default async function TagPage({ params }: { params: Promise<{ id: string
   if (!load.ok) {
     return (
       <TagShell header={load.header}>
-        <h1>Tag</h1>
+        <TitleRow title="Tag" trail={[{ label: "Projects", href: "/projects" }]} />
         <p className="error" role="alert">{load.problem}</p>
       </TagShell>
     );
@@ -29,7 +30,9 @@ export default async function TagPage({ params }: { params: Promise<{ id: string
 
   return (
     <TagShell header={load.header}>
-      <h1>{tag.name}</h1>
+      <TitleRow title={tag.name} trail={[{ label: "Projects", href: "/projects" }]}>
+        {mayChange ? <Link className="button" href={`/projects/tags/${tag.id}/edit`}>Edit Tag</Link> : null}
+      </TitleRow>
       <dl className="project-facts">
         <dt>Slug</dt>
         <dd><code>{tag.slug}</code></dd>
@@ -56,7 +59,7 @@ export default async function TagPage({ params }: { params: Promise<{ id: string
           )}
         </dd>
       </dl>
-      <h2>Projects with this tag</h2>
+      <h2>Projects with This Tag</h2>
       {!projects.ok ? (
         <p className="error" role="alert">{projects.problem}</p>
       ) : projects.projects.length ? (
@@ -72,15 +75,11 @@ export default async function TagPage({ params }: { params: Promise<{ id: string
       {tag.details.trim() ? (
         <RichText body={tag.details} className="project-details" />
       ) : (
-        <p className="note">No details yet.{mayChange ? " Choose Edit tag to add some." : ""}</p>
+        <p className="note">No details yet.{mayChange ? " Choose Edit Tag to add some." : ""}</p>
       )}
-      {mayChange ? (
-        <p>
-          <Link className="button" href={`/projects/tags/${tag.id}/edit`}>Edit tag</Link>
-        </p>
-      ) : (
+      {!mayChange ? (
         <p className="note">Only the member who added this tag, or an admin, can change it.</p>
-      )}
+      ) : null}
     </TagShell>
   );
 }

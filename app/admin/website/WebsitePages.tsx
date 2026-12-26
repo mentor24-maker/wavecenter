@@ -51,7 +51,7 @@ export default function WebsitePages({ pages }: { pages: SitePage[] | string }) 
     <section aria-label="Pages">
       <h2>Pages</h2>
       <details className="project-add">
-        <summary>New page</summary>
+        <summary>New Page</summary>
         <form className="site-page-form" onSubmit={submit} aria-label="New page" noValidate>
           <label htmlFor={`${id}-name`}>Name</label>
           <input id={`${id}-name`} type="text" maxLength={SITE_PAGE_NAME_MAX} value={name} placeholder="About us"
@@ -63,7 +63,7 @@ export default function WebsitePages({ pages }: { pages: SitePage[] | string }) 
           <p id={`${id}-slug-help`} className="note">
             Lower-case letters and digits, with single hyphens between words. Leave it blank to make it from the name.
           </p>
-          <button type="submit" disabled={pending}>{pending ? "Making…" : "Make page"}</button>
+          <button type="submit" disabled={pending}>{pending ? "Making…" : "Make Page"}</button>
         </form>
         {error && <p className="error" role="alert">{error}</p>}
         {notice && <p className="note" role="status">{notice}</p>}

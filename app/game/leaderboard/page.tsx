@@ -7,6 +7,7 @@ import { headerIsAdmin } from "../../lib/memberRoleStore";
 import { currentUser, SIGN_IN_CHECK_FAILED, supabaseForRequest } from "../../lib/supabase";
 import SiteHeader from "../../SiteHeader";
 import GameMenu, { mayManageGame } from "../GameMenu";
+import TitleRow from "../../TitleRow";
 
 type Read<T> = { value: T; error: null } | { value: null; error: string };
 
@@ -44,7 +45,7 @@ export default async function Leaderboard() {
       <>
         <SiteHeader />
         <main>
-          <h1>Game</h1>
+          <TitleRow title="Game" />
           <GameMenu current="leaderboard" />
           {!supabase ? (
             <p className="error" role="alert">This copy of WaveCenter has no database settings, so there is no leaderboard to show.</p>
@@ -68,9 +69,9 @@ export default async function Leaderboard() {
     <>
       <SiteHeader name={name} isAdmin={isAdmin} points={points} />
       <main>
-        <h1>Game</h1>
+        <TitleRow title="Game" />
         <GameMenu current="leaderboard" mayManage={mayManage} />
-        <p className="lede">
+        <p>
           Every member, ranked by their total points. <b>Granular</b> is the points earned for each action, the same
           number My Points shows. <b>Globular</b> is the points on the tasks they have finished. <b>Tasks</b> is how
           many tasks they have finished. <b>Total</b> is Granular plus Globular.
@@ -90,7 +91,7 @@ export default async function Leaderboard() {
 function Board({ rows }: { rows: LeaderboardRow[] }) {
   return (
     <table className="game members leaderboard">
-      <caption className="sr-only">Members ranked by total points</caption>
+      <caption className="sr-only">Members Ranked by Total Points</caption>
       <thead>
         <tr>
           <th scope="col" className="num">Rank</th>

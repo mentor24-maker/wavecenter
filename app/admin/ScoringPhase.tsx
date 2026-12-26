@@ -67,10 +67,10 @@ export default function ScoringPhase({ phase, phaseError, me }: { phase: Phase |
         <b>Scoring is provisional:</b> points can still be rescored.
       </p>
       <p>
-        <button type="button" onClick={open}>Make points final</button>
+        <button type="button" onClick={open}>Make Points Final</button>
       </p>
       <dialog ref={dialog} className="text-dialog factor-dialog" aria-label="Make points final" onClick={onClick}>
-        <h2>Make points final?</h2>
+        <h2>Make Points Final?</h2>
         <p>
           <b>This cannot be undone.</b> Once points are final, “Rescore past points” stops working for good: every point a
           member has earned keeps the value it was credited, and nobody can rescore history from the app again.
@@ -84,7 +84,7 @@ export default function ScoringPhase({ phase, phaseError, me }: { phase: Phase |
         {error && <p className="error" role="alert">{error}</p>}
         <div className="buttons">
           <button type="button" onClick={confirm} disabled={pending || typed.trim() !== FINAL_CONFIRMATION}>
-            Make points final
+            Make Points Final
           </button>
           <button type="button" onClick={() => dialog.current?.close()} disabled={pending}>Cancel</button>
           {pending && <span className="note">Working…</span>}

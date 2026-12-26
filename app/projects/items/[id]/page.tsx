@@ -10,6 +10,7 @@ import { readProjectReport } from "../../../lib/projectThreadStore";
 import { supabaseForRequest } from "../../../lib/supabase";
 import ProjectFamily from "./ProjectFamily";
 import type { TaskStatus } from "../../../../core/tasks.ts";
+import TitleRow from "../../../TitleRow";
 
 const STATUS_LABEL: Record<TaskStatus, string> = { proposed: "Proposed", todo: "To do", doing: "Doing", done: "Done" };
 
@@ -33,7 +34,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   if (!load.ok) {
     return (
       <ProjectShell header={load.header}>
-        <h1>{load.notFound ? "No such project" : "Project"}</h1>
+        <TitleRow title={load.notFound ? "No Such Project" : "Project"} trail={[{ label: "Projects", href: "/projects" }]} />
         <p className="error" role="alert">{load.problem}</p>
       </ProjectShell>
     );
@@ -58,7 +59,9 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
 
   return (
     <ProjectShell header={load.header}>
-      <h1>{project.name}</h1>
+      <TitleRow title={project.name} trail={[{ label: "Projects", href: "/projects" }]}>
+        {mayChange ? <Link className="button" href={`/projects/items/${project.id}/edit`}>Edit Project</Link> : null}
+      </TitleRow>
       <dl className="project-facts">
         <dt>Slug</dt>
         <dd><code>{project.slug}</code></dd>
@@ -78,7 +81,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
               </Fragment>
             ))
           ) : (
-            <span className="note">No tags yet.{mayChange ? " Choose Edit project to add some." : ""}</span>
+            <span className="note">No tags yet.{mayChange ? " Choose Edit Project to add some." : ""}</span>
           )}
         </dd>
         <dt>Added</dt>
@@ -99,21 +102,17 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
       ) : (
         <p className="note">No sub-projects yet.</p>
       )}
-      <h2>Place among the projects</h2>
+      <h2>Place Among the Projects</h2>
       <ProjectFamily projectId={project.id} parentId={project.parentId ?? ""} mayMoveThis={mayChange} parents={parents} adoptable={adoptable} />
       <h2>Details</h2>
       {project.details.trim() ? (
         <RichText body={project.details} className="project-details" />
       ) : (
-        <p className="note">No details yet.{mayChange ? " Choose Edit project to add some." : ""}</p>
+        <p className="note">No details yet.{mayChange ? " Choose Edit Project to add some." : ""}</p>
       )}
-      {mayChange ? (
-        <p>
-          <Link className="button" href={`/projects/items/${project.id}/edit`}>Edit project</Link>
-        </p>
-      ) : (
+      {!mayChange ? (
         <p className="note">Only the member who added this project, or an admin, can change it.</p>
-      )}
+      ) : null}
       <section className="pods project-pods" aria-label="About this project">
         {PROJECT_PODS.map((pod) =>
           pod.key === "discussion" ? (

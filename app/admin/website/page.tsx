@@ -1,7 +1,7 @@
-import Link from "next/link";
 import SiteHeader from "../../SiteHeader";
 import { loadWebsite } from "./loadWebsite";
 import WebsitePages from "./WebsitePages";
+import TitleRow from "../../TitleRow";
 
 /**
  * Admin → Website: the website manager, WaveCenter's own page builder
@@ -22,8 +22,7 @@ export default async function Website() {
     <>
       <SiteHeader {...load.header} />
       <main>
-        <p className="note"><Link href="/admin">← Admin</Link></p>
-        <h1>Website</h1>
+        <TitleRow title="Website" trail={[{ label: "Admin", href: "/admin" }]} />
         {!load.ok ? (
           <p className={load.kind} role={load.kind === "error" ? "alert" : "status"}>{load.problem}</p>
         ) : (

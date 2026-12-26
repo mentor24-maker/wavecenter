@@ -143,9 +143,9 @@ export default function RescorePastPoints({
                 <tr>
                   <th scope="col">Rescore</th>
                   <th scope="col">Action</th>
-                  <th scope="col" className="num">Times done</th>
-                  <th scope="col" className="num">Credited now</th>
-                  <th scope="col" className="num">Would be credited</th>
+                  <th scope="col" className="num">Times Done</th>
+                  <th scope="col" className="num">Credited Now</th>
+                  <th scope="col" className="num">Would Be Credited</th>
                   <th scope="col" className="num">Difference</th>
                 </tr>
               </thead>
@@ -179,15 +179,15 @@ export default function RescorePastPoints({
               </tbody>
             </table>
           </div>
-          <h3>Each member</h3>
+          <h3>Each Member</h3>
           <p className="note">Total after counts only the ticked actions.</p>
           <div className="rule-table-wrap">
             <table className="game">
               <thead>
                 <tr>
                   <th scope="col">Member</th>
-                  <th scope="col" className="num">Total now</th>
-                  <th scope="col" className="num">Total after</th>
+                  <th scope="col" className="num">Total Now</th>
+                  <th scope="col" className="num">Total After</th>
                 </tr>
               </thead>
               <tbody>
@@ -209,7 +209,7 @@ export default function RescorePastPoints({
             </table>
           </div>
           <p>
-            <button type="button" onClick={rescore} disabled={pending || !chosen.length}>Rescore these</button>
+            <button type="button" onClick={rescore} disabled={pending || !chosen.length}>Rescore These</button>
           </p>
         </>
       )}

@@ -18,7 +18,7 @@ export default function TaskScore({ score, rating, error }: { score: Score | nul
   if (error || !score) {
     return (
       <section className="task-score box">
-        <h2>How this task is scored</h2>
+        <h2>How This Task Is Scored</h2>
         <p className="error" role="alert">
           How this task is scored could not be loaded: {error ?? "no answer came back"}. Its points have not changed; try reloading the page.
         </p>
@@ -29,7 +29,7 @@ export default function TaskScore({ score, rating, error }: { score: Score | nul
 
   return (
     <section className="task-score box">
-      <h2>How this task is scored</h2>
+      <h2>How This Task Is Scored</h2>
       {!rating ? (
         <p className="note">The AI has not rated this task yet.</p>
       ) : (

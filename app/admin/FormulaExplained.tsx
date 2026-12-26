@@ -9,7 +9,7 @@ import { FACTOR_KEYS, FACTOR_MAX, FACTOR_TESTS, FORMULA_EXAMPLES, granularWorkin
 export default function FormulaExplained() {
   return (
     <details className="formula-explained">
-      <summary>How the formula works</summary>
+      <summary>How the Formula Works</summary>
       <p>
         <b>Points = 1 + E + 2 × V + R</b>. Each action is scored on four factors, and the formula turns three of them
         into its points. The starting 1 is there because every recorded action counts for something, so the lowest
