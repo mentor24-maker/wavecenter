@@ -1,4 +1,4 @@
-## 2026-12-25 — Give every WaveCenter screen one clear title and tidy headings (#PR)
+## 2026-12-25 — Give every WaveCenter screen one clear title and tidy headings (#338)
 
 Every screen now starts the same way: one plain title, the screen's main button
 at its right, and, where pages nest, a small trail above it that leads back
