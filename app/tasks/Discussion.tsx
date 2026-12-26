@@ -191,7 +191,7 @@ export default function Discussion({
         <span>
           <button type="submit" disabled={pending || !draft.trim()}>Post</button>{" "}
           {canAttach ? (
-            <label className="link attach">
+            <label className="btn btn-sm attach">
               Attach
               <input type="file" multiple hidden aria-label={`Attach files to the new comment on "${taskTitle}"`} disabled={pending} onChange={pickFiles} />
             </label>

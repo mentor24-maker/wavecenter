@@ -357,7 +357,7 @@ function MyAnswer({
       <p className="note">You are invited. Your answer: <b>{RESPONSE_LABEL[answer]}</b></p>
       <p>
         {INVITE_RESPONSES.map((r) => (
-          <button key={r} type="button" className={r === answer ? undefined : "quiet"} aria-pressed={r === answer} disabled={pending}
+          <button key={r} type="button" className={r === answer ? "btn btn-sm btn-primary" : "btn btn-sm"} aria-pressed={r === answer} disabled={pending}
             onClick={() => choose(r)}>
             {RESPONSE_CHOICE[r]}
           </button>

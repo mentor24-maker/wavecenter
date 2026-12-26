@@ -166,9 +166,12 @@ links drawn as small buttons are done (WC-392): see the last bullet.
   Proposals, Teams, Meetings, Projects, Tags and Tasks are `icon-button`s with
   a Lucide-style 1px icon from `app/Icon.tsx` and an aria-label; the bin is red
   on every screen (`button.icon-button.danger`). Text links that do something
-  are `btn btn-sm`; real links to another page stay links. Left alone because
-  published pages share them: the header, the emoji toggle and the Timeline
-  slider's Close.
+  are `btn btn-sm`, including the meeting answers (the chosen one adds
+  `btn-primary`) and the two Attach labels (a `label`, so the picker still
+  opens from the keyboard); real links to another page stay links. Left alone:
+  three numbers that open something (member count, points, factor score; named
+  in `NOT_A_KIND`), and, because published pages share them, the header, the
+  emoji toggle and the Timeline slider's Close.
 - The slice still to come: the green, red and one-blue colouring across the
   screens.
 

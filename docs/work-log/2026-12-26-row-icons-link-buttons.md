@@ -17,3 +17,8 @@ Vote, Remove a team member, Clear Dates, Explore, Preview) are now small
 buttons. Three numbers that open something (member count, points, factor
 score) stay as numbers, named on the check's list with the reason. The bin is
 now red on every screen, not blue on some.
+
+Second send-back: the meeting answers (Accept, Decline, Pending) are now three
+small buttons, the chosen one in the main blue. The two "Attach" labels (new
+task, new comment) now look like small buttons too; they stay labels so the
+file picker still opens as before. Docs and the pending-button list updated.

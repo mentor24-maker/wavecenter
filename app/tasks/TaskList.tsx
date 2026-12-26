@@ -473,7 +473,7 @@ export default function TaskList({
                   <option key={p.id} value={p.id}>Project: {p.name}</option>
                 ))}
               </select>
-              <label className="link attach">
+              <label className="btn btn-sm attach">
                 Attach
                 <input type="file" multiple hidden aria-label="Attach files to the new task" disabled={pending} onChange={pickForNew} />
               </label>
