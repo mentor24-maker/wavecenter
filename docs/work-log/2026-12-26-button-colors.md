@@ -1,4 +1,4 @@
-## 2026-12-26 — Color Save green, Delete red, and one main button blue (#PR)
+## 2026-12-26 — Color Save green, Delete red, and one main button blue (#341)
 
 Every button now says what it does by its colour. Save and go-ahead buttons
 (Save, Approve, Put These Live, Rescore These, Make Points Final) are green.
