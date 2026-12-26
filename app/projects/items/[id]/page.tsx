@@ -103,7 +103,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         <p className="note">No sub-projects yet.</p>
       )}
       <h2>Place Among the Projects</h2>
-      <ProjectFamily projectId={project.id} parentId={project.parentId ?? ""} mayMoveThis={mayChange} parents={parents} adoptable={adoptable} />
+      <ProjectFamily projectId={project.id} projectName={project.name} parentId={project.parentId ?? ""} mayMoveThis={mayChange} parents={parents} adoptable={adoptable} />
       <h2>Details</h2>
       {project.details.trim() ? (
         <RichText body={project.details} className="project-details" />

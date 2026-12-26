@@ -4,6 +4,7 @@ import { headerPoints } from "../lib/engagementStore";
 import { headerName } from "../lib/memberProfileStore";
 import { headerIsAdmin } from "../lib/memberRoleStore";
 import { currentUser, SIGN_IN_CHECK_FAILED, supabaseForRequest } from "../lib/supabase";
+import { MessageProvider } from "../MessageStrip";
 import SiteHeader from "../SiteHeader";
 import { mayChangeTag, mayChangeProject } from "../../core/projects.ts";
 import { listTags, listProjects } from "../lib/projectStore";
@@ -88,6 +89,7 @@ export default async function Projects() {
   return (
     <>
       <SiteHeader name={name} isAdmin={isAdmin} points={points} />
+      <MessageProvider>
       <main>
         <TitleRow title="Projects" />
         <p>
@@ -100,6 +102,7 @@ export default async function Projects() {
         </p>
         <ProjectLists projects={projects} tags={tags} />
       </main>
+      </MessageProvider>
     </>
   );
 }
