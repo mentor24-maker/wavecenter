@@ -103,27 +103,48 @@ const ownCss = read('app/globals.css');
 const shared = declarations(sharedCss).filter((d) => d.name.startsWith('--'));
 const own = declarations(ownCss);
 
-/** A value with its var(--x) resolved, as the browser would, in light or dark mode, with `ctx` overriding names. */
+// The look names that point at another name and are set again on every element
+// (the `*` rule in app/globals.css), so each element works them out from its own
+// --surface, --accent, --line, --muted and --error, as a nested box needs.
+const repointed = new Set(own.filter((d) => d.selector === '*' && d.name.startsWith('--')).map((d) => d.name));
+
+/**
+ * A value with its var(--x) resolved the way a browser does. A name set on
+ * :root that points at another name is worked out once, at the root, from the
+ * root values; a box that sets --surface (or --accent...) again does not change
+ * it. Only the names the `*` rule sets are worked out again on each element,
+ * from what `ctx` (the box's own settings) says. `ctx` values are worked out at
+ * the root, as a box's declarations are, then inherited.
+ */
 export function resolver(mode, ctx = {}) {
-  const light = new Map();
-  for (const d of shared) light.set(d.name, d.value);
-  for (const d of own) if (d.block === 'root' && d.name.startsWith('--')) light.set(d.name, d.value);
-  const dark = new Map(light);
-  if (mode === 'dark') for (const d of own) if (d.block === 'dark-root' && d.name.startsWith('--')) dark.set(d.name, d.value);
-  const table = mode === 'dark' ? dark : light;
-  const resolve = (value, seen = []) => value.replace(/var\(\s*(--[\w-]+)\s*(?:,\s*([^()]*(?:\([^()]*\)[^()]*)*))?\)/g, (_, name, fallback) => {
+  const table = new Map();
+  for (const d of shared) table.set(d.name, d.value);
+  for (const d of own) if (d.block === 'root' && d.name.startsWith('--')) table.set(d.name, d.value);
+  if (mode === 'dark') for (const d of own) if (d.block === 'dark-root' && d.name.startsWith('--')) table.set(d.name, d.value);
+  const star = new Map(own.filter((d) => d.selector === '*' && d.name.startsWith('--')).map((d) => [d.name, d.value]));
+  const sub = (value, lookup, seen) => value.replace(/var\(\s*(--[\w-]+)\s*(?:,\s*([^()]*(?:\([^()]*\)[^()]*)*))?\)/g, (_, name, fallback) => {
     if (seen.includes(name)) throw new Error(`${name} refers to itself`);
-    const raw = name in ctx ? ctx[name] : table.get(name);
+    const raw = lookup(name);
     if (raw === undefined) {
-      if (fallback !== undefined) return resolve(fallback, seen);
+      if (fallback !== undefined) return sub(fallback, lookup, seen);
       throw new Error(`${name} has no value`);
     }
-    return resolve(raw, [...seen, name]);
+    return raw.resolved ?? sub(raw.text, raw.lookup ?? lookup, [...seen, name]);
   });
+  // At the root: every name from the root table.
+  const atRoot = (name) => (table.has(name) ? { text: table.get(name), lookup: atRoot } : undefined);
+  // On the element: names the box set (worked out at the root), then the `*` names (worked out here), then the root's own.
+  const boxed = new Map(Object.entries(ctx).map(([n, v]) => [n, sub(v, atRoot, [])]));
+  const onElement = (name) => {
+    if (boxed.has(name)) return { resolved: boxed.get(name) };
+    if (star.has(name)) return { text: star.get(name), lookup: onElement };
+    if (table.has(name)) return { resolved: sub(table.get(name), atRoot, [name]) };
+    return undefined;
+  };
   return (name) => {
-    const raw = name in ctx ? ctx[name] : table.get(name);
-    if (raw === undefined) throw new Error(`${name} has no value in ${mode} mode`);
-    return resolve(raw, [name]);
+    const found = onElement(name);
+    if (!found) throw new Error(`${name} has no value in ${mode} mode`);
+    return found.resolved ?? sub(found.text, onElement, [name]);
   };
 }
 
@@ -165,8 +186,10 @@ test('WaveCenter redefines only the look names, and every one of them', () => {
   const redefined = [...new Set(ownBase.map((d) => d.name).filter((n) => sharedNames.has(n)))];
   assert.deepEqual(redefined.filter((n) => !LOOK.has(n)), [], 'only the look names may be given WaveCenter\'s own value');
   assert.deepEqual([...LOOK].filter((n) => !redefined.includes(n)), [], 'every look name needs a value of WaveCenter\'s own');
-  const rules = own.filter((d) => d.block === 'rule' && d.name.startsWith('--') && sharedNames.has(d.name));
-  assert.deepEqual(rules.map((d) => `${d.selector}: ${d.name}`), [], 'a shared name is set in :root only');
+  // Elsewhere only the `*` rule may set a shared name, and only a look name that points at another name.
+  const rules = own.filter((d) => d.block === 'rule' && d.name.startsWith('--') && sharedNames.has(d.name)
+    && !(d.selector === '*' && LOOK.has(d.name) && /^var\(--[\w-]+\)$/.test(d.value)));
+  assert.deepEqual(rules.map((d) => `${d.selector}: ${d.name}`), [], 'a shared name is set in :root only (a look name that points at another may also be set again in the `*` rule)');
 });
 
 test('every look name has a value in light mode and in dark mode', () => {
@@ -193,6 +216,28 @@ function hasDarkValue(name, seen = []) {
   const pointer = light && light.value.match(/^var\(\s*(--[\w-]+)\s*\)$/);
   return pointer ? hasDarkValue(pointer[1], [...seen, name]) : false;
 }
+
+test('a look name that points at --surface, --accent, --line, --muted or --error follows the box it is in', () => {
+  const follows = ['--surface', '--accent', '--line', '--muted', '--error'];
+  const missing = [];
+  for (const d of own.filter((x) => x.block === 'root' && LOOK.has(x.name))) {
+    const m = d.value.match(/^var\(\s*(--[\w-]+)\s*\)$/);
+    if (m && follows.includes(m[1]) && !repointed.has(d.name)) missing.push(`${d.name} -> ${m[1]}`);
+  }
+  assert.deepEqual(missing, [], 'add these to the `*` rule in app/globals.css so a box that sets --surface, --accent, --line, --muted or --error gives the right colour');
+  // The boxes that set them again, measured as the browser does.
+  for (const mode of ['light', 'dark']) {
+    const nested = resolver(mode, { '--surface': 'var(--level-2)' });
+    assert.equal(nested('--bg-surface'), nested('--level-2'), `${mode}: --bg-surface in a level 2 box`);
+    const add = resolver(mode, { '--surface': 'var(--add-bg)', '--accent': 'var(--add-accent)', '--line': 'var(--add-line)' });
+    assert.equal(add('--link-ink'), add('--add-accent'), `${mode}: --link-ink in the Add Task box`);
+    assert.equal(add('--border-light'), add('--add-line'), `${mode}: --border-light in the Add Task box`);
+    const home = resolver(mode, { '--muted': 'var(--home-muted)', '--accent': 'var(--home-accent)', '--error': 'var(--home-error)' });
+    assert.equal(home('--ink-secondary'), home('--home-muted'), `${mode}: --ink-secondary on Home`);
+    assert.equal(home('--link-ink'), home('--home-accent'), `${mode}: --link-ink on Home`);
+    assert.equal(home('--btn-danger-flat'), home('--home-error'), `${mode}: --btn-danger-flat on Home`);
+  }
+});
 
 test('every look name has a dark value of its own, or points at one', () => {
   const missing = LOOK_COLOURS.filter((n) => !(n in SAME_IN_BOTH_MODES) && !hasDarkValue(n));
@@ -221,6 +266,18 @@ test('every text and background pair is readable (4.5 to 1), on every box level 
       for (const fg of ON_SURFACE) {
         const ratio = contrast(value(fg), value('--bg-surface'));
         if (ratio < 4.5) low.push(`${mode}: ${fg} ${value(fg)} on ${level} ${value('--bg-surface')} is ${ratio.toFixed(2)}`);
+      }
+    }
+    // The Add Task box and Home set their own colours; the look names are read there too.
+    for (const [box, ctx] of [
+      ['the Add Task box', { '--surface': 'var(--add-bg)', '--accent': 'var(--add-accent)', '--line': 'var(--add-line)' }],
+      ['Home', { '--muted': 'var(--home-muted)', '--accent': 'var(--home-accent)', '--error': 'var(--home-error)' }],
+    ]) {
+      const inBox = resolver(mode, ctx);
+      const ground = box === 'Home' ? inBox('--bg-surface') : inBox('--add-bg');
+      for (const fg of ['--ink-primary', '--ink-secondary', '--link-ink']) {
+        const ratio = contrast(inBox(fg), box === 'Home' ? inBox('--level-1') : ground);
+        if (ratio < 4.5) low.push(`${mode}: ${fg} ${inBox(fg)} in ${box} is ${ratio.toFixed(2)}`);
       }
     }
     const value = resolver(mode);
@@ -313,4 +370,10 @@ test('the check on shared values names a changed value', () => {
   const edited = { ...Object.fromEntries(shared.map((d) => [d.name, d.value])), '--text-sm': '0.9rem' };
   const named = Object.keys(recorded).filter((n) => recorded[n] !== edited[n]);
   assert.deepEqual(named, ['--text-sm']);
+});
+
+test('--space stays WaveCenter\'s own 1rem, so published pages follow the reader\'s text size', () => {
+  const space = own.find((d) => d.block === 'root' && d.name === '--space');
+  assert.equal(space?.value, '1rem');
+  assert.ok(!shared.some((d) => d.name === '--space'), '--space is not a shared name');
 });

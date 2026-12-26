@@ -21,7 +21,7 @@ dialogs, forms, messages and tables follow in WC-382 to WC-389.
 | File | What it holds |
 |---|---|
 | `app/alphire-tokens.css` | alphire-ux's `css/tokens.css`, byte for byte. **Never edited here.** Imported first, in `app/layout.tsx`. |
-| `app/globals.css`, first `:root` block | WaveCenter's own names: the four box levels (`--level-0` to `--level-3`), `--add-*` (the Add Task blue), `--done-*` (the done row's grey), `--icon-badge`, the header's picture and shade, Home's glass, and the translucent blacks, whites and shades used for shadows and overlays |
+| `app/globals.css`, first `:root` block | WaveCenter's own names: `--space` (1rem, kept in rem so published pages follow the reader's text size), the four box levels (`--level-0` to `--level-3`), `--add-*` (the Add Task blue), `--done-*` (the done row's grey), `--icon-badge`, the header's picture and shade, Home's glass, and the translucent blacks, whites and shades used for shadows and overlays |
 | `app/globals.css`, second `:root` block | the **look names**: each shared colour, the font and the corners, given WaveCenter's own value, pointing at the names above |
 | `app/globals.css`, dark `prefers-color-scheme` block | the dark value of everything that differs by mode |
 
@@ -94,3 +94,12 @@ dark.
 A value that is wrong for every app is changed in alphire-ux first, then copied
 here. This repository is public: the base values may be copied here; the
 rulebook's text and files stay in the private repository.
+
+## Look names follow the box they are in
+
+A name set on `:root` that points at another name is worked out once, at the
+root. So the look names that point at `--surface`, `--accent`, `--line`,
+`--muted` or `--error` are set again in the `*` rule in `app/globals.css`;
+every element then works them out from the values it really has (a nested box,
+the Add Task box, Home). A new look name that points at one of those five must
+be added there; the test says so if it is not.

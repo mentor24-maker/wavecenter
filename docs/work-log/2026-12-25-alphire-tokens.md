@@ -22,3 +22,11 @@ came out identical. Only some sizes and gaps on Home, Tasks, Members, Projects a
 Game moved to the nearest shared step.
 
 **Send-back fixes (review round 1).** The Timeline slider's rules (`.evolution-*`), which a published page draws, are back at exactly the values they had on `main`; the first build had moved seven of them to shared sizes, which made a published page with timeline entries 5.7px taller. The test now also requires every look name to have a dark value (its own, or by pointing at a name that has one; the dark blue heading bar and its white text are listed as the same in both modes), and three more readability pairs are held: the error red on the Add Task box and on the done row, and the link colour on the done row.
+
+### Round 2 (review send-back)
+
+- Published pages follow the reader's text size again: WaveCenter keeps its own `--space: 1rem`, and every rule that used it on main uses it now (a line-by-line check against main finds none lost).
+- The shared colour names (`--bg-surface`, `--link-ink`, `--border-light`, `--ink-secondary` and the like) now give the right colour inside nested boxes, the Add Task box and Home, because they are worked out again on each element.
+- The readability test now works names out the way a browser does and also reads the look names in the Add Task box and on Home.
+- On narrow Tasks, a title shares its line with the AI tick box again at any text size.
+
