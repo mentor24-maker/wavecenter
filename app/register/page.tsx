@@ -71,7 +71,7 @@ export default async function Register({ searchParams }: { searchParams: Promise
                 <label htmlFor="resend-email">Email You Registered With</label>
                 <input id="resend-email" name="email" type="email" autoComplete="email" required />
                 {siteKey && <BotCheck siteKey={siteKey} />}
-                <button type="submit">Send</button>
+                <button className="btn" type="submit">Send</button>
               </form>
             </details>
           ) : (
@@ -85,7 +85,7 @@ export default async function Register({ searchParams }: { searchParams: Promise
                 <label htmlFor="confirm">Confirm Password</label>
                 <input id="confirm" name="confirm" type="password" autoComplete="new-password" required />
                 {siteKey && <BotCheck siteKey={siteKey} />}
-                <button type="submit">Register</button>
+                <button className="btn btn-primary" type="submit">Register</button>
               </form>
             </>
           )

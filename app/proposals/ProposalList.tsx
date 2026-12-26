@@ -62,7 +62,7 @@ export default function ProposalList({ proposals, projects }: { proposals: ListP
       <h2>Every Proposal</h2>
       {!adding && (
         <TitleAction>
-          <button type="button" onClick={() => { setAdding(true); setNotice(null); }}>Add Proposal</button>
+          <button className="btn btn-primary" type="button" onClick={() => { setAdding(true); setNotice(null); }}>Add Proposal</button>
         </TitleAction>
       )}
       {notice && <p className="note" role="status">{notice}</p>}
@@ -224,8 +224,8 @@ function ProposalForm({
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="line">
-        <button type="submit" disabled={pending || !fields.title.trim()}>{pending ? "Saving…" : submitLabel}</button>{" "}
-        <button type="button" className="link" disabled={pending} onClick={() => onDone(false)}>Cancel</button>
+        <button className="btn btn-save" type="submit" disabled={pending || !fields.title.trim()}>{pending ? "Saving…" : submitLabel}</button>{" "}
+        <button type="button" className="btn btn-sm" disabled={pending} onClick={() => onDone(false)}>Cancel</button>
       </div>
     </form>
   );
@@ -254,13 +254,13 @@ function RowActions({ proposal, onEdit, onDeleted }: { proposal: ListProposal; o
       {confirming ? (
         <>
           <span className="note block">Delete &ldquo;{proposal.title}&rdquo;?</span>
-          <button type="button" className="link" disabled={pending} onClick={remove}>{pending ? "Deleting…" : "Yes, Delete"}</button>{" "}
-          <button type="button" className="link" disabled={pending} onClick={() => setConfirming(false)}>Keep It</button>
+          <button type="button" className="btn btn-danger btn-sm" disabled={pending} onClick={remove}>{pending ? "Deleting…" : "Yes, Delete"}</button>{" "}
+          <button type="button" className="btn btn-sm" disabled={pending} onClick={() => setConfirming(false)}>Keep It</button>
         </>
       ) : (
         <>
-          <button type="button" className="link" aria-label={`Edit “${proposal.title}”`} onClick={onEdit}>Edit</button>{" "}
-          <button type="button" className="link" aria-label={`Delete “${proposal.title}”`} onClick={() => { setConfirming(true); setError(null); }}>Delete</button>
+          <button type="button" className="btn btn-sm" aria-label={`Edit “${proposal.title}”`} onClick={onEdit}>Edit</button>{" "}
+          <button type="button" className="btn btn-danger btn-sm" aria-label={`Delete “${proposal.title}”`} onClick={() => { setConfirming(true); setError(null); }}>Delete</button>
         </>
       )}
       {error && <span className="error block" role="alert">{error}</span>}

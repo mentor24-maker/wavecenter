@@ -87,7 +87,7 @@ export default function TagEditForm({ id, initial, others }: { id: string; initi
       </fieldset>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="buttons">
-        <button type="submit" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
+        <button className="btn btn-save" type="submit" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
         <Link href={`/projects/tags/${id}`}>Cancel</Link>
       </div>
     </form>

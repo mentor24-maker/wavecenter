@@ -115,7 +115,7 @@ export default function TaskChats({
               <option key={p.id} value={p.id}>{p.isMaker ? `${p.name} (made this task)` : p.name}</option>
             ))}
           </select>
-          <button type="submit" disabled={pending}>{pending ? "Starting…" : "Start Chat"}</button>
+          <button className="btn" type="submit" disabled={pending}>{pending ? "Starting…" : "Start Chat"}</button>
           {failure && <p className="error" role="alert">{failure}</p>}
         </form>
       )}

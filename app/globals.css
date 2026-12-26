@@ -689,7 +689,7 @@ button.icon-button.danger:hover:not(:disabled) { color: var(--error); background
 .badge { color: var(--accent); font-size: var(--text-sm); font-weight: 600; white-space: nowrap; }
 /* A proposed task waits for an admin: a muted label, and the admin's small Approve button. */
 .badge.proposed { color: var(--muted); font-style: italic; }
-.task button.approve { padding: var(--space-1) var(--space-3); font-size: var(--text-sm); margin-right: var(--space-2); white-space: nowrap; }
+.task button.approve { margin-right: var(--space-2); }
 
 /* Attached files: pictures as small thumbnails, other files as links. A long
    file name wraps instead of pushing the page sideways on a phone. */
@@ -1399,8 +1399,6 @@ table.project-tags th:nth-child(4), table.project-tags td:nth-child(4) { width: 
 table.project-tags th:nth-child(5), table.project-tags td:nth-child(5) { width: 9rem; padding-left: 0.5rem; }
 table.project-tags th .sort { white-space: nowrap; }
 td.project-actions > * + * { margin-left: 0.6rem; }
-td.project-actions button.link.danger { color: var(--error); }
-td.project-actions button.link:disabled { color: var(--muted); cursor: not-allowed; text-decoration: none; }
 .project-filters { margin-top: 0; }
 /* One project's page and its edit form. */
 .project-facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space); margin: 0 0 var(--space); }

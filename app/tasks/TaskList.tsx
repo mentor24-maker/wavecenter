@@ -376,7 +376,7 @@ export default function TaskList({
   const noMatch = (which: string) => (
     <p className="note">
       No {which} tasks match this filter.{" "}
-      <button type="button" className="link" onClick={() => chooseFilter(DEFAULT_FILTER)}>Clear the Filter</button>
+      <button type="button" className="btn" onClick={() => chooseFilter(DEFAULT_FILTER)}>Clear the Filter</button>
     </p>
   );
 
@@ -433,7 +433,7 @@ export default function TaskList({
                 value={draft.title}
                 onChange={(e) => setDraft({ ...draft, title: e.target.value })}
               />
-              <button type="submit" disabled={pending || !draft.title.trim()}>Add</button>
+              <button className="btn btn-primary" type="submit" disabled={pending || !draft.title.trim()}>Add</button>
             </div>
             <textarea
               aria-label="Details of the new task"
@@ -578,7 +578,7 @@ export default function TaskList({
               ))}
             </select>
             {filtering && (
-              <button type="button" className="link" onClick={() => chooseFilter(DEFAULT_FILTER)}>Clear Filters</button>
+              <button type="button" className="btn" onClick={() => chooseFilter(DEFAULT_FILTER)}>Clear Filters</button>
             )}
           </form>
           {filtering && (
@@ -818,8 +818,8 @@ function TaskRow({
             onChange={(e) => setNotes(e.target.value)}
           />
           <span>
-            <button type="submit" disabled={pending || !title.trim()}>Save</button>{" "}
-            <button type="button" className="link" onClick={cancelEdit}>Cancel</button>
+            <button className="btn btn-save btn-sm" type="submit" disabled={pending || !title.trim()}>Save</button>{" "}
+            <button type="button" className="btn btn-sm" onClick={cancelEdit}>Cancel</button>
           </span>
         </form>
       ) : (
@@ -842,7 +842,7 @@ function TaskRow({
               {moreLines.length > 0 && (
                 <>
                   {" "}
-                  <button type="button" className="link" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+                  <button type="button" className="btn btn-sm" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
                     {expanded ? "Less" : "More"}
                   </button>
                 </>
@@ -922,7 +922,7 @@ function TaskRow({
         {admin && proposed && (
           <button
             type="button"
-            className="approve"
+            className="btn btn-save btn-sm approve"
             aria-label={`Approve "${task.title}"`}
             disabled={pending}
             onClick={() => run(() => approve(task.id))}
@@ -1059,7 +1059,7 @@ function TaskRow({
             {myVote && (
               <button
                 type="button"
-                className="link"
+                className="btn btn-sm"
                 disabled={pending}
                 onClick={() => run(() => vote(task.id, { points: null, priority: null }))}
               >

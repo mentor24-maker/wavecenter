@@ -93,8 +93,8 @@ export default function MessageButton({ memberId, who }: { memberId: string; who
             <p className={message.kind === "sent" ? "note" : "error"} role={message.kind === "sent" ? "status" : "alert"}>{message.text}</p>
           )}
           <div className="buttons">
-            {!done && <button type="submit" disabled={pending}>Send</button>}
-            <button type="button" className="quiet" onClick={close} disabled={pending}>{done ? "Close" : "Cancel"}</button>
+            {!done && <button className="btn" type="submit" disabled={pending}>Send</button>}
+            <button type="button" className="btn" onClick={close} disabled={pending}>{done ? "Close" : "Cancel"}</button>
           </div>
         </form>
       </dialog>

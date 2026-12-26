@@ -72,7 +72,7 @@ export default function ProjectEditForm({ id, initial, parents }: { id: string; 
       </label>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="buttons">
-        <button type="submit" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
+        <button className="btn btn-save" type="submit" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
         <Link href={`/projects/items/${id}`}>Cancel</Link>
       </div>
     </form>

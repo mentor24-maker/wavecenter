@@ -87,7 +87,7 @@ export default function EmailForm({ current, pending: initialPending }: { curren
         value={email}
         onChange={(e) => { setEmail(e.target.value); setMessage((m) => (m?.ok ? m : null)); }}
       />
-      <button type="submit" disabled={sending}>{sending ? "Sending…" : "Change Email"}</button>
+      <button className="btn btn-save" type="submit" disabled={sending}>{sending ? "Sending…" : "Change Email"}</button>
       {message && (
         <p className={message.ok ? "note" : "error"} role={message.ok ? "status" : "alert"}>{message.text}</p>
       )}

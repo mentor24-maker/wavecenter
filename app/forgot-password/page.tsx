@@ -50,7 +50,7 @@ export default async function ForgotPassword({ searchParams }: { searchParams: P
             <label htmlFor="email">Email</label>
             <input id="email" name="email" type="email" autoComplete="email" required />
             {siteKey && <BotCheck siteKey={siteKey} />}
-            <button type="submit">{sent ? "Send Another Link" : "Email Me a Reset Link"}</button>
+            <button className="btn btn-primary" type="submit">{sent ? "Send Another Link" : "Email Me a Reset Link"}</button>
           </form>
         )}
         <p className="note">

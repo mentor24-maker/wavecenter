@@ -62,7 +62,7 @@ export default function TagsTable({ tags }: { tags: ViewTag[] }) {
           onChange={(e) => setFilter(e.target.value)}
         />
         {filtering && (
-          <button type="button" className="link" onClick={() => setFilter("")}>Clear Filter</button>
+          <button type="button" className="btn" onClick={() => setFilter("")}>Clear Filter</button>
         )}
       </form>
       {filtering && <p className="note" role="status">Showing {shown.length} of {tags.length} tags.</p>}
@@ -88,7 +88,7 @@ export default function TagsTable({ tags }: { tags: ViewTag[] }) {
             <tr>
               <td colSpan={5}>
                 <span className="note" role="status">No tags match this filter. </span>
-                <button type="button" className="link" onClick={() => setFilter("")}>Clear the Filter</button>
+                <button type="button" className="btn" onClick={() => setFilter("")}>Clear the Filter</button>
               </td>
             </tr>
           ) : (
@@ -118,7 +118,7 @@ export default function TagsTable({ tags }: { tags: ViewTag[] }) {
                   )}
                   <button
                     type="button"
-                    className="link danger"
+                    className="btn btn-danger btn-sm"
                     aria-label={`Delete ${t.name}`}
                     title={t.mayChange ? undefined : NOT_YOURS}
                     disabled={!t.mayChange || pending}

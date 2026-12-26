@@ -160,8 +160,21 @@ So **no screen changes yet**: every existing button keeps its look.
   `scripts/lib/buttons.pending.json`, per file: buttons not yet moved onto a
   kind. That list only shrinks; the test fails if a count is too low too, so
   each later slice lowers it and it ends empty.
-- The slices after this one: the green, red and one-blue colouring across the
-  screens; then the row-action icons and the text links drawn as buttons.
+- **Colouring (WC-391, slice B):** 123 buttons moved onto the kinds. Green
+  (`btn-save`) for Save and go-ahead (Save, Approve, Put These Live, Rescore
+  These, Make Points Final, Confirm My Answer, Change Email, Save New Password);
+  red (`btn-danger`) for what removes (Delete, Remove, Yes, Delete); **at most
+  one blue** (`btn-primary`) per screen: Add Proposal, Create Team, Make Page,
+  Add Task, and the one main button on Log In, Register and the reset-link page;
+  everything else is outlined (Edit, Cancel, Clear Filters, Send, Post).
+  A button in a table row or beside a comment takes `btn-sm`.
+- **Left for the next slice (WC-392):** the number-as-link buttons (`factor-score`,
+  `points-open`, `pod-explore`, the editor's toolbar), the calendar's month
+  arrows, the header's Log Out and the Timeline. **Never moved here, on purpose:**
+  the page editor and the published modules (`app/admin/website/[id]/edit/`,
+  `app/site/`), so a published page and the editor look exactly as before.
+- The slice after this one: the row-action icons and the text links drawn as
+  buttons (WC-392).
 
 ## Taking newer shared values
 
