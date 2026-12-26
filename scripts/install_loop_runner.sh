@@ -173,7 +173,7 @@ status_one() {
   # A lane's wake file (SP-219): the runner ends its sleep on it within seconds,
   # so one still here means the runner is mid-pass, or not running at all.
   if [ "$job" != "$RELAY" ] && [ -e "$(wake_of "$job")" ]; then
-    local sent; sent="$(date -r "$(wake_of "$job")" '+%Y-%m-%d %H:%M')"
+    local sent; sent="$(date -r "$(wake_of "$job")" '+%Y-%m-%d %H:%M' 2>/dev/null || echo unknown)"
     if [ "$job" = "loop-handoff" ]; then
       # scripts/project_lane_runner.sh never reads or clears a wake file.
       echo "wake:     file at $(wake_of "$job") (sent $sent) is ignored — this lane does not use wake files and starts its next pass at its normal time"
