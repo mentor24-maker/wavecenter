@@ -108,9 +108,9 @@ export default function MeetingManager({
       {ofTeam.length === 0 && <p className="note" role="status">{team.name} has no meetings planned yet.</p>}
 
       <div className="calendar-head">
-        <button type="button" className="quiet" aria-label="Previous month" onClick={() => setShown(shiftMonth(shown.year, shown.month, -1))}>‹</button>
+        <button type="button" className="quiet" aria-label="Previous Month" onClick={() => setShown(shiftMonth(shown.year, shown.month, -1))}>‹</button>
         <h3 aria-live="polite">{monthLabel}</h3>
-        <button type="button" className="quiet" aria-label="Next month" onClick={() => setShown(shiftMonth(shown.year, shown.month, 1))}>›</button>
+        <button type="button" className="quiet" aria-label="Next Month" onClick={() => setShown(shiftMonth(shown.year, shown.month, 1))}>›</button>
       </div>
       <table className="calendar">
         <thead>

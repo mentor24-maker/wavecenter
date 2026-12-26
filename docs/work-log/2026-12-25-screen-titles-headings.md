@@ -38,3 +38,7 @@ Review found a few more labels still in lower case ("Featured Content", "Confirm
 ### Third send-back (2026-12-25)
 
 Review found the last lower-case words on Game > Manage ("Use This Text", "Name of the New Action", "Why the New Action Has Its Effort Score", "What Counts"), on Projects ("New Project's Name", "New Tag's Name") and on the score pop-up ("Farm Risk" as a heading, though the name stays as written in sentences). All fixed, plus "Other Website" in the social links list. The small names above a value, the Profile choices and the permission names are listed as exceptions in the guide. The automatic check now also reads the `core/` folder, the save-button words, a text pop-up's title, and lists of names keyed by field, each with a sample in its test.
+
+### Last round: four small letters (Dane chose "A", 2026-12-25)
+
+Four spots still had a small letter. The box for writing why a new action got its score, and the hover text on the letter F, now say "Farm Risk". The two arrows on the meeting calendar are now named "Previous Month" and "Next Month" for screen readers. Nothing else changed.

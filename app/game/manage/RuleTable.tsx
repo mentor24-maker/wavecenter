@@ -28,6 +28,7 @@ import { useRef, useState, useTransition, type KeyboardEvent, type ReactNode } f
 import { FACTOR_KEYS, FACTOR_TESTS, type FactorKey, type ScoringRule } from "../../../core/game.ts";
 import { addScoringAction, saveFactorReason, saveScoringFactors, saveScoringRule } from "./actions";
 import TextDialog from "./TextDialog";
+import { factorHeading } from "../../admin/FactorDialog";
 import {
   BLANK_FACTORS,
   BLANK_FORM,
@@ -107,7 +108,7 @@ function FactorCell({
         return (
           <div key={k} className="factor">
             <label>
-              <span title={FACTOR_TESTS[k].name}>{FACTOR_TESTS[k].letter}</span>
+              <span title={factorHeading(FACTOR_TESTS[k].name)}>{FACTOR_TESTS[k].letter}</span>
               <select value={form[k]} aria-label={`${FACTOR_TESTS[k].name} of ${label}`} disabled={disabled} onChange={(e) => onChange(k, e.target.value)}>
                 <option value="">–</option>
                 {factorOptions(k).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -138,7 +139,7 @@ function ReasonDialog({ factor, of, value, saveLabel, onSave, onClose }: {
 }) {
   return (
     <TextDialog
-      title={`Why ${of} Has Its ${FACTOR_TESTS[factor].name} Score`}
+      title={`Why ${of} Has Its ${factorHeading(FACTOR_TESTS[factor].name)} Score`}
       value={value}
       maxLength={REASON_BOX_MAX}
       saveLabel={saveLabel}
