@@ -48,7 +48,7 @@ export default function ProjectTagsEditor({ projectId, projectName, carried, all
   }
 
   return (
-    <section className="project-tags-editor" aria-labelledby={`${id}-title`}>
+    <section className="project-tags-editor" aria-labelledby={`${id}-title`} data-message-scope={scope}>
       <h2 id={`${id}-title`}>Tags</h2>
       {carried.length ? (
         <ul className="project-tag-list">

@@ -42,7 +42,7 @@ export default function ProjectEditForm({ id, initial, parents }: { id: string; 
   }
 
   return (
-    <form className="project-form" onSubmit={submit} aria-label="Edit project" noValidate>
+    <form className="project-form" onSubmit={submit} aria-label="Edit project" noValidate data-message-scope={scope}>
       <label htmlFor={`${f}-name`}>
         Name
         <input id={`${f}-name`} className="w-long" type="text" maxLength={PROJECT_NAME_MAX} value={form.name} disabled={pending} onChange={(e) => set("name")(e.target.value)} />

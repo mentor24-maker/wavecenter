@@ -46,7 +46,7 @@ export default function TagEditForm({ id, initial, others }: { id: string; initi
   }
 
   return (
-    <form className="project-form" onSubmit={submit} aria-label="Edit tag" noValidate>
+    <form className="project-form" onSubmit={submit} aria-label="Edit tag" noValidate data-message-scope={scope}>
       <label htmlFor={`${f}-name`}>
         Name
         <input id={`${f}-name`} className="w-long" type="text" maxLength={PROJECT_NAME_MAX} value={form.name} disabled={pending} onChange={(e) => set("name")(e.target.value)} />

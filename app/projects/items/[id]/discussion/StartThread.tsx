@@ -53,7 +53,7 @@ export default function StartThread({
   }
 
   return (
-    <form className="start-thread" onSubmit={submit} aria-label={`Start a thread on "${subjectName}"`}>
+    <form className="start-thread" onSubmit={submit} aria-label={`Start a thread on "${subjectName}"`} data-message-scope={scope}>
       <h2>Start a Thread</h2>
       <label>
         Title

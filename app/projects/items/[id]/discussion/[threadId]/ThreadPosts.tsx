@@ -70,13 +70,13 @@ export default function ThreadPosts({
    * happened. Deleting the thread leaves the page instead (`redraw` false): a
    * redraw there would draw the deleted thread's page and flash "No such thread".
    */
-  function save(scope: string, what: string, done: string, action: () => Promise<ProjectSaveResult>, then: () => void) {
+  function save(scope: string, what: string, done: string, action: () => Promise<ProjectSaveResult>, then: () => void, verb = "was") {
     messages.retry(scope);
     // Started outside the transition: React holds a transition's own updates back, which hid "Saving…".
     const saving = messages.track(scope, "Saving…", () => attempt(action));
     startTransition(async () => {
       const result = await saving;
-      if (!result.ok) return messages.error(scope, `${what} was not saved. ${result.error}`);
+      if (!result.ok) return messages.error(scope, `${what} ${verb} not saved. ${result.error}`);
       then();
       messages.success(scope, done);
       router.refresh();
@@ -92,7 +92,7 @@ export default function ThreadPosts({
   function saveEdit(e: FormEvent, post: ShownPost) {
     e.preventDefault();
     if (edited.trim() === post.body) return setEditing(null);
-    save(`post:${post.id}`, `Your changes to ${post.author}’s post in “${threadTitle}”`, `Post by ${post.author} in “${threadTitle}”: changes saved.`, () => actions.edit(post.id, edited), () => setEditing(null));
+    save(`post:${post.id}`, `Your changes to ${post.author === "you" ? "your" : `${post.author}’s`} post in “${threadTitle}”`, `Post by ${post.author} in “${threadTitle}”: changes saved.`, () => actions.edit(post.id, edited), () => setEditing(null), "were");
   }
 
   // What is being asked about: one reply, or the whole thread. A refusal shows
