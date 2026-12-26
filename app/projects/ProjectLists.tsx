@@ -67,7 +67,8 @@ function Column({ kind, entries }: { kind: ProjectKind; entries: ViewProject[] |
   return (
     <>
       <h2 className={`projects-${kind}-title`}>{words.title}</h2>
-      <details className={`project-add projects-${kind}-add`} data-message-scope={scope}>
+      <div className={`projects-${kind}-add`} data-message-scope={scope}>
+      <details className="project-add">
         <summary>{words.add}</summary>
         <form className="project-add-form" onSubmit={submit} aria-label={words.add} noValidate>
           <Field label={words.nameLabel}>
@@ -79,6 +80,7 @@ function Column({ kind, entries }: { kind: ProjectKind; entries: ViewProject[] |
       </details>
       <WorkingLine scope={scope} />
       <KeptErrors scope={scope} />
+      </div>
       <div className={`projects-${kind}-table`}>
         {typeof entries === "string" ? (
           <p className="error" role="alert">
