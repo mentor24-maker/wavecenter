@@ -131,3 +131,10 @@ test('a form in a dialog never scrolls sideways', () => {
   assert.equal(css.find((d) => d.selector === 'main:not(.keeps-look) dialog form' && d.name === 'overflow')?.value, 'visible');
   assert.equal(css.find((d) => d.selector === 'main:not(.keeps-look) dialog form' && d.name === 'max-width')?.value, '100%');
 });
+
+test('a box inside a labelled field keeps body weight and size, not the label\'s', () => {
+  const css = declarations(readFileSync(`${root}app/globals.css`, 'utf8'));
+  const sel = '.field :is(input, select, textarea)';
+  assert.equal(css.find((d) => d.selector === sel && d.name === 'font-weight')?.value, '400');
+  assert.equal(css.find((d) => d.selector === sel && d.name === 'font-size')?.value, '1rem');
+});

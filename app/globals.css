@@ -646,6 +646,8 @@ a.icon-button { text-decoration: none; }
 .field.field-beside { flex-direction: row; align-items: center; gap: var(--space-2); }
 .field.field-beside .field-label { min-width: var(--field-label-min, 0); max-width: var(--field-label-max); }
 .field-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); max-width: 100%; }
+/* The label is bold and small; the box inside it is not: typed text, examples and list choices stay at body weight and size. */
+.field :is(input, select, textarea) { font-weight: 400; font-size: 1rem; }
 /* A tick box or round button: the control on the left, its words on the right, one per line (6.7). */
 label.check, label.switch { display: inline-flex; flex-direction: row; align-items: center; gap: var(--space-2); }
 /* A form in a dialog never scrolls, least of all sideways (9.2): the dialog widens instead. */
