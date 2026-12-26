@@ -12,6 +12,7 @@
  * the server and handed in by task id, so nothing is read in the browser.
  */
 import { useState, type ReactNode } from "react";
+import { Field } from "../Field";
 import PointsDialog from "./PointsDialog";
 import {
   DEFAULT_FINISHED_SORT,
@@ -52,13 +53,14 @@ export default function FinishedTasksTable({ tasks, scoring }: {
   return (
     <>
       <form className="filters" aria-label="Filter your finished tasks" onSubmit={(e) => e.preventDefault()}>
-        <input
-          type="search"
-          aria-label="Filter by task title"
-          placeholder="Filter by task title"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-        />
+        <Field label="Search">
+          <input
+            type="search"
+            placeholder="Filter by task title"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </Field>
         {filtering && (
           <button type="button" className="btn btn-sm" onClick={() => setText("")}>Clear Filter</button>
         )}

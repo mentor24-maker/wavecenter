@@ -25,6 +25,7 @@ const BUTTONS: { format: RichFormat; label: string; title: string; shown: ReactN
 
 export default function CommentEditor({
   label,
+  visibleLabel,
   value,
   onChange,
   placeholder,
@@ -34,6 +35,8 @@ export default function CommentEditor({
   emojis = false,
 }: {
   label: string;
+  /** The words drawn above the box (Alphire UX 6.1), for a box with no heading of its own. */
+  visibleLabel?: string;
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
@@ -117,6 +120,7 @@ export default function CommentEditor({
 
   return (
     <div className="comment-editor">
+      {visibleLabel && <span className="field-label">{visibleLabel}</span>}
       <div className="toolbar" role="toolbar" aria-label={`Formatting for ${label}`}>
         {BUTTONS.map((b) => (
           <button key={b.format} type="button" aria-label={b.label} title={b.title} disabled={disabled || preview} onClick={() => format(b.format)}>

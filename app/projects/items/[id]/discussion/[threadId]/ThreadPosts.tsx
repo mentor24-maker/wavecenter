@@ -142,7 +142,7 @@ export default function ThreadPosts({
               </p>
               {editing === p.id ? (
                 <form onSubmit={(e) => saveEdit(e, p)} className="edit">
-                  <CommentEditor label="Edit the Post" value={edited} autoFocus onChange={setEdited} disabled={pending} />
+                  <CommentEditor label="Edit the Post" visibleLabel="Post" value={edited} autoFocus onChange={setEdited} disabled={pending} />
                   <span>
                     <button className="btn btn-save btn-sm" type="submit" disabled={pending || !edited.trim()}>Save</button>{" "}
                     <button type="button" className="btn btn-sm" disabled={pending} onClick={() => setEditing(null)}>Cancel</button>
@@ -183,6 +183,7 @@ export default function ThreadPosts({
       <form onSubmit={postReply} className="add-comment" aria-label={`Reply to "${threadTitle}"`}>
         <CommentEditor
           label={`Reply to "${threadTitle}"`}
+          visibleLabel="Reply"
           placeholder="Write a reply. Select words, then use the buttons above for bold, italic, lists or a link."
           value={reply}
           onChange={setReply}

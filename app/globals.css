@@ -534,12 +534,10 @@ button:disabled, input:disabled, select:disabled { opacity: 0.5; cursor: default
 }
 .add h2 { margin: 0; }
 .add-fields { display: flex; flex-direction: column; gap: var(--space-3); }
-.add .line { display: flex; flex-wrap: wrap; gap: var(--space-3); }
-.add .line input { flex: 1; min-width: 0; }
-.add select { flex: 1 1 10rem; min-width: 0; max-width: 100%; }
+.add .line { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); }
 .add p { margin: 0; }
 /* Details start two lines tall; drag the corner for more. */
-.add textarea { height: 3.4rem; }
+.add textarea { height: 3.4rem; width: 100%; max-width: var(--field-w-long); }
 
 .tasks {
   --pad-x: var(--space);
@@ -625,12 +623,41 @@ span.icon-button.disabled { color: var(--muted); cursor: not-allowed; }
 a.icon-button { text-decoration: none; }
 .icon { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
 
+/* Form boxes (Alphire UX 6, WC-385). One style, sized to what goes in (6.4), with a
+   label you can see (6.1): above a text box, beside a short setting (6.2). Held to
+   `main` without `.keeps-look`, so published pages and the page editor keep the plain
+   element rules above. `:where` keeps these rules from outweighing a screen's own. */
+:where(main:not(.keeps-look)) :is(input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"], [type="color"], [type="range"]), select, textarea) {
+  padding: var(--field-pad-y) var(--field-pad-x); border-radius: var(--radius-input);
+  border: 1px solid var(--border-light); background: var(--bg-input); color: var(--ink-primary);
+  max-width: 100%;
+}
+:where(main:not(.keeps-look)) :is(input, select, textarea):focus-visible { border-color: var(--ink-primary); outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
+:where(main:not(.keeps-look)) :is(input, select, textarea):is(:disabled, [readonly]) { color: var(--ink-secondary); }
+:where(main:not(.keeps-look)) :is(input, select, textarea).w-number { width: var(--field-w-number); }
+:where(main:not(.keeps-look)) :is(input, select, textarea).w-short { width: var(--field-w-short); }
+:where(main:not(.keeps-look)) :is(input, select, textarea).w-long { width: var(--field-w-long); }
+/* A field: its visible label and its box (`app/Field.tsx`). The label sits above a text box and beside a short setting. */
+.field { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); max-width: 100%; min-width: 0; }
+.field-label { font-size: var(--text-sm); font-weight: 600; color: var(--ink-primary); }
+.field.field-beside { flex-direction: row; align-items: center; gap: var(--space-2); }
+.field.field-beside .field-label { min-width: var(--field-label-min, 0); max-width: var(--field-label-max); }
+.field-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); max-width: 100%; }
+/* A tick box or round button: the control on the left, its words on the right, one per line (6.7). */
+label.check, label.switch { display: inline-flex; flex-direction: row; align-items: center; gap: var(--space-2); }
+/* A form in a dialog never scrolls, least of all sideways (9.2): the dialog widens instead. */
+main:not(.keeps-look) dialog form { max-width: 100%; overflow: visible; }
+
 /* The filter bar above the list. */
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin: var(--space) 0 0.5rem; }
-.filters input[type="search"] { flex: 1 1 14rem; min-width: 0; }
-.filters select { flex: 0 1 auto; min-width: 0; max-width: 100%; }
-.filters .range { display: inline-flex; align-items: center; gap: var(--space-2); }
-.filters .range input { width: 5rem; }
+.filters { align-items: flex-end; }
+.filters .field { flex: 0 1 auto; }
+.filters .field:has(input[type="search"]) { flex: 0 1 var(--field-w-long); }
+.filters input[type="search"] { width: 100%; min-width: 0; }
+.filters select { min-width: 0; max-width: 100%; }
+.filters .range { display: inline-flex; align-items: flex-end; gap: var(--space-2); }
+.filters .range .field { flex: 0 0 auto; }
+.filters .range input { width: var(--field-w-number); }
 .filters + p { font-size: var(--text-base); }
 /* The task list's filter bar sits in its own aquamarine box, one level in from the page. */
 .filters.task-filters {

@@ -9,6 +9,7 @@
  */
 import DialogClose from "../../DialogClose";
 import { focusFirstField } from "../../focusField";
+import { Field } from "../../Field";
 import { useEffect, useRef, useState, useTransition, type FormEvent, type SyntheticEvent } from "react";
 
 export default function TextDialog({
@@ -61,17 +62,19 @@ export default function TextDialog({
       <form onSubmit={save} noValidate>
         <DialogClose onClick={close} disabled={pending} />
         <h2>{title}</h2>
-        <textarea
-          rows={14}
-          value={text}
-          maxLength={maxLength}
-          readOnly={pending}
-          aria-label={title}
-          onChange={(e) => {
-            setText(e.target.value);
-            setError(null);
-          }}
-        />
+        <Field label="Text">
+          <textarea
+            className="w-long"
+            rows={14}
+            value={text}
+            maxLength={maxLength}
+            readOnly={pending}
+            onChange={(e) => {
+              setText(e.target.value);
+              setError(null);
+            }}
+          />
+        </Field>
         {maxLength !== undefined && (
           <p className="note">{text.length} of {maxLength} characters</p>
         )}

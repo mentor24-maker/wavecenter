@@ -12,6 +12,7 @@
  * (engineering rule 6).
  */
 import ConfirmDialog from "../ConfirmDialog";
+import { Field } from "../Field";
 import Icon from "../Icon";
 import Link from "next/link";
 import { Fragment, useId, useState, useTransition, type FormEvent } from "react";
@@ -322,12 +323,14 @@ function TeamMembers({
               change(() => addTeamMemberAction(team.id, picked), "Member added.", "Not added.");
             }}
           >
-            <select aria-label={`Member to add to ${team.name}`} value={picked} onChange={(e) => setPicked(e.target.value)} disabled={pending}>
-              <option value="">Pick a member…</option>
-              {addable.map((c) => (
-                <option key={c.memberId} value={c.memberId}>{c.label}</option>
-              ))}
-            </select>
+            <Field label="Member">
+              <select value={picked} onChange={(e) => setPicked(e.target.value)} disabled={pending}>
+                <option value="">Pick a member…</option>
+                {addable.map((c) => (
+                  <option key={c.memberId} value={c.memberId}>{c.label}</option>
+                ))}
+              </select>
+            </Field>
             <button className="btn" type="submit" disabled={pending || !picked}>{pending ? "Saving…" : "Add to Team"}</button>
           </form>
         ))}

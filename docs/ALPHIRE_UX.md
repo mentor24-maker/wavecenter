@@ -16,7 +16,7 @@ colour is brought in.
 WC-381 took section 2, the base values. WC-382 took sections 1, 4 and 5:
 capital letters, the title row and headings, and tabs (below). WC-383 takes section 3,
 buttons (below), in slices. Dialogs, forms, messages and tables follow in
-WC-384 to WC-389.
+WC-384 to WC-389. WC-385 took section 6, form boxes (below).
 
 ## Where the values live
 
@@ -244,3 +244,31 @@ be added there; the test says so if it is not.
   dialog (`app/tasks/Evolution.tsx`) is also drawn on published website pages,
   which must not change, so it keeps its own Close link for now.
 - Moving a message to the trash can be undone, so it does not ask.
+
+## Form boxes (WC-385: Alphire UX 6)
+
+- **A label you can see on every box** (6.1), `app/Field.tsx`: the label wraps
+  the one box, so a click on it reaches the box and a screen reader reads it.
+  Above a text box or a list of phrases, beside a short setting (6.2). The grey
+  words inside an empty box are only an example. Add Task shows Title, Details,
+  Parent, Priority, Project and Files (still folded behind its heading, still in
+  its darker blue box; Enter in Title still adds the task). The filter bars on
+  Tasks, Members, Projects, Tags, Comm, a task's Discussion and Your Finished
+  Tasks, the add-member list on Teams, the Edit Text dialog and the comment
+  boxes (`CommentEditor`'s `visibleLabel`) all carry one.
+- **Sized to what goes in** (6.4): classes `w-number`, `w-short`, `w-long`
+  (`--field-w-*`), never wider than the container; a search box in a filter bar
+  is at most `--field-w-long`.
+- **One box style** (6.5) in WaveCenter's colours: 1px `--border-light`,
+  `--radius-input`, `--field-pad-y` and `--field-pad-x`, `--bg-input`; the border
+  turns `--ink-primary` on focus, with the ring; a locked box is muted. The rules
+  are written `:where(main:not(.keeps-look))`, so **published pages, Home and the
+  page editor keep the plain element rules** and look as before.
+- **Tick boxes and switches** put the control on the left of its words (6.7).
+  **A form dialog never scrolls sideways** (9.2): `main:not(.keeps-look) dialog form`.
+- **The check** (`scripts/lib/formLabels.test.mjs`, in `npm run verify`) reads
+  every `<input>`, `<select>` and `<textarea>` in `app/` and fails for one with
+  no visible label, unless its file is in `NAMED_BY_CONTEXT`: boxes in a table
+  row or cell, named by the column heading (and an aria-label). That count only
+  shrinks. Left for later slices, not changed here: the sizes of those in-row
+  boxes, and the other forms (Profile, Sign In, Teams) that already had a label.

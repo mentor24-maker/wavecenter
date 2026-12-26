@@ -27,6 +27,7 @@
  * sorting work on the messages already loaded (messageView.ts).
  */
 import { useRouter } from "next/navigation";
+import { Field } from "../Field";
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { BODY_MAX, messageProblem, type MarkChange } from "../../core/messages.ts";
 import { sendMemberMessage } from "../members/actions";
@@ -290,22 +291,24 @@ function MessageTable({
         </p>
       )}
       <form className="filters" aria-label="Filter messages" onSubmit={(e) => e.preventDefault()}>
-        <input
-          type="search"
-          aria-label="Filter by member, subject or text"
-          placeholder="Filter messages"
-          value={filter.text}
-          onChange={(e) => setFilter({ ...filter, text: e.target.value })}
-        />
-        <select
-          aria-label="Filter by direction"
-          value={filter.direction}
-          onChange={(e) => setFilter({ ...filter, direction: e.target.value as MessageFilter["direction"] })}
-        >
-          <option value="all">All messages</option>
-          <option value="received">Received</option>
-          <option value="sent">Sent</option>
-        </select>
+        <Field label="Search">
+          <input
+            type="search"
+            placeholder="Filter messages"
+            value={filter.text}
+            onChange={(e) => setFilter({ ...filter, text: e.target.value })}
+          />
+        </Field>
+        <Field label="Show">
+          <select
+            value={filter.direction}
+            onChange={(e) => setFilter({ ...filter, direction: e.target.value as MessageFilter["direction"] })}
+          >
+            <option value="all">All messages</option>
+            <option value="received">Received</option>
+            <option value="sent">Sent</option>
+          </select>
+        </Field>
         <label className="check">
           <input type="checkbox" checked={filter.starredOnly} onChange={(e) => setFilter({ ...filter, starredOnly: e.target.checked })} />
           Starred Only

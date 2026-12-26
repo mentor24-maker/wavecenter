@@ -63,6 +63,7 @@ export default function StartThread({
       </label>
       <CommentEditor
         label="Opening Message"
+        visibleLabel="Opening Message"
         placeholder="Write the opening message. Select words, then use the buttons above for bold, italic, lists or a link."
         value={body}
         onChange={setBody}
