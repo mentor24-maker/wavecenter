@@ -99,7 +99,7 @@ export function findLabels(source, fileName = 'x.tsx') {
   };
   // Helper functions whose argument (counting from 0) is the words drawn as a heading.
   const HELPER_LABEL_ARG = { sortHeading: 1 };
-  const LABEL_PROPS = new Set(['heading', 'submitLabel', 'label', 'confirmLabel', 'buttonLabel', 'tabLabel']);
+  const LABEL_PROPS = new Set(['heading', 'submitLabel', 'label', 'confirmLabel', 'buttonLabel', 'tabLabel', 'saveLabel']);
   const fromProp = (p, tag) => {
     if (!ts.isJsxAttribute(p) || !p.initializer) return;
     const out = [];
@@ -150,6 +150,12 @@ export function findLabels(source, fileName = 'x.tsx') {
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text in HELPER_LABEL_ARG) {
       const arg = node.arguments[HELPER_LABEL_ARG[node.expression.text]];
       if (arg) { const out = []; fromExprDeep(arg, 'th', out); found.push(...out.map((o) => ({ ...o, opens: o.opens !== false, closes: o.closes !== false }))); }
+    }
+    // A title handed to the text pop-up, often a template: title={`${FIELD_LABELS[popup]} of the new action`}.
+    if (attrs) for (const p of attrs.properties) if (ts.isJsxAttribute(p) && p.name.getText() === 'title' && p.initializer && ts.isJsxExpression(p.initializer) && ['TextDialog'].includes(tagName(ts.isJsxElement(node) ? node.openingElement : node))) { const out = []; fromExprDeep(p.initializer.expression, 'title', out); found.push(...out); }
+    // A list of names keyed by field (FIELD_LABELS): every word in it is drawn as a heading or label.
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && /LABELS$/.test(node.name.text) && node.initializer && ts.isObjectLiteralExpression(node.initializer)) {
+      for (const p of node.initializer.properties) if (ts.isPropertyAssignment(p) && ts.isStringLiteral(p.initializer)) found.push({ text: p.initializer.text, start: p.initializer.getStart() + 1, end: p.initializer.getEnd() - 1, tag: node.name.text, opens: true, closes: true });
     }
     ts.forEachChild(node, visit);
   };

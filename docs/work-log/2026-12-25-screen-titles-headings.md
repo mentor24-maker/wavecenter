@@ -34,3 +34,7 @@ guide's notes on the signed-out pages were corrected to say what actually change
 ### Second send-back (2026-12-25)
 
 Review found a few more labels still in lower case ("Featured Content", "Confirm My Answer", "Added By"), and help text that had wrongly been capitalised. All fixed; the hints beside Slug and Description are back to sentence case, and "Message Yourself" is capitalised only in its heading. The Title Case check now also reads words kept in `.ts` files, template strings inside conditions, and words passed to the column-heading helper, and it skips hints; each has a test sample. The Members permissions names stay as written because a database test matches them; that is listed in the Alphire UX doc.
+
+### Third send-back (2026-12-25)
+
+Review found the last lower-case words on Game > Manage ("Use This Text", "Name of the New Action", "Why the New Action Has Its Effort Score", "What Counts"), on Projects ("New Project's Name", "New Tag's Name") and on the score pop-up ("Farm Risk" as a heading, though the name stays as written in sentences). All fixed, plus "Other Website" in the social links list. The small names above a value, the Profile choices and the permission names are listed as exceptions in the guide. The automatic check now also reads the `core/` folder, the save-button words, a text pop-up's title, and lists of names keyed by field, each with a sample in its test.

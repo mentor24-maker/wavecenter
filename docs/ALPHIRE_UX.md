@@ -87,6 +87,8 @@ dark.
 - **One tab bar**, `.tabs`: links with `aria-current="page"`. The Game menu
   (My Points, Leaderboard, Manage) and Comm's Sync and Async both use it.
 - **Exception:** the Members permissions table's column names (`PERMISSIONS` in `core/members.ts`, such as "Read task") are also stored in and matched against the database by a migration test, so they stay as written. Help text beside a field (class `hint`) stays in sentence case (1.2).
+- **Exception:** the small names above a value (`<dt>`, such as "Last finished", "Made by", "AI score", "Related tags", "Triggered by") and the three choices on Your Profile ("Private: Only you see your name and bio.") are read as short sentences, not headings, and stay as written. So does "Task points ÷ automatic points" (`core/pointsRatio.ts`), which sits inside a sentence a test matches.
+- **What the Title Case check reads:** every `.tsx` and `.ts` file under `app/` and `core/`, apart from published-page words (`core/website.ts`, the `site*` files, `app/site/`, the page editor) and the files named in `KEPT_AS_THEY_WERE` in `scripts/lib/screenTitles.test.mjs`. It reads words handed over as `saveLabel`, a text pop-up's `title` (also as a template), a `*_LABELS` list and `sortHeading`.
 - **Title Case** (1.1 to 1.3, `scripts/lib/titleCase.mjs`) for headings,
   buttons, links drawn as buttons, `<summary>` toggles, column headings,
   labels, legends, captions and an icon button's `title`. `npm run verify`

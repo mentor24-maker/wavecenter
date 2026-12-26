@@ -27,7 +27,7 @@ function sources(dir, out = []) {
   }
   return out;
 }
-const screens = sources('app');
+const screens = [...sources('app'), ...sources('core')];
 
 // Held at their present words (Dane's limits on WC-382): published website
 // pages and the page editor, which must not change.
@@ -35,6 +35,8 @@ const screens = sources('app');
 // the page editor: core/website.ts and the site* files must not change.
 export const KEPT_AS_THEY_WERE = (file) => file.startsWith('app/site/') || /(^|\/)site[A-Za-z]*\.ts$/.test(file) || file === 'core/website.ts' ||
   // database column names, not words on a screen
+  // the permission names are matched by a migration test; the ratio label sits inside a sentence a test matches
+  file === 'core/members.ts' || file === 'core/pointsRatio.ts' ||
   file === 'app/lib/proposalStore.ts' || file === 'app/lib/taskStore.ts' || /^app\/admin\/website\/\[id\]\/edit\//.test(file);
 
 test('the capital-letter rule is the one in Alphire UX 1.3', () => {
@@ -83,6 +85,11 @@ test('the label check also sees words in nested tags, template strings, props an
   assert.deepEqual(problems('const A = () => <label>Slug <span className="note hint">one line, at most {n} characters</span></label>;'), []);
   assert.deepEqual(problems('const PERMS = [{ key: "a", label: "Read task" }];'), ['Read task']);
   assert.deepEqual(problems('const A = () => <label>{n} of 5</label>;'), []);
+  // the saveLabel prop, a template in a text pop-up's title, a list of names keyed by field, and a label written out in a table
+  assert.deepEqual(problems('const A = () => <TextDialog saveLabel="Use this text" />;'), ['Use this text']);
+  assert.deepEqual(problems('const A = () => <TextDialog title={`${F[popup]} of the new action`} />;'), ['of the new action']);
+  assert.deepEqual(problems('const FIELD_LABELS = { criteria: "What counts" };'), ['What counts']);
+  assert.deepEqual(problems('const WORDS = { tag: { nameLabel: "New Tag\'s Name" } }; const A = () => <label>{words.nameLabel}</label>;'), []);
 });
 
 test('a screen draws its one title through the shared title row', () => {

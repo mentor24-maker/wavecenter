@@ -82,7 +82,7 @@ test('shownSocialLinks keeps clean https links with their labels and drops every
     ]),
     [
       { site: 'github', label: 'GitHub', url: 'https://github.com/example' },
-      { site: 'nope', label: 'Other website', url: 'https://example.com' },
+      { site: 'nope', label: 'Other Website', url: 'https://example.com' },
     ],
   );
   assert.deepEqual(shownSocialLinks(undefined), []);

@@ -20,7 +20,7 @@ export const FIELD_LABELS: Record<RuleField, string> = {
   name: 'Name',
   points: 'Points',
   description: 'Description',
-  criteria: 'What counts',
+  criteria: 'What Counts',
 };
 
 /** The text cells: these get the pop-up with the large text box. */

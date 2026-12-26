@@ -12,7 +12,7 @@
 import { useState, useTransition } from "react";
 import { FACTOR_KEYS, FACTOR_TESTS, type FactorKey, type GranularApplyResult, type GranularProposal } from "../../core/game.ts";
 import { putActionPointsLive, recalculateActionPoints } from "./actions";
-import FactorDialog from "./FactorDialog";
+import FactorDialog, { factorHeading } from "./FactorDialog";
 
 const UNREACHABLE = "Could not reach WaveCenter. Check your connection and try again.";
 
@@ -92,7 +92,7 @@ export default function RecalculatePoints() {
               <thead>
                 <tr>
                   <th scope="col">Action</th>
-                  {FACTOR_KEYS.map((k) => <th key={k} scope="col" className="num" title={FACTOR_TESTS[k].name}>{FACTOR_TESTS[k].letter}</th>)}
+                  {FACTOR_KEYS.map((k) => <th key={k} scope="col" className="num" title={factorHeading(FACTOR_TESTS[k].name)}>{FACTOR_TESTS[k].letter}</th>)}
                   <th scope="col" className="num">Now</th>
                   <th scope="col" className="num">Proposed</th>
                   <th scope="col" className="change">Change</th>

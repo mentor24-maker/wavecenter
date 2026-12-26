@@ -138,7 +138,7 @@ function ReasonDialog({ factor, of, value, saveLabel, onSave, onClose }: {
 }) {
   return (
     <TextDialog
-      title={`Why ${of} has its ${FACTOR_TESTS[factor].name} score`}
+      title={`Why ${of} Has Its ${FACTOR_TESTS[factor].name} Score`}
       value={value}
       maxLength={REASON_BOX_MAX}
       saveLabel={saveLabel}
@@ -370,7 +370,7 @@ export function NewRuleRow() {
   }
 
   function textCell(field: RuleField) {
-    const label = `${FIELD_LABELS[field]} of the new action`;
+    const label = `${FIELD_LABELS[field]} of the New Action`;
     return (
       <td className={`rule-cell col-${field}`}>
         <div className="rule-cell-inner">
@@ -391,7 +391,7 @@ export function NewRuleRow() {
         {textCell("name")}
         <td className="col-kind note">Made from the name</td>
         <td className="rule-cell col-points">
-          <input type="text" inputMode="numeric" value={form.points} aria-label="Points of the new action" readOnly={pending} onKeyDown={onKey} onChange={(e) => set("points", e.target.value)} />
+          <input type="text" inputMode="numeric" value={form.points} aria-label="Points of the New Action" readOnly={pending} onKeyDown={onKey} onChange={(e) => set("points", e.target.value)} />
         </td>
         <FactorCell
           form={factors}
@@ -407,9 +407,9 @@ export function NewRuleRow() {
           {reasonPopup && (
             <ReasonDialog
               factor={reasonPopup}
-              of="the new action"
+              of="the New Action"
               value={reasons[reasonPopup]}
-              saveLabel="Use this text"
+              saveLabel="Use This Text"
               onSave={async (text) => {
                 setReasons((r) => ({ ...r, [reasonPopup]: text }));
                 setMessage(null);
@@ -426,10 +426,10 @@ export function NewRuleRow() {
           {pending && <span className="note"> Saving…</span>}
           {popup && (
             <TextDialog
-              title={`${FIELD_LABELS[popup]} of the new action`}
+              title={`${FIELD_LABELS[popup]} of the New Action`}
               value={form[popup]}
               maxLength={FIELD_MAX[popup]}
-              saveLabel="Use this text"
+              saveLabel="Use This Text"
               onSave={async (text) => {
                 set(popup, text);
                 return null;
