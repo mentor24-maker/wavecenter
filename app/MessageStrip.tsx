@@ -13,7 +13,7 @@
  * A screen wraps its content in <MessageProvider>; forms call useMessages().
  */
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
-import { displacedFor, emptyStrip, holdShift, roomKept, stripFloats, TOP_PX, orphanedErrors, stripReducer, SUCCESS_MS, workingFor, type Message, type StripState } from "./lib/messageStrip.ts";
+import { displacedFor, emptyStrip, holdShift, stripFloats, TOP_PX, orphanedErrors, stripReducer, SUCCESS_MS, workingFor, type Message, type StripState } from "./lib/messageStrip.ts";
 
 interface Messages {
   state: StripState;
@@ -100,27 +100,6 @@ export function MessageProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("scroll", onScroll);
   }, [floating]);
 
-  // A strip that took its own room keeps that room, empty, after it closes
-  // if the reader has scrolled down meanwhile; it is given back at the top.
-  const stripEl = useRef<HTMLDivElement>(null);
-  const taken = useRef(0);
-  const [kept, setKept] = useState(0);
-  useLayoutEffect(() => {
-    if (showing) {
-      taken.current = floating ? 0 : (stripEl.current?.offsetHeight ?? 0);
-      setKept(0);
-    } else {
-      setKept(roomKept(taken.current, window.scrollY));
-      taken.current = 0;
-    }
-  }, [showing, floating, state]);
-  useEffect(() => {
-    if (!kept) return;
-    const onScroll = () => { if (window.scrollY <= TOP_PX) setKept(0); };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, [kept]);
-
   // Hold the worked-on row still when what is drawn above it changed height.
   useLayoutEffect(() => {
     const held = anchor.current;
@@ -135,13 +114,12 @@ export function MessageProvider({ children }: { children: ReactNode }) {
   const value = useMemo(() => ({ state, success, error, retry, dismiss, track, mounted, watch }), [state, success, error, retry, dismiss, track, mounted, watch]);
   return (
     <Context.Provider value={value}>
-      <div ref={stripEl} className={floating ? "message-strip floating" : "message-strip"} role="region" aria-label="Messages">
+      <div className={floating ? "message-strip floating" : "message-strip"} role="region" aria-label="Messages">
         {current && <StripMessage message={current} onClose={() => dismiss(current.id)} />}
         {orphans.map((m) => (
           <StripMessage key={m.id} message={m} onClose={() => dismiss(m.id)} />
         ))}
       </div>
-      {kept > 0 && <div aria-hidden="true" style={{ height: kept }} />}
       {children}
     </Context.Provider>
   );

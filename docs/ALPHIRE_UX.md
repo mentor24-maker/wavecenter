@@ -297,7 +297,7 @@ WC-394, WC-395 and WC-396.
   list shows its result in the strip, which sticks to the top of the window. At
   the top of the page it takes its own room and covers nothing; scrolled down it
   floats over the list, and an old error drawn above the row being worked on
-  never moves that row on screen; a strip that took its own room and closes after the reader scrolled down keeps that room, empty, until they return to the top, and a long unbroken title wraps so the × stays on screen, so the reader's place never moves (a score token
+  never moves that row on screen; a long unbroken title wraps so the × stays on screen. Accepted (Dane, 2026-12-26): a strip that took its own room and closes after the reader scrolled down may shift the list by about one line in a browser that does not steady the page itself (scroll anchoring); the worked-on row is still held in place (a score token
   no longer scrolls up to the total either: the total just updates) and the result is still in view.
 - **Exception: the Message dialog.** A modal dialog covers the strip, so the
   Message form in a member's row keeps its own result inside the dialog.
