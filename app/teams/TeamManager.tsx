@@ -185,8 +185,10 @@ function TeamForm({
   function submit(e: FormEvent) {
     e.preventDefault();
     messages.retry(scope);
+    // Started outside the transition: React holds a transition's updates back until it ends.
+    const saving = messages.track(scope, "Saving…", () => attempt(() => save({ name: fields.name, slug: fields.slug, description: fields.description })));
     startTransition(async () => {
-      const result = await messages.track(scope, "Saving…", () => attempt(() => save({ name: fields.name, slug: fields.slug, description: fields.description })));
+      const result = await saving;
       if (result.ok) onDone(fields.name.trim());
       else messages.error(scope, `Team “${fields.name.trim() || "untitled"}” was not saved. ${result.error}`);
     });
@@ -262,8 +264,9 @@ function TeamMembers({
 
   function change(action: () => Promise<TeamSaveResult>, done: string, failed: string) {
     messages.retry(scope);
+    const saving = messages.track(scope, "Saving…", () => attempt(action));
     startTransition(async () => {
-      const result = await messages.track(scope, "Saving…", () => attempt(action));
+      const result = await saving;
       if (result.ok) {
         setPicked("");
         messages.success(scope, done);

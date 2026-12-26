@@ -66,10 +66,26 @@ test("a kept error whose form or row is gone is drawn by the strip, and not twic
 
 test("a slow step shows its working line at once: it is started outside any transition", async () => {
   const { readFileSync } = await import("node:fs");
-  const source = readFileSync(new URL("../members/RolePicker.tsx", import.meta.url), "utf8");
-  const before = source.slice(0, source.indexOf("startTransition(async"));
-  assert.match(before, /messages\.track\(/, "RolePicker must start its working line before the transition");
-  assert.doesNotMatch(source.slice(source.indexOf("startTransition(async")), /messages\.track\(/);
+  for (const file of ["../members/RolePicker.tsx", "../teams/MeetingManager.tsx", "../teams/TeamManager.tsx"]) {
+    const source = readFileSync(new URL(file, import.meta.url), "utf8");
+    // Every transition in the file awaits a step that was started before it.
+    const parts = source.split("startTransition(async");
+    assert.ok(parts.length > 1, `${file} has a transition`);
+    for (let i = 1; i < parts.length; i++) {
+      const inside = parts[i].slice(0, parts[i].indexOf("\n    });"));
+      assert.doesNotMatch(inside, /messages\.track\(/, `${file}: track must start before the transition`);
+      assert.match(parts[i - 1].slice(-400), /messages\.track\(/, `${file}: a working line starts before transition ${i}`);
+    }
+  }
+});
+
+test("an old error is cleared by the same meeting's next save, and two new-meeting forms never share a scope", async () => {
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync(new URL("../teams/MeetingManager.tsx", import.meta.url), "utf8");
+  assert.match(source, /const scope = `meeting:\$\{savedId \?\? formKey\}`/);
+  assert.match(source, /Math\.random\(\)/);
+  const css = readFileSync(new URL("../globals.css", import.meta.url), "utf8");
+  assert.match(css, /\.message-strip\.in-dialog \{ position: sticky; top: 0;/);
 });
 
 test("the strip takes room at the top and floats once the reader has scrolled", () => {

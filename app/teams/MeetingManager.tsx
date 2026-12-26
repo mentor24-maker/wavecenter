@@ -354,8 +354,9 @@ function MyAnswer({
   function choose(response: InviteResponse) {
     messages.retry(scope);
     onBusy(true);
+    const saving = messages.track(scope, "Saving…", () => attempt(() => answerMeetingAction(meetingId, response)));
     startTransition(async () => {
-      const result: MeetingAnswerResult = await messages.track(scope, "Saving…", () => attempt(() => answerMeetingAction(meetingId, response)));
+      const result: MeetingAnswerResult | { ok: false; error: string } = await saving;
       onBusy(false);
       if (result.ok) {
         onAnswered(result.response);
@@ -416,24 +417,29 @@ function MeetingForm({
   const messages = useMessages();
   const [pending, startTransition] = useTransition();
   const id = useId();
-  // Fixed for this form, so a second Save clears the first one's error.
-  const [scope] = useState(() => `meeting:${meeting?.id ?? `new:${team.id}:${date}`}`);
+  // A new-meeting form has its own scope (so planning another never clears
+  // this one's news); once the meeting exists its errors move to the meeting's
+  // own scope, the one an Edit of it uses.
+  const [formKey] = useState(() => `new:${team.id}:${date}:${Math.random().toString(36).slice(2, 8)}`);
+  const scope = `meeting:${savedId ?? formKey}`;
 
   function submit(e: FormEvent) {
     e.preventDefault();
     messages.retry(scope);
     onBusy(true);
+    const saving = messages.track(scope, "Saving…", () =>
+      attempt(() => saveMeetingAction(savedId, team.id, { ...fields, date }, [...invited])),
+    );
     startTransition(async () => {
-      const result: MeetingSaveResult | { ok: false; error: string } = await messages.track(scope, "Saving…", () =>
-        attempt(() => saveMeetingAction(savedId, team.id, { ...fields, date }, [...invited])),
-      );
+      const result: MeetingSaveResult | { ok: false; error: string } = await saving;
       onBusy(false);
       if (result.ok) {
-        onSaved(savedText(fields.title.trim(), result.sent, result.missed, (id) => nameOf.get(id) ?? "A member"), result.missed.length === 0, scope);
+        onSaved(savedText(fields.title.trim(), result.sent, result.missed, (id) => nameOf.get(id) ?? "A member"), result.missed.length === 0, `meeting:${result.meetingId}`);
       } else {
         // A new meeting that saved without its invitations now exists: the next Save changes it.
-        if ("meetingId" in result && result.meetingId) setSavedId(result.meetingId);
-        messages.error(scope, `Meeting “${fields.title.trim() || "untitled"}”: ${saveFailureText(result)}`);
+        const made = "meetingId" in result && result.meetingId ? result.meetingId : null;
+        if (made) setSavedId(made);
+        messages.error(made ? `meeting:${made}` : scope, `Meeting “${fields.title.trim() || "untitled"}”: ${saveFailureText(result)}`);
       }
     });
   }

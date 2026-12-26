@@ -21,3 +21,7 @@ Checked in a real browser on a production build against the local test database
 with made-up data, in light and dark: failed and good Create, Edit, Add member,
 Delete team, and failed and good Plan meeting and Delete meeting. Each showed its
 named message every time.
+
+### Review round 1 (2026-12-26)
+
+Four things the review found are fixed: a refused meeting save now shows its message at the top of the pop-up even when scrolled down; "Saving…" lines now appear while a save runs; an old error clears once the same meeting saves; and planning another meeting no longer wipes the first one's "who was not emailed" message.
