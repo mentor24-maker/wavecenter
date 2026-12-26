@@ -12,6 +12,7 @@ import { MAX_COMMENT_LENGTH } from "../../core/comments.ts";
 import { applyFormat, applyLink, insertAtCursor, type RichFormat, type TextEdit } from "../../core/richText.ts";
 import EmojiPicker from "../comm/EmojiPicker";
 import DialogClose from "../DialogClose";
+import { focusFirstField } from "../focusField";
 import RichText from "./RichText";
 
 const BUTTONS: { format: RichFormat; label: string; title: string; shown: ReactNode }[] = [
@@ -164,6 +165,7 @@ function LinkDialog({ onAdd, onClose }: { onAdd: (url: string) => string | null;
 
   useEffect(() => {
     if (!dialog.current?.open) dialog.current?.showModal();
+    focusFirstField(dialog.current, true);
   }, []);
 
   function add() {
@@ -189,7 +191,6 @@ function LinkDialog({ onAdd, onClose }: { onAdd: (url: string) => string | null;
         id="link-address"
         type="text"
         value={url}
-        autoFocus
         onChange={(e) => {
           setUrl(e.target.value);
           setError(null);

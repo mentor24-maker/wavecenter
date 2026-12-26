@@ -22,7 +22,7 @@ import {
   type CommentFilter,
   type TaskComment,
 } from "../../core/comments.ts";
-import ConfirmDialog from "../ConfirmDialog";
+import ConfirmDialog, { removalReason } from "../ConfirmDialog";
 import { changeComment, deleteComment, postComment, type SaveResult } from "./actions";
 import AttachedFiles from "./AttachedFiles";
 import CommentEditor from "./CommentEditor";
@@ -219,9 +219,8 @@ export default function Discussion({
           title="Delete Comment"
           onClose={() => setAsking(null)}
           onConfirm={async () => {
-            // A refusal shows where the screen shows its other failures; the comment stays.
-            await run(() => deleteComment(asking));
-            return null;
+            // A refusal keeps this question open and says why; the comment stays.
+            return removalReason(run, () => deleteComment(asking));
           }}
         >
           <p>Delete the comment &ldquo;{excerpt(comments.find((x) => x.id === asking)?.body ?? "")}&rdquo;? Any files attached to it are deleted with it, and it cannot be brought back.</p>

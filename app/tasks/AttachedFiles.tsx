@@ -6,7 +6,7 @@
  * link. Each link is short-lived and signed, as the bucket is private.
  */
 import { useState } from "react";
-import ConfirmDialog from "../ConfirmDialog";
+import ConfirmDialog, { removalReason } from "../ConfirmDialog";
 import { removeAttachment, type SaveResult } from "./actions";
 import type { ListFile } from "./TaskList";
 
@@ -52,9 +52,8 @@ export default function AttachedFiles({
         title="Remove File"
         onClose={() => setAsking(null)}
         onConfirm={async () => {
-          // A refusal shows where the screen shows its other failures; the file stays.
-          await run(() => removeAttachment(asking.id));
-          return null;
+          // A refusal keeps this question open and says why; the file stays.
+          return removalReason(run, () => removeAttachment(asking.id));
         }}
       >
         <p>Remove &ldquo;{asking.name}&rdquo;? The file is deleted from storage and cannot be brought back.</p>

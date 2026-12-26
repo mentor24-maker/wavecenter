@@ -13,6 +13,7 @@ import DialogClose from "../DialogClose";
 import { useRef, useState, useTransition, type MouseEvent } from "react";
 import { FINAL_CONFIRMATION, type ScoringPhase as Phase } from "../../core/game.ts";
 import { finalWhen, finalWho } from "../lib/scoringPhaseText";
+import { focusFirstField } from "../focusField";
 import { makeScoringFinalAction } from "./actions";
 
 export default function ScoringPhase({ phase, phaseError, me }: { phase: Phase | null; phaseError: string | null; me: string }) {
@@ -41,6 +42,7 @@ export default function ScoringPhase({ phase, phaseError, me }: { phase: Phase |
     setTyped("");
     setError(null);
     dialog.current?.showModal();
+    focusFirstField(dialog.current);
   }
 
   // A click on the backdrop lands on the dialog itself, outside its box.

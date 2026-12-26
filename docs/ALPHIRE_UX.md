@@ -224,7 +224,9 @@ be added there; the test says so if it is not.
   from the database's `on delete` rules: a task's comments, votes, AI ratings
   and files go, its sub-tasks stay as tasks of their own; a comment's files go;
   a project's threads and posts go; a tag's links to items and to related tags
-  go; a meeting's invitations go; a team's members keep their accounts.
+  go; a meeting's invitations go; a team's meetings (with their invitations)
+  and its discussion threads and posts go, its members keep their accounts; a
+  website page's sections, poll votes and quiz attempts go.
 - It asks for: a task, a comment, an attached file, a team, a team member, a
   meeting, a proposal, a project, a tag, a reply, a thread, a token size and a
   website page. A refusal keeps the question open and says why, and nothing was

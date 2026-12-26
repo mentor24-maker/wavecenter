@@ -8,6 +8,7 @@
  * rule 6). Cancel, Escape and the backdrop change nothing.
  */
 import DialogClose from "../../DialogClose";
+import { focusFirstField } from "../../focusField";
 import { useEffect, useRef, useState, useTransition, type FormEvent, type SyntheticEvent } from "react";
 
 export default function TextDialog({
@@ -32,6 +33,7 @@ export default function TextDialog({
 
   useEffect(() => {
     if (!dialog.current?.open) dialog.current?.showModal();
+    focusFirstField(dialog.current);
   }, []);
 
   function close() {
@@ -63,7 +65,6 @@ export default function TextDialog({
           rows={14}
           value={text}
           maxLength={maxLength}
-          autoFocus
           readOnly={pending}
           aria-label={title}
           onChange={(e) => {
@@ -78,7 +79,7 @@ export default function TextDialog({
         {error && <p className="error" role="alert">{error}</p>}
         <div className="buttons">
           <button className="btn btn-save" type="submit" disabled={pending}>{saveLabel}</button>
-          <button type="button" className="btn btn-sm" onClick={close} disabled={pending}>Cancel</button>
+          <button type="button" className="btn" onClick={close} disabled={pending}>Cancel</button>
         </div>
       </form>
     </dialog>

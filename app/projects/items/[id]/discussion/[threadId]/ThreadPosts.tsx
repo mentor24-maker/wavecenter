@@ -95,12 +95,21 @@ export default function ThreadPosts({
   // under the reply, or at the thread, where the screen shows its other failures.
   const [asking, setAsking] = useState<ShownPost | "thread" | null>(null);
 
-  function remove(post: ShownPost) {
-    save(post.id, () => actions.deletePost(post.id), () => {});
+  /** The question waits for the server; a refusal stays in it and says why, and the post stays. */
+  async function removal(action: () => Promise<ProjectSaveResult>, then: () => void): Promise<string | null> {
+    const result = await attempt(action);
+    if (!result.ok) return `Not deleted. ${result.error}`;
+    then();
+    return null;
   }
 
+  function remove(post: ShownPost) {
+    return removal(() => actions.deletePost(post.id), () => router.refresh());
+  }
+
+  // Leaving the page instead of a redraw: a redraw would draw the deleted thread's page and flash "No such thread".
   function removeThread() {
-    save("thread", () => actions.deleteThread(), () => router.replace(board), false);
+    return removal(() => actions.deleteThread(), () => router.replace(board));
   }
 
   const problem = (where: string) => error?.where === where && <p className="error" role="alert">{error.text}</p>;
@@ -188,10 +197,7 @@ export default function ThreadPosts({
         <ConfirmDialog
           title="Delete Thread"
           onClose={() => setAsking(null)}
-          onConfirm={async () => {
-            removeThread();
-            return null;
-          }}
+          onConfirm={removeThread}
         >
           <p>Delete the thread &ldquo;{threadTitle}&rdquo;{posts.length > 1 ? ` and all ${posts.length} of its posts` : ""}? It cannot be brought back.</p>
         </ConfirmDialog>
@@ -200,10 +206,7 @@ export default function ThreadPosts({
         <ConfirmDialog
           title="Delete Reply"
           onClose={() => setAsking(null)}
-          onConfirm={async () => {
-            remove(asking);
-            return null;
-          }}
+          onConfirm={() => remove(asking)}
         >
           <p>Delete this reply? It cannot be brought back.</p>
         </ConfirmDialog>

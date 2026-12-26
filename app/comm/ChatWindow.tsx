@@ -690,7 +690,7 @@ function AddSomeone({ chatId, memberIds, partners, problem }: { chatId: string; 
           <button className="btn" type="submit" disabled={pending}>{pending ? "Adding…" : "Add"}</button>
         </>
       )}
-      <button type="button" className="btn btn-sm" onClick={close} disabled={pending}>{why !== null ? "Close" : "Cancel"}</button>
+      <button type="button" className="btn" onClick={close} disabled={pending}>{why !== null ? "Close" : "Cancel"}</button>
       {failure && <p className="error" role="alert">{failure}</p>}
     </form>
   );

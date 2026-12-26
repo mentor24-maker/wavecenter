@@ -187,7 +187,7 @@ function SendMessage({ recipients, blocked, draft }: { recipients: Recipient[]; 
             )}
             <div className="buttons">
               <button className="btn" type="submit" disabled={pending}>Send</button>
-              <button type="button" className="btn btn-sm" onClick={cancel} disabled={pending}>Cancel</button>
+              <button type="button" className="btn" onClick={cancel} disabled={pending}>Cancel</button>
             </div>
           </form>
         ))}

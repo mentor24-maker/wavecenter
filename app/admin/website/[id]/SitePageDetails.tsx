@@ -166,7 +166,7 @@ export default function SitePageDetails({ page: initial }: { page: SitePage }) {
 
       {confirming && !editing && (
         <ConfirmDialog title="Delete Page" onConfirm={remove} onClose={() => setConfirming(false)}>
-          <p>Delete the page &quot;{page.name}&quot;? Its sections go with it; it is removed for good and cannot be brought back.</p>
+          <p>Delete the page &quot;{page.name}&quot;? Its sections, and the poll votes and quiz attempts on them, go with it; it is removed for good and cannot be brought back.</p>
         </ConfirmDialog>
       )}
 

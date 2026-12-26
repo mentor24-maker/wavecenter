@@ -36,7 +36,7 @@
  * so, cannot be ticked off or handed to AI agents, and waits for an admin,
  * who sees an Approve button on it. Whoever added it is told so straight away.
  */
-import ConfirmDialog from "../ConfirmDialog";
+import ConfirmDialog, { removalReason } from "../ConfirmDialog";
 import Icon from "../Icon";
 import Link from "next/link";
 import { useRef, useState, useTransition, type ChangeEvent, type FormEvent, type ReactNode } from "react";
@@ -997,9 +997,8 @@ function TaskRow({
             title="Delete Task"
             onClose={() => setAskingDelete(false)}
             onConfirm={async () => {
-              // A refusal shows under the row (the failure line); the task stays where it is.
-              await run(() => removeTask(task.id));
-              return null;
+              // A refusal keeps this question open and says why; the task stays where it is.
+              return removalReason(run, () => removeTask(task.id));
             }}
           >
             <p>Delete &ldquo;{task.title}&rdquo;? Its comments, votes, ratings and attached files are deleted with it. Any sub-tasks stay, as tasks of their own.</p>

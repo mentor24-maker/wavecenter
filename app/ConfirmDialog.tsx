@@ -48,7 +48,10 @@ export default function ConfirmDialog({
 
   // Escape: refuse while the removal is under way, so its result always lands
   // on a question the member can read.
+  // Both events stop here: this question can sit inside another dialog (Delete
+  // Meeting inside the day's pop-up), and React would pass them up and shut that too.
   function onCancel(e: SyntheticEvent) {
+    e.stopPropagation();
     if (pending) e.preventDefault();
   }
 
@@ -72,7 +75,10 @@ export default function ConfirmDialog({
       className="confirm-dialog"
       aria-label={title}
       onCancel={onCancel}
-      onClose={onClose}
+      onClose={(e) => {
+        e.stopPropagation();
+        onClose();
+      }}
       onClick={(e) => {
         if (e.target === dialog.current) close();
       }}
@@ -88,4 +94,23 @@ export default function ConfirmDialog({
       </div>
     </dialog>
   );
+}
+
+/**
+ * Runs a removal through a screen's own `run` (which shows failures on the
+ * page) and hands back the reason when it was refused, so the question can
+ * stay open and say why (engineering rule 6). Null means it went ahead.
+ */
+export async function removalReason<R extends { ok: boolean }>(
+  run: (action: () => Promise<R>) => Promise<boolean>,
+  action: () => Promise<R>,
+): Promise<string | null> {
+  let reason: string | null = null;
+  const done = await run(async () => {
+    const result = await action();
+    if (!result.ok) reason = (result as { error?: string }).error ?? null;
+    return result;
+  });
+  if (done) return null;
+  return reason ?? "Could not reach WaveCenter, so nothing was removed. Check your connection and try again.";
 }

@@ -11,6 +11,7 @@
 import DialogClose from "../DialogClose";
 import { useRef, useState, useTransition, type FormEvent, type SyntheticEvent } from "react";
 import { messageProblem } from "../../core/messages.ts";
+import { focusFirstField } from "../focusField";
 import { sendMemberMessage } from "./actions";
 
 const UNREACHABLE = "Could not reach WaveCenter, so nothing was sent. Check your connection and try again.";
@@ -30,6 +31,7 @@ export default function MessageButton({ memberId, who }: { memberId: string; who
     // went. The fields were emptied when it was stored, so it cannot go twice.
     if (message?.kind === "error") setMessage(null);
     dialog.current?.showModal();
+    focusFirstField(dialog.current);
   }
 
   function close() {
@@ -96,7 +98,7 @@ export default function MessageButton({ memberId, who }: { memberId: string; who
           )}
           <div className="buttons">
             {!done && <button className="btn" type="submit" disabled={pending}>Send</button>}
-            <button type="button" className="btn btn-sm" onClick={close} disabled={pending}>{done ? "Close" : "Cancel"}</button>
+            <button type="button" className="btn" onClick={close} disabled={pending}>{done ? "Close" : "Cancel"}</button>
           </div>
         </form>
       </dialog>

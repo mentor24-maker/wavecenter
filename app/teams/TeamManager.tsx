@@ -200,7 +200,7 @@ function TeamForm({
       {error && <p className="error" role="alert">{error}</p>}
       <div className="line">
         <button className="btn btn-save" type="submit" disabled={pending}>{pending ? "Saving…" : submitLabel}</button>{" "}
-        <button type="button" className="btn btn-sm" disabled={pending} onClick={() => onDone(false)}>Cancel</button>
+        <button type="button" className="btn" disabled={pending} onClick={() => onDone(false)}>Cancel</button>
       </div>
     </form>
   );
@@ -224,7 +224,7 @@ function RowActions({ team, onEdit, onDeleted }: { team: TeamView; onEdit: () =>
       <button type="button" className="icon-button danger" aria-label={`Delete ${team.name}`} title="Delete" onClick={() => setConfirming(true)}><Icon name="delete" /></button>
       {confirming && (
         <ConfirmDialog title="Delete Team" onConfirm={remove} onClose={() => setConfirming(false)}>
-          <p>Delete the team &ldquo;{team.name}&rdquo;? Its members keep their accounts.</p>
+          <p>Delete the team &ldquo;{team.name}&rdquo;? Its members keep their accounts. Its meetings, with their invitations, and all its discussion threads and posts are deleted with it. It cannot be brought back.</p>
         </ConfirmDialog>
       )}
     </>
@@ -268,8 +268,10 @@ function TeamMembers({
           title="Remove Member"
           onClose={() => setRemoving(null)}
           onConfirm={async () => {
-            // The answer shows in the members' message line; the member stays on the team if it was refused.
-            change(() => removeTeamMemberAction(team.id, removing.memberId), "Member removed.", "Not removed.");
+            // Wait for the answer: a refusal stays in the question and says why; the member stays on the team.
+            const result = await attempt(() => removeTeamMemberAction(team.id, removing.memberId));
+            if (!result.ok) return `Not removed. ${result.error}`;
+            setMessage({ ok: true, text: "Member removed." });
             return null;
           }}
         >
