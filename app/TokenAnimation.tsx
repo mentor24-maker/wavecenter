@@ -8,7 +8,7 @@
  * spins as it floats up to the total; when it arrives the total counts up to
  * its new value. The disc is fixed to the screen, ignores clicks, and is gone
  * once it lands, so it never covers the menu. When the total is scrolled out
- * of sight, the page jumps up to it first.
+ * of sight there is no flight and the page does not move: the total just updates.
  *
  * Anything plays it with `playToken` (a browser event, so the caller needs no
  * hold on the header). A preview counts up, holds a moment, then settles back
@@ -152,16 +152,17 @@ export default function TokenAnimation({ points }: { points: HeaderPoints }) {
         } else countTo(to, then);
       };
 
-      // Scrolled down the page, the total is out of sight: jump up to it first, and rise from below it.
+      // Scrolled down the page, the total is out of sight. Never move the
+      // reader's place (Alphire UX 7.2): the total just updates, with no flight.
       const seen = el.getBoundingClientRect();
       const hidden = seen.bottom < 0 || seen.top > window.innerHeight;
-      if (hidden) window.scrollTo({ top: 0, behavior: "instant" });
+      if (hidden) return arrive();
       const size = tokenSizeFor(points, sizes);
       if (!size || reducedMotion()) return arrive();
       const box = el.getBoundingClientRect();
       const x = box.left + box.width / 2;
       const y = box.top + box.height / 2;
-      const start = hidden ? undefined : from;
+      const start = from;
       setDisc({
         key: performance.now(),
         style: {

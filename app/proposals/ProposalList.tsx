@@ -10,11 +10,13 @@
  * Every save waits for the server's answer. A refused save keeps what was
  * typed and says why, including when the network is down and the server
  * never answered; nothing is called saved unless the database took it
- * (engineering rule 6). An empty table says why it is empty (rule 7).
+ * (engineering rule 6). Results go to the message strip, naming the proposal
+ * (app/MessageStrip.tsx). An empty table says why it is empty (rule 7).
  */
 import ConfirmDialog from "../ConfirmDialog";
 import Icon from "../Icon";
 import Link from "next/link";
+import { KeptErrors, useMessages } from "../MessageStrip";
 import { Fragment, useId, useState, useTransition, type FormEvent } from "react";
 import { PROPOSAL_STATUSES, type ProposalStatus } from "../../core/proposals.ts";
 import { TASK_PRIORITIES, type TaskPriority } from "../../core/tasks.ts";
@@ -56,7 +58,7 @@ export type ProjectChoice = { id: string; name: string };
 export default function ProposalList({ proposals, projects }: { proposals: ListProposal[]; projects: ProjectChoice[] | null }) {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const messages = useMessages();
   const columns = 6;
 
   return (
@@ -64,10 +66,9 @@ export default function ProposalList({ proposals, projects }: { proposals: ListP
       <h2>Every Proposal</h2>
       {!adding && (
         <TitleAction>
-          <button className="btn btn-primary" type="button" onClick={() => { setAdding(true); setNotice(null); }}>Add Proposal</button>
+          <button className="btn btn-primary" type="button" onClick={() => { setAdding(true); }}>Add Proposal</button>
         </TitleAction>
       )}
-      {notice && <p className="note" role="status">{notice}</p>}
       {adding && (
         <ProposalForm
           heading="Add a Proposal"
@@ -75,7 +76,8 @@ export default function ProposalList({ proposals, projects }: { proposals: ListP
           initial={{ title: "", notes: "", points: 0, priority: "normal", projectId: "" }}
           submitLabel="Add Proposal"
           save={(fields) => addProposal(fields)}
-          onDone={(saved) => { setAdding(false); if (saved) setNotice("Proposal added."); }}
+          scope="proposal:new"
+          onDone={(saved) => { setAdding(false); if (saved) messages.success("proposal:new", `Proposal “${saved}” added.`); }}
         />
       )}
 
@@ -107,12 +109,13 @@ export default function ProposalList({ proposals, projects }: { proposals: ListP
                         initial={{ title: p.title, notes: p.notes ?? "", points: p.points, priority: p.priority, status: p.status, projectId: p.projectId ?? "" }}
                         submitLabel="Save Changes"
                         save={(fields) => editProposal(p.id, fields)}
-                        onDone={(saved) => { setEditing(null); if (saved) setNotice(`“${p.title}”: changes saved.`); }}
+                        scope={`proposal:${p.id}`}
+                        onDone={(saved) => { setEditing(null); if (saved) messages.success(`proposal:${p.id}`, `Proposal “${saved}”: changes saved.`); }}
                       />
                     </td>
                   </tr>
                 ) : (
-                  <tr>
+                  <tr data-message-scope={`proposal:${p.id}`}>
                     <td>
                       <b>{p.title}</b>
                       {p.projectId && projects && (
@@ -133,8 +136,8 @@ export default function ProposalList({ proposals, projects }: { proposals: ListP
                       {p.mine ? (
                         <RowActions
                           proposal={p}
-                          onEdit={() => { setEditing(p.id); setNotice(null); }}
-                          onDeleted={() => setNotice(`“${p.title}” deleted.`)}
+                          onEdit={() => setEditing(p.id)}
+                          onDeleted={() => messages.success(`proposal:${p.id}`, `Proposal “${p.title}” deleted.`)}
                         />
                       ) : (
                         <span className="note" title={`Only ${p.owner} can change this proposal`}>—</span>
@@ -158,6 +161,7 @@ function ProposalForm({
   initial,
   submitLabel,
   save,
+  scope,
   onDone,
 }: {
   heading: string;
@@ -165,22 +169,25 @@ function ProposalForm({
   initial: ProposalFields;
   submitLabel: string;
   save: (fields: ProposalFields) => Promise<ProposalSaveResult>;
-  onDone: (saved: boolean) => void;
+  /** What the strip files this form's messages under. */
+  scope: string;
+  /** `saved` is the title as saved, or false when cancelled. */
+  onDone: (saved: string | false) => void;
 }) {
+  const messages = useMessages();
   const [fields, setFields] = useState(initial);
   const [pointsText, setPointsText] = useState(String(initial.points));
-  const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const id = useId();
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    setError(null);
+    messages.retry(scope);
     const points = pointsText.trim() === "" ? 0 : Number(pointsText);
     startTransition(async () => {
-      const result = await attempt(() => save({ ...fields, points }));
-      if (result.ok) onDone(true);
-      else setError(`Not saved. ${result.error}`);
+      const result = await messages.track(scope, "Saving…", () => attempt(() => save({ ...fields, points })));
+      if (result.ok) onDone(fields.title.trim());
+      else messages.error(scope, `Proposal “${fields.title.trim() || "untitled"}” was not saved. ${result.error}`);
     });
   }
 
@@ -224,7 +231,7 @@ function ProposalForm({
           </>
         )}
       </div>
-      {error && <p className="error" role="alert">{error}</p>}
+      <KeptErrors scope={scope} />
       <div className="line">
         <button className="btn btn-save" type="submit" disabled={pending || !fields.title.trim()}>{pending ? "Saving…" : submitLabel}</button>{" "}
         <button type="button" className="btn" disabled={pending} onClick={() => onDone(false)}>Cancel</button>

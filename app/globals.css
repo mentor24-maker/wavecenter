@@ -1373,7 +1373,6 @@ table.rule-table .col-factors .factor-reason.empty { opacity: 0.55; font-style: 
 .chat-date select { width: auto; }
 .chat-dates-clear { white-space: nowrap; }
 .chat-list-count { margin: 0 0 var(--space-3); font-size: var(--text-sm); }
-.chat-start-error { display: block; margin-top: var(--space-1); font-size: var(--text-sm); }
 @media (max-width: 48rem) {
   .chat-window { grid-template-columns: 1fr; }
   /* On a phone the list shows alone, with the contact selector over it (WC-235). */
@@ -1704,3 +1703,22 @@ table.game.leaderboard td:last-child, table.game.leaderboard th:last-child { pad
 .word-cloud-tabs { display: flex; gap: 0.25rem; border-bottom: 1px solid var(--line); margin: 0.75rem 0; }
 .word-cloud-tab { background: none; color: var(--fg); border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; padding: 0.4rem 0.8rem; cursor: pointer; font: inherit; }
 .word-cloud-tab.active { background: var(--field); border-color: var(--line); font-weight: 600; margin-bottom: -1px; }
+
+/* The message strip (WC-386: Alphire UX 7.1). It sticks to the top of the
+   window so a result from far down a long list is still in view. At the top of
+   the page it takes its own room, so it covers nothing clickable; once the
+   reader has scrolled it floats (height 0, items overflow) so it never pushes
+   the page. Colours are WaveCenter's own: the existing error box, and the
+   success green. */
+.message-strip { position: sticky; top: 0; z-index: 20; }
+.message-strip.floating { height: 0; overflow: visible; }
+.message-strip > * { position: relative; }
+.message-strip:empty { display: none; }
+.message-strip-item { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); margin: 0; border-radius: 0; }
+.message-strip-item.message-success {
+  color: var(--message-success); background: var(--surface);
+  border: 1px solid var(--message-success); border-left-width: 4px; padding: 0.5rem 0.75rem;
+}
+.message-strip-item > span { min-width: 0; overflow-wrap: anywhere; }
+.message-close { flex: none; border: 0; background: transparent; color: inherit; font-size: 1.25rem; line-height: 1; cursor: pointer; padding: 0 0.25rem; }
+.kept-error { min-width: 0; overflow-wrap: anywhere; display: flex; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-1); }

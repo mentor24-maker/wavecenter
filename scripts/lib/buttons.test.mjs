@@ -33,6 +33,7 @@ export const NOT_A_KIND = {
   'factor-reason': 'a reason cell in the points factor dialog, shown as text until clicked (3.11)',
   'member-count': 'a number in a Teams row that opens the member list: it reads as the number (3.11)',
   'points-open': 'the points number that opens how it was worked out: it reads as the number (3.11)',
+  'message-close': 'the × that closes a message in the message strip, a bare glyph like the dialog corner × (7.1)',
   'factor-score': 'a factor score in the recalculation table that opens its reason: it reads as the number (3.11)',
 };
 

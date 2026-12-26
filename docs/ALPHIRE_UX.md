@@ -275,3 +275,31 @@ be added there; the test says so if it is not.
   row or cell, named by the column heading (and an aria-label). That count only
   shrinks. Left for later slices, not changed here: the sizes of those in-row
   boxes, and the other forms (Profile, Sign In, Teams) that already had a label.
+
+## Messages (WC-386, slice A: Alphire UX 7)
+
+Slice A covers Proposals and Members. Projects, Teams and Tasks follow in
+WC-394, WC-395 and WC-396.
+
+- **One strip** between the header and the page (7.1), drawn by
+  `app/MessageStrip.tsx` (`MessageProvider` around a screen's `<main>`). The
+  rule for showing and clearing is plain TypeScript in `app/lib/messageStrip.ts`
+  with its own tests: an error stays until its × or until the same action is
+  tried again; a success closes after four seconds; one message shows at a time.
+- **An error is never lost.** When another message takes the strip, the error
+  is written again, in the error colour, beside the form it came from
+  (`KeptErrors`), until its × or that action is tried again. When that form or row
+  is gone (cancelled, deleted, filtered away) the strip draws it itself.
+- **Working lines** ("Saving…") are kept apart from results and clear in a
+  `finally`, so every way a step can end clears them (`track`, `WorkingLine`).
+- **Each message names its thing**: the proposal's title, the member's name.
+- **Exception to 7.2 (a card after a Save):** a save inside a row or a long
+  list shows its result in the strip, which sticks to the top of the window. At
+  the top of the page it takes its own room and covers nothing; scrolled down it
+  floats over the list, and an old error drawn above the row being worked on
+  never moves that row on screen; a long unbroken title wraps so the × stays on screen. Accepted (Dane, 2026-12-26): a strip that took its own room and closes after the reader scrolled down may shift the list by about one line in a browser that does not steady the page itself (scroll anchoring); the worked-on row is still held in place (a score token
+  no longer scrolls up to the total either: the total just updates) and the result is still in view.
+- **Exception: the Message dialog.** A modal dialog covers the strip, so the
+  Message form in a member's row keeps its own result inside the dialog.
+- Colours are WaveCenter's: the existing `.error` box and `--message-success`.
+  Published pages do not use any of these classes, so none of their rules moved.

@@ -11,6 +11,7 @@ import {
   listMemberEmails, listMembers, myRole, readRolesAndPermissions, type MemberEmail, type MemberRow, type RolesAndPermissions,
 } from "../lib/memberRoleStore";
 import { currentUser, SIGN_IN_CHECK_FAILED, supabaseForRequest } from "../lib/supabase";
+import { MessageProvider } from "../MessageStrip";
 import SiteHeader from "../SiteHeader";
 import MemberTable from "./MemberTable";
 import TitleRow from "../TitleRow";
@@ -101,6 +102,7 @@ export default async function Members() {
   return (
     <>
       <SiteHeader name={name} isAdmin={role.error === null && mayOpenAdmin(role.value)} points={points} />
+      <MessageProvider>
       <main>
         <TitleRow title="Members" />
         <p>
@@ -122,6 +124,7 @@ export default async function Members() {
           <PermissionTable lists={lists} />
         </div>
       </main>
+      </MessageProvider>
     </>
   );
 }
