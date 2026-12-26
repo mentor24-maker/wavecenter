@@ -7,6 +7,7 @@ import { headerName, readMemberProfile } from "../../lib/memberProfileStore";
 import { headerIsAdmin } from "../../lib/memberRoleStore";
 import { currentUser, SIGN_IN_CHECK_FAILED, supabaseForRequest } from "../../lib/supabase";
 import SiteHeader from "../../SiteHeader";
+import TitleRow from "../../TitleRow";
 
 type Read<T> = { value: T; error: null } | { value: null; error: string };
 
@@ -47,7 +48,7 @@ export default async function MemberProfilePage({ params }: { params: Promise<{ 
       <>
         <SiteHeader />
         <main>
-          <h1>Member profile</h1>
+          <TitleRow title="Member Profile" />
           <p className="error" role="alert">
             {!supabase ? "This copy of WaveCenter has no database settings, so there is no profile to show." : SIGN_IN_CHECK_FAILED}
           </p>
@@ -69,7 +70,7 @@ export default async function MemberProfilePage({ params }: { params: Promise<{ 
     <>
       <SiteHeader name={name} isAdmin={isAdmin} points={points} />
       <main>
-        <h1>Member profile</h1>
+        <TitleRow title="Member Profile" />
         {profile.error !== null ? (
           <p className="error" role="alert">This profile could not be loaded: {profile.error}. Try reloading the page.</p>
         ) : profile.value === null ? (
@@ -102,7 +103,7 @@ function ProfileCard({ profile }: { profile: ProfileShown }) {
       ) : (
         <p className="note">{profile.name ? "This member has not written a bio." : "This member shows only their avatar."}</p>
       )}
-      <h2>Social media</h2>
+      <h2>Social Media</h2>
       {profile.socialLinks.length > 0 ? (
         <ul className="member-profile-links">
           {profile.socialLinks.map((l, i) => (

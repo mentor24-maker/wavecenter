@@ -9,6 +9,7 @@ import { currentUser, SIGN_IN_CHECK_FAILED, supabaseForRequest } from "../../lib
 import { supabaseTeamStore } from "../../lib/teamStore";
 import SiteHeader from "../../SiteHeader";
 import AnswerForm from "./AnswerForm";
+import TitleRow from "../../TitleRow";
 
 /** A meeting id is a UUID; anything else cannot be a meeting, so it is not asked for. */
 const MEETING_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -120,7 +121,7 @@ function Shell({ name, points, children }: { name?: string | null; points?: Head
     <>
       <SiteHeader name={name} points={points} />
       <main>
-        <h1>Meeting invitation</h1>
+        <TitleRow title="Meeting Invitation" />
         {children}
       </main>
     </>

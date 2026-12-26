@@ -22,9 +22,9 @@ import ProjectsTable from "./ProjectsTable";
 import type { ViewTag } from "./tagView";
 import type { ViewProject } from "./projectView";
 
-const WORDS: Record<ProjectKind, { title: string; one: string; add: string }> = {
-  project: { title: "Projects", one: "project", add: "Add Project" },
-  tag: { title: "Tags", one: "tag", add: "Add Tag" },
+const WORDS: Record<ProjectKind, { title: string; one: string; add: string; nameLabel: string }> = {
+  project: { title: "Projects", one: "project", add: "Add Project", nameLabel: "New Project's Name" },
+  tag: { title: "Tags", one: "tag", add: "Add Tag", nameLabel: "New Tag's Name" },
 };
 
 export default function ProjectLists({ projects, tags }: { projects: ViewProject[] | string; tags: ViewTag[] | string }) {
@@ -65,7 +65,7 @@ function Column({ kind, entries }: { kind: ProjectKind; entries: ViewProject[] |
       <details className={`project-add projects-${kind}-add`}>
         <summary>{words.add}</summary>
         <form className="project-add-form" onSubmit={submit} aria-label={words.add} noValidate>
-          <label htmlFor={`${id}-name`} className="sr-only">{`New ${words.one}'s name`}</label>
+          <label htmlFor={`${id}-name`} className="sr-only">{words.nameLabel}</label>
           <input id={`${id}-name`} type="text" maxLength={80} value={name} placeholder={`New ${words.one}`}
             onChange={(e) => setName(e.target.value)} disabled={pending} />
           <button type="submit" disabled={pending}>{pending ? "Adding…" : "Add"}</button>

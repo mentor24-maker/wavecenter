@@ -12,6 +12,7 @@ import SiteHeader from "../../SiteHeader";
 import GameMenu from "../GameMenu";
 import { NewRuleRow, RuleRow } from "./RuleTable";
 import TokenTable from "./TokenTable";
+import TitleRow from "../../TitleRow";
 
 type Read<T> = { value: T; error: null } | { value: null; error: string };
 
@@ -47,7 +48,7 @@ export default async function ManageGame() {
       <>
         <SiteHeader />
         <main>
-          <h1>Game</h1>
+          <TitleRow title="Game" />
           <GameMenu current="manage" />
           <p className="error" role="alert">
             {!supabase ? "This copy of WaveCenter has no database settings, so there are no scoring rules to manage." : SIGN_IN_CHECK_FAILED}
@@ -72,7 +73,7 @@ export default async function ManageGame() {
       <>
         <SiteHeader name={name} isAdmin={isAdmin} points={points} />
         <main>
-          <h1>Game</h1>
+          <TitleRow title="Game" />
           <GameMenu current="manage" />
           <p className="error" role="alert">
             Your role could not be checked, so the scoring rules are not shown: {role.error ?? lists.error}. Try reloading the page.
@@ -87,7 +88,7 @@ export default async function ManageGame() {
       <>
         <SiteHeader name={name} isAdmin={isAdmin} points={points} />
         <main>
-          <h1>Game</h1>
+          <TitleRow title="Game" />
           <GameMenu current="manage" />
           <p className="note" role="status">
             Your role, <b>{ROLES.find((r) => r.key === role.value)?.name ?? role.value}</b>, may not manage the game
@@ -107,15 +108,15 @@ export default async function ManageGame() {
     <>
       <SiteHeader name={name} isAdmin={isAdmin} points={points} />
       <main>
-        <h1>Game</h1>
+        <TitleRow title="Game" />
         <GameMenu current="manage" mayManage />
-        <p className="lede">
+        <p>
           Game management: set what each action is worth. A change counts from the very next time someone does it; points already
           earned keep their value.
         </p>
 
         <div className="panel">
-          <h2>Actions that earn points</h2>
+          <h2>Actions That Earn Points</h2>
           <p className="note">
             Click a name, points, description or what counts to change it; Enter or clicking away saves it, Escape puts it
             back. Factors are the four scores the formula on the <Link href="/admin">Admin page</Link> works points out from
@@ -153,7 +154,7 @@ function RuleTable({ rules }: { rules: Read<ScoringRule[]> }) {
             <th scope="col">Points</th>
             <th scope="col" title="Effort, Value, Rarity, Farm risk: the formula's four factors">Factors</th>
             <th scope="col">Description</th>
-            <th scope="col">What counts</th>
+            <th scope="col">What Counts</th>
             <th scope="col">Status</th>
           </tr>
         </thead>

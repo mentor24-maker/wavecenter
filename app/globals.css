@@ -368,17 +368,44 @@ main {
   padding: calc(var(--space) * 1.25) var(--space) calc(var(--space) * 2.5);
 }
 
+/* One title row and three heading levels under it (Alphire UX 4.1 to 4.5, WC-382):
+   the title, a section, a sub-section; none in capitals or spaced out. */
 h1 {
-  font-size: 1.75rem;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-  margin: 0 0 0.35rem;
+  font-size: var(--page-title-size); font-weight: 800; line-height: var(--leading-tight);
+  margin: 0 0 var(--space-2);
 }
 
 h2 {
-  font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em;
+  font-size: var(--text-lg); font-weight: 700; line-height: var(--leading-tight);
+  margin: calc(var(--space) * 1.25) 0 var(--space-2); color: var(--fg);
+}
+
+h3 {
+  font-size: var(--text-base); font-weight: 700; line-height: var(--leading-tight);
+  margin: var(--space) 0 var(--space-1);
+}
+
+/* Held at their old values (Dane's limits on WC-382): a published website
+   page (which can also be Home), the page editor, Home's glass boxes and the
+   signed-out picture pages. They keep the old small spaced capitals and sizes. */
+:where(.keeps-look, .landing, .home-page .dashboard) h1 {
+  font-size: 1.75rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; margin: 0 0 0.35rem;
+}
+:where(.keeps-look, .landing, .home-page .dashboard) h2 {
+  font-size: 0.8rem; font-weight: 700; line-height: inherit; text-transform: uppercase; letter-spacing: 0.08em;
   margin: calc(var(--space) * 1.25) 0 0.4rem; color: var(--muted);
 }
+:where(.keeps-look, .landing, .home-page .dashboard) h3 {
+  font-size: 1.17em; font-weight: 700; line-height: inherit; margin: 1em 0;
+}
+
+/* The trail above a bare title where pages nest (Alphire UX 4.2), and the one line under a title (4.3). */
+.trail { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2);
+  margin: 0 0 var(--space-1); font-size: var(--text-sm); color: var(--ink-secondary); }
+.trail a { color: var(--ink-secondary); }
+.trail [aria-current="page"] { color: var(--ink-secondary); }
+.trail .sep { color: var(--ink-muted); }
+.page-desc { margin: 0 0 var(--space-4); font-size: var(--page-desc-size); color: var(--ink-secondary); }
 
 p { margin: 0 0 var(--space); }
 
@@ -386,11 +413,12 @@ p { margin: 0 0 var(--space); }
 
 .note { color: var(--muted); }
 
-/* The menu along the top of every Game page; the page you are on is underlined in the accent colour. */
-.game-menu { display: flex; flex-wrap: wrap; gap: var(--space); margin: 0.5rem 0 var(--space); border-bottom: 1px solid var(--line); }
-.game-menu a { padding: var(--space-2) 0; margin-bottom: -1px; border-bottom: 3px solid transparent; font-weight: 600; text-decoration: none; }
-.game-menu a:hover { text-decoration: underline; }
-.game-menu a[aria-current="page"] { color: var(--fg); border-bottom-color: var(--accent); }
+/* The one tab bar (Alphire UX 5.1 to 5.3): the Game menu and Comm's Sync and Async are links, the current one marked aria-current. */
+.tabs { display: flex; flex-wrap: wrap; margin: 0 0 var(--space-5); border-bottom: 2px solid var(--border-strong); }
+.tabs a { padding: var(--space-3) var(--space-5); margin-bottom: -2px; border-bottom: 3px solid transparent;
+  font-size: var(--text-base); font-weight: 500; color: var(--ink-secondary); text-decoration: none; }
+.tabs a:hover { background: var(--bg-hover); }
+.tabs a[aria-current="page"] { color: var(--tab-selected); font-weight: 700; border-bottom-color: var(--tab-selected); }
 
 a { color: var(--accent); text-underline-offset: 0.15em; }
 
@@ -580,7 +608,7 @@ button.icon-button.danger:hover:not(:disabled) { color: var(--error); background
 @media (max-width: 30rem) {
   main { padding: 0.75rem 0.75rem calc(var(--space) * 2); }
   .site-inner { padding: 0.6rem 0.75rem; }
-  h1 { font-size: 1.5rem; }
+  :where(.keeps-look, .landing, .home-page .dashboard) h1 { font-size: 1.5rem; }
   .tasks { --pad-x: 0.75rem; }
   .task.sub .col-title { padding-left: var(--space-4); }
   .task .col-priority { margin-left: 0; }
@@ -595,7 +623,7 @@ button.icon-button.danger:hover:not(:disabled) { color: var(--error); background
 
 /* Handing tasks to AI agents: the switch on the heading's line, the tick-box columns. */
 .title-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-  gap: 0.5rem var(--space); margin: 0 0 0.35rem; }
+  gap: var(--space-2) var(--space); margin: 0 0 var(--space-2); }
 .title-row h1 { margin: 0; }
 .agents { position: relative; max-width: 100%; padding: var(--space-3) var(--space-4); border-radius: var(--radius);
   border: 1px solid var(--line); background: var(--surface); }
@@ -710,7 +738,7 @@ table.game .block { display: block; font-size: 0.9rem; }
 .pod-big b { font-size: var(--text-4xl); line-height: 1.1; color: var(--accent); }
 .pod-parts { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-6); margin: var(--space-1) 0; font-size: var(--text-base); color: var(--muted); }
 .pod-facts { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-6); margin: var(--space-1) 0; }
-.pod-facts dt { font-size: var(--text-sm); color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+.pod-facts dt { font-size: var(--text-sm); color: var(--muted); font-weight: 600; }
 .pod-facts dd { margin: 0; font-size: var(--text-2xl); font-weight: 700; line-height: 1.2; color: var(--accent); }
 .pod-latest { overflow-wrap: anywhere; }
 button.pod-explore { align-self: flex-start; margin-top: auto; padding-top: 0.35rem; font-weight: 600; }
@@ -1170,17 +1198,6 @@ table.rule-table .col-factors .factor-reason.empty { opacity: 0.55; font-style: 
 .task-score .score-parts dt { color: var(--muted); font-weight: 600; font-size: var(--text-base); }
 .task-score .score-parts dd { margin: 0; overflow-wrap: anywhere; }
 
-/*
- * Comm's Sync / Async switch (WC-234): two joined buttons under the heading;
- * the current mode is filled with the accent colour and marked
- * aria-current, so it is clear by colour, weight and to a screen reader.
- */
-.comm-modes { display: inline-flex; border: 1px solid var(--accent); border-radius: var(--radius-pill); overflow: hidden; margin-bottom: var(--space-3); }
-.comm-modes a { padding: var(--space-2) var(--space); font-weight: 600; text-decoration: none; color: var(--fg); }
-.comm-modes a + a { border-left: 1px solid var(--accent); }
-.comm-modes a:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.comm-modes a.current { background: var(--accent); color: var(--on-accent); }
-.comm-help { margin-top: 0; }
 
 /*
  * The chat window (Comm's Sync mode, app/comm): the member's chats on the left, the open chat

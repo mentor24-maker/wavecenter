@@ -99,7 +99,7 @@ export default function TaskChats({
 
   return (
     <aside className="task-chats box" aria-label="Chat about this task">
-      <h2>Chat about this task</h2>
+      <h2>Chat About This Task</h2>
       <p className="note">{TASK_CHATS_PRIVATE}</p>
       {liveState === "paused" && <p className="note live-paused" role="status">{CHAT_PAUSED}</p>}
 
@@ -109,18 +109,18 @@ export default function TaskChats({
         <p className="note" role="status">There is nobody else to chat with yet: you are the only member.</p>
       ) : (
         <form className="task-chat-start" onSubmit={start}>
-          <label htmlFor="task-chat-partner">Chat with</label>
+          <label htmlFor="task-chat-partner">Chat With</label>
           <select id="task-chat-partner" value={partner} onChange={(e) => setPartner(e.target.value)}>
             {partners.map((p) => (
               <option key={p.id} value={p.id}>{p.isMaker ? `${p.name} (made this task)` : p.name}</option>
             ))}
           </select>
-          <button type="submit" disabled={pending}>{pending ? "Starting…" : "Start chat"}</button>
+          <button type="submit" disabled={pending}>{pending ? "Starting…" : "Start Chat"}</button>
           {failure && <p className="error" role="alert">{failure}</p>}
         </form>
       )}
 
-      <h3>Your private chats about this task</h3>
+      <h3>Your Private Chats About This Task</h3>
       {chatsError !== null ? (
         <p className="error" role="alert">Your chats about this task could not be loaded: {chatsError}. Nothing has been lost; try reloading the page.</p>
       ) : chats.length === 0 ? (

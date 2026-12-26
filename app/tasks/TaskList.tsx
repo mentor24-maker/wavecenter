@@ -376,7 +376,7 @@ export default function TaskList({
   const noMatch = (which: string) => (
     <p className="note">
       No {which} tasks match this filter.{" "}
-      <button type="button" className="link" onClick={() => chooseFilter(DEFAULT_FILTER)}>Clear the filter</button>
+      <button type="button" className="link" onClick={() => chooseFilter(DEFAULT_FILTER)}>Clear the Filter</button>
     </p>
   );
 
@@ -473,7 +473,7 @@ export default function TaskList({
                 ))}
               </select>
               <label className="link attach">
-                attach
+                Attach
                 <input type="file" multiple hidden aria-label="Attach files to the new task" disabled={pending} onChange={pickForNew} />
               </label>
             </div>
@@ -578,7 +578,7 @@ export default function TaskList({
               ))}
             </select>
             {filtering && (
-              <button type="button" className="link" onClick={() => chooseFilter(DEFAULT_FILTER)}>Clear filters</button>
+              <button type="button" className="link" onClick={() => chooseFilter(DEFAULT_FILTER)}>Clear Filters</button>
             )}
           </form>
           {filtering && (
@@ -819,7 +819,7 @@ function TaskRow({
           />
           <span>
             <button type="submit" disabled={pending || !title.trim()}>Save</button>{" "}
-            <button type="button" className="link" onClick={cancelEdit}>cancel</button>
+            <button type="button" className="link" onClick={cancelEdit}>Cancel</button>
           </span>
         </form>
       ) : (
@@ -843,7 +843,7 @@ function TaskRow({
                 <>
                   {" "}
                   <button type="button" className="link" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-                    {expanded ? "less" : "more"}
+                    {expanded ? "Less" : "More"}
                   </button>
                 </>
               )}
@@ -961,7 +961,7 @@ function TaskRow({
           type="button"
           className="icon-button"
           aria-label={`Attach files to "${task.title}"`}
-          title="Attach files"
+          title="Attach Files"
           disabled={pending}
           onClick={() => attachBox.current?.click()}
         >
@@ -1063,7 +1063,7 @@ function TaskRow({
                 disabled={pending}
                 onClick={() => run(() => vote(task.id, { points: null, priority: null }))}
               >
-                withdraw my vote
+                Withdraw My Vote
               </button>
             )}
           </form>

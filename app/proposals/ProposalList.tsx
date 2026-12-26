@@ -17,6 +17,7 @@ import { Fragment, useId, useState, useTransition, type FormEvent } from "react"
 import { PROPOSAL_STATUSES, type ProposalStatus } from "../../core/proposals.ts";
 import { TASK_PRIORITIES, type TaskPriority } from "../../core/tasks.ts";
 import { fullDate, PRIORITY_LABEL, shortDate } from "../tasks/listView.ts";
+import TitleAction from "../TitleAction";
 import { addProposal, editProposal, removeProposal, type ProposalFields, type ProposalSaveResult } from "./actions";
 
 export interface ListProposal {
@@ -58,19 +59,19 @@ export default function ProposalList({ proposals, projects }: { proposals: ListP
 
   return (
     <div className="panel">
-      <div className="title-row">
-        <h2>Every proposal</h2>
-        {!adding && (
-          <button type="button" onClick={() => { setAdding(true); setNotice(null); }}>Add proposal</button>
-        )}
-      </div>
+      <h2>Every Proposal</h2>
+      {!adding && (
+        <TitleAction>
+          <button type="button" onClick={() => { setAdding(true); setNotice(null); }}>Add Proposal</button>
+        </TitleAction>
+      )}
       {notice && <p className="note" role="status">{notice}</p>}
       {adding && (
         <ProposalForm
-          heading="Add a proposal"
+          heading="Add a Proposal"
           projects={projects}
           initial={{ title: "", notes: "", points: 0, priority: "normal", projectId: "" }}
-          submitLabel="Add proposal"
+          submitLabel="Add Proposal"
           save={(fields) => addProposal(fields)}
           onDone={(saved) => { setAdding(false); if (saved) setNotice("Proposal added."); }}
         />
@@ -78,7 +79,7 @@ export default function ProposalList({ proposals, projects }: { proposals: ListP
 
       {proposals.length === 0 ? (
         <p className="note" role="status">
-          No proposals yet: nobody has proposed a change. Click Add proposal to make the first one.
+          No proposals yet: nobody has proposed a change. Click Add Proposal to make the first one.
         </p>
       ) : (
         <table className="game members proposals">
@@ -102,7 +103,7 @@ export default function ProposalList({ proposals, projects }: { proposals: ListP
                         heading={`Edit “${p.title}”`}
                         projects={projects}
                         initial={{ title: p.title, notes: p.notes ?? "", points: p.points, priority: p.priority, status: p.status, projectId: p.projectId ?? "" }}
-                        submitLabel="Save changes"
+                        submitLabel="Save Changes"
                         save={(fields) => editProposal(p.id, fields)}
                         onDone={(saved) => { setEditing(null); if (saved) setNotice(`“${p.title}”: changes saved.`); }}
                       />
@@ -186,7 +187,7 @@ function ProposalForm({
       <h3>{heading}</h3>
       <label htmlFor={`${id}-title`}>Title</label>
       <input id={`${id}-title`} required value={fields.title} onChange={(e) => setFields({ ...fields, title: e.target.value })} />
-      <label htmlFor={`${id}-notes`}>Details (optional)</label>
+      <label htmlFor={`${id}-notes`}>Details (Optional)</label>
       <textarea id={`${id}-notes`} rows={3} value={fields.notes} onChange={(e) => setFields({ ...fields, notes: e.target.value })} />
       {projects && (
         <div className="line">
@@ -253,8 +254,8 @@ function RowActions({ proposal, onEdit, onDeleted }: { proposal: ListProposal; o
       {confirming ? (
         <>
           <span className="note block">Delete &ldquo;{proposal.title}&rdquo;?</span>
-          <button type="button" className="link" disabled={pending} onClick={remove}>{pending ? "Deleting…" : "Yes, delete"}</button>{" "}
-          <button type="button" className="link" disabled={pending} onClick={() => setConfirming(false)}>Keep it</button>
+          <button type="button" className="link" disabled={pending} onClick={remove}>{pending ? "Deleting…" : "Yes, Delete"}</button>{" "}
+          <button type="button" className="link" disabled={pending} onClick={() => setConfirming(false)}>Keep It</button>
         </>
       ) : (
         <>

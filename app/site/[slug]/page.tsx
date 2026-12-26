@@ -72,7 +72,7 @@ export default async function PublicSitePage({ params }: { params: Promise<{ slu
   return (
     <>
       <SiteHeader name={name} isAdmin={isAdmin} points={points} />
-      <main>
+      <main className="keeps-look">
         {"problem" in read ? (
           <>
             <h1>Page</h1>

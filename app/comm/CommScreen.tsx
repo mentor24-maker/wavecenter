@@ -16,6 +16,7 @@ import { CHAT_ID, SOMEONE, chatList, chatPartnerOptions, chatPeople, chatTopic }
 import { COMM_MODES, commHref, type CommMode } from "./commMode";
 import { loadMessaging } from "./messageList";
 import Messaging from "./Messaging";
+import TitleRow from "../TitleRow";
 
 type Read<T> = { value: T; error: null } | { value: null; error: string };
 
@@ -184,15 +185,14 @@ function Shell({ mode, name, isAdmin, points, children }: { mode: CommMode; name
     <>
       <SiteHeader name={name} isAdmin={isAdmin} points={points} />
       <main className="chat-page">
-        <h1>Comm</h1>
-        <nav className="comm-modes" aria-label="Comm mode">
+        <TitleRow title="Comm" description={current.help} />
+        <nav className="tabs" aria-label="Comm mode">
           {COMM_MODES.map((m) => (
-            <Link key={m.mode} href={commHref(m.mode)} aria-current={m.mode === mode ? "page" : undefined} className={m.mode === mode ? "current" : undefined}>
+            <Link key={m.mode} href={commHref(m.mode)} aria-current={m.mode === mode ? "page" : undefined}>
               {m.label}
             </Link>
           ))}
         </nav>
-        <p className="note comm-help">{current.help}</p>
         {children}
       </main>
     </>

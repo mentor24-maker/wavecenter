@@ -13,8 +13,9 @@ colour word in the rulebook (green for Save, red for Delete, blue for the main
 action) says which kind of button it is; the shade is WaveCenter's. No Alphire
 colour is brought in.
 
-This ticket (WC-381) is section 2 only, the base values. Titles, buttons,
-dialogs, forms, messages and tables follow in WC-382 to WC-389.
+WC-381 took section 2, the base values. WC-382 took sections 1, 4 and 5:
+capital letters, the title row and headings, and tabs (below). Buttons,
+dialogs, forms, messages and tables follow in WC-383 to WC-389.
 
 ## Where the values live
 
@@ -72,6 +73,51 @@ dark.
   the landing page's headline, and sizes set by the screen (`vw`, `cqw`, `ch`).
 - Corners stay WaveCenter's: `--radius` (10px) and its own `--radius-chip`,
   `--radius-pod`, `--radius-wide`, `--radius-lg`.
+
+## Titles, headings and tabs (WC-382: Alphire UX 1, 4 and 5)
+
+- **One title row per screen**, `app/TitleRow.tsx`: the plain title (`<h1>`,
+  24px, weight 800), the screen's main button at the right, and at most one
+  line under it (`.page-desc`). Where pages nest it draws a trail above the
+  bare title: Projects › the project's name › Edit; Teams › the team's name ›
+  Discussion; Admin › Website › the page's name; Game › How Points Work.
+  The Tasks page keeps its Launch AI Agents switch at the right of its row.
+- **Three heading levels under the title:** `h2` a section (`--text-lg`, 700),
+  `h3` a sub-section (`--text-base`, 700). No spaced capitals.
+- **One tab bar**, `.tabs`: links with `aria-current="page"`. The Game menu
+  (My Points, Leaderboard, Manage) and Comm's Sync and Async both use it.
+- **Exception:** the Members permissions table's column names (`PERMISSIONS` in `core/members.ts`, such as "Read task") are also stored in and matched against the database by a migration test, so they stay as written. Help text beside a field (class `hint`) stays in sentence case (1.2).
+- **Exception:** the small names above a value (`<dt>`, such as "Last finished", "Made by", "AI score", "Related tags", "Triggered by") and the three choices on Your Profile ("Private: Only you see your name and bio.") are read as short sentences, not headings, and stay as written. So does "Task points ÷ automatic points" (`core/pointsRatio.ts`), which sits inside a sentence a test matches.
+- **What the Title Case check reads:** every `.tsx` and `.ts` file under `app/` and `core/`, apart from published-page words (`core/website.ts`, the `site*` files, `app/site/`, the page editor) and the files named in `KEPT_AS_THEY_WERE` in `scripts/lib/screenTitles.test.mjs`. It reads words handed over as `saveLabel`, a text pop-up's `title` (also as a template), a `*_LABELS` list and `sortHeading`.
+- **Title Case** (1.1 to 1.3, `scripts/lib/titleCase.mjs`) for headings,
+  buttons, links drawn as buttons, `<summary>` toggles, column headings,
+  labels, legends, captions and an icon button's `title`. `npm run verify`
+  checks them (`scripts/lib/screenTitles.test.mjs`, which reads the source
+  with the TypeScript parser). A small word that is part of the verb ("Log
+  **In**") is capitalised by hand; the check cannot tell. The last word of a
+  label is always capitalised (1.3). The check also reads words inside
+  `<strong>` or `<span>`, in template strings, and handed over through a
+  prop (`heading=`, `submitLabel=`, `label=`) or a `label:`, `title:` or
+  `heading:` entry (Alphire UX 1.4, WC-382 rework). When something is filled
+  in while the app runs, the words around it are checked and the filled-in part
+  is not.
+- **A panel's main button sits in the title row.** A panel that owns the
+  state ("Add Proposal", "Create Team") draws its button there through
+  `app/TitleAction.tsx`, which puts it in the title row's button area once the
+  page runs in the browser. The browser
+  tab keeps the one title, "WaveCenter".
+
+**Exceptions (these keep their old look and words):** a published website page
+(`/site/<address>`, also Home when a page is marked as home), the page editor
+`/admin/website/[id]/edit` and every file under `app/site/`: all wear
+`.keeps-look`, which holds the old `h1` to `h3` values (1.75rem title, small
+spaced capitals for `h2`, the browser's own `h3`). The signed-out picture pages
+(`.landing`) and Home's glass boxes (`.home-page .dashboard`) hold the same
+values, so Home's boxes keep their large titles. The wording of the
+signed-out pages and Home's boxes was changed to Title Case along with the
+rest (for example "The Hub of the DEO Movement"); the sign-in, register and
+forgot-password titles went from 28px to 24px. The held rule is `:where(.keeps-look, .landing, .home-page .dashboard)`
+in `app/globals.css`.
 
 ## Taking newer shared values
 

@@ -158,7 +158,7 @@ export default function ChatWindow({
       {liveState === "paused" && <p className="note live-paused" role="status">{CHAT_PAUSED}</p>}
       <div className={`chat-window box showing-${showing}`}>
         <nav className="chat-list" aria-label="Your chats">
-          <h2>Your chats</h2>
+          <h2>Your Chats</h2>
           {chats.length === 0 ? (
             <p className="note" role="status">
               No chats yet. Pick a member under &quot;Chat with&quot; to start one, or start one from <Link href="/members">Members</Link>.
@@ -264,7 +264,7 @@ function DateFilter({
         <input id="chat-to" type="date" value={range.to} onChange={(e) => onRange((r) => ({ ...r, to: e.target.value }))} />
       </span>
       <span className="chat-date">
-        <label htmlFor="chat-dates-apply">Dates filter</label>
+        <label htmlFor="chat-dates-apply">Dates Filter</label>
         <select id="chat-dates-apply" value={applyTo} onChange={(e) => onApplyTo(e.target.value as DatesApplyTo)}>
           {DATES_APPLY_TO.map((o) => (
             <option key={o.value} value={o.value}>{o.label}</option>
@@ -272,7 +272,7 @@ function DateFilter({
         </select>
       </span>
       {isDateFiltering(range) && (
-        <button type="button" className="link chat-dates-clear" onClick={() => onRange(() => ANY_DATE)}>Clear dates</button>
+        <button type="button" className="link chat-dates-clear" onClick={() => onRange(() => ANY_DATE)}>Clear Dates</button>
       )}
     </div>
   );
@@ -337,7 +337,7 @@ function ContactPicker({ me, partners, problem }: { me: string; partners: ChatPa
     <form className="chat-picker task-chat-start" onSubmit={start}>
       <span id="chat-with-label">Chat with</span>
       <details ref={menu} className="chat-pick">
-        <summary aria-describedby="chat-with-label">{pickedNames.length ? namesInWords(pickedNames) : "Pick members…"}</summary>
+        <summary aria-describedby="chat-with-label">{pickedNames.length ? namesInWords(pickedNames) : "Pick Members…"}</summary>
         <fieldset className="chat-pick-list" aria-labelledby="chat-with-label">
           {partners.map((p) => {
             const on = picked.includes(p.id);
@@ -351,7 +351,7 @@ function ContactPicker({ me, partners, problem }: { me: string; partners: ChatPa
           {full && <p className="note" role="status">A chat can have at most {CHAT_MEMBERS_MAX} members, you included.</p>}
         </fieldset>
       </details>
-      <button type="submit" disabled={pending}>{pending ? "Opening…" : picked.length > 1 ? "Start group chat" : "Open chat"}</button>
+      <button type="submit" disabled={pending}>{pending ? "Opening…" : picked.length > 1 ? "Start Group Chat" : "Open Chat"}</button>
       {failure && <p className="error" role="alert">{failure}</p>}
     </form>
   );
@@ -549,7 +549,7 @@ export function Conversation({
       {searchable && chat.error === null && chat.messages.length > 0 && (
         <div className="chat-search">
           <span className="chat-search-words">
-            <label htmlFor={`chat-search-${chat.id}`}>Search this chat</label>
+            <label htmlFor={`chat-search-${chat.id}`}>Search This Chat</label>
             <input
               id={`chat-search-${chat.id}`}
               type="search"
@@ -662,7 +662,7 @@ function AddSomeone({ chatId, memberIds, partners, problem }: { chatId: string; 
   if (!picking) {
     return (
       <p className="chat-add">
-        <button type="button" className="link" onClick={() => setPicking(true)}>Add someone</button>
+        <button type="button" className="link" onClick={() => setPicking(true)}>Add Someone</button>
       </p>
     );
   }
@@ -680,7 +680,7 @@ function AddSomeone({ chatId, memberIds, partners, problem }: { chatId: string; 
         <p className={problem !== null ? "error" : "note"} role={problem !== null ? "alert" : "status"}>{why}</p>
       ) : (
         <>
-          <label htmlFor={`chat-add-${chatId}`}>Add to this chat</label>
+          <label htmlFor={`chat-add-${chatId}`}>Add to This Chat</label>
           <select id={`chat-add-${chatId}`} value={picked} onChange={(e) => { setPicked(e.target.value); setFailure(null); }}>
             <option value="">Pick a member…</option>
             {candidates.map((p) => (

@@ -11,6 +11,7 @@ import ProjectLists from "./ProjectLists";
 import { projectNamer } from "./projectNames";
 import type { ViewTag } from "./tagView";
 import type { ViewProject } from "./projectView";
+import TitleRow from "../TitleRow";
 
 /**
  * The Projects: where members collaboratively curate projects, tags and threads
@@ -35,7 +36,7 @@ export default async function Projects() {
       <>
         <SiteHeader />
         <main>
-          <h1>Projects</h1>
+          <TitleRow title="Projects" />
           <p className="error" role="alert">
             {!supabase ? "This copy of WaveCenter has no database settings, so there is nothing to show." : SIGN_IN_CHECK_FAILED}
           </p>
@@ -88,7 +89,7 @@ export default async function Projects() {
     <>
       <SiteHeader name={name} isAdmin={isAdmin} points={points} />
       <main>
-        <h1>Projects</h1>
+        <TitleRow title="Projects" />
         <p>
           Projects is where members collaboratively curate projects, tags and threads to discuss and exchange ideas. The
           aim of all the discussion is to produce proposals, which then appear on the{" "}

@@ -18,6 +18,7 @@ import TaskScore from "../TaskScore";
 import TaskDiscussion from "./TaskDiscussion";
 import TaskChats from "./TaskChats";
 import { taskChatPanel } from "./taskChatPanel";
+import TitleRow from "../../TitleRow";
 
 const STATUS_LABEL: Record<TaskStatus, string> = { proposed: "Proposed", todo: "To do", doing: "Doing", done: "Done" };
 
@@ -181,7 +182,7 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
 
       <TaskScore score={score} rating={aiRating} error={scoreError} />
 
-      <h2>Parent task</h2>
+      <h2>Parent Task</h2>
       {!task.parentTaskId ? (
         <p className="note">No parent task.</p>
       ) : !parent || parent.error ? (
@@ -275,8 +276,7 @@ function Shell({ name, isAdmin, points, title, children }: { name?: string; isAd
     <>
       <SiteHeader name={name} isAdmin={isAdmin} points={points} />
       <main>
-        <p><Link href="/tasks">&larr; Back to your tasks</Link></p>
-        <h1>{title ?? "Task"}</h1>
+        <TitleRow title={title ?? "Task"} trail={[{ label: "Tasks", href: "/tasks" }]} />
         <div className="panel">{children}</div>
       </main>
     </>

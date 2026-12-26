@@ -16,6 +16,7 @@ import { useRouter } from "next/navigation";
 import { useId, useState, useTransition, type FormEvent } from "react";
 import { SITE_PAGE_NAME_MAX, SITE_PAGE_SLUG_MAX, sitePagePath, type SitePage } from "../../../../core/website.ts";
 import { changePage, deletePage, setHomePage } from "../actions";
+import TitleRow from "../../../TitleRow";
 
 const UNREACHABLE = "Could not reach WaveCenter, so nothing was saved. Check your connection and try again.";
 const WHEN = new Intl.DateTimeFormat("en-US", {
@@ -107,7 +108,7 @@ export default function SitePageDetails({ page: initial }: { page: SitePage }) {
 
   return (
     <section aria-label="Page details">
-      <h1>{page.name}</h1>
+      <TitleRow title={page.name} trail={[{ label: "Admin", href: "/admin" }, { label: "Website", href: "/admin/website" }, { label: page.name }]} />
       <dl className="project-facts">
         <dt>Name</dt>
         <dd>{page.name}</dd>
@@ -149,17 +150,17 @@ export default function SitePageDetails({ page: initial }: { page: SitePage }) {
       ) : (
         <p>
           <button type="button" disabled={pending} onClick={() => { begin(); setEditing(true); setConfirming(false); }}>Edit</button>{" "}
-          <Link className="button" href={`/admin/website/${page.id}/edit`}>Edit sections</Link>{" "}
-          {page.isPublished && <><Link className="button" href={sitePagePath(page.slug)}>View page</Link>{" "}</>}
+          <Link className="button" href={`/admin/website/${page.id}/edit`}>Edit Sections</Link>{" "}
+          {page.isPublished && <><Link className="button" href={sitePagePath(page.slug)}>View Page</Link>{" "}</>}
           {page.isPublished && (
             <><button type="button" disabled={pending} onClick={() => makeHome(!page.isHome)}>
-              {page.isHome ? "Stop being the home page" : "Make this the home page"}
+              {page.isHome ? "Stop Being the Home Page" : "Make This the Home Page"}
             </button>{" "}</>
           )}
           {/* The home page cannot go back to a draft (WC-301): it stops being the home page first. */}
           {!page.isHome && (
             <><button type="button" disabled={pending} onClick={() => publish(!page.isPublished)}>
-              {page.isPublished ? "Back to draft" : "Publish"}
+              {page.isPublished ? "Back to Draft" : "Publish"}
             </button>{" "}</>
           )}
           {!confirming && (
@@ -174,8 +175,8 @@ export default function SitePageDetails({ page: initial }: { page: SitePage }) {
             Delete the page &quot;{page.name}&quot;? It is removed for good and cannot be brought back.
           </p>
           <p>
-            <button type="button" disabled={pending} onClick={remove}>{pending ? "Deleting…" : "Yes, delete it"}</button>{" "}
-            <button type="button" disabled={pending} onClick={() => setConfirming(false)}>Keep it</button>
+            <button type="button" disabled={pending} onClick={remove}>{pending ? "Deleting…" : "Yes, Delete It"}</button>{" "}
+            <button type="button" disabled={pending} onClick={() => setConfirming(false)}>Keep It</button>
           </p>
         </div>
       )}

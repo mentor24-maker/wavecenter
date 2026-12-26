@@ -100,7 +100,7 @@ export function mayDo(
  * option "A"): members join by signing in.
  */
 export const MEMBER_ACTIONS = [
-  { key: 'change-role', label: 'Change role', permission: 'member.edit' },
+  { key: 'change-role', label: 'Change Role', permission: 'member.edit' },
   { key: 'message', label: 'Message', permission: 'member.message' },
   // Live chat (core/chat.ts) rides on the same permission as messaging: both
   // are one member talking to another, and every role has it (Dane,

@@ -39,7 +39,7 @@ export default function AnswerForm({ meetingId, picked }: { meetingId: string; p
       }}
     >
       <fieldset>
-        <legend>Will you come?</legend>
+        <legend>Will You Come?</legend>
         {INVITE_RESPONSES.map((r) => (
           <label key={r} className="block">
             <input type="radio" name="answer" value={r} checked={choice === r} disabled={pending} onChange={() => setChoice(r)} />{" "}
@@ -48,7 +48,7 @@ export default function AnswerForm({ meetingId, picked }: { meetingId: string; p
         ))}
       </fieldset>
       <button type="submit" disabled={pending}>
-        {pending ? "Saving…" : `Confirm my answer: ${RESPONSE_CHOICE[choice]}`}
+        {pending ? "Saving…" : `Confirm My Answer: ${RESPONSE_CHOICE[choice]}`}
       </button>
       {notice && <p className={notice.error ? "error" : "note"} role={notice.error ? "alert" : "status"}>{notice.text}</p>}
     </form>

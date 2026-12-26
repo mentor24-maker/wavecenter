@@ -15,6 +15,7 @@ import Link from "next/link";
 import { Fragment, useId, useState, useTransition, type FormEvent } from "react";
 import { AVATARS } from "../../core/profiles.ts";
 import { TEAM_DESCRIPTION_MAX, TEAM_NAME_MAX, TEAM_SLUG_MAX, type Team, type TeamInput } from "../../core/teams.ts";
+import TitleAction from "../TitleAction";
 import {
   addTeamMemberAction, createTeamAction, deleteTeamAction, removeTeamMemberAction, updateTeamAction, type TeamSaveResult,
 } from "./actions";
@@ -58,18 +59,18 @@ export default function TeamManager({
 
   return (
     <div className="panel">
-      <div className="title-row">
-        <h2>Teams</h2>
-        {manage && !creating && (
-          <button type="button" onClick={() => { setCreating(true); setNotice(null); }}>Create team</button>
-        )}
-      </div>
+      <h2>Teams</h2>
+      {manage && !creating && (
+        <TitleAction>
+          <button type="button" onClick={() => { setCreating(true); setNotice(null); }}>Create Team</button>
+        </TitleAction>
+      )}
       {notice && <p className="note" role="status">{notice}</p>}
       {manage && creating && (
         <TeamForm
-          heading="Create a team"
+          heading="Create a Team"
           initial={{ name: "", slug: "", description: "" }}
-          submitLabel="Save team"
+          submitLabel="Save Team"
           save={(input) => createTeamAction(input)}
           onDone={(saved) => { setCreating(false); if (saved) setNotice("Team saved."); }}
         />
@@ -78,7 +79,7 @@ export default function TeamManager({
       {teams.length === 0 ? (
         <p className="note" role="status">
           No teams yet.{" "}
-          {manage ? "Click Create team to make the first one." : "An admin or an editor can make the first one."}{" "}
+          {manage ? "Click Create Team to make the first one." : "An admin or an editor can make the first one."}{" "}
           Some example teams: {EXAMPLE_TEAMS.join(", ")}.
         </p>
       ) : (
@@ -101,7 +102,7 @@ export default function TeamManager({
                       <TeamForm
                         heading={`Edit ${t.name}`}
                         initial={{ name: t.name, slug: t.slug, description: t.description ?? "" }}
-                        submitLabel="Save changes"
+                        submitLabel="Save Changes"
                         save={(input) => updateTeamAction(t.id, input)}
                         onDone={(saved) => { setEditing(null); if (saved) setNotice(`${t.name}: changes saved.`); }}
                       />
@@ -226,8 +227,8 @@ function RowActions({ team, onEdit, onDeleted }: { team: TeamView; onEdit: () =>
       {confirming ? (
         <>
           <span className="note block">Delete {team.name}? Its members keep their accounts.</span>
-          <button type="button" className="link" disabled={pending} onClick={remove}>{pending ? "Deleting…" : "Yes, delete"}</button>{" "}
-          <button type="button" className="link" disabled={pending} onClick={() => setConfirming(false)}>Keep it</button>
+          <button type="button" className="link" disabled={pending} onClick={remove}>{pending ? "Deleting…" : "Yes, Delete"}</button>{" "}
+          <button type="button" className="link" disabled={pending} onClick={() => setConfirming(false)}>Keep It</button>
         </>
       ) : (
         <>
@@ -321,7 +322,7 @@ function TeamMembers({
                 <option key={c.memberId} value={c.memberId}>{c.label}</option>
               ))}
             </select>
-            <button type="submit" disabled={pending || !picked}>{pending ? "Saving…" : "Add to team"}</button>
+            <button type="submit" disabled={pending || !picked}>{pending ? "Saving…" : "Add to Team"}</button>
           </form>
         ))}
       {message && <p className={message.ok ? "note" : "error"} role={message.ok ? "status" : "alert"}>{message.text}</p>}

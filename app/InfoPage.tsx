@@ -5,6 +5,7 @@ import { headerIsAdmin } from "./lib/memberRoleStore";
 import { currentUser, supabaseForRequest } from "./lib/supabase";
 import Mission from "./Mission";
 import SiteHeader from "./SiteHeader";
+import TitleRow from "./TitleRow";
 
 /**
  * A page of words that anyone may read, signed in or not: About WaveCenter
@@ -31,7 +32,7 @@ export default async function InfoPage({
     <>
       <SiteHeader name={name} isAdmin={isAdmin} points={points} />
       <main>
-        <h1>{title}</h1>
+        <TitleRow title={title} />
         {children ?? (
           <>
             <Mission />

@@ -6,6 +6,7 @@ import { startTeamThreadAction } from "../../threadActions";
 import StartThread from "../../../projects/items/[id]/discussion/StartThread";
 import { fullDate } from "../../../tasks/listView";
 import { loadTeam, TeamProblem, TeamShell } from "../../loadTeam";
+import TitleRow from "../../../TitleRow";
 
 /**
  * A team's discussion board (WC-327): the team's name (a link back to it), a
@@ -30,10 +31,7 @@ export default async function TeamDiscussionBoard({ params }: { params: Promise<
 
   return (
     <TeamShell header={load.header}>
-      <p className="note">
-        <Link href={`/teams/${team.id}`}>← {team.name}</Link>
-      </p>
-      <h1>Discussion: {team.name}</h1>
+      <TitleRow title="Discussion" trail={[{ label: "Teams", href: "/teams" }, { label: team.name, href: `/teams/${team.id}` }, { label: "Discussion" }]} />
       <StartThread start={startTeamThreadAction.bind(null, team.id)} boardHref={board} subjectName={team.name} />
       <h2>Threads</h2>
       {!read.ok ? (

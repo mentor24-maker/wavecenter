@@ -6,6 +6,7 @@ import ThreadPosts, { type ShownPost } from "../../../../projects/items/[id]/dis
 import { fullDate } from "../../../../tasks/listView";
 import { loadTeam, TeamProblem, TeamShell } from "../../../loadTeam";
 import { deleteTeamPostAction, deleteTeamThreadAction, editTeamPostAction, replyToTeamThreadAction } from "../../../threadActions";
+import TitleRow from "../../../../TitleRow";
 
 /** A thread id is a UUID; anything else cannot be a thread, so it is not asked for. */
 const THREAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -29,8 +30,7 @@ export default async function TeamThreadPage({ params }: { params: Promise<{ id:
   if (!read.ok) {
     return (
       <TeamShell header={load.header}>
-        <p className="note"><Link href={board}>← Discussion: {team.name}</Link></p>
-        <h1>{read.notFound ? "No such thread" : "Thread"}</h1>
+        <TitleRow title={read.notFound ? "No Such Thread" : "Thread"} trail={[{ label: "Teams", href: "/teams" }, { label: team.name, href: `/teams/${team.id}` }, { label: "Discussion", href: board }]} />
         <p className="error" role="alert">{read.problem}</p>
       </TeamShell>
     );
@@ -51,8 +51,7 @@ export default async function TeamThreadPage({ params }: { params: Promise<{ id:
 
   return (
     <TeamShell header={load.header}>
-      <p className="note"><Link href={board}>← Discussion: {team.name}</Link></p>
-      <h1>{thread.title}</h1>
+      <TitleRow title={thread.title} trail={[{ label: "Teams", href: "/teams" }, { label: team.name, href: `/teams/${team.id}` }, { label: "Discussion", href: board }]} />
       <p className="note">
         Started by {namer(thread.createdBy)} on <time dateTime={thread.createdAt}>{fullDate(thread.createdAt)}</time> in{" "}
         <Link href={`/teams/${team.id}`}>{team.name}</Link>

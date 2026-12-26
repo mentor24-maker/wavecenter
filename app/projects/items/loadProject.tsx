@@ -7,7 +7,6 @@
  * security decides what comes back. Every way it can fail comes back as a
  * plain-words reason for the page to show, never an empty screen (rule 7).
  */
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { entriesByName, mayChangeProject, type ProjectActor, type Project } from "../../../core/projects.ts";
@@ -145,9 +144,6 @@ export function ProjectShell({ header, children }: { header: Header; children: R
     <>
       <SiteHeader name={header.name} isAdmin={header.isAdmin} points={header.points} />
       <main>
-        <p className="note">
-          <Link href="/projects">← Back to the Projects</Link>
-        </p>
         {children}
       </main>
     </>

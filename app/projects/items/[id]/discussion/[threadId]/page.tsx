@@ -6,6 +6,7 @@ import { fullDate } from "../../../../../tasks/listView";
 import { loadProject, ProjectShell } from "../../../loadProject";
 import { deleteProjectPost, deleteProjectThread, editProjectPost, replyToThread } from "../../../../actions";
 import ThreadPosts, { type ShownPost } from "./ThreadPosts";
+import TitleRow from "../../../../../TitleRow";
 
 /** A thread id is a UUID; anything else cannot be a thread, so it is not asked for. */
 const THREAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -27,7 +28,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
   if (!load.ok) {
     return (
       <ProjectShell header={load.header}>
-        <h1>{load.notFound ? "No such project" : "Thread"}</h1>
+        <TitleRow title={load.notFound ? "No Such Project" : "Thread"} trail={[{ label: "Projects", href: "/projects" }]} />
         <p className="error" role="alert">{load.problem}</p>
       </ProjectShell>
     );
@@ -38,8 +39,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
   if (!read.ok) {
     return (
       <ProjectShell header={load.header}>
-        <p className="note"><Link href={board}>← Discussion: {project.name}</Link></p>
-        <h1>{read.notFound ? "No such thread" : "Thread"}</h1>
+        <TitleRow title={read.notFound ? "No Such Thread" : "Thread"} trail={[{ label: "Projects", href: "/projects" }, { label: project.name, href: `/projects/items/${project.id}` }, { label: "Discussion", href: board }]} />
         <p className="error" role="alert">{read.problem}</p>
       </ProjectShell>
     );
@@ -60,8 +60,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
 
   return (
     <ProjectShell header={load.header}>
-      <p className="note"><Link href={board}>← Discussion: {project.name}</Link></p>
-      <h1>{thread.title}</h1>
+      <TitleRow title={thread.title} trail={[{ label: "Projects", href: "/projects" }, { label: project.name, href: `/projects/items/${project.id}` }, { label: "Discussion", href: board }]} />
       <p className="note">
         Started by {namer(thread.createdBy)} on <time dateTime={thread.createdAt}>{fullDate(thread.createdAt)}</time> in{" "}
         <Link href={`/projects/items/${project.id}`}>{project.name}</Link>

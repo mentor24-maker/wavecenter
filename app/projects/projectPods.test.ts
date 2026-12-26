@@ -5,7 +5,7 @@ import { developmentTasks, discussionBoardHref, discussionPodLine, PROJECT_PODS,
 test("a project page has Dane's six pods, in his order", () => {
   assert.deepEqual(
     PROJECT_PODS.map((p) => p.title),
-    ["Discussion", "Featured content", "Development", "Participation", "Reporting", "Proposals"],
+    ["Discussion", "Featured Content", "Development", "Participation", "Reporting", "Proposals"],
   );
 });
 

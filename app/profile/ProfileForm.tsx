@@ -57,7 +57,7 @@ export default function ProfileForm({ initial }: { initial: MemberProfile }) {
 
   return (
     <form className="stack profile" onSubmit={submit}>
-      <label htmlFor="display-name">Display name</label>
+      <label htmlFor="display-name">Display Name</label>
       <input
         id="display-name"
         value={displayName}
@@ -85,7 +85,7 @@ export default function ProfileForm({ initial }: { initial: MemberProfile }) {
         </div>
       </fieldset>
 
-      <label htmlFor="bio">Short bio</label>
+      <label htmlFor="bio">Short Bio</label>
       <textarea
         id="bio"
         rows={3}
@@ -96,7 +96,7 @@ export default function ProfileForm({ initial }: { initial: MemberProfile }) {
       />
 
       <fieldset>
-        <legend>Who can see your profile</legend>
+        <legend>Who Can See Your Profile</legend>
         {PROFILE_VISIBILITIES.map((v) => (
           <label key={v} className="choice">
             <input

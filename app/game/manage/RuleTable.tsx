@@ -28,6 +28,7 @@ import { useRef, useState, useTransition, type KeyboardEvent, type ReactNode } f
 import { FACTOR_KEYS, FACTOR_TESTS, type FactorKey, type ScoringRule } from "../../../core/game.ts";
 import { addScoringAction, saveFactorReason, saveScoringFactors, saveScoringRule } from "./actions";
 import TextDialog from "./TextDialog";
+import { factorHeading } from "../../admin/FactorDialog";
 import {
   BLANK_FACTORS,
   BLANK_FORM,
@@ -58,7 +59,7 @@ type Message = { ok: boolean; text: string } | null;
 
 function ExpandButton({ label, onClick, disabled }: { label: string; onClick: () => void; disabled?: boolean }) {
   return (
-    <button type="button" className="icon-button expand" aria-label={label} title="Open in a large box" onClick={onClick} disabled={disabled}>
+    <button type="button" className="icon-button expand" aria-label={label} title="Open in a Large Box" onClick={onClick} disabled={disabled}>
       <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
         <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
       </svg>
@@ -107,14 +108,14 @@ function FactorCell({
         return (
           <div key={k} className="factor">
             <label>
-              <span title={FACTOR_TESTS[k].name}>{FACTOR_TESTS[k].letter}</span>
+              <span title={factorHeading(FACTOR_TESTS[k].name)}>{FACTOR_TESTS[k].letter}</span>
               <select value={form[k]} aria-label={`${FACTOR_TESTS[k].name} of ${label}`} disabled={disabled} onChange={(e) => onChange(k, e.target.value)}>
                 <option value="">–</option>
                 {factorOptions(k).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             </label>
             <button type="button" className={`factor-reason${reasons[k].trim() ? "" : " empty"}`} aria-label={why} title={why} onClick={() => onReason(k)} disabled={disabled}>
-              why
+              Why
             </button>
           </div>
         );
@@ -138,7 +139,7 @@ function ReasonDialog({ factor, of, value, saveLabel, onSave, onClose }: {
 }) {
   return (
     <TextDialog
-      title={`Why ${of} has its ${FACTOR_TESTS[factor].name} score`}
+      title={`Why ${of} Has Its ${factorHeading(FACTOR_TESTS[factor].name)} Score`}
       value={value}
       maxLength={REASON_BOX_MAX}
       saveLabel={saveLabel}
@@ -272,11 +273,11 @@ export function RuleRow({ rule: stored, active, detail }: { rule: ScoringRule; a
               <textarea rows={3} maxLength={FIELD_MAX[field]} {...box} onChange={(e) => setDraft(e.target.value)} />
             )
           ) : (
-            <button type="button" className="cell-edit" title="Click to change" aria-label={`Change ${label}: ${shown || "empty"}`} onClick={() => start(field)} disabled={pending}>
+            <button type="button" className="cell-edit" title="Click to Change" aria-label={`Change ${label}: ${shown || "empty"}`} onClick={() => start(field)} disabled={pending}>
               {shown || <span className="note">Empty, click to add</span>}
             </button>
           )}
-          {isText && <ExpandButton label={`Open ${label} in a large box`} onClick={() => setPopup(field)} disabled={pending} />}
+          {isText && <ExpandButton label={`Open ${label} in a Large Box`} onClick={() => setPopup(field)} disabled={pending} />}
         </div>
       </td>
     );
@@ -304,7 +305,7 @@ export function RuleRow({ rule: stored, active, detail }: { rule: ScoringRule; a
         <td className="col-status">
           {active ? <span>Active</span> : <span className="badge">Not active yet</span>}
           <details className="rule-detail">
-            <summary>{active ? "How it is recorded" : "Why not"}</summary>
+            <summary>{active ? "How It Is Recorded" : "Why Not"}</summary>
             {detail}
           </details>
           {popup && (
@@ -370,7 +371,7 @@ export function NewRuleRow() {
   }
 
   function textCell(field: RuleField) {
-    const label = `${FIELD_LABELS[field]} of the new action`;
+    const label = `${FIELD_LABELS[field]} of the New Action`;
     return (
       <td className={`rule-cell col-${field}`}>
         <div className="rule-cell-inner">
@@ -379,7 +380,7 @@ export function NewRuleRow() {
           ) : (
             <textarea rows={2} maxLength={FIELD_MAX[field]} value={form[field]} aria-label={label} readOnly={pending} onKeyDown={onKey} onChange={(e) => set(field, e.target.value)} />
           )}
-          <ExpandButton label={`Open ${label} in a large box`} onClick={() => setPopup(field)} disabled={pending} />
+          <ExpandButton label={`Open ${label} in a Large Box`} onClick={() => setPopup(field)} disabled={pending} />
         </div>
       </td>
     );
@@ -391,12 +392,12 @@ export function NewRuleRow() {
         {textCell("name")}
         <td className="col-kind note">Made from the name</td>
         <td className="rule-cell col-points">
-          <input type="text" inputMode="numeric" value={form.points} aria-label="Points of the new action" readOnly={pending} onKeyDown={onKey} onChange={(e) => set("points", e.target.value)} />
+          <input type="text" inputMode="numeric" value={form.points} aria-label="Points of the New Action" readOnly={pending} onKeyDown={onKey} onChange={(e) => set("points", e.target.value)} />
         </td>
         <FactorCell
           form={factors}
           reasons={reasons}
-          label="the new action"
+          label="New Action"
           disabled={pending}
           onChange={(key, value) => {
             setFactors((f) => ({ ...f, [key]: value }));
@@ -407,9 +408,9 @@ export function NewRuleRow() {
           {reasonPopup && (
             <ReasonDialog
               factor={reasonPopup}
-              of="the new action"
+              of="the New Action"
               value={reasons[reasonPopup]}
-              saveLabel="Use this text"
+              saveLabel="Use This Text"
               onSave={async (text) => {
                 setReasons((r) => ({ ...r, [reasonPopup]: text }));
                 setMessage(null);
@@ -422,14 +423,14 @@ export function NewRuleRow() {
         {textCell("description")}
         {textCell("criteria")}
         <td className="col-status">
-          <button type="button" onClick={add} disabled={pending}>Add action</button>
+          <button type="button" onClick={add} disabled={pending}>Add Action</button>
           {pending && <span className="note"> Saving…</span>}
           {popup && (
             <TextDialog
-              title={`${FIELD_LABELS[popup]} of the new action`}
+              title={`${FIELD_LABELS[popup]} of the New Action`}
               value={form[popup]}
               maxLength={FIELD_MAX[popup]}
-              saveLabel="Use this text"
+              saveLabel="Use This Text"
               onSave={async (text) => {
                 set(popup, text);
                 return null;

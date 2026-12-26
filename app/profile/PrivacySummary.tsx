@@ -8,7 +8,7 @@ import Link from "next/link";
 export default function PrivacySummary() {
   return (
     <section className="panel" aria-labelledby="privacy-summary">
-      <h2 id="privacy-summary">Your privacy on WaveCenter</h2>
+      <h2 id="privacy-summary">Your Privacy on WaveCenter</h2>
       <p>
         Every member keeps complete control over their own privacy and security. Your profile
         starts completely anonymous: other members know you by your avatar, and you reveal more

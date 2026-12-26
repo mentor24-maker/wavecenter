@@ -88,7 +88,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
       </header>
       <main className="landing-body">
         <section className="landing-intro">
-          <h1>The hub of the DEO movement</h1>
+          <h1>The Hub of the DEO Movement</h1>
           <Mission />
           <p>
             Today it is a simple to-do list. It will become a project management tool,
@@ -96,7 +96,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           </p>
         </section>
         <section className="landing-form panel" aria-labelledby="log-in-heading">
-          <h2 id="log-in-heading">Log in or join</h2>
+          <h2 id="log-in-heading">Log In or Join</h2>
           <SignInForm from="/" error={error} checkFailed={checkFailed} />
         </section>
       </main>
@@ -142,7 +142,7 @@ async function HomeSitePage({ supabase, user, page }: { supabase: Supabase; user
   return (
     <>
       <SiteHeader name={name} isAdmin={isAdmin} points={points} />
-      <main>
+      <main className="keeps-look">
         <h1 className="sr-only">{page.name}</h1>
         <SiteSections sections={page.sections} {...modules} />
       </main>
@@ -174,19 +174,19 @@ async function Dashboard({ supabase, user }: { supabase: Supabase; user: { id: s
         <h1 className="sr-only">Home</h1>
         <div className="dashboard four">
           <section className="box level-1 callout">
-            <h2><BoxIcon name="about" />What is WaveCenter</h2>
+            <h2><BoxIcon name="about" />What Is WaveCenter</h2>
             <EditableWords box="about" boxes={boxes} editable={mayEditBoxes} />
             <p><Link href="/about">Learn more about WaveCenter &rarr;</Link></p>
           </section>
 
           <section className="box level-1 callout">
-            <h2><BoxIcon name="deo" />What is a DEO</h2>
+            <h2><BoxIcon name="deo" />What Is a DEO</h2>
             <EditableWords box="deo" boxes={boxes} editable={mayEditBoxes} />
             <p><Link href="/deo">Learn more about DEOs &rarr;</Link></p>
           </section>
 
           <section className="box level-1">
-            <h2><BoxIcon name="members" />Latest members</h2>
+            <h2><BoxIcon name="members" />Latest Members</h2>
             <LatestMembers supabase={supabase} role={role} lists={lists} />
           </section>
 
@@ -221,7 +221,7 @@ async function Dashboard({ supabase, user }: { supabase: Supabase; user: { id: s
 
         <div className="dashboard two">
           <section className="box level-1">
-            <h2><BoxIcon name="working" />Currently working tasks</h2>
+            <h2><BoxIcon name="working" />Currently Working Tasks</h2>
             {working.error !== null ? (
               <p className="error" role="alert">
                 The tasks being worked on could not be loaded: {working.error}. Try reloading the page.
@@ -240,7 +240,7 @@ async function Dashboard({ supabase, user }: { supabase: Supabase; user: { id: s
           </section>
 
           <section className="box level-1">
-            <h2><BoxIcon name="completed" />Recently completed tasks</h2>
+            <h2><BoxIcon name="completed" />Recently Completed Tasks</h2>
             {completed.error !== null ? (
               <p className="error" role="alert">
                 The recently completed tasks could not be loaded: {completed.error}. Try reloading the page.

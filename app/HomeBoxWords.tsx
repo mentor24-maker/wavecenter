@@ -54,7 +54,7 @@ export default function HomeBoxWords({
   if (editing) {
     return (
       <form className="home-box-edit" onSubmit={save} aria-label={`Edit the words in ${name}`}>
-        <CommentEditor label={`The words in ${name}`} value={draft} onChange={setDraft} maxLength={HOME_BOX_MAX} autoFocus />
+        <CommentEditor label={`The Words in ${name}`} value={draft} onChange={setDraft} maxLength={HOME_BOX_MAX} autoFocus />
         {error && <p className="error" role="alert">{error} What you typed is still in the box above.</p>}
         <span>
           <button type="submit" disabled={pending || !draft.trim()}>{pending ? "Saving…" : "Save"}</button>{" "}
@@ -69,7 +69,7 @@ export default function HomeBoxWords({
       {/* Drawn as React elements from text nodes: markup shows as typed and never runs. */}
       <RichText body={shown} className="home-box-words" />
       {editable && (
-        <button type="button" className="home-box-pencil" aria-label={`Edit the words in ${name}`} title="Edit these words" onClick={open}>
+        <button type="button" className="home-box-pencil" aria-label={`Edit the words in ${name}`} title="Edit These Words" onClick={open}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z" />
             <path d="m13.5 6.5 4 4" />

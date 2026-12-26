@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { isWired, type ScoringPhase, type ScoringRule } from "../../../core/game.ts";
 import { headerPoints, supabaseEngagementLedger, supabaseScoringPhaseStore } from "../../lib/engagementStore";
@@ -8,6 +7,7 @@ import { headerIsAdmin } from "../../lib/memberRoleStore";
 import { currentUser, SIGN_IN_CHECK_FAILED, supabaseForRequest } from "../../lib/supabase";
 import SiteHeader from "../../SiteHeader";
 import GameMenu, { mayManageGame } from "../GameMenu";
+import TitleRow from "../../TitleRow";
 
 type Read<T> = { value: T; error: null } | { value: null; error: string };
 
@@ -39,7 +39,7 @@ export default async function HowPointsWork() {
       <>
         <SiteHeader />
         <main>
-          <h1>How points work</h1>
+          <TitleRow title="How Points Work" trail={[{ label: "Game", href: "/game" }]} />
           <GameMenu current="points" />
           {!supabase ? (
             <p className="error" role="alert">This copy of WaveCenter has no database settings, so the scoring rules cannot be shown.</p>
@@ -65,21 +65,20 @@ export default async function HowPointsWork() {
     <>
       <SiteHeader name={name} isAdmin={isAdmin} points={points} />
       <main>
-        <h1>How points work</h1>
+        <TitleRow title="How Points Work" trail={[{ label: "Game", href: "/game" }]} />
         <GameMenu current="points" mayManage={mayManage} />
-        <p className="note"><Link href="/game">← Back to My Points</Link></p>
-        <p className="lede">
+        <p>
           Everything you do in WaveCenter is recorded, given a value in points and credited to you. This page explains how.
           It is for reading only; open any heading below for more detail.
         </p>
 
-        <h2>Your total</h2>
+        <h2>Your Total</h2>
         <p>
           <b>Total points = Granular + Globular.</b> The big number on My Points is your total. Under it, Granular and
           Globular show the two parts.
         </p>
 
-        <h2>Two kinds of points</h2>
+        <h2>Two Kinds of Points</h2>
         <table className="game compact">
           <thead>
             <tr>
@@ -89,9 +88,9 @@ export default async function HowPointsWork() {
             </tr>
           </thead>
           <tbody>
-            <tr><th scope="row">What for</th><td>Small, everyday actions: voting, commenting, attaching a file, making a task</td><td>Real work, judged with thought: what a finished task is worth</td></tr>
-            <tr><th scope="row">How they are set</th><td>One fixed value for each kind of action</td><td>Each task gets its own value</td></tr>
-            <tr><th scope="row">When you get them</th><td>Instantly, as you act</td><td>When the task is finished</td></tr>
+            <tr><th scope="row">What For</th><td>Small, everyday actions: voting, commenting, attaching a file, making a task</td><td>Real work, judged with thought: what a finished task is worth</td></tr>
+            <tr><th scope="row">How They Are Set</th><td>One fixed value for each kind of action</td><td>Each task gets its own value</td></tr>
+            <tr><th scope="row">When You Get Them</th><td>Instantly, as you act</td><td>When the task is finished</td></tr>
           </tbody>
         </table>
         <p className="note">
@@ -100,7 +99,7 @@ export default async function HowPointsWork() {
         </p>
 
         <details>
-          <summary>Granular points: every action earns something</summary>
+          <summary>Granular Points: Every Action Earns Something</summary>
           <p>
             Each kind of action has a fixed value, and every action earns at least 1 point. When you do one, WaveCenter
             writes a line in the ledger, the permanent record of who did what and what it earned. The points arrive in the
@@ -115,12 +114,12 @@ export default async function HowPointsWork() {
         </details>
 
         <details open>
-          <summary>The point levels: what each action is worth today</summary>
+          <summary>The Point Levels: What Each Action Is Worth Today</summary>
           <RulesList rules={rules} />
         </details>
 
         <details>
-          <summary>Globular points: what a task is worth</summary>
+          <summary>Globular Points: What a Task Is Worth</summary>
           <p>
             Every task has a points value, its <b>final score</b>: the average of three scores, rounded to a whole number
             (a half rounds up).
@@ -144,7 +143,7 @@ export default async function HowPointsWork() {
         </details>
 
         <details>
-          <summary>Provisional and final points</summary>
+          <summary>Provisional and Final Points</summary>
           <PhaseText phase={phase} />
           <p>
             While scoring is provisional, an admin can rescore past points to what each action is worth today. A rescore
@@ -154,7 +153,7 @@ export default async function HowPointsWork() {
         </details>
 
         <details>
-          <summary>Votes on what actions are worth</summary>
+          <summary>Votes on What Actions Are Worth</summary>
           <p>
             On My Points you can say what you think each kind of action should be worth. Your vote and the members&apos;
             average are shown beside the admin&apos;s value. Today the votes are collected and shown, but they do not change
@@ -178,8 +177,8 @@ function RulesList({ rules }: { rules: Read<ScoringRule[]> }) {
     <table className="game compact">
       <thead>
         <tr>
-          <th scope="col">What you do</th>
-          <th scope="col">What counts</th>
+          <th scope="col">What You Do</th>
+          <th scope="col">What Counts</th>
           <th scope="col" className="num">Points</th>
         </tr>
       </thead>

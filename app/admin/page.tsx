@@ -16,6 +16,7 @@ import RatingLane from "./RatingLane";
 import RecalculatePoints from "./RecalculatePoints";
 import RescorePastPoints from "./RescorePastPoints";
 import ScoringPhase from "./ScoringPhase";
+import TitleRow from "../TitleRow";
 
 /**
  * Admin: the home for admins' tools. The first is "Recalculate action
@@ -49,7 +50,7 @@ export default async function Admin() {
       <>
         <SiteHeader />
         <main>
-          <h1>Admin</h1>
+          <TitleRow title="Admin" />
           <p className="error" role="alert">
             {!supabase ? "This copy of WaveCenter has no database settings, so there is nothing to show." : SIGN_IN_CHECK_FAILED}
           </p>
@@ -87,7 +88,7 @@ export default async function Admin() {
     <>
       <SiteHeader name={name} isAdmin={isAdmin} points={points} />
       <main>
-        <h1>Admin</h1>
+        <TitleRow title="Admin" />
         {ratio.error !== null ? (
           <p className="error" role="alert">
             Task points ÷ automatic points could not be loaded: {ratio.error}. Try reloading the page.
@@ -114,7 +115,7 @@ export default async function Admin() {
           </p>
         ) : mayScore ? (
           <div className="panel">
-            <h2>Recalculate action points</h2>
+            <h2>Recalculate Action Points</h2>
             <p className="note">
               Works out what every action on <Link href="/game/manage">Game → Manage</Link> is worth with the formula
               (1 + Effort + 2 × Value + Rarity. Farm risk is scored but not counted yet; it is kept for anti-farming work
@@ -125,7 +126,7 @@ export default async function Admin() {
             <FormulaExplained />
             <RecalculatePoints />
 
-            <h2>Rescore past points</h2>
+            <h2>Rescore Past Points</h2>
             <p className="note">
               While this DEO&apos;s scoring is provisional, brings points already earned to what each action is worth
               today. Nothing already in anyone&apos;s history is changed: for each member and action whose credit
@@ -134,7 +135,7 @@ export default async function Admin() {
             </p>
             <RescorePastPoints provisional={phase.value?.provisional ?? null} provisionalError={phase.error} me={user.id} />
 
-            <h2>Scoring phase</h2>
+            <h2>Scoring Phase</h2>
             <p className="note">
               While scoring is provisional, an admin can rescore past points as the values settle. Once they have, make
               the points final: from then on nobody can rescore history, so members can trust that points they have earned
@@ -142,7 +143,7 @@ export default async function Admin() {
             </p>
             <ScoringPhase phase={phase.value} phaseError={phase.error} me={user.id} />
 
-            <h2>AI task ratings</h2>
+            <h2>AI Task Ratings</h2>
             <p className="note">
               Every {RATING_LANE_INTERVAL_MINUTES} minutes, a lane on the Mac Mini asks the AI, through Claude Code under
               the operator&apos;s plan, to rate each open task on scope, difficulty, relevance and demand, 1 to 5, with a reason for

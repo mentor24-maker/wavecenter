@@ -31,7 +31,7 @@ export const SOCIAL_SITES = [
   { id: 'mastodon', label: 'Mastodon' },
   { id: 'bluesky', label: 'Bluesky' },
   { id: 'threads', label: 'Threads' },
-  { id: 'other', label: 'Other website' },
+  { id: 'other', label: 'Other Website' },
 ] as const;
 export type SocialSiteId = (typeof SOCIAL_SITES)[number]['id'];
 
@@ -63,9 +63,9 @@ export interface SocialLinkStore {
   replace(links: SocialLink[], tool: string): Promise<SocialLink[]>;
 }
 
-/** The label of a site, for a screen. An id this code does not know reads as "Other website". */
+/** The label of a site, for a screen. An id this code does not know reads as "Other Website". */
 export function siteLabel(site: string): string {
-  return SOCIAL_SITES.find((s) => s.id === site)?.label ?? 'Other website';
+  return SOCIAL_SITES.find((s) => s.id === site)?.label ?? 'Other Website';
 }
 
 /**
@@ -105,7 +105,7 @@ export function checkSocialLinks(inputs: SocialLinkInput[]): SocialLink[] {
   return inputs.map((input) => {
     if (!input || typeof input !== 'object') throw new CoreError('Each social media link must have a site and an address.');
     if (!SOCIAL_SITES.some((s) => s.id === input.site)) {
-      throw new CoreError(`"${String(input.site)}" is not one of the sites on the list. Pick one, or choose Other website.`);
+      throw new CoreError(`"${String(input.site)}" is not one of the sites on the list. Pick one, or choose Other Website.`);
     }
     return { site: input.site as SocialSiteId, url: checkSocialUrl(input.url), shown: input.shown === true };
   });

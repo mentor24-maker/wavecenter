@@ -57,7 +57,7 @@ export default function EmojiPicker({ onPick, disabled = false }: { onPick: (emo
         if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) setOpen(false);
       }}
     >
-      <button ref={toggle} type="button" className="quiet" aria-label="Add an emoji" title="Add an emoji" aria-expanded={shown} disabled={disabled} onClick={() => setOpen(!open)}>
+      <button ref={toggle} type="button" className="quiet" aria-label="Add an emoji" title="Add an Emoji" aria-expanded={shown} disabled={disabled} onClick={() => setOpen(!open)}>
         <span aria-hidden="true">🙂</span>
       </button>
       {shown && (

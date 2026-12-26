@@ -85,7 +85,7 @@ export default function SiteHeader({
               )}
               <span className="sep" aria-hidden="true">|</span>
               <form action={signOut}>
-                <button type="submit" className="quiet">Log out</button>
+                <button type="submit" className="quiet">Log Out</button>
               </form>
             </div>
             <AlertsPod />

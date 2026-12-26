@@ -19,7 +19,7 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<R
     <>
       <SiteHeader showSignIn={false} />
       <main>
-        <h1>Log in</h1>
+        <h1>Log In</h1>
         {next && <p className="note">Log in to answer the meeting invitation; you will go straight back to it.</p>}
         <SignInForm from="/sign-in" error={error} checkFailed={checkFailed} next={next} />
         <p className="note">

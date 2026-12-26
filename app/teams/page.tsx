@@ -12,6 +12,7 @@ import { shownName } from "../members/memberView";
 import SiteHeader from "../SiteHeader";
 import MeetingManager, { type Invitable, type MeetingTeam } from "./MeetingManager";
 import TeamManager, { type Candidate, type TeamView } from "./TeamManager";
+import TitleRow from "../TitleRow";
 
 /** Join dates are shown in Mountain time, Dane's own. */
 const DAY = new Intl.DateTimeFormat("en-US", { timeZone: "America/Denver", month: "short", day: "numeric", year: "numeric" });
@@ -48,7 +49,7 @@ export default async function Teams() {
       <>
         <SiteHeader />
         <main>
-          <h1>Team Manager</h1>
+          <TitleRow title="Team Manager" />
           <p className="error" role="alert">
             {!supabase ? "This copy of WaveCenter has no database settings, so there are no teams to show." : SIGN_IN_CHECK_FAILED}
           </p>
@@ -73,7 +74,7 @@ export default async function Teams() {
       <>
         <SiteHeader name={name} points={points} />
         <main>
-          <h1>Team Manager</h1>
+          <TitleRow title="Team Manager" />
           {role.error !== null ? (
             <p className="error" role="alert">Your role could not be loaded: {role.error}. Try reloading the page.</p>
           ) : (
@@ -119,8 +120,8 @@ export default async function Teams() {
     <>
       <SiteHeader name={name} points={points} />
       <main>
-        <h1>Team Manager</h1>
-        <p className="lede">
+        <TitleRow title="Team Manager" />
+        <p>
           Teams are groups of members who focus on specific parts of the WaveCenter project. Here is every
           team and who is on it.{" "}
           {manage ? "You can make, change and delete teams and their member lists." : "Only an admin or an editor can change the teams."}

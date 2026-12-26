@@ -182,12 +182,12 @@ function NewSizeRow() {
   return (
     <>
       {form ? (
-        <EditRow formId="token-new" form={form} setForm={(f) => { setForm(f); setMessage(null); }} label="the new size" saveLabel="Save" pending={pending} onSave={save}
+        <EditRow formId="token-new" form={form} setForm={(f) => { setForm(f); setMessage(null); }} label="New Size" saveLabel="Save" pending={pending} onSave={save}
           onCancel={() => { setForm(null); setMessage(null); }} />
       ) : (
         <tr>
           <td colSpan={5}>
-            <button type="button" onClick={() => { setForm(BLANK); setMessage(null); }}>Add size</button>
+            <button type="button" onClick={() => { setForm(BLANK); setMessage(null); }}>Add Size</button>
           </td>
         </tr>
       )}
@@ -205,7 +205,7 @@ export default function TokenTable({ sizes }: { sizes: TokenSize[] }) {
             <th scope="col">Name</th>
             <th scope="col">Colour</th>
             <th scope="col">Size</th>
-            <th scope="col">Point level</th>
+            <th scope="col">Point Level</th>
             <th scope="col"><span className="sr-only">Change</span></th>
           </tr>
         </thead>

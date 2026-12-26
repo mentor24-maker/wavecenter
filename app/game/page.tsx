@@ -19,6 +19,7 @@ import ExploreDialog from "./ExploreDialog";
 import FinishedTasksTable from "./FinishedTasksTable";
 import GameMenu from "./GameMenu";
 import RuleVoteCells from "./RuleVoteCells";
+import TitleRow from "../TitleRow";
 
 /** How many of the member's engagements the page lists. */
 const LATEST = 50;
@@ -77,7 +78,7 @@ export default async function Game() {
       <>
         <SiteHeader />
         <main>
-          <h1>Game</h1>
+          <TitleRow title="Game" />
           <GameMenu current="points" />
           {!supabase ? (
             <p className="error" role="alert">This copy of WaveCenter has no database settings, so there are no points to show.</p>
@@ -114,16 +115,16 @@ export default async function Game() {
     <>
       <SiteHeader name={name} isAdmin={isAdmin} points={points} />
       <main>
-        <h1>Game</h1>
+        <TitleRow title="Game" />
         <GameMenu current="points" mayManage={mayManage} />
-        <p className="lede">
+        <p>
           Everything you do in WaveCenter is recorded and earns points. The points are set by the rules below, never
           by the tool you used.
         </p>
 
         <div className="pods">
           <section className="pod pod-points" aria-labelledby="pod-points">
-            <h2 id="pod-points">Total points</h2>
+            <h2 id="pod-points">Total Points</h2>
             <TotalPoints granular={total} finished={finished} />
             <PhaseLine phase={phase} />
             <p className="note">
@@ -222,7 +223,7 @@ function FinishedTasks({ finished, breakdowns }: {
   finished: Read<Task[]>;
   breakdowns: { breakdowns: Map<string, ScoreBreakdown>; error: string | null };
 }) {
-  const title = "Your finished tasks";
+  const title = "Your Finished Tasks";
   if (finished.error !== null) {
     return (
       <Pod id="finished" title={title}>
@@ -295,7 +296,7 @@ const NO_VOTES: ScoringRuleVoteSummary = { average: null, voters: 0, mine: null 
  * has no vote boxes.
  */
 function RulesTable({ rules, votes }: { rules: Read<ScoringRule[]>; votes: Read<Map<string, ScoringRuleVoteSummary>> }) {
-  const title = "How points are earned";
+  const title = "How Points Are Earned";
   if (rules.error !== null) {
     return (
       <Pod id="rules" title={title}>
@@ -324,13 +325,13 @@ function RulesTable({ rules, votes }: { rules: Read<ScoringRule[]>; votes: Read<
       <table className="game compact">
         <thead>
           <tr>
-            <th scope="col">What you do</th>
-            <th scope="col">What counts</th>
-            <th scope="col" className="num vote-gap">Admin&apos;s value</th>
+            <th scope="col">What You Do</th>
+            <th scope="col">What Counts</th>
+            <th scope="col" className="num vote-gap">Admin&apos;s Value</th>
             {votes.error === null && (
               <>
-                <th scope="col" className="num vote-gap">Members&apos; average</th>
-                <th scope="col" className="vote-gap">Your vote</th>
+                <th scope="col" className="num vote-gap">Members&apos; Average</th>
+                <th scope="col" className="vote-gap">Your Vote</th>
               </>
             )}
           </tr>
@@ -368,7 +369,7 @@ function RulesTable({ rules, votes }: { rules: Read<ScoringRule[]>; votes: Read<
 }
 
 function History({ latest, rules }: { latest: Read<Engagement[]>; rules: ScoringRule[] }) {
-  const title = "Your latest engagements";
+  const title = "Your Latest Engagements";
   if (latest.error !== null) {
     return (
       <Pod id="engagements" title={title}>
@@ -395,7 +396,7 @@ function History({ latest, rules }: { latest: Read<Engagement[]>; rules: Scoring
       <table className="game compact">
         <thead>
           <tr>
-            <th scope="col">What you did</th>
+            <th scope="col">What You Did</th>
             <th scope="col">When</th>
             <th scope="col">Tool</th>
             <th scope="col" className="num">Points</th>

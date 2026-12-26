@@ -62,7 +62,7 @@ export default function TagsTable({ tags }: { tags: ViewTag[] }) {
           onChange={(e) => setFilter(e.target.value)}
         />
         {filtering && (
-          <button type="button" className="link" onClick={() => setFilter("")}>Clear filter</button>
+          <button type="button" className="link" onClick={() => setFilter("")}>Clear Filter</button>
         )}
       </form>
       {filtering && <p className="note" role="status">Showing {shown.length} of {tags.length} tags.</p>}
@@ -74,7 +74,7 @@ export default function TagsTable({ tags }: { tags: ViewTag[] }) {
           <tr>
             {sortHeading("name", "Tag")}
             {sortHeading("related", "Related Tags")}
-            {sortHeading("by", "Added by")}
+            {sortHeading("by", "Added By")}
             {sortHeading("added", "Added", "num")}
             <th scope="col" className="actions">Actions</th>
           </tr>
@@ -88,7 +88,7 @@ export default function TagsTable({ tags }: { tags: ViewTag[] }) {
             <tr>
               <td colSpan={5}>
                 <span className="note" role="status">No tags match this filter. </span>
-                <button type="button" className="link" onClick={() => setFilter("")}>Clear the filter</button>
+                <button type="button" className="link" onClick={() => setFilter("")}>Clear the Filter</button>
               </td>
             </tr>
           ) : (

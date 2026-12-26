@@ -36,7 +36,7 @@ export async function mayManageGame(supabase: Client, memberId: string): Promise
  */
 export default function GameMenu({ current, mayManage = false }: { current: GamePage; mayManage?: boolean }) {
   return (
-    <nav className="game-menu" aria-label="Game">
+    <nav className="tabs" aria-label="Game">
       {PAGES.filter((p) => p.key !== "manage" || mayManage).map((p) => (
         <Link key={p.key} href={p.href} aria-current={p.key === current ? "page" : undefined}>
           {p.label}

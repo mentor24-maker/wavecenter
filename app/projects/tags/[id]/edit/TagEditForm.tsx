@@ -49,14 +49,14 @@ export default function TagEditForm({ id, initial, others }: { id: string; initi
       </label>
       <label htmlFor={`${f}-slug`}>
         <span>
-          Slug <span className="note hint">lower-case letters, digits and hyphens; leave blank to make one from the name</span>
+          Slug <span className="note hint">Lower-case letters, digits and hyphens; leave blank to make one from the name</span>
         </span>
         <input id={`${f}-slug`} type="text" maxLength={PROJECT_SLUG_MAX} value={form.slug} placeholder={projectSlug(form.name, "tag")} disabled={pending}
           onChange={(e) => set("slug")(e.target.value)} />
       </label>
       <label htmlFor={`${f}-description`}>
         <span>
-          Description <span className="note hint">one line, at most {PROJECT_DESCRIPTION_MAX} characters</span>
+          Description <span className="note hint">One line, at most {PROJECT_DESCRIPTION_MAX} characters</span>
         </span>
         <input id={`${f}-description`} type="text" maxLength={PROJECT_DESCRIPTION_MAX} value={form.description} disabled={pending}
           onChange={(e) => set("description")(e.target.value)} />
@@ -66,7 +66,7 @@ export default function TagEditForm({ id, initial, others }: { id: string; initi
         <CommentEditor label="Details" value={form.details} onChange={set("details")} maxLength={PROJECT_DETAILS_MAX} placeholder="What this tag is for, in as much depth as it needs" />
       </div>
       <fieldset className="tag-related" disabled={pending}>
-        <legend>Related tags</legend>
+        <legend>Related Tags</legend>
         {others.length === 0 ? (
           <p className="note">There are no other tags yet, so there is nothing to relate this one to. Add more tags on the Projects page.</p>
         ) : (

@@ -12,7 +12,7 @@ import { changeMemberRole } from "./actions";
 
 const UNREACHABLE = "Could not reach WaveCenter, so the role was not changed. Check your connection and try again.";
 
-export default function RolePicker({ memberId, initial, label }: { memberId: string; initial: RoleKey; label: string }) {
+export default function RolePicker({ memberId, initial, who }: { memberId: string; initial: RoleKey; who: string }) {
   const [role, setRole] = useState<RoleKey>(initial);
   // When the page refreshes with a role the database now holds (another admin
   // changed it), show that one instead of the role this picker last saw.
@@ -47,7 +47,7 @@ export default function RolePicker({ memberId, initial, label }: { memberId: str
 
   return (
     <>
-      <select aria-label={`Change role for ${label}`} value={role} disabled={pending} onChange={(e) => change(e.target.value)}>
+      <select aria-label={`Change role for ${who}`} value={role} disabled={pending} onChange={(e) => change(e.target.value)}>
         {ROLES.map((r) => (
           <option key={r.key} value={r.key}>{r.name}</option>
         ))}

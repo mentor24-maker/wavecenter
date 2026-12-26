@@ -44,7 +44,7 @@ export function podsFor(kind: "project" | "team"): readonly ProjectPod[] {
     },
     {
       key: "featured",
-      title: "Featured content",
+      title: "Featured Content",
       purpose: `New and popular posts and commentary about this ${noun}, linked.`,
       emptyBecause: team ? "No posts yet: team posts have not been built." : "No posts yet: Projects posts have not been built.",
     },
