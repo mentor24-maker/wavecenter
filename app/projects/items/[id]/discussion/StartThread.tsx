@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 import { THREAD_TITLE_MAX } from "../../../../../core/projectThreads.ts";
 import CommentEditor from "../../../../tasks/CommentEditor";
+import { KeptErrors, useMessages, WorkingLine } from "../../../../MessageStrip";
 import type { ProjectSaveResult } from "../../../actions";
 import { attempt } from "../../../projectClient";
 
@@ -29,17 +30,19 @@ export default function StartThread({
 }) {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const messages = useMessages();
+  const scope = "start-thread";
   const [pending, startTransition] = useTransition();
   const router = useRouter();
 
   function submit(e: FormEvent) {
     e.preventDefault();
     if (!title.trim() || !body.trim()) return;
-    setError(null);
+    messages.retry(scope);
+    const called = `Thread “${title.trim()}”`;
     startTransition(async () => {
-      const result = await attempt(() => start(title, body));
-      if (!result.ok) return setError(`Not saved. ${result.error}`);
+      const result = await messages.track(scope, "Saving…", () => attempt(() => start(title, body)));
+      if (!result.ok) return messages.error(scope, `${called} on “${subjectName}” was not started. ${result.error}`);
       setTitle("");
       setBody("");
       router.push(result.id ? `${boardHref}/${result.id}` : boardHref);
@@ -70,10 +73,11 @@ export default function StartThread({
         onChange={setBody}
         disabled={pending}
       />
+      <WorkingLine scope={scope} />
+      <KeptErrors scope={scope} />
       <p>
         <button className="btn" type="submit" disabled={pending || !title.trim() || !body.trim()}>{pending ? "Starting…" : "Start the Thread"}</button>
       </p>
-      {error && <p className="error" role="alert">{error}</p>}
     </form>
   );
 }

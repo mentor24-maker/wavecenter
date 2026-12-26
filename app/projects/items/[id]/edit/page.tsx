@@ -43,7 +43,7 @@ export default async function EditProjectPage({ params }: { params: Promise<{ id
         parents={parents}
       />
       {tags.ok ? (
-        <ProjectTagsEditor projectId={project.id} carried={tags.carried} all={tags.all} />
+        <ProjectTagsEditor projectId={project.id} projectName={project.name} carried={tags.carried} all={tags.all} />
       ) : (
         <section className="project-tags-editor" aria-label="Tags">
           <h2>Tags</h2>

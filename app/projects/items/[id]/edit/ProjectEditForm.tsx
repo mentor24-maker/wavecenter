@@ -13,12 +13,14 @@ import { useRouter } from "next/navigation";
 import { useId, useState, useTransition, type FormEvent } from "react";
 import { PROJECT_NAME_MAX, PROJECT_DESCRIPTION_MAX, PROJECT_DETAILS_MAX, PROJECT_SLUG_MAX, projectSlug } from "../../../../../core/projects.ts";
 import CommentEditor from "../../../../tasks/CommentEditor";
+import { KeptErrors, useMessages, WorkingLine } from "../../../../MessageStrip";
 import { editProject, type ProjectForm } from "../../../actions";
 import { attempt } from "../../../projectClient";
 
 export default function ProjectEditForm({ id, initial, parents }: { id: string; initial: ProjectForm; parents: { id: string; name: string }[] }) {
   const [form, setForm] = useState<ProjectForm>(initial);
-  const [error, setError] = useState<string | null>(null);
+  const messages = useMessages();
+  const scope = "edit-project";
   const [pending, startTransition] = useTransition();
   const router = useRouter();
   const f = useId();
@@ -26,14 +28,14 @@ export default function ProjectEditForm({ id, initial, parents }: { id: string; 
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    setError(null);
+    messages.retry(scope);
     const typed = form;
     startTransition(async () => {
-      const result = await attempt(() => editProject(id, typed));
+      const result = await messages.track(scope, "Saving…", () => attempt(() => editProject(id, typed)));
       if (result.ok) {
         router.push(`/projects/items/${id}`);
         router.refresh();
-      } else setError(`Not saved. ${result.error}`);
+      } else messages.error(scope, `Project “${initial.name}” was not saved. ${result.error}`);
     });
   }
 
@@ -70,7 +72,8 @@ export default function ProjectEditForm({ id, initial, parents }: { id: string; 
           ))}
         </select>
       </label>
-      {error && <p className="error" role="alert">{error}</p>}
+      <WorkingLine scope={scope} />
+      <KeptErrors scope={scope} />
       <div className="buttons">
         <button className="btn btn-save" type="submit" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
         <Link href={`/projects/items/${id}`}>Cancel</Link>
