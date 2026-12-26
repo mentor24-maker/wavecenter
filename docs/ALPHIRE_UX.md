@@ -1,0 +1,95 @@
+# Alphire UX in WaveCenter
+
+WaveCenter's screens follow the Alphire UX rulebook, the one set of rules for
+how every Alphire app looks and reads. It is in a private repository, on the
+Mini at `/Users/daneofearth/WebApps/alphire-ux/docs/RULEBOOK.md`. Cite a rule as
+"Alphire UX 2.1".
+
+**The deal** (Dane, 2026-12-25: *"yes, shared rules but let each app keep its
+own colors"*): how a screen works, its sizes and its spacing follow the
+rulebook; WaveCenter keeps its own colours (the aquamarine boxes that deepen as
+they nest, the dark-gold hairlines, dark mode), its font and its corners. A
+colour word in the rulebook (green for Save, red for Delete, blue for the main
+action) says which kind of button it is; the shade is WaveCenter's. No Alphire
+colour is brought in.
+
+This ticket (WC-381) is section 2 only, the base values. Titles, buttons,
+dialogs, forms, messages and tables follow in WC-382 to WC-389.
+
+## Where the values live
+
+| File | What it holds |
+|---|---|
+| `app/alphire-tokens.css` | alphire-ux's `css/tokens.css`, byte for byte. **Never edited here.** Imported first, in `app/layout.tsx`. |
+| `app/globals.css`, first `:root` block | WaveCenter's own names: the four box levels (`--level-0` to `--level-3`), `--add-*` (the Add Task blue), `--done-*` (the done row's grey), `--icon-badge`, the header's picture and shade, Home's glass, and the translucent blacks, whites and shades used for shadows and overlays |
+| `app/globals.css`, second `:root` block | the **look names**: each shared colour, the font and the corners, given WaveCenter's own value, pointing at the names above |
+| `app/globals.css`, dark `prefers-color-scheme` block | the dark value of everything that differs by mode |
+
+**Shared as they are** (the same as Alphire's): text sizes, line heights,
+spacing, control and field sizes, and the radius and colour names WaveCenter
+does not list as look names. **Look** (WaveCenter's own): `--ink-*`,
+`--border-*`, `--bg-*`, `--status-*`, `--focus-ring-color`, `--tab-selected`,
+`--mark-bg`, `--btn-*` colours, `--message-*`, `--table-*`, `--font-sans`, and
+`--radius-sm`, `--radius-input`, `--radius-btn`, `--radius-container`. The exact
+list is `LOOK_COLOURS` and `LOOK_OTHER` in `scripts/lib/alphireUx.test.mjs`.
+
+Examples: `--bg-page` is `--level-0`, `--ink-primary` is `--fg`,
+`--ink-secondary` is `--muted`, `--link-ink` and `--btn-blue` are `--accent`,
+`--border-light` is `--line`, `--bg-input` is `--field`, `--table-head-bg` is the
+dark blue bar `#015f80`, `--btn-danger-flat` is `--error`. `--btn-green` is a
+sea green (light `#1e7a55`, dark `#5fd6a3`), plainly not the accent; the text
+on it is `--btn-text` (`--on-accent`), 5.3 to 1 in light mode and 9.2 to 1 in
+dark.
+
+## What `npm run verify` checks (`scripts/lib/alphireUx.test.mjs`)
+
+- The shared file matches the recorded commit and SHA-256 fingerprint, and each
+  shared value matches the recorded list (`scripts/lib/alphireUx.recorded.json`),
+  so changing one value fails the test and **names** it.
+- Only look names are given WaveCenter's value, and every one has one, in light
+  and in dark mode. Changing a look value to another readable colour passes.
+- Each text and background pair meets 4.5 to 1, on every box level it sits on,
+  in both modes (the list is `ON_SURFACE` and `PAIRS` in the test).
+- No rule writes a colour out. Listed exceptions: none (`COLOUR_EXCEPTIONS`).
+
+## Exceptions (held at their present values)
+
+- **The header bar and its picture, Home's picture and glass boxes, the
+  signed-out picture pages**: their colours and pixel sizes are unchanged
+  (`.site*`, `.brand`, `.mark`, `.who`, `.way-in`, `.landing`, `.unread-badge`).
+- **Published website pages** (`/site/<address>`, which can also be Home) and
+  **the page editor** (`/admin/website/[id]/edit`) take their sizes from the
+  same stylesheet, so every rule they can reach keeps its present size,
+  including the plain element rules (`h1` to `h3`, `label`, `input`, `button`,
+  `ul.plain`, `.note`, `.error`, `.quiet`...). Those move to the shared sizes
+  in the tickets that restyle titles, buttons, forms and tables, each of which
+  must show a published page unchanged. Checked by comparing computed styles
+  of a page built from all 14 module kinds, light and dark, before and after.
+- **Dane's own choices keep their look**: the folded, darker Add Task box, grey
+  done rows with a black title, the dark blue table headings.
+- Sizes that no shared step covers stay as written: the header's 3.25rem name,
+  the landing page's headline, and sizes set by the screen (`vw`, `cqw`, `ch`).
+- Corners stay WaveCenter's: `--radius` (10px) and its own `--radius-chip`,
+  `--radius-pod`, `--radius-wide`, `--radius-lg`.
+
+## Taking newer shared values
+
+1. From this repository's folder, on the Mini:
+
+   ```bash
+   git -C /Users/daneofearth/WebApps/alphire-ux fetch origin
+   git -C /Users/daneofearth/WebApps/alphire-ux log -1 --format=%H origin/main -- css/tokens.css
+   git -C /Users/daneofearth/WebApps/alphire-ux show origin/main:css/tokens.css > app/alphire-tokens.css
+   shasum -a 256 app/alphire-tokens.css
+   ```
+
+2. Put the commit and the fingerprint in `COPIED_FROM` at the top of
+   `scripts/lib/alphireUx.test.mjs`, and regenerate
+   `scripts/lib/alphireUx.recorded.json` from the new file's `--name: value`
+   pairs.
+3. Run `npm run verify`, then look at Tasks, Members, Projects, Game and Home
+   in light and dark mode, and a published page.
+
+A value that is wrong for every app is changed in alphire-ux first, then copied
+here. This repository is public: the base values may be copied here; the
+rulebook's text and files stay in the private repository.
