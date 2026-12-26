@@ -1,4 +1,4 @@
-## 2026-12-26 — Show Projects screens' results in WaveCenter's message strip (#PR)
+## 2026-12-26 — Show Projects screens' results in WaveCenter's message strip (#346)
 
 This is the second of four slices (the first, #345, built the strip for
 Proposals and Members). It moves the Projects screens onto the same strip.
