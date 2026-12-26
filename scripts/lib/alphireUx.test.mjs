@@ -315,11 +315,38 @@ test('the text on every button kind is readable in the Add Task box and on Home,
         const ratio = contrast(inBox('--btn-text'), inBox(fill));
         if (ratio < 4.5) low.push(`${mode}: --btn-text on ${fill} in ${box} is ${ratio.toFixed(2)}`);
       }
+      for (const own of box === 'Home' ? ['--home-blue-hover', '--home-danger-hover'] : ['--add-blue-hover']) {
+        const ratio = contrast(inBox('--btn-text'), inBox(own));
+        if (ratio < 4.5) low.push(`${mode}: --btn-text on ${own} in ${box} is ${ratio.toFixed(2)}`);
+      }
       const plain = contrast(inBox('--ink-primary'), inBox('--bg-hover'));
       if (plain < 4.5) low.push(`${mode}: the outlined button's text on its hover in ${box} is ${plain.toFixed(2)}`);
     }
   }
   assert.deepEqual(low, []);
+});
+
+// WC-391: pointing at a filled button must show a change, in the boxes that set their own colours too.
+test('a filled button\'s hover differs from its normal colour on Home and in the Add Task box, in both modes', () => {
+  const same = [];
+  for (const mode of ['light', 'dark']) {
+    const boxes = {
+      'the page': {},
+      'the Add Task box': { '--surface': 'var(--add-bg)', '--accent': 'var(--add-accent)', '--line': 'var(--add-line)' },
+      Home: { '--muted': 'var(--home-muted)', '--accent': 'var(--home-accent)', '--error': 'var(--home-error)' },
+    };
+    for (const [box, ctx] of Object.entries(boxes)) {
+      const v = resolver(mode, ctx);
+      // The kind rules read --kind-blue-hover / --kind-danger-hover first, as the Add Task box and Home set them.
+      const own = { 'the Add Task box': { '--btn-blue': '--add-blue-hover' }, Home: { '--btn-blue': '--home-blue-hover', '--btn-danger-flat': '--home-danger-hover' } }[box] ?? {};
+      for (const [fill, hover] of [['--btn-blue', '--btn-blue-hover'], ['--btn-green', '--btn-green-hover'], ['--btn-danger-flat', '--btn-danger-flat-hover']]) {
+        const shown = own[fill] ? v(own[fill]) : v(hover);
+        if (v(fill).toLowerCase() === shown.toLowerCase()) same.push(`${mode}: the hover of ${fill} equals it in ${box} (${v(fill)})`);
+        if (own[fill] && contrast(v('--btn-text'), shown) < 4.5) same.push(`${mode}: text on ${own[fill]} in ${box} is under 4.5 to 1`);
+      }
+    }
+  }
+  assert.deepEqual(same, []);
 });
 
 test('the Save green is a sea green, plainly not the accent, in both modes', () => {

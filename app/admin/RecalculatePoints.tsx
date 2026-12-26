@@ -68,7 +68,7 @@ export default function RecalculatePoints() {
   return (
     <>
       <p>
-        <button type="button" onClick={recalculate} disabled={pending}>Recalculate Action Points</button>
+        <button className="btn" type="button" onClick={recalculate} disabled={pending}>Recalculate Action Points</button>
         {pending && <span className="note"> Working…</span>}
       </p>
       {message && <p className={message.ok ? "note" : "error"} role={message.ok ? "status" : "alert"}>{message.text}</p>}
@@ -139,7 +139,7 @@ export default function RecalculatePoints() {
             />
           )}
           <p>
-            <button type="button" onClick={putLive} disabled={pending || !changing.length}>Put These Live</button>
+            <button className="btn btn-save" type="button" onClick={putLive} disabled={pending || !changing.length}>Put These Live</button>
           </p>
         </>
       )}

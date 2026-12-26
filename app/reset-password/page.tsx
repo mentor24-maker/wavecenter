@@ -56,7 +56,7 @@ export default async function ResetPassword({ searchParams }: { searchParams: Pr
               <input id="password" name="password" type="password" autoComplete="new-password" required />
               <label htmlFor="confirm">Confirm New Password</label>
               <input id="confirm" name="confirm" type="password" autoComplete="new-password" required />
-              <button type="submit">Save New Password</button>
+              <button className="btn btn-save" type="submit">Save New Password</button>
             </form>
           ) : (
             !checkFailed && (

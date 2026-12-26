@@ -434,7 +434,7 @@ export default function TaskList({
                 value={draft.title}
                 onChange={(e) => setDraft({ ...draft, title: e.target.value })}
               />
-              <button type="submit" disabled={pending || !draft.title.trim()}>Add</button>
+              <button className="btn btn-primary" type="submit" disabled={pending || !draft.title.trim()}>Add</button>
             </div>
             <textarea
               aria-label="Details of the new task"
@@ -803,7 +803,7 @@ function TaskRow({
             onChange={(e) => setNotes(e.target.value)}
           />
           <span>
-            <button type="submit" disabled={pending || !title.trim()}>Save</button>{" "}
+            <button className="btn btn-save btn-sm" type="submit" disabled={pending || !title.trim()}>Save</button>{" "}
             <button type="button" className="btn btn-sm" onClick={cancelEdit}>Cancel</button>
           </span>
         </form>
@@ -907,7 +907,7 @@ function TaskRow({
         {admin && proposed && (
           <button
             type="button"
-            className="approve"
+            className="btn btn-save btn-sm approve"
             aria-label={`Approve "${task.title}"`}
             disabled={pending}
             onClick={() => run(() => approve(task.id))}

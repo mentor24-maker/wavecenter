@@ -47,7 +47,7 @@ export default function AnswerForm({ meetingId, picked }: { meetingId: string; p
           </label>
         ))}
       </fieldset>
-      <button type="submit" disabled={pending}>
+      <button className="btn btn-save" type="submit" disabled={pending}>
         {pending ? "Saving…" : `Confirm My Answer: ${RESPONSE_CHOICE[choice]}`}
       </button>
       {notice && <p className={notice.error ? "error" : "note"} role={notice.error ? "alert" : "status"}>{notice.text}</p>}

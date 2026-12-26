@@ -53,7 +53,7 @@ export default function ProjectTagsEditor({ projectId, carried, all }: { project
           {carried.map((t) => (
             <li key={t.id}>
               <Link href={`/projects/tags/${t.id}`}>{t.name}</Link>{" "}
-              <button type="button" disabled={pending} aria-label={`Remove the tag ${t.name}`}
+              <button className="btn btn-danger" type="button" disabled={pending} aria-label={`Remove the tag ${t.name}`}
                 onClick={() => change(() => detachProjectTag(projectId, t.id), `Removed "${t.name}".`)}>
                 Remove
               </button>
@@ -77,7 +77,7 @@ export default function ProjectTagsEditor({ projectId, carried, all }: { project
                 <option key={t.id} value={t.id}>{t.name}</option>
               ))}
             </select>
-            <button type="submit" disabled={pending || chosen === ""}>{pending ? "Saving…" : "Add Tag"}</button>
+            <button className="btn" type="submit" disabled={pending || chosen === ""}>{pending ? "Saving…" : "Add Tag"}</button>
           </div>
         </form>
       )}

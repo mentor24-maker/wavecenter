@@ -423,7 +423,7 @@ export function NewRuleRow() {
         {textCell("description")}
         {textCell("criteria")}
         <td className="col-status">
-          <button type="button" onClick={add} disabled={pending}>Add Action</button>
+          <button className="btn" type="button" onClick={add} disabled={pending}>Add Action</button>
           {pending && <span className="note"> Saving…</span>}
           {popup && (
             <TextDialog

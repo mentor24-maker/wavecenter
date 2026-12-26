@@ -149,7 +149,7 @@ export default function Discussion({
                   <form onSubmit={(e) => saveEdit(e, c)} className="edit">
                     <CommentEditor label="Edit the Comment" value={edited} autoFocus onChange={setEdited} />
                     <span>
-                      <button type="submit" disabled={pending || !edited.trim()}>Save</button>{" "}
+                      <button className="btn btn-save btn-sm" type="submit" disabled={pending || !edited.trim()}>Save</button>{" "}
                       <button type="button" className="btn btn-sm" onClick={() => setEditing(null)}>Cancel</button>
                     </span>
                   </form>
@@ -168,7 +168,7 @@ export default function Discussion({
                             </button>{" "}
                           </>
                         )}
-                        <button type="button" className="btn btn-sm" disabled={pending} onClick={() => run(() => deleteComment(c.id))}>
+                        <button type="button" className="btn btn-danger btn-sm" disabled={pending} onClick={() => run(() => deleteComment(c.id))}>
                           Delete
                         </button>
                       </p>
@@ -189,7 +189,7 @@ export default function Discussion({
           onChange={setDraft}
         />
         <span>
-          <button type="submit" disabled={pending || !draft.trim()}>Post</button>{" "}
+          <button className="btn" type="submit" disabled={pending || !draft.trim()}>Post</button>{" "}
           {canAttach ? (
             <label className="btn btn-sm attach">
               Attach

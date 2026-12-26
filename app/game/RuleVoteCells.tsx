@@ -77,7 +77,7 @@ export default function RuleVoteCells({ kind, name, summary: stored }: { kind: s
             aria-label={`Your vote on what "${name}" is worth`}
             disabled={pending}
           />
-          <button type="submit" disabled={pending}>Vote</button>
+          <button className="btn" type="submit" disabled={pending}>Vote</button>
           {summary.mine !== null && (
             <button type="button" className="btn btn-sm" disabled={pending} onClick={() => send(null)}>
               Withdraw<span className="sr-only"> Your Vote on "{name}"</span>

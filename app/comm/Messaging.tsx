@@ -186,7 +186,7 @@ function SendMessage({ recipients, blocked, draft }: { recipients: Recipient[]; 
               <p className={message.kind === "error" ? "error" : "note"} role={message.kind === "error" ? "alert" : "status"}>{message.text}</p>
             )}
             <div className="buttons">
-              <button type="submit" disabled={pending}>Send</button>
+              <button className="btn" type="submit" disabled={pending}>Send</button>
               <button type="button" className="btn btn-sm" onClick={cancel} disabled={pending}>Cancel</button>
             </div>
           </form>

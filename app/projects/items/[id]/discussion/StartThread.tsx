@@ -69,7 +69,7 @@ export default function StartThread({
         disabled={pending}
       />
       <p>
-        <button type="submit" disabled={pending || !title.trim() || !body.trim()}>{pending ? "Starting…" : "Start the Thread"}</button>
+        <button className="btn" type="submit" disabled={pending || !title.trim() || !body.trim()}>{pending ? "Starting…" : "Start the Thread"}</button>
       </p>
       {error && <p className="error" role="alert">{error}</p>}
     </form>

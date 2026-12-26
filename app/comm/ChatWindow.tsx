@@ -351,7 +351,7 @@ function ContactPicker({ me, partners, problem }: { me: string; partners: ChatPa
           {full && <p className="note" role="status">A chat can have at most {CHAT_MEMBERS_MAX} members, you included.</p>}
         </fieldset>
       </details>
-      <button type="submit" disabled={pending}>{pending ? "Opening…" : picked.length > 1 ? "Start Group Chat" : "Open Chat"}</button>
+      <button className="btn" type="submit" disabled={pending}>{pending ? "Opening…" : picked.length > 1 ? "Start Group Chat" : "Open Chat"}</button>
       {failure && <p className="error" role="alert">{failure}</p>}
     </form>
   );
@@ -529,7 +529,7 @@ export function Conversation({
           </label>
         )}
         <EmojiPicker onPick={addEmoji} />
-        <button type="submit" disabled={pending}>{pending ? "Sending…" : "Send"}</button>
+        <button className="btn" type="submit" disabled={pending}>{pending ? "Sending…" : "Send"}</button>
       </div>
       <p className="note chat-hint">Enter sends; Shift+Enter makes a new line.</p>
       {failure && <p className="error" role="alert">{failure}</p>}
@@ -687,7 +687,7 @@ function AddSomeone({ chatId, memberIds, partners, problem }: { chatId: string; 
               <option key={p.id} value={p.id}>{p.name}</option>
             ))}
           </select>
-          <button type="submit" disabled={pending}>{pending ? "Adding…" : "Add"}</button>
+          <button className="btn" type="submit" disabled={pending}>{pending ? "Adding…" : "Add"}</button>
         </>
       )}
       <button type="button" className="btn btn-sm" onClick={close} disabled={pending}>{why !== null ? "Close" : "Cancel"}</button>

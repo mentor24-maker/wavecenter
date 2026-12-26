@@ -234,7 +234,7 @@ function MeetingDay({
 
       <div className="buttons">
         {team.mine && !editing && (
-          <button type="button" onClick={() => { setEditing("new"); setNotice(null); }}>
+          <button className="btn" type="button" onClick={() => { setEditing("new"); setNotice(null); }}>
             {meetings.length === 0 ? "Plan a Meeting" : "Plan Another Meeting"}
           </button>
         )}
@@ -310,7 +310,7 @@ function MeetingItem({
         (confirming ? (
           <p>
             <span className="note block">Delete {meeting.title}? Its invitations go with it.</span>
-            <button type="button" className="btn btn-sm btn-danger" disabled={pending} onClick={remove}>{pending ? "Deleting…" : "Yes, Delete"}</button>{" "}
+            <button type="button" className="btn btn-danger btn-sm" disabled={pending} onClick={remove}>{pending ? "Deleting…" : "Yes, Delete"}</button>{" "}
             <button type="button" className="btn btn-sm" disabled={pending} onClick={() => setConfirming(false)}>Keep It</button>
           </p>
         ) : (
@@ -471,7 +471,7 @@ function MeetingForm({
       </fieldset>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="line">
-        <button type="submit" disabled={pending}>{pending ? "Saving…" : "Save Meeting"}</button>{" "}
+        <button className="btn btn-save" type="submit" disabled={pending}>{pending ? "Saving…" : "Save Meeting"}</button>{" "}
         <button type="button" className="btn btn-sm" disabled={pending} onClick={onCancel}>Cancel</button>
       </div>
     </form>

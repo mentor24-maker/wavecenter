@@ -162,6 +162,14 @@ links drawn as small buttons are done (WC-392): see the last bullet.
   `scripts/lib/buttons.pending.json`, per file: buttons not yet moved onto a
   kind. That list only shrinks; the test fails if a count is too low too, so
   each later slice lowers it and it ends empty.
+- **Colouring (WC-391, slice B):** 123 buttons moved onto the kinds. Green
+  (`btn-save`) for Save and go-ahead (Save, Approve, Put These Live, Rescore
+  These, Make Points Final, Confirm My Answer, Change Email, Save New Password);
+  red (`btn-danger`) for what removes (Delete, Remove, Yes, Delete); **at most
+  one blue** (`btn-primary`) per screen: Add Proposal, Create Team, Make Page,
+  Add Task, and the one main button on Log In, Register and the reset-link page;
+  everything else is outlined (Edit, Cancel, Clear Filters, Send, Post).
+  A button in a table row or beside a comment takes `btn-sm`.
 - **Row actions and links (WC-392).** Edit and Delete in the tables on
   Proposals, Teams, Meetings, Projects, Tags and Tasks are `icon-button`s with
   a Lucide-style 1px icon from `app/Icon.tsx` and an aria-label; the bin is red
@@ -172,8 +180,6 @@ links drawn as small buttons are done (WC-392): see the last bullet.
   three numbers that open something (member count, points, factor score; named
   in `NOT_A_KIND`), and, because published pages share them, the header, the
   emoji toggle and the Timeline slider's Close.
-- The slice still to come: the green, red and one-blue colouring across the
-  screens.
 
 ## Taking newer shared values
 

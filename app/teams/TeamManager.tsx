@@ -63,7 +63,7 @@ export default function TeamManager({
       <h2>Teams</h2>
       {manage && !creating && (
         <TitleAction>
-          <button type="button" onClick={() => { setCreating(true); setNotice(null); }}>Create Team</button>
+          <button className="btn btn-primary" type="button" onClick={() => { setCreating(true); setNotice(null); }}>Create Team</button>
         </TitleAction>
       )}
       {notice && <p className="note" role="status">{notice}</p>}
@@ -198,7 +198,7 @@ function TeamForm({
         onChange={(e) => setFields({ ...fields, description: e.target.value })} />
       {error && <p className="error" role="alert">{error}</p>}
       <div className="line">
-        <button type="submit" disabled={pending}>{pending ? "Saving…" : submitLabel}</button>{" "}
+        <button className="btn btn-save" type="submit" disabled={pending}>{pending ? "Saving…" : submitLabel}</button>{" "}
         <button type="button" className="btn btn-sm" disabled={pending} onClick={() => onDone(false)}>Cancel</button>
       </div>
     </form>
@@ -228,7 +228,7 @@ function RowActions({ team, onEdit, onDeleted }: { team: TeamView; onEdit: () =>
       {confirming ? (
         <>
           <span className="note block">Delete {team.name}? Its members keep their accounts.</span>
-          <button type="button" className="btn btn-sm btn-danger" disabled={pending} onClick={remove}>{pending ? "Deleting…" : "Yes, Delete"}</button>{" "}
+          <button type="button" className="btn btn-danger btn-sm" disabled={pending} onClick={remove}>{pending ? "Deleting…" : "Yes, Delete"}</button>{" "}
           <button type="button" className="btn btn-sm" disabled={pending} onClick={() => setConfirming(false)}>Keep It</button>
         </>
       ) : (
@@ -290,7 +290,7 @@ function TeamMembers({
                   {" "}
                   <button
                     type="button"
-                    className="btn btn-sm"
+                    className="btn btn-danger btn-sm"
                     disabled={pending}
                     aria-label={`Remove ${m.you ? "you" : m.name} from ${team.name}`}
                     onClick={() => change(() => removeTeamMemberAction(team.id, m.memberId), "Member removed.", "Not removed.")}
@@ -323,7 +323,7 @@ function TeamMembers({
                 <option key={c.memberId} value={c.memberId}>{c.label}</option>
               ))}
             </select>
-            <button type="submit" disabled={pending || !picked}>{pending ? "Saving…" : "Add to Team"}</button>
+            <button className="btn" type="submit" disabled={pending || !picked}>{pending ? "Saving…" : "Add to Team"}</button>
           </form>
         ))}
       {message && <p className={message.ok ? "note" : "error"} role={message.ok ? "status" : "alert"}>{message.text}</p>}

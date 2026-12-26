@@ -26,7 +26,7 @@ export default function ExploreDialog({ title, children }: { title: string; chil
         <div className="explore-inner">
           <div className="explore-bar">
             <h2>{title}</h2>
-            <button type="button" onClick={() => dialog.current?.close()}>Close</button>
+            <button className="btn" type="button" onClick={() => dialog.current?.close()}>Close</button>
           </div>
           <div className="explore-body">{children}</div>
         </div>
