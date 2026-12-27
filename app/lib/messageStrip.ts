@@ -119,3 +119,17 @@ export function holdShift(topBefore: number, topAfter: number, scrollY: number):
   if (scrollY <= TOP_PX) return 0;
   return topAfter - topBefore;
 }
+
+/**
+ * Run a long step with a working line that every way of ending clears: it
+ * finishes, it fails, or it is cut off (a dropped connection, an abort). The
+ * strip component's `track` is this with the component's dispatch.
+ */
+export async function trackStep<T>(dispatch: (action: StripAction) => void, scope: string, text: string, step: () => Promise<T>): Promise<T> {
+  dispatch({ type: "begin", scope, text });
+  try {
+    return await step();
+  } finally {
+    dispatch({ type: "end", scope });
+  }
+}

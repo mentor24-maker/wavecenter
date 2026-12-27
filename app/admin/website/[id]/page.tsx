@@ -1,3 +1,4 @@
+import { MessageProvider } from "../../../MessageStrip";
 import SiteHeader from "../../../SiteHeader";
 import { loadSitePage } from "./loadPage";
 import SitePageDetails from "./SitePageDetails";
@@ -19,6 +20,7 @@ export default async function WebsitePage({ params }: { params: Promise<{ id: st
   return (
     <>
       <SiteHeader {...load.header} />
+      <MessageProvider>
       <main>
         {load.ok ? (
           <SitePageDetails page={load.page} />
@@ -29,6 +31,7 @@ export default async function WebsitePage({ params }: { params: Promise<{ id: st
           </>
         )}
       </main>
+      </MessageProvider>
     </>
   );
 }

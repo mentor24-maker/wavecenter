@@ -14,6 +14,7 @@ import { headerName } from "../lib/memberProfileStore";
 import { headerIsAdmin, myRole, readRolesAndPermissions } from "../lib/memberRoleStore";
 import { supabaseScoringRuleVoteStore } from "../lib/scoringRuleVoteStore";
 import { currentUser, SIGN_IN_CHECK_FAILED, supabaseForRequest } from "../lib/supabase";
+import { MessageProvider } from "../MessageStrip";
 import SiteHeader from "../SiteHeader";
 import ExploreDialog from "./ExploreDialog";
 import FinishedTasksTable from "./FinishedTasksTable";
@@ -114,6 +115,7 @@ export default async function Game() {
   return (
     <>
       <SiteHeader name={name} isAdmin={isAdmin} points={points} />
+      <MessageProvider>
       <main>
         <TitleRow title="Game" />
         <GameMenu current="points" mayManage={mayManage} />
@@ -137,6 +139,7 @@ export default async function Game() {
           <History latest={latest} rules={rules.value ?? []} />
         </div>
       </main>
+      </MessageProvider>
     </>
   );
 }

@@ -11,12 +11,13 @@
  */
 import { useState, useTransition } from "react";
 import { FACTOR_KEYS, FACTOR_TESTS, type FactorKey, type GranularApplyResult, type GranularProposal } from "../../core/game.ts";
+import { KeptErrors, useMessages, WorkingLine } from "../MessageStrip";
 import { putActionPointsLive, recalculateActionPoints } from "./actions";
 import FactorDialog, { factorHeading } from "./FactorDialog";
 
 const UNREACHABLE = "Could not reach WaveCenter. Check your connection and try again.";
 
-type Message = { ok: boolean; text: string } | null;
+type Message = { ok: boolean; text: string };
 
 function applied(result: GranularApplyResult): Message {
   const saved = result.saved.length;
@@ -28,39 +29,50 @@ function applied(result: GranularApplyResult): Message {
 
 export default function RecalculatePoints() {
   const [rows, setRows] = useState<GranularProposal[] | null>(null);
-  const [message, setMessage] = useState<Message>(null);
+  const messages = useMessages();
+  const say = (scope: string, m: Message) => (m.ok ? messages.success(scope, m.text) : messages.error(scope, m.text));
   const [pending, startTransition] = useTransition();
   const [open, setOpen] = useState<{ row: GranularProposal; factor: FactorKey } | null>(null);
   const changing = rows?.filter((r) => r.changes) ?? [];
 
   function recalculate() {
-    setMessage(null);
+    const scope = "recalculate";
+    messages.retry(scope);
+    // The working line stays until the step ends, however it ends.
+    const working = messages.track(scope, "Working…", recalculateActionPoints);
     startTransition(async () => {
       try {
-        const result = await recalculateActionPoints();
+        const result = await working;
         if (result.ok) setRows(result.value);
-        else setMessage({ ok: false, text: result.error });
+        else messages.error(scope, `Action points were not recalculated. ${result.error}`);
       } catch {
-        setMessage({ ok: false, text: `${UNREACHABLE} Nothing was recalculated.` });
+        messages.error(scope, `${UNREACHABLE} Nothing was recalculated.`);
       }
     });
   }
 
   function putLive() {
     if (!changing.length) return;
-    setMessage(null);
+    const scope = "put-live";
+    messages.retry(scope);
+    const working = messages.track(scope, "Working…", async () => {
+      const result = await putActionPointsLive(changing.map((r) => ({ kind: r.kind, now: r.now, proposed: r.proposed as number })));
+      if (!result.ok) return { result, again: null };
+      // The save went through; a failed re-read must not unsay that.
+      const again = await recalculateActionPoints().catch(() => null);
+      return { result, again };
+    });
     startTransition(async () => {
       try {
-        const result = await putActionPointsLive(changing.map((r) => ({ kind: r.kind, now: r.now, proposed: r.proposed as number })));
+        const { result, again } = await working;
         if (!result.ok) {
-          setMessage({ ok: false, text: result.error });
+          messages.error(scope, `Action points were not put live. ${result.error}`);
           return;
         }
-        setMessage(applied(result.value));
-        const again = await recalculateActionPoints();
-        if (again.ok) setRows(again.value);
+        say(scope, applied(result.value));
+        if (again?.ok) setRows(again.value);
       } catch {
-        setMessage({ ok: false, text: `${UNREACHABLE} Nothing was saved.` });
+        messages.error(scope, `${UNREACHABLE} Nothing was saved.`);
       }
     });
   }
@@ -69,9 +81,11 @@ export default function RecalculatePoints() {
     <>
       <p>
         <button className="btn" type="button" onClick={recalculate} disabled={pending}>Recalculate Action Points</button>
-        {pending && <span className="note"> Working…</span>}
       </p>
-      {message && <p className={message.ok ? "note" : "error"} role={message.ok ? "status" : "alert"}>{message.text}</p>}
+      <WorkingLine scope="recalculate" />
+      <WorkingLine scope="put-live" />
+      <KeptErrors scope="recalculate" />
+      <KeptErrors scope="put-live" />
       {rows && !rows.length && (
         <p className="error" role="alert">There are no actions in the scoring rules, so there is nothing to recalculate. The game-layer migration has not been applied.</p>
       )}

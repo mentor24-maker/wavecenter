@@ -10,6 +10,7 @@
  * typed (engineering rule 6).
  */
 import { useState, useTransition, type FormEvent } from "react";
+import { KeptErrors, useMessages, WorkingLine } from "../MessageStrip";
 import { changeMyEmail } from "./actions";
 
 const UNREACHABLE =
@@ -42,30 +43,39 @@ export default function EmailForm({ current, pending: initialPending }: { curren
     setSeenPending(initialPending);
     setWaitingFor(initialPending);
   }
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const messages = useMessages();
+  const scope = "change-email";
   const [sending, startTransition] = useTransition();
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    setMessage(null);
-    startTransition(async () => {
+    messages.retry(scope);
+    const asked = email;
+    const saving = messages.track(scope, "Sending…", async () => {
       try {
-        const result = await changeMyEmail(email);
-        if (result.ok) {
-          setWaitingFor(result.pending);
-          setEmail("");
-          setMessage(emailChangeOutcome(email, result.current ?? current, result.pending));
-        } else {
-          setMessage({ ok: false, text: result.error });
-        }
+        return await changeMyEmail(asked);
       } catch {
-        setMessage({ ok: false, text: UNREACHABLE });
+        return null;
+      }
+    });
+    startTransition(async () => {
+      const result = await saving;
+      if (result?.ok) {
+        setWaitingFor(result.pending);
+        setEmail("");
+        const outcome = emailChangeOutcome(asked, result.current ?? current, result.pending);
+        if (outcome.ok) messages.success(scope, outcome.text);
+        else messages.error(scope, outcome.text);
+      } else if (result) {
+        messages.error(scope, `Your email address was not changed. ${result.error}`);
+      } else {
+        messages.error(scope, UNREACHABLE);
       }
     });
   }
 
   return (
-    <form className="stack profile" onSubmit={submit}>
+    <form className="stack profile" onSubmit={submit} data-message-scope={scope}>
       <p>
         Your email address: <strong>{current ?? "(none on this account)"}</strong>
       </p>
@@ -85,12 +95,11 @@ export default function EmailForm({ current, pending: initialPending }: { curren
         autoComplete="email"
         required
         value={email}
-        onChange={(e) => { setEmail(e.target.value); setMessage((m) => (m?.ok ? m : null)); }}
+        onChange={(e) => setEmail(e.target.value)}
       />
       <button className="btn btn-save" type="submit" disabled={sending}>{sending ? "Sending…" : "Change Email"}</button>
-      {message && (
-        <p className={message.ok ? "note" : "error"} role={message.ok ? "status" : "alert"}>{message.text}</p>
-      )}
+      <WorkingLine scope={scope} />
+      <KeptErrors scope={scope} />
     </form>
   );
 }

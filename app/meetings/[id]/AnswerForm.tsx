@@ -8,31 +8,36 @@
  */
 import { useState, useTransition } from "react";
 import { INVITE_RESPONSES, RESPONSE_CHOICE, RESPONSE_LABEL, type InviteResponse } from "../../../core/meetings.ts";
+import { KeptErrors, useMessages, WorkingLine } from "../../MessageStrip";
 import { answerMeetingAction, type MeetingAnswerResult } from "../../teams/meetingActions";
 
 export default function AnswerForm({ meetingId, picked }: { meetingId: string; picked: InviteResponse }) {
   const [choice, setChoice] = useState<InviteResponse>(picked);
-  const [notice, setNotice] = useState<{ error: boolean; text: string } | null>(null);
+  const messages = useMessages();
+  const scope = `answer:${meetingId}`;
   const [pending, startTransition] = useTransition();
 
   function confirm() {
-    setNotice(null);
-    startTransition(async () => {
-      let result: MeetingAnswerResult;
+    messages.retry(scope);
+    const saving = messages.track(scope, "Saving…", async (): Promise<MeetingAnswerResult> => {
       try {
-        result = await answerMeetingAction(meetingId, choice);
+        return await answerMeetingAction(meetingId, choice);
       } catch {
-        result = { ok: false, error: "Could not reach WaveCenter. Check your connection and try again." };
+        return { ok: false, error: "Could not reach WaveCenter. Check your connection and try again." };
       }
+    });
+    startTransition(async () => {
+      const result = await saving;
       if (result.ok) {
-        setNotice({ error: false, text: `Saved. Your answer is ${RESPONSE_LABEL[result.response]}.` });
-      } else setNotice({ error: true, text: `Your answer was not saved. ${result.error}` });
+        messages.success(scope, `Your answer was saved. It is ${RESPONSE_LABEL[result.response]}.`);
+      } else messages.error(scope, `Your answer was not saved. ${result.error}`);
     });
   }
 
   return (
     <form
       className="stack panel"
+      data-message-scope={scope}
       onSubmit={(e) => {
         e.preventDefault();
         confirm();
@@ -50,7 +55,8 @@ export default function AnswerForm({ meetingId, picked }: { meetingId: string; p
       <button className="btn btn-save" type="submit" disabled={pending}>
         {pending ? "Saving…" : `Confirm My Answer: ${RESPONSE_CHOICE[choice]}`}
       </button>
-      {notice && <p className={notice.error ? "error" : "note"} role={notice.error ? "alert" : "status"}>{notice.text}</p>}
+      <WorkingLine scope={scope} />
+      <KeptErrors scope={scope} />
     </form>
   );
 }

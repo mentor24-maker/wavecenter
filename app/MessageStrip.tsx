@@ -13,7 +13,7 @@
  * A screen wraps its content in <MessageProvider>; forms call useMessages().
  */
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
-import { displacedFor, emptyStrip, holdShift, stripFloats, TOP_PX, orphanedErrors, stripReducer, SUCCESS_MS, workingFor, type Message, type StripState } from "./lib/messageStrip.ts";
+import { displacedFor, emptyStrip, holdShift, stripFloats, TOP_PX, orphanedErrors, stripReducer, SUCCESS_MS, trackStep, workingFor, type Message, type StripState } from "./lib/messageStrip.ts";
 
 interface Messages {
   state: StripState;
@@ -74,12 +74,7 @@ export function MessageProvider({ children }: { children: ReactNode }) {
   const retry = useCallback((scope: string) => { hold(scope); dispatch({ type: "retry", scope }); }, [hold]);
   const dismiss = useCallback((id: number) => dispatch({ type: "dismiss", id }), []);
   const track = useCallback(async <T,>(scope: string, text: string, step: () => Promise<T>): Promise<T> => {
-    dispatch({ type: "begin", scope, text });
-    try {
-      return await step();
-    } finally {
-      dispatch({ type: "end", scope });
-    }
+    return trackStep(dispatch, scope, text, step);
   }, []);
 
   // Which scopes have a form or row on screen to draw their kept errors.

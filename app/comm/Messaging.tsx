@@ -31,6 +31,7 @@ import { Field } from "../Field";
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { BODY_MAX, messageProblem, type MarkChange } from "../../core/messages.ts";
 import { sendMemberMessage } from "../members/actions";
+import { KeptErrors, useMessages, WorkingLine } from "../MessageStrip";
 import CommentEditor from "../tasks/CommentEditor";
 import RichText from "../tasks/RichText";
 import { markMyMessage } from "./messageActions";
@@ -111,43 +112,45 @@ function SendMessage({ recipients, blocked, draft }: { recipients: Recipient[]; 
     if (draft) block.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [draft]);
   const [body, setBody] = useState("");
-  const [message, setMessage] = useState<{ kind: "sent" | "saved" | "error"; text: string } | null>(null);
+  const messages = useMessages();
+  const scope = "compose-message";
   const [pending, startTransition] = useTransition();
 
   function cancel() {
     if (pending) return;
     setOpen(false);
-    setMessage(null);
+    messages.retry(scope);
   }
 
   function send(e: FormEvent) {
     e.preventDefault();
     const recipient = recipients.find((r) => r.memberId === to);
     if (!recipient) {
-      setMessage({ kind: "error", text: "Not sent. Pick who the message is to." });
+      messages.error(scope, "The message was not sent. Pick who the message is to.");
       return;
     }
     const problem = messageProblem(subject, body);
     if (problem) {
-      setMessage({ kind: "error", text: `Not sent. ${problem}` });
+      messages.error(scope, `The message was not sent. ${problem}`);
       return;
     }
-    setMessage(null);
+    messages.retry(scope);
+    const saving = messages.track(scope, "Sending…", () => sendMemberMessage(recipient.memberId, subject, body));
     startTransition(async () => {
       try {
-        const result = await sendMemberMessage(recipient.memberId, subject, body);
+        const result = await saving;
         if (!result.ok) {
-          setMessage({ kind: "error", text: `Not sent. ${result.error}` });
+          messages.error(scope, `The message to ${recipient.label} was not sent. ${result.error}`);
           return;
         }
         // Stored: empty the fields now, so the same message cannot go twice.
         setSubject("");
         setBody("");
-        if (result.emailed) setMessage({ kind: "sent", text: `Sent. The message is saved and was emailed to ${recipient.label}.` });
-        else setMessage({ kind: "saved", text: `The message is saved in WaveCenter, but it was not emailed. ${result.reason}` });
+        if (result.emailed) messages.success(scope, `The message to ${recipient.label} was sent. It is saved and was emailed.`);
+        else messages.error(scope, `The message to ${recipient.label} is saved in WaveCenter, but it was not emailed. ${result.reason}`);
         router.refresh();
       } catch {
-        setMessage({ kind: "error", text: UNREACHABLE });
+        messages.error(scope, UNREACHABLE);
       }
     });
   }
@@ -163,7 +166,7 @@ function SendMessage({ recipients, blocked, draft }: { recipients: Recipient[]; 
         (blocked !== null ? (
           <p className="note" role="status">{blocked}</p>
         ) : (
-          <form className="stack message-compose" onSubmit={send}>
+          <form className="stack message-compose" onSubmit={send} data-message-scope={scope}>
             <label>
               To
               <select value={to} disabled={pending} onChange={(e) => setTo(e.target.value)}>
@@ -182,10 +185,8 @@ function SendMessage({ recipients, blocked, draft }: { recipients: Recipient[]; 
               <span aria-hidden="true">Message</span>
               <CommentEditor label="Message" value={body} autoFocus={draft !== null} maxLength={BODY_MAX} disabled={pending} onChange={setBody} emojis />
             </div>
-            {pending && <p className="note" role="status">Sending…</p>}
-            {message && (
-              <p className={message.kind === "error" ? "error" : "note"} role={message.kind === "error" ? "alert" : "status"}>{message.text}</p>
-            )}
+            <WorkingLine scope={scope} />
+            <KeptErrors scope={scope} />
             <div className="buttons">
               <button className="btn" type="submit" disabled={pending}>Send</button>
               <button type="button" className="btn" onClick={cancel} disabled={pending}>Cancel</button>
@@ -212,6 +213,9 @@ function Icon({ name, filled = false }: { name: keyof typeof ICON_PATHS; filled?
 
 type Marks = Pick<ViewMessage, "starred" | "trashed">;
 
+/** A message named by its subject, for a result about it. */
+const about = (m: ShownMessage) => `“${m.subject}”`;
+
 function MessageTable({
   messages,
   readError,
@@ -228,7 +232,7 @@ function MessageTable({
   // What each click shows at once, by message id, until the page reloads its marks.
   const [marks, setMarks] = useState<Record<string, Marks>>({});
   const [saving, setSaving] = useState<Record<string, boolean>>({});
-  const [rowError, setRowError] = useState<Record<string, string>>({});
+  const strip = useMessages();
 
   if (readError !== null) {
     return <p className="error" role="alert">Your messages could not be loaded: {readError}. Try reloading the page.</p>;
@@ -247,7 +251,8 @@ function MessageTable({
     const after: Marks = { starred: change.starred ?? m.starred, trashed: change.trashed ?? m.trashed };
     setMarks((x) => ({ ...x, [m.id]: after }));
     setSaving((x) => ({ ...x, [m.id]: true }));
-    setRowError((x) => ({ ...x, [m.id]: "" }));
+    const scope = `mark:${m.id}`;
+    strip.retry(scope);
     const what = change.starred !== undefined ? (change.starred ? "starred" : "unstarred") : change.trashed ? "moved to your trash" : "restored";
     let error: string | null = null;
     try {
@@ -259,7 +264,7 @@ function MessageTable({
     }
     if (error !== null) {
       setMarks((x) => ({ ...x, [m.id]: before }));
-      setRowError((x) => ({ ...x, [m.id]: `Not ${what}. ${error}` }));
+      strip.error(scope, `The message ${about(m)} was not ${what}. ${error}`);
     }
     setSaving((x) => ({ ...x, [m.id]: false }));
   }
@@ -351,9 +356,9 @@ function MessageTable({
             ) : (
               shown.map((m) => {
                 const busy = saving[m.id] === true || marksError !== null;
-                const about = `“${m.subject}”`;
+                const label = about(m);
                 return (
-                  <tr key={m.id} className={m.trashed ? "trashed" : undefined}>
+                  <tr key={m.id} className={m.trashed ? "trashed" : undefined} data-message-scope={`mark:${m.id}`}>
                     <td className="note">{directionLabel(m.direction)}</td>
                     <td>{m.direction === "self" ? <span className="note">You</span> : m.other}</td>
                     <td className="message-subject">
@@ -365,19 +370,19 @@ function MessageTable({
                         </summary>
                         <RichText body={m.body} className="message-body" />
                       </details>
-                      {rowError[m.id] && <p className="error" role="alert">{rowError[m.id]}</p>}
+                      <KeptErrors scope={`mark:${m.id}`} />
                     </td>
                     <td className="note sent">{m.when}</td>
                     <td className="member-actions">
                       {m.direction !== "self" && (
-                        <button type="button" className="icon-button" aria-label={`Reply to ${about}`} title="Reply" onClick={() => onReply(m)}>
+                        <button type="button" className="icon-button" aria-label={`Reply to ${label}`} title="Reply" onClick={() => onReply(m)}>
                           <Icon name="reply" />
                         </button>
                       )}
                       <button
                         type="button"
                         className={m.starred ? "icon-button starred" : "icon-button"}
-                        aria-label={`Star ${about}`}
+                        aria-label={`Star ${label}`}
                         aria-pressed={m.starred}
                         title={m.starred ? "Starred: Click to Unstar" : "Star: Mark as Important"}
                         disabled={busy}
@@ -386,14 +391,14 @@ function MessageTable({
                         <Icon name="star" filled={m.starred} />
                       </button>
                       {m.trashed ? (
-                        <button type="button" className="btn btn-sm" disabled={busy} onClick={() => mark(m, { trashed: false })} aria-label={`Restore ${about} from your trash`}>
+                        <button type="button" className="btn btn-sm" disabled={busy} onClick={() => mark(m, { trashed: false })} aria-label={`Restore ${label} from your trash`}>
                           Restore
                         </button>
                       ) : (
                         <button
                           type="button"
                           className="icon-button danger"
-                          aria-label={`Move ${about} to your trash`}
+                          aria-label={`Move ${label} to your trash`}
                           title="Trash: Hide from Your Messages (You Can Restore It)"
                           disabled={busy}
                           onClick={() => mark(m, { trashed: true })}

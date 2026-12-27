@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { holdShift, stripFloats, displacedFor, emptyStrip, orphanedErrors, stripReducer, workingFor, type StripAction } from "./messageStrip.ts";
+import { holdShift, stripFloats, displacedFor, emptyStrip, orphanedErrors, stripReducer, trackStep, workingFor, type StripAction } from "./messageStrip.ts";
 
 const run = (...actions: StripAction[]) => actions.reduce(stripReducer, emptyStrip);
 const error = (scope: string, text: string): StripAction => ({ type: "show", kind: "error", text, scope });
@@ -106,4 +106,62 @@ test("a long unbroken title wraps inside the strip and a kept error, and the clo
   assert.match(css, /\.message-strip-item > span[^{]*\{[^}]*min-width: 0;[^}]*overflow-wrap: anywhere/);
   assert.match(css, /\.kept-error[^{]*\{[^}]*overflow-wrap: anywhere/);
   assert.match(css, /\.message-close \{[^}]*flex: none/);
+});
+
+test("a long step that fails, one that succeeds and one cut off each clear their working line", async () => {
+  for (const [name, step] of [
+    ["succeeds", () => Promise.resolve("done")],
+    ["fails", () => Promise.reject(new Error("refused"))],
+    ["is cut off", () => new Promise<string>((_, reject) => {
+      const stop = new AbortController();
+      stop.signal.addEventListener("abort", () => reject(new DOMException("cut off", "AbortError")));
+      stop.abort();
+    })],
+  ] as const) {
+    let s = emptyStrip;
+    const seen: (string | null)[] = [];
+    const dispatch = (a: StripAction) => { s = stripReducer(s, a); seen.push(workingFor(s, "rescore")); };
+    const outcome = await trackStep(dispatch, "rescore", "Working…", step).then(() => "ok", () => "threw");
+    assert.equal(outcome, name === "succeeds" ? "ok" : "threw", name);
+    assert.deepEqual(seen, ["Working…", null], `${name}: the line shows, then is gone`);
+  }
+});
+
+test("a refused result then says how it ended: an error stays, a success replaces it", () => {
+  const failed = run({ type: "begin", scope: "rescore", text: "Working…" }, { type: "end", scope: "rescore" }, error("rescore", "Past points were not rescored. Nothing saved."));
+  assert.equal(workingFor(failed, "rescore"), null);
+  assert.equal(failed.current?.kind, "error");
+  const again = stripReducer(failed, { type: "retry", scope: "rescore" });
+  assert.equal(again.current, null);
+});
+
+// The screens WC-387 moved onto the strip keep no result of their own.
+const MOVED = [
+  "../HomeBoxWords.tsx", "../admin/RecalculatePoints.tsx", "../admin/RescorePastPoints.tsx", "../admin/ScoringPhase.tsx",
+  "../admin/website/WebsitePages.tsx", "../admin/website/[id]/SitePageDetails.tsx",
+  "../comm/Messaging.tsx", "../game/RuleVoteCells.tsx", "../game/manage/RuleTable.tsx", "../game/manage/TextDialog.tsx",
+  "../game/manage/TokenTable.tsx", "../meetings/[id]/AnswerForm.tsx", "../members/MessageButton.tsx",
+  "../profile/ContactSettingsForm.tsx", "../profile/EmailForm.tsx", "../profile/ProfileForm.tsx", "../profile/SocialLinksForm.tsx",
+];
+
+test("no moved screen keeps its own copy of a result", async () => {
+  const { readFileSync } = await import("node:fs");
+  for (const file of MOVED) {
+    const source = readFileSync(new URL(file, import.meta.url), "utf8");
+    assert.match(source, /useMessages\(\)/, `${file} uses the strip`);
+    assert.doesNotMatch(source, /\bset(Message|Notice|Error|RowError)\(/, `${file} keeps its own result state`);
+    assert.doesNotMatch(source, /useState<\{ (ok|kind|error)/, `${file} keeps its own result state`);
+    assert.doesNotMatch(source, /role=\{[^}]*"alert"[^}]*\}[^>]*>\{(message|notice|error)/, `${file} draws its own result`);
+  }
+});
+
+test("a chat's refused message is the one recorded exception: the words stay in the box and the error stays beside it", async () => {
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync(new URL("../comm/ChatWindow.tsx", import.meta.url), "utf8");
+  // Only the send box keeps a local failure; the other chat forms use the strip alone.
+  assert.equal(source.match(/useState<string \| null>\(null\)/g)?.filter(Boolean).length, 2, "the send box's failure, and the unread-mark problem");
+  assert.match(source, /function refuse\(text: string\) \{\n    setFailure\(text\);\n    messages\.error\(scope, text\);/);
+  assert.match(source, /The text stays in the box/);
+  const picker = source.slice(source.indexOf("function ContactPicker"), source.indexOf("export function Conversation"));
+  assert.doesNotMatch(picker, /setFailure/);
 });

@@ -1,3 +1,4 @@
+import { MessageProvider } from "../../MessageStrip";
 import SiteHeader from "../../SiteHeader";
 import { loadWebsite } from "./loadWebsite";
 import WebsitePages from "./WebsitePages";
@@ -21,6 +22,7 @@ export default async function Website() {
   return (
     <>
       <SiteHeader {...load.header} />
+      <MessageProvider>
       <main>
         <TitleRow title="Website" trail={[{ label: "Admin", href: "/admin" }]} />
         {!load.ok ? (
@@ -36,6 +38,7 @@ export default async function Website() {
           </>
         )}
       </main>
+      </MessageProvider>
     </>
   );
 }

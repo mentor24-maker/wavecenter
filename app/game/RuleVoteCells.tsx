@@ -11,32 +11,33 @@
  */
 import { useState, useTransition, type FormEvent } from "react";
 import type { ScoringRuleVoteSummary } from "../../core/game.ts";
+import { KeptErrors, useMessages, WorkingLine } from "../MessageStrip";
 import { voteOnRule } from "./actions";
 
 const UNREACHABLE = "Could not reach WaveCenter, so your vote was not saved. Check your connection and try again.";
 
-type Message = { ok: boolean; text: string } | null;
-
 export default function RuleVoteCells({ kind, name, summary: stored }: { kind: string; name: string; summary: ScoringRuleVoteSummary }) {
   const [summary, setSummary] = useState(stored);
   const [typed, setTyped] = useState(stored.mine === null ? "" : String(stored.mine));
-  const [message, setMessage] = useState<Message>(null);
+  const messages = useMessages();
+  const scope = `vote:${kind}`;
   const [pending, startTransition] = useTransition();
 
   function send(value: string | null) {
-    setMessage(null);
+    messages.retry(scope);
+    const saving = messages.track(scope, "Saving…", () => voteOnRule(kind, value));
     startTransition(async () => {
       try {
-        const result = await voteOnRule(kind, value);
+        const result = await saving;
         if (!result.ok) {
-          setMessage({ ok: false, text: `Not saved. ${result.error}` });
+          messages.error(scope, `Your vote on "${name}" was not saved. ${result.error}`);
           return;
         }
         setSummary(result.summary);
         setTyped(result.summary.mine === null ? "" : String(result.summary.mine));
-        setMessage({ ok: true, text: result.summary.mine === null ? "Your vote is withdrawn." : "Saved." });
+        messages.success(scope, result.summary.mine === null ? `Your vote on "${name}" was withdrawn.` : `Your vote on "${name}" was saved.`);
       } catch {
-        setMessage({ ok: false, text: UNREACHABLE });
+        messages.error(scope, UNREACHABLE);
       }
     });
   }
@@ -44,7 +45,7 @@ export default function RuleVoteCells({ kind, name, summary: stored }: { kind: s
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!typed.trim()) {
-      setMessage({ ok: false, text: "Type a whole number from 0 up to vote, or use Withdraw to take your vote back. Nothing was saved." });
+      messages.error(scope, `Your vote on "${name}" was not saved. Type a whole number from 0 up to vote, or use Withdraw to take your vote back.`);
       return;
     }
     send(typed);
@@ -66,7 +67,7 @@ export default function RuleVoteCells({ kind, name, summary: stored }: { kind: s
       </td>
       <td className="vote-gap">
         <span className="block">{summary.mine === null ? <span className="note">You have not voted</span> : <>Your vote: <b>{summary.mine}</b></>}</span>
-        <form className="rule-vote" onSubmit={onSubmit} noValidate>
+        <form className="rule-vote" onSubmit={onSubmit} noValidate data-message-scope={scope}>
           <input
             type="number"
             min={0}
@@ -84,9 +85,8 @@ export default function RuleVoteCells({ kind, name, summary: stored }: { kind: s
             </button>
           )}
         </form>
-        {message && (
-          <p className={message.ok ? "note" : "error"} role={message.ok ? "status" : "alert"}>{message.text}</p>
-        )}
+        <WorkingLine scope={scope} />
+        <KeptErrors scope={scope} />
       </td>
     </>
   );

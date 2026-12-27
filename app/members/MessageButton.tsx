@@ -12,6 +12,7 @@ import DialogClose from "../DialogClose";
 import { useRef, useState, useTransition, type FormEvent, type SyntheticEvent } from "react";
 import { messageProblem } from "../../core/messages.ts";
 import { focusFirstField } from "../focusField";
+import { DialogStrip, KeptErrors, useMessages, WorkingLine } from "../MessageStrip";
 import { sendMemberMessage } from "./actions";
 
 const UNREACHABLE = "Could not reach WaveCenter, so nothing was sent. Check your connection and try again.";
@@ -20,16 +21,19 @@ export default function MessageButton({ memberId, who }: { memberId: string; who
   const dialog = useRef<HTMLDialogElement>(null);
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
-  // "sent" and "saved" both mean the message is stored, so the form locks:
-  // sending again would store it twice.
-  const [message, setMessage] = useState<{ kind: "sent" | "saved" | "error"; text: string } | null>(null);
+  const messages = useMessages();
+  const scope = `message:${memberId}`;
+  // True once the message is stored (sent, or saved but not emailed), so the
+  // form locks: sending again would store it twice.
+  const [done, setDone] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
   const [pending, startTransition] = useTransition();
 
   function open() {
-    // Clear an old refusal, but keep a "sent" or "saved" result: if the
-    // dialog was shut while sending, reopening is how the admin learns how it
-    // went. The fields were emptied when it was stored, so it cannot go twice.
-    if (message?.kind === "error") setMessage(null);
+    // Clear an old refusal. A result that came while the dialog was shut shows
+    // in the page's strip; the fields were emptied when it was stored, so it cannot go twice.
+    messages.retry(scope);
+    setIsOpen(true);
     dialog.current?.showModal();
     focusFirstField(dialog.current);
   }
@@ -37,7 +41,9 @@ export default function MessageButton({ memberId, who }: { memberId: string; who
   function close() {
     if (pending) return;
     dialog.current?.close();
-    setMessage(null);
+    // A refusal is cleared; a stored-but-not-emailed notice stays in the strip.
+    if (!done) messages.retry(scope);
+    setDone(false);
   }
 
   // The browser closes a dialog on Escape by itself. Refuse while a send is
@@ -50,29 +56,30 @@ export default function MessageButton({ memberId, who }: { memberId: string; who
     e.preventDefault();
     const problem = messageProblem(subject, body);
     if (problem) {
-      setMessage({ kind: "error", text: `Not sent. ${problem}` });
+      messages.error(scope, `The message to ${who} was not sent. ${problem}`);
       return;
     }
-    setMessage(null);
+    messages.retry(scope);
+    const saving = messages.track(scope, "Sending…", () => sendMemberMessage(memberId, subject, body));
     startTransition(async () => {
       try {
-        const result = await sendMemberMessage(memberId, subject, body);
+        const result = await saving;
         if (!result.ok) {
-          setMessage({ kind: "error", text: `Not sent. ${result.error}` });
+          messages.error(scope, `The message to ${who} was not sent. ${result.error}`);
           return;
         }
         // Stored: empty the fields now, so the same message cannot go twice.
         setSubject("");
         setBody("");
-        if (result.emailed) setMessage({ kind: "sent", text: `Sent. The message is saved and was emailed to ${who}.` });
-        else setMessage({ kind: "saved", text: `The message is saved in WaveCenter, but it was not emailed. ${result.reason}` });
+        setDone(true);
+        if (result.emailed) messages.success(scope, `The message to ${who} was sent. It is saved and was emailed.`);
+        else messages.error(scope, `The message to ${who} is saved in WaveCenter, but it was not emailed. ${result.reason}`);
       } catch {
-        setMessage({ kind: "error", text: UNREACHABLE });
+        messages.error(scope, UNREACHABLE);
       }
     });
   }
 
-  const done = message !== null && message.kind !== "error";
   return (
     <>
       <button type="button" className="icon-button" aria-label={`Message ${who}`} title="Message" onClick={open}>
@@ -80,10 +87,12 @@ export default function MessageButton({ memberId, who }: { memberId: string; who
           <path d="M3 6h18v12H3zM3 6l9 7 9-7" />
         </svg>
       </button>
-      <dialog ref={dialog} className="message-form" aria-label={`Message ${who}`} onCancel={onCancel} onClose={close}>
+      <dialog ref={dialog} className="message-form" aria-label={`Message ${who}`} onCancel={onCancel} onClose={() => { setIsOpen(false); close(); }}>
         <form onSubmit={send}>
           <DialogClose onClick={close} disabled={pending} />
           <h2>Message {who === "yourself" ? "Yourself" : who}</h2>
+          {/* The pop-up covers the page strip, so while it is open the strip is drawn here, once. */}
+          {isOpen && <DialogStrip />}
           <label>
             Subject
             <input type="text" value={subject} maxLength={200} disabled={pending || done} onChange={(e) => setSubject(e.target.value)} />
@@ -92,16 +101,15 @@ export default function MessageButton({ memberId, who }: { memberId: string; who
             Message
             <textarea rows={6} value={body} maxLength={10000} disabled={pending || done} onChange={(e) => setBody(e.target.value)} />
           </label>
-          {pending && <p className="note" role="status">Sending…</p>}
-          {message && (
-            <p className={message.kind === "sent" ? "note" : "error"} role={message.kind === "sent" ? "status" : "alert"}>{message.text}</p>
-          )}
+          <WorkingLine scope={scope} />
           <div className="buttons">
             {!done && <button className="btn" type="submit" disabled={pending}>Send</button>}
             <button type="button" className="btn" onClick={close} disabled={pending}>{done ? "Close" : "Cancel"}</button>
           </div>
         </form>
       </dialog>
+      {/* An error that came while the pop-up was open stays beside the button after it shuts. */}
+      <KeptErrors scope={scope} />
     </>
   );
 }

@@ -14,6 +14,7 @@
 import Link from "next/link";
 import { useId, useState, useTransition, type FormEvent } from "react";
 import { SITE_PAGE_NAME_MAX, SITE_PAGE_SLUG_MAX, sitePageSlug, type SitePage } from "../../../core/website.ts";
+import { KeptErrors, useMessages, WorkingLine } from "../../MessageStrip";
 import { addPage, type SitePageSaveResult } from "./actions";
 
 const UNREACHABLE = "Could not reach WaveCenter, so nothing was saved. Check your connection and try again; what you typed is still here.";
@@ -22,28 +23,30 @@ const DATE = new Intl.DateTimeFormat("en-US", { timeZone: "America/Denver", mont
 export default function WebsitePages({ pages }: { pages: SitePage[] | string }) {
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const messages = useMessages();
+  const scope = "new-page";
   const [pending, startTransition] = useTransition();
   const id = useId();
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    setError(null);
-    setNotice(null);
+    messages.retry(scope);
     const typed = { name, slug };
-    startTransition(async () => {
-      let result: SitePageSaveResult;
+    // Started outside the transition: React holds a transition's own updates back, which hid the working line.
+    const saving = messages.track(scope, "Making…", async (): Promise<SitePageSaveResult> => {
       try {
-        result = await addPage(typed.name, typed.slug);
+        return await addPage(typed.name, typed.slug);
       } catch {
-        result = { ok: false, error: UNREACHABLE };
+        return { ok: false, error: UNREACHABLE };
       }
+    });
+    startTransition(async () => {
+      const result = await saving;
       if (result.ok) {
         setName("");
         setSlug("");
-        setNotice(`Made the page "${typed.name.trim()}" at the address "${result.slug}". It is a draft.`);
-      } else setError(`Not saved. ${result.error}`);
+        messages.success(scope, `Made the page "${typed.name.trim()}" at the address "${result.slug}". It is a draft.`);
+      } else messages.error(scope, `${typed.name.trim() ? `The page "${typed.name.trim()}"` : "The new page"} was not made. ${result.error}`);
     });
   }
 
@@ -52,7 +55,7 @@ export default function WebsitePages({ pages }: { pages: SitePage[] | string }) 
       <h2>Pages</h2>
       <details className="project-add">
         <summary>New Page</summary>
-        <form className="site-page-form" onSubmit={submit} aria-label="New page" noValidate>
+        <form className="site-page-form" onSubmit={submit} aria-label="New page" noValidate data-message-scope={scope}>
           <label htmlFor={`${id}-name`}>Name</label>
           <input id={`${id}-name`} type="text" maxLength={SITE_PAGE_NAME_MAX} value={name} placeholder="About us"
             onChange={(e) => setName(e.target.value)} disabled={pending} />
@@ -65,8 +68,8 @@ export default function WebsitePages({ pages }: { pages: SitePage[] | string }) 
           </p>
           <button className="btn btn-primary" type="submit" disabled={pending}>{pending ? "Making…" : "Make Page"}</button>
         </form>
-        {error && <p className="error" role="alert">{error}</p>}
-        {notice && <p className="note" role="status">{notice}</p>}
+        <WorkingLine scope={scope} />
+        <KeptErrors scope={scope} />
       </details>
       {typeof pages === "string" ? (
         <p className="error" role="alert">

@@ -27,6 +27,7 @@
 import { useRef, useState, useTransition, type KeyboardEvent, type ReactNode } from "react";
 import { FACTOR_KEYS, FACTOR_TESTS, type FactorKey, type ScoringRule } from "../../../core/game.ts";
 import { addScoringAction, saveFactorReason, saveScoringFactors, saveScoringRule } from "./actions";
+import { KeptErrors, useMessages, WorkingLine } from "../../MessageStrip";
 import TextDialog from "./TextDialog";
 import { factorHeading } from "../../admin/FactorDialog";
 import {
@@ -55,8 +56,6 @@ import {
 
 const UNREACHABLE = "Could not reach WaveCenter, so nothing was saved. Check your connection and try again.";
 
-type Message = { ok: boolean; text: string } | null;
-
 function ExpandButton({ label, onClick, disabled }: { label: string; onClick: () => void; disabled?: boolean }) {
   return (
     <button type="button" className="icon-button expand" aria-label={label} title="Open in a Large Box" onClick={onClick} disabled={disabled}>
@@ -64,17 +63,6 @@ function ExpandButton({ label, onClick, disabled }: { label: string; onClick: ()
         <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
       </svg>
     </button>
-  );
-}
-
-function MessageRow({ message }: { message: Message }) {
-  if (!message) return null;
-  return (
-    <tr className="rule-message">
-      <td colSpan={7}>
-        <p className={message.ok ? "note" : "error"} role={message.ok ? "status" : "alert"}>{message.text}</p>
-      </td>
-    </tr>
   );
 }
 
@@ -156,7 +144,8 @@ export function RuleRow({ rule: stored, active, detail }: { rule: ScoringRule; a
   const [editing, setEditing] = useState<RuleField | null>(null);
   const [draft, setDraft] = useState("");
   const [popup, setPopup] = useState<RuleField | null>(null);
-  const [message, setMessage] = useState<Message>(null);
+  const messages = useMessages();
+  const scope = `rule:${stored.kind}`;
   const [pending, startTransition] = useTransition();
   const [factors, setFactors] = useState<FactorForm>(() => factorFormOf(stored));
   const [reasonPopup, setReasonPopup] = useState<FactorKey | null>(null);
@@ -167,10 +156,10 @@ export function RuleRow({ rule: stored, active, detail }: { rule: ScoringRule; a
   async function save(field: RuleField, typed: string): Promise<string | null> {
     if (!isChanged(rule, field, typed)) return null;
     try {
-      const result = await saveScoringRule(rule.kind, formWith(rule, field, typed));
-      if (!result.ok) return `Not saved. ${result.error}`;
+      const result = await messages.track(scope, "Saving…", () => saveScoringRule(rule.kind, formWith(rule, field, typed)));
+      if (!result.ok) return `${FIELD_LABELS[field]} of "${rule.name}" was not saved. ${result.error}`;
       setRule(result.rule);
-      setMessage({ ok: true, text: `Saved. ${FIELD_LABELS[field]} of "${result.rule.name}" is changed.` });
+      messages.success(scope, `${FIELD_LABELS[field]} of "${result.rule.name}" was saved.`);
       return null;
     } catch {
       return UNREACHABLE;
@@ -182,26 +171,22 @@ export function RuleRow({ rule: stored, active, detail }: { rule: ScoringRule; a
     if (pending) return;
     const next = { ...factors, [key]: value };
     setFactors(next);
-    if (factorFormState(next) === "some") {
-      setMessage({ ok: true, text: `Choose all four factors of "${rule.name}" to save them, or set them all back to – to clear them.` });
-      return;
-    }
-    setMessage(null);
+    // Some chosen, some not: nothing is saved yet. The cell says "Choose all four" beside the dropdowns.
+    if (factorFormState(next) === "some") return;
+    messages.retry(scope);
+    const saving = messages.track(scope, "Saving…", () => saveScoringFactors(rule.kind, factorsFromForm(next)));
     startTransition(async () => {
       try {
-        const result = await saveScoringFactors(rule.kind, factorsFromForm(next));
+        const result = await saving;
         if (!result.ok) {
-          setMessage({ ok: false, text: `Not saved. ${result.error}` });
+          messages.error(scope, `The factors of "${rule.name}" were not saved. ${result.error}`);
           return;
         }
         setRule(result.rule);
         setFactors(factorFormOf(result.rule));
-        setMessage({
-          ok: true,
-          text: `Saved. The factors of "${result.rule.name}" are ${result.rule.factors ? "changed" : "cleared"}. Its points change only when an admin puts the Admin page's recalculation live.`,
-        });
+        messages.success(scope, `The factors of "${result.rule.name}" were ${result.rule.factors ? "changed" : "cleared"}. Its points change only when an admin puts the Admin page's recalculation live.`);
       } catch {
-        setMessage({ ok: false, text: UNREACHABLE });
+        messages.error(scope, UNREACHABLE);
       }
     });
   }
@@ -210,11 +195,11 @@ export function RuleRow({ rule: stored, active, detail }: { rule: ScoringRule; a
   async function saveReason(key: FactorKey, typed: string): Promise<string | null> {
     if (reasonFormOf(rule)[key].trim() === typed.trim()) return null;
     try {
-      const result = await saveFactorReason(rule.kind, key, typed);
-      if (!result.ok) return `Not saved. ${result.error}`;
-      setRule(result.rule);
+      const result = await messages.track(scope, "Saving…", () => saveFactorReason(rule.kind, key, typed));
       const name = FACTOR_TESTS[key].name;
-      setMessage({ ok: true, text: `Saved. The ${name} reason of "${result.rule.name}" is ${result.rule.reasons?.[key] ? "changed" : "cleared"}.` });
+      if (!result.ok) return `The ${name} reason of "${rule.name}" was not saved. ${result.error}`;
+      setRule(result.rule);
+      messages.success(scope, `The ${name} reason of "${result.rule.name}" was ${result.rule.reasons?.[key] ? "changed" : "cleared"}.`);
       return null;
     } catch {
       return UNREACHABLE;
@@ -226,7 +211,7 @@ export function RuleRow({ rule: stored, active, detail }: { rule: ScoringRule; a
     cancelled.current = false;
     setDraft(field === "points" ? String(rule.points) : rule[field]);
     setEditing(field);
-    setMessage(null);
+    messages.retry(scope);
   }
 
   function commit() {
@@ -236,11 +221,11 @@ export function RuleRow({ rule: stored, active, detail }: { rule: ScoringRule; a
       setEditing(null);
       return;
     }
-    setMessage(null);
+    messages.retry(scope);
     startTransition(async () => {
       const refused = await save(field, draft);
       if (refused === null) setEditing(null);
-      else setMessage({ ok: false, text: refused });
+      else messages.error(scope, refused);
     });
   }
 
@@ -249,7 +234,7 @@ export function RuleRow({ rule: stored, active, detail }: { rule: ScoringRule; a
       e.preventDefault();
       cancelled.current = true;
       setEditing(null);
-      setMessage(null);
+      messages.retry(scope);
     } else if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       commit();
@@ -285,7 +270,7 @@ export function RuleRow({ rule: stored, active, detail }: { rule: ScoringRule; a
 
   return (
     <>
-      <tr className="rule-row">
+      <tr className="rule-row" data-message-scope={scope}>
         {cell("name")}
         <td className="col-kind"><code>{rule.kind}</code></td>
         {cell("points")}
@@ -308,6 +293,8 @@ export function RuleRow({ rule: stored, active, detail }: { rule: ScoringRule; a
             <summary>{active ? "How It Is Recorded" : "Why Not"}</summary>
             {detail}
           </details>
+          <WorkingLine scope={scope} />
+          <KeptErrors scope={scope} />
           {popup && (
             <TextDialog
               title={`${FIELD_LABELS[popup]} of ${rule.name}`}
@@ -323,7 +310,6 @@ export function RuleRow({ rule: stored, active, detail }: { rule: ScoringRule; a
           )}
         </td>
       </tr>
-      <MessageRow message={message} />
     </>
   );
 }
@@ -335,30 +321,31 @@ export function NewRuleRow() {
   const [reasons, setReasons] = useState<ReasonForm>(BLANK_REASONS);
   const [popup, setPopup] = useState<RuleField | null>(null);
   const [reasonPopup, setReasonPopup] = useState<FactorKey | null>(null);
-  const [message, setMessage] = useState<Message>(null);
+  const messages = useMessages();
+  const scope = "new-rule";
   const [pending, startTransition] = useTransition();
 
   const set = (field: RuleField, value: string) => {
     setForm((f) => ({ ...f, [field]: value }));
-    setMessage(null);
   };
 
   function add() {
     if (pending) return;
-    setMessage(null);
+    messages.retry(scope);
+    const saving = messages.track(scope, "Saving…", () => addScoringAction(form, factorsFromForm(factors), reasonsFromForm(reasons)));
     startTransition(async () => {
       try {
-        const result = await addScoringAction(form, factorsFromForm(factors), reasonsFromForm(reasons));
+        const result = await saving;
         if (result.ok) {
           setForm(BLANK_FORM);
           setFactors(BLANK_FACTORS);
           setReasons(BLANK_REASONS);
-          setMessage({ ok: true, text: `Added "${result.rule.name}". It is in the table above, marked Not active yet.` });
+          messages.success(scope, `Added "${result.rule.name}". It is in the table above, marked Not active yet.`);
         } else {
-          setMessage({ ok: false, text: `Not saved. ${result.error}` });
+          messages.error(scope, `The new action was not added. ${result.error}`);
         }
       } catch {
-        setMessage({ ok: false, text: UNREACHABLE });
+        messages.error(scope, UNREACHABLE);
       }
     });
   }
@@ -388,7 +375,7 @@ export function NewRuleRow() {
 
   return (
     <>
-      <tr className="rule-row rule-new">
+      <tr className="rule-row rule-new" data-message-scope={scope}>
         {textCell("name")}
         <td className="col-kind note">Made from the name</td>
         <td className="rule-cell col-points">
@@ -401,7 +388,6 @@ export function NewRuleRow() {
           disabled={pending}
           onChange={(key, value) => {
             setFactors((f) => ({ ...f, [key]: value }));
-            setMessage(null);
           }}
           onReason={setReasonPopup}
         >
@@ -413,7 +399,6 @@ export function NewRuleRow() {
               saveLabel="Use This Text"
               onSave={async (text) => {
                 setReasons((r) => ({ ...r, [reasonPopup]: text }));
-                setMessage(null);
                 return null;
               }}
               onClose={() => setReasonPopup(null)}
@@ -424,7 +409,8 @@ export function NewRuleRow() {
         {textCell("criteria")}
         <td className="col-status">
           <button className="btn" type="button" onClick={add} disabled={pending}>Add Action</button>
-          {pending && <span className="note"> Saving…</span>}
+          <WorkingLine scope={scope} />
+          <KeptErrors scope={scope} />
           {popup && (
             <TextDialog
               title={`${FIELD_LABELS[popup]} of the New Action`}
@@ -440,7 +426,6 @@ export function NewRuleRow() {
           )}
         </td>
       </tr>
-      <MessageRow message={message} />
     </>
   );
 }
