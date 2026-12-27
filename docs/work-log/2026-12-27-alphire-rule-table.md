@@ -1,0 +1,7 @@
+## 2026-12-27 — Check every WaveCenter screen against the shared rulebook (#353)
+
+This was the last ticket in the series that moved WaveCenter onto the shared screen rules. It was too big to do honestly in one go, so Dane picked the "paper first" slice.
+
+What changed: `docs/ALPHIRE_UX.md` now has one table with every rule from sections 1 to 10, saying whether it is met (and which automatic check would fail if it broke), done by hand, a deliberate exception, or still open. A new check in `npm run verify` fails if a rule is missing from the table or an open rule has no ticket to settle it. The notes at the top of the stylesheet now match the measured contrast, and nine unused style lines were removed. One sentence about Proposals that overstated what the page does was corrected.
+
+Why it matters: Dane can now see in one place how far the switch got and what is left. What is left is two follow-up tickets: walking every screen in a real browser (WC-399, which includes the two pages that scroll sideways on a phone and Dane's call on the gold borders being a little light) and replacing written-out sizes in the stylesheet (WC-400).
