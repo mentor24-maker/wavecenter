@@ -1,4 +1,4 @@
-## 2026-12-26 — Keep edit rows with their own row, and stop cut-off names (#PR)
+## 2026-12-26 — Keep edit rows with their own row, and stop cut-off names (#352)
 
 The Projects and Tags tables on the Projects screen had fixed column widths that
 left the name column only a few pixels wide on a 1024-pixel screen, so names were
