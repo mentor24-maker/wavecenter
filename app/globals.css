@@ -779,8 +779,8 @@ button.icon-button .count {
 .comment .body a, .comment-editor .preview a { color: var(--accent); }
 .comment-editor { display: flex; flex-direction: column; gap: var(--space-1); }
 .comment-editor .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
-.comment-editor .toolbar button:not(.link) { padding: var(--space-1) var(--space-3); font-size: var(--text-sm); min-width: 2rem; }
-.comment-editor .toolbar .preview-toggle { margin-left: auto; font-size: var(--text-sm); }
+.comment-editor .toolbar button:not(.link):not(.btn) { padding: var(--space-1) var(--space-3); font-size: var(--text-sm); min-width: 2rem; }
+.comment-editor .toolbar .preview-toggle { margin-left: auto; }
 .comment-editor .preview { min-height: 4.5rem; padding: var(--space-3); border: 1px dashed var(--line); border-radius: var(--radius); }
 .comment-editor .error { margin: 0; }
 .comment .comment-actions { margin: var(--space-1) 0 0; font-size: var(--text-sm); }
