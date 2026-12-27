@@ -330,9 +330,18 @@ WC-394, WC-395 and WC-396.
   tasks, Proposals, Teams, Website pages, the scoring rules and token sizes all use
   it, with the helpers in `app/tableSort.ts`. A table opens in the order it did
   before.
-- **Still to come (WC-388 was split in three):** search with a Clear button and
-  the Proposals filters (8.6); rows open for editing staying with their row, and
-  names never cut short on Projects and Tags (8.5).
+- **Search (8.6):** Proposals, Teams, Website pages and the scoring rules have a
+  search box (`app/TableSearch.tsx`, matching in `app/tableFilter.ts`), a Clear
+  button that resets every filter and returns focus to the box, and a "Showing N of M"
+  line. The bar is one row at every width (8.10): the box never narrows below 16ch,
+  and Proposals' status and priority sit in a "Filters (n)" panel. A row open for
+  editing (including half-changed factors or a save still running) stays in the
+  list whatever the search says, and a hidden row draws no kept error, so the
+  strip shows it. The Filters panel opens under its button, uses WaveCenter's own
+  surface colours and closes on Escape or a click elsewhere. A successful add
+  clears the filters so the new row shows. Search matches the words on screen.
+- **Still to come (WC-388 was split in three):** names never cut short on
+  Projects and Tags (8.5).
 - **Exception to 8.1: the Actions heading is centred** on every table that has one
   (Dane, 2026-10-31).
 - **Exception to 8.7: read, not edited.** My Points' tables, the point previews and

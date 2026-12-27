@@ -1738,3 +1738,31 @@ table.game.leaderboard td:last-child, table.game.leaderboard th:last-child { pad
    between a press and its release (WC-396 review). */
 .task { position: relative; }
 .task .row-working { position: absolute; right: var(--space-2); bottom: 0; margin: 0; padding: 0 var(--space-2); background: var(--surface); border-radius: var(--radius); pointer-events: none; }
+
+/* The search bar above a filterable table (Alphire UX 8.6): box, extra filters, Clear, then the count. */
+.table-search { position: relative; margin: 0 0 var(--space-2); }
+/* One row at every width, never wrapping (Alphire UX 8.10): the box shrinks to 16ch, never less. */
+.table-search .line { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--space-1); }
+.table-search label, .table-search .btn, .table-search summary { flex: none; white-space: nowrap; }
+.table-search input[type="text"] { flex: 1 1 16ch; min-width: 16ch; max-width: 24rem; }
+.table-search .filter-panel { flex: none; }
+.table-search summary { cursor: pointer; padding: var(--space-1) var(--space-2); border: 1px solid var(--border-light); border-radius: 4px; }
+.table-search .filter-panel { position: relative; }
+.table-search .filter-pop { position: absolute; left: auto; right: 0; top: 100%; z-index: 3; display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-2); align-items: center; width: max-content; max-width: calc(100vw - 2rem); margin-top: var(--space-1); padding: var(--space-2); background: var(--bg-surface); color: inherit; border: 1px solid var(--border-light); border-radius: 6px; }
+/* Narrow screens (8.10): smaller words, less space, a tighter box, in that order. */
+@media (max-width: 480px) {
+  .table-search .line { gap: 0.25rem; font-size: 0.8125rem; }
+  .table-search .btn, .table-search summary { padding: 0.25rem 0.5rem; font-size: inherit; }
+  .table-search input[type="text"] { padding-inline: 0.375rem; font-size: inherit; }
+  .table-search select { font-size: inherit; }
+}
+/* Last step (8.10): below 400 the word "Search" leaves the screen but stays for a screen reader; the box says what to do. */
+@media (max-width: 400px) {
+  .table-search .line > label:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+/* The "no match" words stay inside the visible table on a phone even when the table is wider than its wrap. */
+.table-wrap { container-type: inline-size; }
+.table-wrap td.no-match { white-space: normal; overflow-wrap: anywhere; }
+.table-wrap .no-match-text { position: sticky; left: var(--space-2); max-width: calc(100cqi - 2 * var(--space-2)); }
+.table-search p { margin: var(--space-1) 0 0; }
+tr[hidden] { display: none; }
