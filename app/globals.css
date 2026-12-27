@@ -1756,14 +1756,13 @@ table.game.leaderboard td:last-child, table.game.leaderboard th:last-child { pad
 .table-search .filter-panel { flex: none; }
 .table-search summary { cursor: pointer; padding: var(--space-1) var(--space-2); border: 1px solid var(--border-light); border-radius: 4px; }
 .table-search .filter-panel { position: relative; }
-.table-search .filter-pop { position: absolute; left: 0; top: 100%; z-index: 3; display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-2); align-items: center; width: max-content; max-width: calc(100vw - 2rem); margin-top: var(--space-1); padding: var(--space-2); background: var(--bg-surface); color: inherit; border: 1px solid var(--border-light); border-radius: 6px; }
+.table-search .filter-pop { position: absolute; left: auto; right: 0; top: 100%; z-index: 3; display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-2); align-items: center; width: max-content; max-width: calc(100vw - 2rem); margin-top: var(--space-1); padding: var(--space-2); background: var(--bg-surface); color: inherit; border: 1px solid var(--border-light); border-radius: 6px; }
 /* Narrow screens (8.10): smaller words, less space, a tighter box, in that order. */
 @media (max-width: 480px) {
   .table-search .line { gap: 0.25rem; font-size: 0.8125rem; }
   .table-search .btn, .table-search summary { padding: 0.25rem 0.5rem; font-size: inherit; }
   .table-search input[type="text"] { padding-inline: 0.375rem; font-size: inherit; }
   .table-search select { font-size: inherit; }
-  .table-search .filter-pop { left: auto; right: 0; }
 }
 /* Last step (8.10): below 400 the word "Search" leaves the screen but stays for a screen reader; the box says what to do. */
 @media (max-width: 400px) {

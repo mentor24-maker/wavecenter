@@ -13,3 +13,5 @@ Review round 1 (same PR): the search bar now stays on one row at every width, as
 - The Filters panel uses WaveCenter's own colours, opens under its button, and closes on Escape or a click elsewhere.
 - The "No ... match" line stays inside the visible table on a phone.
 - Adding a proposal, team, page or scoring action clears the filters, so the new row is always visible.
+
+Fourth round: the Filters panel on Proposals now always opens rightwards-anchored to the button's right edge, so it stays inside the window on phones held sideways. Adding a scoring action while a search is on no longer scrolls the page away: the message is drawn first, then the search is cleared, so the page stays put.

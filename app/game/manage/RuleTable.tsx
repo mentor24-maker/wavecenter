@@ -24,6 +24,7 @@
  * saved on its own (saveFactorReason). The Admin page's Recalculate pop-ups
  * show the same text. A new action takes its reasons too, all optional.
  */
+import { flushSync } from "react-dom";
 import { useEffect, useRef, useState, useTransition, type KeyboardEvent, type ReactNode } from "react";
 import { FACTOR_KEYS, FACTOR_TESTS, type FactorKey, type ScoringRule } from "../../../core/game.ts";
 import { addScoringAction, saveFactorReason, saveScoringFactors, saveScoringRule } from "./actions";
@@ -379,9 +380,11 @@ export function NewRuleRow({ onAdded }: { onAdded?: () => void } = {}) {
           setForm(BLANK_FORM);
           setFactors(BLANK_FACTORS);
           setReasons(BLANK_REASONS);
+          // The message lands first, so the strip holds this row still for the message alone. Clearing the
+          // search afterwards brings the hidden rows back without the page being scrolled to follow this row.
+          flushSync(() => messages.success(scope, `Added "${result.rule.name}". It is in the table above, marked Not active yet.`));
           // The new row must be on screen: a search or filter that hides it would make "It is in the table above" untrue.
           onAdded?.();
-          messages.success(scope, `Added "${result.rule.name}". It is in the table above, marked Not active yet.`);
         } else {
           messages.error(scope, `The new action was not added. ${result.error}`);
         }
