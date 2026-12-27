@@ -24,12 +24,15 @@
  * saved on its own (saveFactorReason). The Admin page's Recalculate pop-ups
  * show the same text. A new action takes its reasons too, all optional.
  */
-import { useRef, useState, useTransition, type KeyboardEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
+import { useEffect, useRef, useState, useTransition, type KeyboardEvent, type ReactNode } from "react";
 import { FACTOR_KEYS, FACTOR_TESTS, type FactorKey, type ScoringRule } from "../../../core/game.ts";
 import { addScoringAction, saveFactorReason, saveScoringFactors, saveScoringRule } from "./actions";
 import { KeptErrors, useMessages, WorkingLine } from "../../MessageStrip";
 import SortHeading, { type ColumnSort } from "../../SortHeading";
 import { nextColumnSort, sortRows } from "../../tableSort";
+import TableSearch from "../../TableSearch";
+import { matchesSearch, noMatchText } from "../../tableFilter";
 import TextDialog from "./TextDialog";
 import { factorHeading } from "../../admin/FactorDialog";
 import {
@@ -141,7 +144,15 @@ function ReasonDialog({ factor, of, value, saveLabel, onSave, onClose }: {
 
 
 /** One scoring rule as a table row, every part but its kind editable in place. */
-export function RuleRow({ rule: stored, active, detail }: { rule: ScoringRule; active: boolean; detail: ReactNode }) {
+export function RuleRow({ rule: stored, active, detail, hidden, onOpen }: {
+  rule: ScoringRule;
+  active: boolean;
+  detail: ReactNode;
+  /** Filtered out by the search: the row is hidden, not removed, so a cell being typed in keeps its words. */
+  hidden?: boolean;
+  /** Told when a cell or pop-up is open in this row, so the search keeps the row on screen. */
+  onOpen?: (open: boolean) => void;
+}) {
   const [rule, setRule] = useState(stored);
   const [editing, setEditing] = useState<RuleField | null>(null);
   const [draft, setDraft] = useState("");
@@ -157,6 +168,11 @@ export function RuleRow({ rule: stored, active, detail }: { rule: ScoringRule; a
   const refusedDraft = useRef<string | null>(null);
   // The words of that refusal, so a blocked click can show them again after the × closed them.
   const refusedText = useRef<string | null>(null);
+  // Half-changed factors and a save still running count as open too: the search must not hide a row still being changed.
+  const savedFactors = factorFormOf(rule);
+  const factorsChanged = FACTOR_KEYS.some((k) => factors[k] !== savedFactors[k]);
+  const isOpen = editing !== null || popup !== null || reasonPopup !== null || factorsChanged || pending;
+  useEffect(() => { onOpen?.(isOpen); }, [isOpen, onOpen]);
 
   /** Save one cell. Returns null when the database took it, or the plain reason it did not. */
   async function save(field: RuleField, typed: string): Promise<string | null> {
@@ -293,7 +309,7 @@ export function RuleRow({ rule: stored, active, detail }: { rule: ScoringRule; a
 
   return (
     <>
-      <tr className="rule-row" data-message-scope={scope}>
+      <tr className="rule-row" data-message-scope={scope} hidden={hidden}>
         {cell("name")}
         <td className="col-kind"><code>{rule.kind}</code></td>
         {cell("points")}
@@ -317,7 +333,8 @@ export function RuleRow({ rule: stored, active, detail }: { rule: ScoringRule; a
             {detail}
           </details>
           <WorkingLine scope={scope} />
-          <KeptErrors scope={scope} />
+          {/* A hidden row draws no kept error: the strip then shows it itself, so a failed save is never out of sight. */}
+          {!hidden && <KeptErrors scope={scope} />}
           {popup && (
             <TextDialog
               title={`${FIELD_LABELS[popup]} of ${rule.name}`}
@@ -338,7 +355,7 @@ export function RuleRow({ rule: stored, active, detail }: { rule: ScoringRule; a
 }
 
 /** The table's last row: a blank action to fill in and add. */
-export function NewRuleRow() {
+export function NewRuleRow({ onAdded }: { onAdded?: () => void } = {}) {
   const [form, setForm] = useState<RuleFormValues>(BLANK_FORM);
   const [factors, setFactors] = useState<FactorForm>(BLANK_FACTORS);
   const [reasons, setReasons] = useState<ReasonForm>(BLANK_REASONS);
@@ -363,7 +380,11 @@ export function NewRuleRow() {
           setForm(BLANK_FORM);
           setFactors(BLANK_FACTORS);
           setReasons(BLANK_REASONS);
-          messages.success(scope, `Added "${result.rule.name}". It is in the table above, marked Not active yet.`);
+          // The message lands first, so the strip holds this row still for the message alone. Clearing the
+          // search afterwards brings the hidden rows back without the page being scrolled to follow this row.
+          flushSync(() => messages.success(scope, `Added "${result.rule.name}". It is in the table above, marked Not active yet.`));
+          // The new row must be on screen: a search or filter that hides it would make "It is in the table above" untrue.
+          onAdded?.();
         } else {
           messages.error(scope, `The new action was not added. ${result.error}`);
         }
@@ -462,7 +483,7 @@ const ruleValue = (r: { rule: ScoringRule; active: boolean }, key: RuleSortKey):
     case "points": return r.rule.points;
     case "description": return r.rule.description;
     case "criteria": return r.rule.criteria;
-    case "status": return r.active ? "Active" : "Not wired";
+    case "status": return r.active ? "Active" : "Not active yet";
   }
 };
 
@@ -474,13 +495,33 @@ const ruleValue = (r: { rule: ScoringRule; active: boolean }, key: RuleSortKey):
  */
 export function SortableRules({ rows, message }: { rows: { rule: ScoringRule; active: boolean; detail: ReactNode }[]; message?: ReactNode }) {
   const [sort, setSort] = useState<ColumnSort<RuleSortKey>>(null);
-  const shown = sortRows(rows, sort, ruleValue);
+  const [query, setQuery] = useState("");
+  // Rows with a cell or pop-up open; the search never hides these.
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const reportOpen = useRef(new Map<string, (o: boolean) => void>());
+  const opener = (kind: string) => {
+    let f = reportOpen.current.get(kind);
+    if (!f) {
+      f = (o: boolean) => setOpen((now) => (now.has(kind) === o ? now : new Set(o ? [...now, kind] : [...now].filter((k) => k !== kind))));
+      reportOpen.current.set(kind, f);
+    }
+    return f;
+  };
+  const found = (r: { rule: ScoringRule; active: boolean }) =>
+    matchesSearch(query, r.rule.name, r.rule.kind, r.rule.points, r.rule.description, r.rule.criteria, r.active ? "Active" : "Not active yet");
+  // A row open for editing is on screen whatever the search says, so it is counted.
+  const counted = rows.filter((r) => found(r) || open.has(r.rule.kind)).length;
+  const sorted = sortRows(rows, sort, ruleValue);
   const heading = (key: RuleSortKey, label: string, firstAscending = true) => (
     <SortHeading label={label} columnKey={key} sort={sort}
       onSort={(k) => setSort(nextColumnSort(sort, k as RuleSortKey, firstAscending))} />
   );
   return (
     <>
+      {rows.length > 0 && (
+        <TableSearch label="Search" noun="action" query={query} onQuery={setQuery} onClear={() => setQuery("")}
+          filtered={query.trim() !== ""} shown={counted} total={rows.length} />
+      )}
       <div className="rule-table-wrap table-wrap">
         <table className="game members rule-table">
           <thead>
@@ -496,8 +537,14 @@ export function SortableRules({ rows, message }: { rows: { rule: ScoringRule; ac
           </thead>
           <tbody>
             {message !== undefined && <tr><td colSpan={7}>{message}</td></tr>}
-            {shown.map((r) => <RuleRow key={r.rule.kind} rule={r.rule} active={r.active} detail={r.detail} />)}
-            <NewRuleRow />
+            {message === undefined && counted === 0 && open.size === 0 && (
+              <tr><td colSpan={7} className="note no-match"><div className="no-match-text">{rows.length === 0 ? "No scoring actions yet." : noMatchText("action", [`the words “${query.trim()}”`])}</div></td></tr>
+            )}
+            {sorted.map((r) => (
+              <RuleRow key={r.rule.kind} rule={r.rule} active={r.active} detail={r.detail}
+                hidden={!found(r) && !open.has(r.rule.kind)} onOpen={opener(r.rule.kind)} />
+            ))}
+            <NewRuleRow onAdded={() => setQuery("")} />
           </tbody>
         </table>
       </div>
