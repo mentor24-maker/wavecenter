@@ -53,6 +53,7 @@ dark.
 - Each text and background pair meets 4.5 to 1, on every box level it sits on,
   in both modes (the list is `ON_SURFACE` and `PAIRS` in the test).
 - No rule writes a colour out. Listed exceptions: none (`COLOUR_EXCEPTIONS`).
+- The rows of the rule table below that name `scripts/lib/alphireByHand.test.mjs` (WC-401): button kinds, heights, shape and focus (3.2 to 3.6), the title and its line (4.1 to 4.5), tabs (5.1, 5.3), form boxes (6.4, 6.5), sort buttons (8.7), dialogs (9.1 to 9.3), breakpoints (10.4), images and clickable elements (10.6). It reads `app/globals.css` and the source with the TypeScript parser. Where a rule is held on purpose it names the exception and its reason in the test (`OWN_H1`, `FILLS_ITS_HOLDER`, `LAYOUT_ONLY_IN_BREAKPOINT`); a name that is no longer needed fails the test, so each list only shrinks.
 
 ## Exceptions (held at their present values)
 
@@ -192,13 +193,13 @@ any row is missing; or if an **Open** row names no follow-up ticket. The words:
 - **Met**: a check in `npm run verify` fails if the rule breaks. The check is named.
 - **By hand**: done, and written down in this file or a ticket, but nothing checks it yet.
 - **Exception**: held on purpose, with its reason and who chose it.
-- **Open**: not yet met or not yet looked at. WC-402 (a walk in a real browser), WC-401 (checks for the By hand rows) or WC-400 (written-out sizes) settles it.
+- **Open**: not yet met or not yet looked at. WC-402 (a walk in a real browser) or WC-400 (written-out sizes) settles it.
 
 | Rule | What it asks | Status | What checks it | Notes |
 |---|---|---|---|---|
 | 1.1 | Title Case on buttons, headings, labels, tabs | Met | `scripts/lib/screenTitles.test.mjs` | Held exceptions: the Members permission names, small `<dt>` names, published pages |
-| 1.2 | Sentences, names and software words stay as written | By hand | `scripts/lib/screenTitles.test.mjs` | The test reads only the listed words, not whole sentences; an error sentence in Title Case would pass. To look at in WC-402 |
-| 1.3 | The word-by-word rule | By hand | `scripts/lib/screenTitles.test.mjs` | The test catches a missing capital, not an extra one ("The Name Of The Thing" passes). The rule is `scripts/lib/titleCase.mjs`. To look at in WC-402 |
+| 1.2 | Sentences, names and software words stay as written | By hand | `scripts/lib/screenTitles.test.mjs` | The test reads only the listed words, not whole sentences; an error sentence in Title Case would pass. WC-401 looked: whether a sentence is a sentence is a judgement a test cannot make, so it stays by hand. To look at in WC-402 |
+| 1.3 | The word-by-word rule | By hand | `scripts/lib/screenTitles.test.mjs` | The test catches a missing capital, not an extra one ("The Name Of The Thing" passes). The rule is `scripts/lib/titleCase.mjs`. WC-401 looked: telling an extra capital from a name ("WaveCenter", "DEO") needs a list of names that does not exist, so it stays by hand. To look at in WC-402 |
 | 1.4 | The label check fails when it finds far fewer labels | Met | `scripts/lib/screenTitles.test.mjs` | Fails under 300 labels found |
 | 2.1 | No colour or size written into a rule | Open | `scripts/lib/alphireUx.test.mjs` | Colours: met, the test fails on one. Sizes: about 40 written-out font sizes and 150 spacing values remain: WC-400 |
 | 2.2 | The shared names and values are the same | Met | `scripts/lib/alphireUx.test.mjs` | The copy matches the recorded commit and fingerprint, from alphire-ux d03515e. The rulebook has since dropped `--border-light` and changed `--border-strong` and two secondary-button borders (645b647); WaveCenter sets its own border colours, so nothing on screen differs |
@@ -208,30 +209,30 @@ any row is missing; or if an **Open** row names no follow-up ticket. The words:
 | 2.6 | An app's own tokens come after the shared ones | Met | `scripts/lib/alphireUx.test.mjs` | The shared file loads first |
 | 2.7 | Dark borders, 4.5 to 1 against their background | Open | `scripts/lib/alphireUx.test.mjs` | The gold hairline measures 3.0 to 4.1 on the box levels in light mode and 3.5 to 6.0 in dark: Dane's call, in WC-402 |
 | 3.1 | Every button is `btn` plus a kind | Open | `scripts/lib/buttons.test.mjs` | 77 buttons in 15 files are still counted as not moved (`buttons.pending.json`), most in the page editor and published pages, which are held: WC-402 |
-| 3.2 | The four kinds | By hand | `scripts/lib/buttons.test.mjs` | The test checks every button names a kind and that the stylesheet colours each kind (`.btn-primary` blue, `.btn-save` green, `.btn-danger` red). It does not check that a button has the right kind: ConfirmDialog's red button given the wrong kind would pass. To look at in WC-402 |
-| 3.3 | Two heights | By hand | `scripts/lib/buttons.test.mjs` | The test reads `.btn` and `.btn-sm`, not a kind that overrides them (Save buttons 48px high would pass). To look at in WC-402 |
-| 3.4 | Shape: text size, weight, border, never wrapping | By hand | `app/globals.css` (`.btn`) | Not checked: wrapping and the border are not read by any test |
+| 3.2 | The four kinds | Met | `scripts/lib/alphireByHand.test.mjs` | A button reading Save must be `btn-save`, one reading Delete or Remove `btn-danger`; the removal question's red button and outlined Cancel are held. The test cannot tell that a button with other words has the right kind |
+| 3.3 | Two heights | Met | `scripts/lib/alphireByHand.test.mjs` | `.btn` is `--btn-height` (32px) and `.btn-sm` `--btn-height-sm` (24px); a kind sets only colour names, and no other rule sets a button's height |
+| 3.4 | Shape: text size, weight, border, never wrapping | Met | `scripts/lib/alphireByHand.test.mjs` | `.btn`: `--text-sm`, weight 600, 1px border, `--radius-btn`, `white-space: nowrap`; `.btn-sm`: `--text-xs`; no button rule lets the words wrap |
 | 3.5 | Disabled is a colour, never a fade | Met | `scripts/lib/buttons.test.mjs` | |
-| 3.6 | Focus is visible | By hand | `scripts/lib/buttons.test.mjs` | The test reads the shared rule, not a kind that overrides it (a Save with no focus ring would pass). To look at in WC-402 |
+| 3.6 | Focus is visible | Met | `scripts/lib/alphireByHand.test.mjs` | `.btn:focus-visible` is a 2px `--focus-ring-color` outline; no rule for a button removes the outline |
 | 3.7 | One main action per screen, in the title row | By hand | WC-391 (Buttons section above) | One blue per screen was set by hand; nothing counts them. To count in WC-402 |
 | 3.8 | An icon-only button is a square with an aria-label | By hand | WC-392 (Buttons section above) | `scripts/lib/formLabels.test.mjs` does not read these; sizes are to look at in WC-402 |
 | 3.9 | A choice in a dialog is blue, a Save is green | By hand | WC-391 (Buttons section above) | To look at in WC-402 |
 | 3.10 | Row actions are icons | By hand | WC-392 (Buttons section above) | To look at in WC-402 |
 | 3.11 | A control that is not a kind is listed with its reason | Met | `scripts/lib/buttons.test.mjs` | `NOT_A_KIND` |
-| 4.1 | One title row, one `<h1>` | By hand | `scripts/lib/screenTitles.test.mjs` | The test checks one title row and one `<h1>`, not the title's size. Held: the signed-out pages, Home's boxes, published pages |
+| 4.1 | One title row, one `<h1>` | Met | `scripts/lib/alphireByHand.test.mjs` | The `<h1>` is `--page-title-size` (24px), weight 800, and no screen draws its own `<h1>` except the held ones (`OWN_H1`: the signed-out pages, Home, and Tasks, which keeps its Launch AI Agents switch beside the title) |
 | 4.2 | The bare title, with a trail where pages nest | By hand | `scripts/lib/screenTitles.test.mjs` | The test reads three pages, plus titles starting Edit or Discussion; a project page titled "Project: <name>" with no trail would pass. To look at in WC-402 |
-| 4.3 | At most one line under the title, 150 characters | Open | `app/TitleRow.tsx` | The length is not checked: WC-401 |
+| 4.3 | At most one line under the title, 150 characters | Met | `scripts/lib/alphireByHand.test.mjs` | `TitleRow` draws one `.page-desc`; a written-out line over 150 characters fails, as does a Comm mode help over 150 (`commMode.ts`). A line built while the app runs is not read |
 | 4.4 | Three heading levels, none bigger than the title | By hand | Titles, headings and tabs section above | To look at in WC-402 |
-| 4.5 | No spaced capitals, no pill as a heading | By hand | `scripts/lib/screenTitles.test.mjs` | The test reads spaced capitals only; an h2 drawn as a pill would pass. Held: published pages keep theirs. To look at in WC-402 |
+| 4.5 | No spaced capitals, no pill as a heading | Met | `scripts/lib/alphireByHand.test.mjs` | No `h1` to `h3` rule sets capitals, spaced letters or a pill shape; the held published pages, signed-out pages and Home's boxes are left out |
 | 4.6 | A busy screen's toolbar sits under the title row | By hand | Tables section above | To look at in WC-402 |
-| 5.1 | A tab bar is its own row under the title | By hand | `scripts/lib/screenTitles.test.mjs` | The test checks Game and Comm use the one `.tabs` bar, not the line under it |
+| 5.1 | A tab bar is its own row under the title | Met | `scripts/lib/alphireByHand.test.mjs` | Every `.tabs` is a named `<nav>` with its own bottom line and gap under it. The test cannot tell the row sits directly under the title |
 | 5.2 | A tab's size, weight and underline | By hand | `app/globals.css` (`.tabs`) | To look at in WC-402 |
-| 5.3 | Tabs reachable from the keyboard | By hand | `scripts/lib/screenTitles.test.mjs` | The test reads that `aria-current` is on links, not that the tabs are in the Tab order. To look at in WC-402 |
+| 5.3 | Tabs reachable from the keyboard | Met | `scripts/lib/alphireByHand.test.mjs` | Tabs are links (never a div with a click), none is taken out of the Tab order or has its ring hidden, and the open one carries `aria-current` |
 | 6.1 | A permanent label on every box | Met | `scripts/lib/formLabels.test.mjs` | Boxes in table rows are named by their column and an aria-label |
 | 6.2 | Short settings beside, text boxes above | By hand | WC-385 (Form boxes section above) | `app/Field.tsx` draws both |
 | 6.3 | Labels and boxes left-aligned | By hand | WC-385 (Form boxes section above) | To look at in WC-402 |
-| 6.4 | A box sized to what goes in it | Open | `scripts/lib/formLabels.test.mjs` | The test reads that the three width classes exist, not that boxes use them. The Message form's boxes now use the long width (WC-399 slice A), so none is `width: 100%`; the test still does not check it. Boxes in table rows keep their own sizes (WC-385). WC-401 |
-| 6.5 | Box style | By hand | `scripts/lib/formLabels.test.mjs` | The test reads the shared box rule, not an override (a `.w-long` box with no border and a glow would pass). Published pages, the editor and the signed-out pages keep the plain rules. To look at in WC-402 |
+| 6.4 | A box sized to what goes in it | Met | `scripts/lib/formLabels.test.mjs`, `scripts/lib/alphireByHand.test.mjs` | No box is `width: 100%` except those named with a reason in `FILLS_ITS_HOLDER` (in-row boxes and fill-the-panel boxes, WC-385), and the width classes are used. The Message form's boxes use the long width (WC-399 slice A) |
+| 6.5 | Box style | Met | `scripts/lib/formLabels.test.mjs`, `scripts/lib/alphireByHand.test.mjs` | The shared box rule has the 1px `--border-light` border, `--radius-input`, `--field-pad-y`/`--field-pad-x` and `--bg-input`; a width class sets only widths; no box rule removes the focus ring. Published pages, the editor and the signed-out pages keep the plain rules |
 | 6.6 | Nothing overlaps or is pushed out of view | Open | | Teams (a team's members open) and a task's page now fit at 390px and 360px (WC-399 slice A, walked in a browser); the other screens are still to walk: WC-402 |
 | 6.7 | Radios and checkboxes: control on the left | By hand | WC-385 (Form boxes section above) | |
 | 6.8 | A label wraps one simple control | By hand | `app/Field.tsx` | |
@@ -239,7 +240,7 @@ any row is missing; or if an **Open** row names no follow-up ticket. The words:
 | 6.10 | Label wrapping is a setting of each form and table | Exception | | The rulebook says it is built later in each app; not built here |
 | 7.1 | One strip between the header and the page | Exception | `app/lib/messageStrip.test.ts` | Held: in a row or a long list the strip floats over (Dane, 2026-12-26); Sign In and its siblings keep the error beside the form |
 | 7.2 | After a Save, a small card that fades | Exception | `app/lib/messageStrip.test.ts` | WaveCenter shows the saved news in the strip, which closes after four seconds (Dane, 2026-12-26) |
-| 7.3 | An error says what happened and names the thing | By hand | `app/lib/messageStrip.test.ts` | The test reads each message names its proposal, member or row; most other errors (a project's save error saying "Something went wrong.") are not read. To look at in WC-402 |
+| 7.3 | An error says what happened and names the thing | By hand | `app/lib/messageStrip.test.ts` | The test reads each message names its proposal, member or row; most other errors (a project's save error saying "Something went wrong.") are not read. WC-401 looked: whether a sentence says what happened is a judgement a test cannot make, so it stays by hand. To look at in WC-402 |
 | 7.4 | An empty list says what it would hold and why | By hand | CLAUDE.md engineering rule 7 | To look at in WC-402 |
 | 7.5 | When one action can mean two things, ask | By hand | | No screen has this today |
 | 7.6 | Words never cut through | Open |  | Projects and Tags names now wrap (WC-388, PR #352; stacked below 1200px); the rest is looked at in WC-402 |
@@ -251,19 +252,19 @@ any row is missing; or if an **Open** row names no follow-up ticket. The words:
 | 8.4 | The page never scrolls sideways; no fixed `min-width` | Open | | `table.rule-table` (67rem) and `table.messages` (34rem) are fixed; Teams and a task's page: WC-402 |
 | 8.5 | A name is never cut short | Open |  | Projects and Tags names now wrap in every name column (WC-388, PR #352); WC-402 looks at every other table |
 | 8.6 | Search, filters and sort on a list that can grow | By hand | `app/tableFilter.test.ts` | Proposals, Teams, Website pages and the scoring rules |
-| 8.7 | Sorting is a button with `aria-sort` | By hand | `scripts/lib/sortHeading.test.mjs` | The test reads the button and `aria-sort`, not its focus ring. Read-only tables are held (Tables section above). To look at in WC-402 |
+| 8.7 | Sorting is a button with `aria-sort` | Met | `scripts/lib/sortHeading.test.mjs`, `scripts/lib/alphireByHand.test.mjs` | A sort heading is a button with `aria-sort`; no sort rule removes the shared button focus ring. Read-only tables are held (Tables section above) |
 | 8.8 | A new list takes the shape of the one beside it | By hand | Tables section above | Tags follow Projects; Website pages follow Teams |
 | 8.9 | No `style=""` | Exception | | Left: published modules, the page editor, a score token's size and colour from data |
 | 8.10 | A filter bar is one row, never wraps | Open | `app/tableFilter.test.ts` | Proposals, Teams, Website pages and the scoring rules were made one row; the rest are looked at in WC-402 |
-| 9.1 | A dialog is as wide as what is in it | By hand | `scripts/lib/dialogs.test.mjs` | The test reads only the removal question, not a dialog's width |
-| 9.2 | A form in a dialog never scrolls sideways | By hand | `scripts/lib/formLabels.test.mjs` | The test reads the shared form rule, not a dialog that overrides it (the Message form made to scroll sideways would pass). To look at in WC-402 |
-| 9.3 | Box background, corner ×, Escape | By hand | `scripts/lib/dialogs.test.mjs` | The test reads the corner × and Escape, not the box border or background. The Timeline's Screenshot dialog keeps its Close link (held for published pages) |
+| 9.1 | A dialog is as wide as what is in it | Met | `scripts/lib/alphireByHand.test.mjs` | No dialog rule gives a fixed width in px, rem, em or vw; the removal question is `width: max-content`, at most 75vw |
+| 9.2 | A form in a dialog never scrolls sideways | Met | `scripts/lib/formLabels.test.mjs`, `scripts/lib/alphireByHand.test.mjs` | The shared dialog-form rule is `max-width: 100%` and not `overflow: auto` or `scroll`; no dialog-form rule scrolls sideways |
+| 9.3 | Box background, corner ×, Escape | Met | `scripts/lib/dialogs.test.mjs`, `scripts/lib/alphireByHand.test.mjs` | The removal question sits on `--level-1`, draws the corner ×, and is a modal dialog (Escape closes it); every dialog is painted with a box level. The Timeline's Screenshot dialog keeps its Close link (held for published pages) |
 | 10.1 | One line-icon family | By hand | `app/Icon.tsx` | |
 | 10.2 | `!important` is a smell | Exception | | One rule: the phone stack of a published page's sections (held) |
 | 10.3 | Every text box survives a 40-character word | Open | | Several screens set it; a screen that does not is looked at in WC-402 |
-| 10.4 | Layout never lives only inside a breakpoint | Open | | Not checked: WC-401 |
-| 10.5 | An opening section is a `<details>` or has `aria-expanded` | By hand | | No code swaps its own HTML |
-| 10.6 | Real buttons and links; images have alt text | Open | | Not checked: WC-401 |
+| 10.4 | Layout never lives only inside a breakpoint | Met | `scripts/lib/alphireByHand.test.mjs` | A `display`, `position`, `flex-direction` or `grid-template-columns` set inside a width breakpoint must also be set outside one, or be named in `LAYOUT_ONLY_IN_BREAKPOINT` with its reason (eight phone-only hides and stacks today) |
+| 10.5 | An opening section is a `<details>` or has `aria-expanded` | By hand |  | No code swaps its own HTML. WC-401 looked: a test would have to tell an opening section from any other state change, so it stays by hand until a screen adds one |
+| 10.6 | Real buttons and links; images have alt text | Met | `scripts/lib/alphireByHand.test.mjs` | An `<img>` has `alt`; a `div`, `span` or similar with a click handler has a `role`; an `<a>` has an `href` or a `role` |
 | 10.7 | A container's style never reaches the user's own text | By hand | Titles, headings and tabs section above | Comments and descriptions keep their own formatting; to look at in WC-402 |
 | 10.8 | Focus, selection and hover are marked | By hand | `scripts/lib/buttons.test.mjs` | The test covers buttons only: WC-402 for the rest |
 | 10.9 | A page of links is a grid of tiles | By hand | `app/globals.css` (`.dashboard`) | Home's boxes; to look at in WC-402 |
