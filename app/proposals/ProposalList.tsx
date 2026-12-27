@@ -23,6 +23,8 @@ import { TASK_PRIORITIES, type TaskPriority } from "../../core/tasks.ts";
 import { fullDate, PRIORITY_LABEL, shortDate } from "../tasks/listView.ts";
 import SortHeading, { type ColumnSort } from "../SortHeading";
 import { nextColumnSort, sortRows } from "../tableSort";
+import TableSearch from "../TableSearch";
+import { matchesSearch, noMatchText } from "../tableFilter";
 import TitleAction from "../TitleAction";
 import { addProposal, editProposal, removeProposal, type ProposalFields, type ProposalSaveResult } from "./actions";
 
@@ -76,7 +78,25 @@ export default function ProposalList({ proposals, projects }: { proposals: ListP
   const messages = useMessages();
   const columns = 6;
   const [sort, setSort] = useState<ColumnSort<ProposalSortKey>>(null);
-  const shown = sortRows(proposals, sort, proposalValue);
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<ProposalStatus | "">("");
+  const [priorityFilter, setPriorityFilter] = useState<TaskPriority | "">("");
+  const filterId = useId();
+  const filtered = query.trim() !== "" || statusFilter !== "" || priorityFilter !== "";
+  const clearFilters = () => { setQuery(""); setStatusFilter(""); setPriorityFilter(""); };
+  // The row open for editing stays whatever the filters say, so what was typed in it is never thrown away.
+  const matching = proposals.filter((p) =>
+    p.id === editing ||
+    ((statusFilter === "" || p.status === statusFilter) &&
+      (priorityFilter === "" || p.priority === priorityFilter) &&
+      matchesSearch(query, p.title, p.notes, p.owner, STATUS_LABEL[p.status], PRIORITY_LABEL[p.priority], p.points,
+        p.projectId ? projects?.find((t) => t.id === p.projectId)?.name : null)));
+  const shown = sortRows(matching, sort, proposalValue);
+  const noMatch = noMatchText("proposal", [
+    ...(query.trim() ? [`the words “${query.trim()}”`] : []),
+    ...(statusFilter ? [`the status ${STATUS_LABEL[statusFilter]}`] : []),
+    ...(priorityFilter ? [`the priority ${PRIORITY_LABEL[priorityFilter]}`] : []),
+  ]);
   const heading = (key: ProposalSortKey, label: string, className?: string, firstAscending = true) => (
     <SortHeading label={label} columnKey={key} sort={sort} className={className}
       onSort={(k) => setSort(nextColumnSort(sort, k as ProposalSortKey, firstAscending))} />
@@ -108,6 +128,19 @@ export default function ProposalList({ proposals, projects }: { proposals: ListP
         </p>
       ) : (
         <>
+        <TableSearch label="Search Proposals" noun="proposal" query={query} onQuery={setQuery} onClear={clearFilters}
+          filtered={filtered} shown={matching.length} total={proposals.length}>
+          <label htmlFor={`${filterId}-status`}>Status</label>
+          <select id={`${filterId}-status`} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as ProposalStatus | "")}>
+            <option value="">Any status</option>
+            {PROPOSAL_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
+          </select>
+          <label htmlFor={`${filterId}-priority`}>Priority</label>
+          <select id={`${filterId}-priority`} value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value as TaskPriority | "")}>
+            <option value="">Any priority</option>
+            {TASK_PRIORITIES.map((pr) => <option key={pr} value={pr}>{PRIORITY_LABEL[pr]}</option>)}
+          </select>
+        </TableSearch>
         <div className="table-wrap">
         <table className="game members proposals">
           <thead>
@@ -121,6 +154,9 @@ export default function ProposalList({ proposals, projects }: { proposals: ListP
             </tr>
           </thead>
           <tbody>
+            {shown.length === 0 && (
+              <tr><td colSpan={columns} className="note">{noMatch}</td></tr>
+            )}
             {shown.map((p) => (
               <Fragment key={p.id}>
                 {editing === p.id ? (

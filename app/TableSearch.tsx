@@ -1,0 +1,52 @@
+"use client";
+
+/**
+ * The one search bar every filterable table uses (Alphire UX 8.6): a labelled
+ * search box, any extra filters (passed as children), a Clear button that is
+ * there only when something is filtered, and a "Showing N of M" line that
+ * is announced to a screen reader. Escape in the box clears everything. The
+ * table owns the filter state; this only draws it.
+ */
+import { useId, type ReactNode } from "react";
+import { showingLabel } from "./tableFilter";
+
+export default function TableSearch({
+  label,
+  noun,
+  query,
+  onQuery,
+  onClear,
+  filtered,
+  shown,
+  total,
+  children,
+}: {
+  /** The box's label, e.g. "Search Proposals". */
+  label: string;
+  /** One row's name, for "Showing 3 of 12 proposals". */
+  noun: string;
+  query: string;
+  onQuery: (q: string) => void;
+  /** Resets the search and every other filter of the table. */
+  onClear: () => void;
+  /** True when the search or any filter is set. */
+  filtered: boolean;
+  shown: number;
+  total: number;
+  children?: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <div className="table-search" role="search" aria-label={`Filter the ${noun}s`}>
+      <div className="line">
+        <label htmlFor={`${id}-q`}>{label}</label>{" "}
+        <input id={`${id}-q`} type="text" autoComplete="off" value={query} placeholder="Type to filter"
+          onChange={(e) => onQuery(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Escape" && filtered) { e.preventDefault(); onClear(); } }} />
+        {children}
+        {filtered && <button type="button" className="btn" onClick={onClear}>Clear</button>}
+      </div>
+      <p className="note" role="status">{showingLabel(shown, total, noun)}</p>
+    </div>
+  );
+}

@@ -22,6 +22,8 @@ import { TEAM_DESCRIPTION_MAX, TEAM_NAME_MAX, TEAM_SLUG_MAX, type Team, type Tea
 import { KeptErrors, useMessages, WorkingLine } from "../MessageStrip";
 import SortHeading, { type ColumnSort } from "../SortHeading";
 import { nextColumnSort, sortRows } from "../tableSort";
+import TableSearch from "../TableSearch";
+import { matchesSearch, noMatchText } from "../tableFilter";
 import TitleAction from "../TitleAction";
 import {
   addTeamMemberAction, createTeamAction, deleteTeamAction, removeTeamMemberAction, updateTeamAction, type TeamSaveResult,
@@ -75,7 +77,10 @@ export default function TeamManager({
   const messages = useMessages();
   const columns = 4 + (manage ? 1 : 0);
   const [sort, setSort] = useState<ColumnSort<TeamSortKey>>(null);
-  const shown = sortRows(teams, sort, teamValue);
+  const [query, setQuery] = useState("");
+  // The team open for editing stays whatever the search says, so what was typed in it is never thrown away.
+  const matching = teams.filter((t) => t.id === editing || matchesSearch(query, t.name, t.slug, t.description, t.members.length));
+  const shown = sortRows(matching, sort, teamValue);
   const heading = (key: TeamSortKey, label: string, className?: string, firstAscending = true) => (
     <SortHeading label={label} columnKey={key} sort={sort} className={className}
       onSort={(k) => setSort(nextColumnSort(sort, k as TeamSortKey, firstAscending))} />
@@ -108,6 +113,8 @@ export default function TeamManager({
         </p>
       ) : (
         <>
+        <TableSearch label="Search Teams" noun="team" query={query} onQuery={setQuery} onClear={() => setQuery("")}
+          filtered={query.trim() !== ""} shown={matching.length} total={teams.length} />
         <div className="table-wrap">
         <table className="game members teams">
           <thead>
@@ -120,6 +127,9 @@ export default function TeamManager({
             </tr>
           </thead>
           <tbody>
+            {shown.length === 0 && (
+              <tr><td colSpan={columns} className="note">{noMatchText("team", [`the words “${query.trim()}”`])}</td></tr>
+            )}
             {shown.map((t) => (
               <Fragment key={t.id}>
                 {editing === t.id ? (

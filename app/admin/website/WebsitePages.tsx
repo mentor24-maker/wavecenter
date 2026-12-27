@@ -16,6 +16,8 @@ import { useId, useState, useTransition, type FormEvent } from "react";
 import { SITE_PAGE_NAME_MAX, SITE_PAGE_SLUG_MAX, sitePageSlug, type SitePage } from "../../../core/website.ts";
 import SortHeading, { type ColumnSort } from "../../SortHeading";
 import { nextColumnSort, sortRows } from "../../tableSort";
+import TableSearch from "../../TableSearch";
+import { matchesSearch, noMatchText } from "../../tableFilter";
 import { KeptErrors, useMessages, WorkingLine } from "../../MessageStrip";
 import { addPage, type SitePageSaveResult } from "./actions";
 
@@ -42,7 +44,9 @@ export default function WebsitePages({ pages }: { pages: SitePage[] | string }) 
   const id = useId();
   const [sort, setSort] = useState<ColumnSort<PageSortKey>>(null);
   const list = typeof pages === "string" ? [] : pages;
-  const shown = sortRows(list, sort, pageValue);
+  const [query, setQuery] = useState("");
+  const matching = list.filter((p) => matchesSearch(query, p.name, p.slug, pageValue(p, "status")));
+  const shown = sortRows(matching, sort, pageValue);
   const heading = (key: PageSortKey, label: string, className?: string, firstAscending = true) => (
     <SortHeading label={label} columnKey={key} sort={sort} className={className}
       onSort={(k) => setSort(nextColumnSort(sort, k as PageSortKey, firstAscending))} />
@@ -97,6 +101,10 @@ export default function WebsitePages({ pages }: { pages: SitePage[] | string }) 
         </p>
       ) : (
         <>
+          {list.length > 0 && (
+            <TableSearch label="Search Pages" noun="page" query={query} onQuery={setQuery} onClear={() => setQuery("")}
+              filtered={query.trim() !== ""} shown={matching.length} total={list.length} />
+          )}
           <div className="table-wrap">
           <table className="game members">
             <thead>
@@ -111,7 +119,9 @@ export default function WebsitePages({ pages }: { pages: SitePage[] | string }) 
               {shown.length === 0 ? (
                 <tr>
                   <td colSpan={4} className="note">
-                    No pages yet. Open New page above, give it a name and an address, and click Make page.
+                    {list.length === 0
+                      ? "No pages yet. Open New page above, give it a name and an address, and click Make page."
+                      : noMatchText("page", [`the words “${query.trim()}”`])}
                   </td>
                 </tr>
               ) : (
