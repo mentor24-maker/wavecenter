@@ -108,6 +108,8 @@ export function buttonWords(button) {
     if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) out.push(n.text.trim());
     else if (ts.isTemplateExpression(n)) out.push(n.head.text.trim());
     else if (ts.isJsxText(n)) out.push(n.text.trim());
+    // words passed in as a prop: {saveLabel}, {props.submitLabel} stand for a Save button
+    else if (ts.isIdentifier(n) && /^(save|submit)Label$/.test(n.text) && !(ts.isPropertyAccessExpression(n.parent) && n.parent.expression === n)) out.push('Save');
     ts.forEachChild(n, visit);
   };
   for (const c of button.children) visit(c);
@@ -144,8 +146,17 @@ test('3.2: the detector reads words inside { } and both sides of a ? :', () => {
   assert.equal(buttonKindProblems(parse('const a = <button className="btn">Save</button>;'), 'x.tsx').length, 1);
   assert.equal(buttonKindProblems(parse('const a = <button className="btn">{pending ? "Saving…" : "Save"}</button>;'), 'x.tsx').length, 1);
   assert.equal(buttonKindProblems(parse('const a = <button className="btn">{busy ? "Removing…" : "Remove"}</button>;'), 'x.tsx').length, 1);
+  assert.equal(buttonKindProblems(parse('const a = <button className="btn">{pending ? "Saving…" : saveLabel}</button>;'), 'x.tsx').length, 1);
+  assert.equal(buttonKindProblems(parse('const a = <button className="btn">{props.submitLabel}</button>;'), 'x.tsx').length, 1);
+  assert.equal(buttonKindProblems(parse('const a = <button className="btn btn-save">{saveLabel}</button>;'), 'x.tsx').length, 0);
   assert.equal(buttonKindProblems(parse('const a = <button className="btn btn-save">{pending ? "Saving…" : "Save"}</button>;'), 'x.tsx').length, 0);
   assert.equal(buttonKindProblems(parse('const a = <button className="btn btn-danger">{`Delete`}</button>;'), 'x.tsx').length, 0);
+});
+
+test('3.6: the focus-ring check sees outline: 0px', () => {
+  const r = cssRules('.btn-save:focus-visible { outline: 0px } .btn:focus-visible { outline: 0 none } .btn-x:focus-visible { outline: 0.5px solid red }');
+  const bad = r.filter((x) => /outline\s*:\s*(none|0(px)?)(?![\w.-])/.test(x.body)).map((x) => x.selector);
+  assert.deepEqual(bad, ['.btn-save:focus-visible', '.btn:focus-visible']);
 });
 
 test('3.2: the removal question draws its red button as btn-danger and its Cancel as plain btn', () => {
@@ -199,7 +210,7 @@ test('3.6: no rule takes the focus ring off a button', () => {
   for (const r of rules) {
     for (const sel of selectors(r)) {
       if (!/\.btn|button/.test(sel) || !/focus/.test(sel + r.body) && !/outline/.test(r.body)) continue;
-      if (/outline\s*:\s*(none|0)\b/.test(r.body) || /outline-style\s*:\s*none/.test(r.body)) problems.push(`${sel} removes the outline`);
+      if (/outline\s*:\s*(none|0(px)?)(?![\w.-])/.test(r.body) || /outline-style\s*:\s*none/.test(r.body)) problems.push(`${sel} removes the outline`);
     }
   }
   assert.deepEqual(problems, []);
@@ -216,7 +227,7 @@ const OWN_H1 = {
 /** Every rule that sets the title's size or weight on a selector ending in h1, other than the one plain `h1` rule and the held looks. */
 export function titleOverrides(ruleList) {
   return ruleList
-    .filter((r) => r.selector !== 'h1' && /font-size|font-weight/.test(r.body) && !HELD_H1_LOOKS.some((h) => r.selector.includes(h)))
+    .filter((r) => (r.selector !== 'h1' || r.media) && /font-size|font-weight|(^|[;\s])font\s*:/.test(r.body) && !HELD_H1_LOOKS.some((h) => r.selector.includes(h)))
     .flatMap((r) => selectors(r))
     .filter((sel) => /(^|[\s>+~)])h1$/.test(sel));
 }
@@ -244,6 +255,9 @@ test('4.1: each own-title page in OWN_H1 still draws an <h1>', () => {
 test('4.1: the detector sees "main h1" and ".tasks-heading h1" resizing the title', () => {
   const bad = cssRules('main h1 { font-size: 3rem } .x h1 { font-weight: 400 } .tasks-heading h1 { margin: 0 } .landing-intro h1 { font-size: 2rem }');
   assert.deepEqual(titleOverrides(bad), ['main h1', '.x h1']);
+  assert.deepEqual(titleOverrides(cssRules('@media (max-width: 600px) { h1 { font-size: 3rem } }')), ['h1']);
+  assert.deepEqual(titleOverrides(cssRules('main h1 { font: 400 3rem serif }')), ['main h1']);
+  assert.deepEqual(titleOverrides(cssRules('h1 { font-size: 1px }')), []);
 });
 
 test('4.2: a title is the bare name: no colon, arrow or dash in it, the trail carries the way down', () => {
@@ -295,6 +309,33 @@ test('4.5: headings are never spaced capitals or a pill, outside the held publis
 });
 
 // ---- 5.1 / 5.3 tabs ----
+/** What is inside a tab bar (a JSX element) that is not a link: every element drawn in it must be a Link or an <a> with an href; elements inside a link (an icon, a badge) are fine. */
+export function tabProblems(navElement) {
+  const problems = [];
+  const visit = (n) => {
+    if (ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n)) {
+      const open = ts.isJsxElement(n) ? n.openingElement : n;
+      const tag = open.tagName.getText();
+      const hasHref = open.attributes.properties.some((a) => ts.isJsxAttribute(a) && a.name.getText() === 'href');
+      if (!['Link', 'a'].includes(tag) || !hasHref) problems.push(`<${tag}> in a tab bar is not a link with an href`);
+      return;
+    }
+    ts.forEachChild(n, visit);
+  };
+  if (ts.isJsxElement(navElement)) for (const c of navElement.children) visit(c);
+  return problems;
+}
+test('5.3: the tab detector fails a span with a role, a div with a click and a link with no href', () => {
+  const nav = (inner) => {
+    const sf = ts.createSourceFile('x.tsx', `const a = <nav className="tabs">${inner}</nav>;`, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    return jsxElements(sf).find((e) => e.tag === 'nav').node.parent;
+  };
+  assert.equal(tabProblems(nav('<Link href="/a">A</Link><a href="/b">B</a>')).length, 0);
+  assert.equal(tabProblems(nav('{items.map((p) => <Link key={p} href={p}>{p}</Link>)}')).length, 0);
+  assert.equal(tabProblems(nav('<span role="link">A</span>')).length, 1);
+  assert.equal(tabProblems(nav('<div onClick={f}>A</div>')).length, 1);
+  assert.equal(tabProblems(nav('<Link>A</Link>')).length, 1);
+});
 test('5.1 and 5.3: a tab bar is a nav of links on its own row under the title, reachable by keyboard', () => {
   const bars = elements.filter((e) => classes(e).includes('tabs'));
   assert.ok(bars.length >= 2, 'the Game and Comm tab bars were not found');
@@ -312,17 +353,32 @@ test('5.1 and 5.3: a tab bar is a nav of links on its own row under the title, r
     assert.doesNotMatch(src, /tabIndex=\{?["']?-1/, `${f}: a tab is taken out of the Tab order`);
     assert.match(src, /aria-current/, `${f}: the open tab says so`);
   }
-  const bad = rulesFor(/\.tabs/).filter((r) => /outline\s*:\s*(none|0)|display\s*:\s*none|pointer-events\s*:\s*none/.test(r.body)).map((r) => r.selector);
+  for (const b of bars) assert.deepEqual(tabProblems(b.node.parent), [], `${b.file}:${b.line}`);
+  const bad = rulesFor(/\.tabs/).filter((r) => /outline\s*:\s*(none|0(px)?)(?![\w.-])|display\s*:\s*none|pointer-events\s*:\s*none/.test(r.body)).map((r) => r.selector);
   assert.deepEqual(bad, []);
 });
 
 // ---- 6.4 / 6.5 form boxes ----
+/** Class names put on an <input>, <select> or <textarea> anywhere in the source (published pages and the editor are held). */
+const BOX_CLASSES = new Set(elements.filter((e) => ['input', 'select', 'textarea'].includes(e.tag) && !HELD(e.file)).flatMap((e) => classes(e)).filter((c) => /^[\w-]+$/.test(c)));
+/** Does the selector's last part name one of those classes, such as `.task .points`? */
+export function endsInBoxClass(sel, boxClasses = BOX_CLASSES) {
+  const last = sel.split(/[\s>+~]+/).pop();
+  return [...last.matchAll(/\.([\w-]+)/g)].some((m) => boxClasses.has(m[1]));
+}
+test('6.4: a rule for a class put on a box is read as a rule for a box', () => {
+  assert.equal(endsInBoxClass('.task .points', new Set(['points'])), true);
+  assert.equal(endsInBoxClass('.task .points-note', new Set(['points'])), false);
+  assert.equal(endsInBoxClass('.points .other', new Set(['points'])), false);
+  assert.ok(BOX_CLASSES.has('points'), 'the Tasks points box was not found: update this check');
+});
 const FIELD_SELECTOR = /(^|[\s>,])(input|select|textarea)([.:\[#\s>]|$)|\b(input|select|textarea)\b/;
 // A box that fills the width of what holds it, on purpose: each is named with its reason.
 const FILLS_ITS_HOLDER = [
   { selector: 'textarea', why: 'the plain element rule: published pages, the editor and the signed-out pages keep it' },
   { selector: '.add textarea', why: 'the Add Task box\'s Details fills its folded box' },
   { selector: '.task .col-title input', why: 'a box in a table row fills its column (in-row boxes keep their own sizes, WC-385)' },
+  { selector: '.task .points', why: 'the points box in a table row fills its column (WC-385)' },
   { selector: '.task select', why: 'a box in a table row fills its column (WC-385)' },
   { selector: '.filters input[type="search"]', why: 'the search box fills the filter bar and is capped by --field-w-long in the form-box block' },
   { selector: '.rule-cell-inner > input', why: 'a box in a scoring-rule cell fills its cell (WC-385)' },
@@ -348,7 +404,7 @@ test('6.4: no box is width: 100% unless it is named here with its reason; the ot
   for (const r of rules) {
     for (const sel of selectors(r)) {
       const d = decls(r.body);
-      if (!FIELD_SELECTOR.test(sel) || !/^100%$/.test(d.width || '')) continue;
+      if (!/^100%$/.test(d.width || '') || !(FIELD_SELECTOR.test(sel) || endsInBoxClass(sel))) continue;
       if (/\.site|\.keeps-look|\.landing|\.builder|\.module|\.editor/.test(sel)) continue; // held published pages, editor, signed-out pages
       if (!FILLS_ITS_HOLDER.some((e) => e.selector === sel)) problems.push(`${sel} is width: 100%`);
     }
@@ -380,7 +436,7 @@ test('6.5: the shared box rule holds the style, and no width class changes it', 
     }
   }
   assert.deepEqual(problems, []);
-  const noRing = rulesFor(/input|select|textarea/).filter((r) => /:focus/.test(r.selector) && /outline\s*:\s*(none|0)\b/.test(r.body)).map((r) => r.selector);
+  const noRing = rulesFor(/input|select|textarea/).filter((r) => /:focus/.test(r.selector) && /outline\s*:\s*(none|0(px)?)(?![\w.-])/.test(r.body)).map((r) => r.selector);
   assert.deepEqual(noRing, [], 'a box loses its focus ring');
 });
 
@@ -389,7 +445,7 @@ test('8.7: a sort heading is a button with aria-sort, and its focus ring is neve
   const src = readFileSync(`${root}app/SortHeading.tsx`, 'utf8');
   assert.match(src, /<button/);
   assert.match(src, /aria-sort/);
-  const bad = rulesFor(/\.sort|th|\[aria-sort/).filter((r) => selectors(r).some((s) => /sort/.test(s)) && /outline\s*:\s*(none|0)\b/.test(r.body)).map((r) => r.selector);
+  const bad = rulesFor(/\.sort|th|\[aria-sort/).filter((r) => selectors(r).some((s) => /sort/.test(s)) && /outline\s*:\s*(none|0(px)?)(?![\w.-])/.test(r.body)).map((r) => r.selector);
   assert.deepEqual(bad, []);
   const base = rules.find((r) => /^input:focus-visible/.test(r.selector));
   assert.ok(base && /button:focus-visible/.test(base.selector), 'buttons lose their shared focus ring');
