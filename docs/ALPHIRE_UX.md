@@ -230,9 +230,9 @@ any row is missing; or if an **Open** row names no follow-up ticket. The words:
 | 6.1 | A permanent label on every box | Met | `scripts/lib/formLabels.test.mjs` | Boxes in table rows are named by their column and an aria-label |
 | 6.2 | Short settings beside, text boxes above | By hand | WC-385 (Form boxes section above) | `app/Field.tsx` draws both |
 | 6.3 | Labels and boxes left-aligned | By hand | WC-385 (Form boxes section above) | Looked at in WC-399 |
-| 6.4 | A box sized to what goes in it | Open | `scripts/lib/formLabels.test.mjs` | The test reads that the three width classes exist, not that boxes use them. Not met: the Message form's boxes are `width: 100%` (`dialog.message-form input`, `.message-compose input`). Boxes in table rows keep their own sizes (WC-385). WC-399 |
+| 6.4 | A box sized to what goes in it | Open | `scripts/lib/formLabels.test.mjs` | The test reads that the three width classes exist, not that boxes use them. The Message form's boxes now use the long width (WC-399 slice A), so none is `width: 100%`; the test still does not check it. Boxes in table rows keep their own sizes (WC-385). WC-399 |
 | 6.5 | Box style | By hand | `scripts/lib/formLabels.test.mjs` | The test reads the shared box rule, not an override (a `.w-long` box with no border and a glow would pass). Published pages, the editor and the signed-out pages keep the plain rules. Looked at in WC-399 |
-| 6.6 | Nothing overlaps or is pushed out of view | Open | | Teams (a team's members open) and a task's page scroll sideways at 390px: WC-399 |
+| 6.6 | Nothing overlaps or is pushed out of view | Open | | Teams (a team's members open) and a task's page now fit at 390px and 360px (WC-399 slice A, walked in a browser); the other screens are still to walk: WC-399 |
 | 6.7 | Radios and checkboxes: control on the left | By hand | WC-385 (Form boxes section above) | |
 | 6.8 | A label wraps one simple control | By hand | `app/Field.tsx` | |
 | 6.9 | The right control; every filter can be cleared | By hand | Tables section above | Clear button on every table with a search |

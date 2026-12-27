@@ -26,6 +26,7 @@ import ConfirmDialog from "../ConfirmDialog";
 import DialogClose from "../DialogClose";
 import Icon from "../Icon";
 import { focusFirstField } from "../focusField";
+import { useHoldEscape } from "../holdEscape";
 import { DialogStrip, KeptErrors, useMessages, WorkingLine } from "../MessageStrip";
 import { useEffect, useId, useRef, useState, useTransition, type FormEvent, type SyntheticEvent } from "react";
 import {
@@ -201,6 +202,8 @@ function MeetingDay({
   function onCancel(e: SyntheticEvent) {
     if (busy) e.preventDefault();
   }
+  // A third Escape would get past that, so hold the key itself during the save.
+  useHoldEscape(busy);
 
   const current = editing && editing !== "new" ? meetings.find((m) => m.id === editing) ?? null : null;
 

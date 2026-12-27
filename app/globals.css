@@ -386,7 +386,7 @@ main {
    the title, a section, a sub-section; none in capitals or spaced out. */
 h1 {
   font-size: var(--page-title-size); font-weight: 800; line-height: var(--leading-tight);
-  margin: 0 0 var(--space-2);
+  margin: 0 0 var(--space-2); overflow-wrap: anywhere; /* a long unbroken title wraps, never widens the page (Alphire UX 8.4) */
 }
 
 h2 {
@@ -743,7 +743,9 @@ main:not(.keeps-look) dialog form { max-width: 100%; overflow: visible; }
 
 /* Attached files: pictures as small thumbnails, other files as links. A long
    file name wraps instead of pushing the page sideways on a phone. */
-label.attach { cursor: pointer; align-self: center; }
+label.attach { cursor: pointer; align-self: center; position: relative; }
+/* The file box is hidden by size, not removed, so Tab reaches it: its label shows the ring (Alphire UX 9.1). */
+label.attach:has(input:focus-visible) { outline: 2px solid var(--focus-ring-color); outline-offset: 2px; }
 label.attach:has(input:disabled) { opacity: 0.5; cursor: default; }
 .files { list-style: none; padding: 0; margin: var(--space-1) 0 0; display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space); }
 .task .files { padding-left: var(--space-8); font-size: var(--text-base); }
@@ -893,8 +895,13 @@ table.grants .num { text-align: center; padding: 0.5rem 0.75rem; }
 table.proposals td { overflow-wrap: anywhere; }
 .proposal-form input.points { width: 5rem; }
 .team-member-list { list-style: none; padding: 0; margin: 0 0 var(--space-3); }
-.team-member-list li { padding: var(--space-1) 0; }
+.team-member-list li { padding: var(--space-1) 0; overflow-wrap: anywhere; }
+/* A long email in the add-a-member list shrinks the box instead of widening the page (Alphire UX 8.4). */
+.team-members .filters .field { min-width: 0; max-width: 100%; }
+.team-members select { max-width: 100%; }
 table.teams td { overflow-wrap: anywhere; }
+/* A row opened under a team (its members, its edit form) stays inside the visible box when the table is wider than a phone, so nothing is cut off at the edge (Alphire UX 8.4). */
+table.teams td[colspan]:not(.no-match) > * { position: sticky; left: 0; max-width: 100cqw; }
 table.teams .num { padding-right: 1.5rem; }
 
 /* Whose a task is, under its date; and the vote line under every task. */
@@ -1012,12 +1019,12 @@ dialog.message-form {
 dialog.message-form::backdrop { background: var(--black-45, rgb(0 0 0 / 0.45)); }
 dialog.message-form h2 { margin-top: 0; }
 dialog.message-form label { display: block; margin-bottom: 0.75rem; font-weight: 600; }
-dialog.message-form input, dialog.message-form textarea { display: block; width: 100%; margin-top: 0.25rem; font-weight: 400; }
+dialog.message-form input, dialog.message-form textarea { display: block; width: var(--field-w-long); max-width: 100%; margin-top: 0.25rem; font-weight: 400; }
 dialog.message-form .buttons { display: flex; gap: 1rem; align-items: center; }
 .messaging h3 { font-size: var(--text-md); margin: var(--space-4) 0 var(--space-2); }
 .message-compose { max-width: none; margin-bottom: var(--space-3); }
 .message-compose label { display: flex; flex-direction: column; gap: var(--space-1); font-weight: 600; }
-.message-compose input, .message-compose select, .message-compose textarea { font-weight: 400; width: 100%; }
+.message-compose input, .message-compose select, .message-compose textarea { font-weight: 400; width: var(--field-w-long); max-width: 100%; }
 .message-compose .buttons { display: flex; gap: var(--space); align-items: center; }
 .message-compose .message-field { display: flex; flex-direction: column; gap: var(--space-1); }
 .message-compose .message-field > span { font-weight: 600; }
@@ -1515,7 +1522,9 @@ table.calendar td button:hover { border-color: var(--accent); }
 table.calendar td.today button { border-color: var(--accent); font-weight: 700; }
 table.calendar td.has-meeting button { background: var(--level-2); }
 table.calendar .meeting-dot { font-size: 0.7rem; color: var(--accent); line-height: 1; }
-dialog.meeting-dialog { max-height: calc(100vh - 2rem); overflow-y: auto; }
+/* Centred by hand: Chrome puts a tall dialog's spare room all above it, which sat it at the bottom of the window. */
+dialog.meeting-dialog { max-height: calc(100dvh - 2rem); overflow-y: auto; }
+dialog.meeting-dialog[open] { inset: 50% auto auto 50%; margin: 0; translate: -50% -50%; }
 dialog.meeting-dialog .meeting-list { list-style: none; padding: 0; margin: 0 0 0.5rem; }
 dialog.meeting-dialog .meeting-list > li { border-top: 1px solid var(--line); padding-top: 0.5rem; }
 dialog.meeting-dialog .meeting-list h3 { margin: 0 0 0.25rem; }

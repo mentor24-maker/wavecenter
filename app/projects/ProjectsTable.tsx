@@ -103,9 +103,11 @@ export default function ProjectsTable({ projects }: { projects: ViewProject[] })
             </tr>
           ) : shown.length === 0 ? (
             <tr>
-              <td colSpan={5}>
+              <td className="note no-match" colSpan={5}>
+                <div className="no-match-text">
                 <span className="note" role="status">No projects match this filter. </span>
                 <button type="button" className="btn btn-sm" onClick={() => setFilter(NO_PROJECT_FILTER)}>Clear the Filters</button>
+                </div>
               </td>
             </tr>
           ) : (
