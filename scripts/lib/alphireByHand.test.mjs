@@ -157,6 +157,7 @@ test('3.6: the focus-ring check sees outline: 0px', () => {
   const r = cssRules('.btn-save:focus-visible { outline: 0px } .btn:focus-visible { outline: 0 none } .btn-x:focus-visible { outline: 0.5px solid red }');
   const bad = r.filter((x) => /outline\s*:\s*(none|0(px)?)(?![\w.-])/.test(x.body)).map((x) => x.selector);
   assert.deepEqual(bad, ['.btn-save:focus-visible', '.btn:focus-visible']);
+  assert.ok(/outline-width\s*:\s*0(px)?(?![\w.-])/.test('.btn:focus-visible { outline-width: 0; }'));
 });
 
 test('3.2: the removal question draws its red button as btn-danger and its Cancel as plain btn', () => {
@@ -166,24 +167,39 @@ test('3.2: the removal question draws its red button as btn-danger and its Cance
 });
 
 // ---- 3.3 two heights; 3.4 shape; 3.6 focus ----
-const BTN_SELECTOR = /(^|[\s>+~,])(button|a|label)?\.btn(?![\w-])|\.btn-(primary|save|danger)(?![\w-])/;
-test('3.3: a kind only sets colours; the two heights come from .btn and .btn-sm alone', () => {
+const BTN_SELECTOR = /(^|[\s>+~,])(button|a|label)?\.btn(?![\w-])|\.btn-(primary|save|danger|sm)(?![\w-])/;
+/** Problems with button heights and kinds in a list of rules: a kind sets only colour names; a height is set only in the one base `.btn` rule and the one base `.btn-sm` rule, both outside any @media. */
+export function buttonHeightProblems(ruleList) {
   const problems = [];
-  for (const r of rules) {
+  const seen = { '.btn': 0, '.btn-sm': 0 };
+  for (const r of ruleList) {
     for (const sel of selectors(r)) {
-      if (!BTN_SELECTOR.test(sel) || sel.includes('::') ) continue;
+      if (!BTN_SELECTOR.test(sel) || sel.includes('::')) continue;
       const kindOnly = /^\.btn-(primary|save|danger)$/.test(sel);
       const d = decls(r.body);
       const sizeProps = Object.keys(d).filter((k) => /^(height|min-height|max-height)$/.test(k));
       if (kindOnly) {
         const nonVars = Object.keys(d).filter((k) => !k.startsWith('--'));
         if (nonVars.length) problems.push(`${sel} sets ${nonVars.join(', ')}: a kind sets only colour names`);
-      } else if (sizeProps.length && !/^\.btn(-sm)?$/.test(sel)) {
-        problems.push(`${sel} sets ${sizeProps.join(', ')}: heights belong to .btn and .btn-sm`);
+      } else if (sizeProps.length) {
+        if (!/^\.btn(-sm)?$/.test(sel)) problems.push(`${sel} sets ${sizeProps.join(', ')}: heights belong to .btn and .btn-sm`);
+        else if (r.media) problems.push(`${sel} sets ${sizeProps.join(', ')} inside ${r.media}: a height is set once, outside any breakpoint`);
+        else if (++seen[sel] > 1) problems.push(`${sel} sets ${sizeProps.join(', ')} a second time: a height is set in one rule only`);
       }
     }
   }
-  assert.deepEqual(problems, []);
+  return problems;
+}
+test('3.3: the height detector fails a second .btn height and one inside a breakpoint', () => {
+  const ok = '.btn { min-height: 32px } .btn-sm { min-height: 24px }';
+  assert.deepEqual(buttonHeightProblems(cssRules(ok)), []);
+  assert.equal(buttonHeightProblems(cssRules(ok + ' .btn { min-height: 48px }')).length, 1);
+  assert.equal(buttonHeightProblems(cssRules(ok + ' @media (max-width: 700px) { .btn { min-height: 48px } }')).length, 1);
+  assert.equal(buttonHeightProblems(cssRules(ok + ' .btn-sm { height: 10px }')).length, 1);
+  assert.equal(buttonHeightProblems(cssRules(ok + ' .btn .x { height: 10px }')).length, 1);
+});
+test('3.3: a kind only sets colours; the two heights come from .btn and .btn-sm alone', () => {
+  assert.deepEqual(buttonHeightProblems(rules), []);
   const base = decls(rules.find((r) => r.selector === '.btn').body);
   assert.match(base['min-height'], /var\(--btn-height\)/);
   const sm = decls(rules.find((r) => r.selector === '.btn-sm').body);
@@ -210,7 +226,7 @@ test('3.6: no rule takes the focus ring off a button', () => {
   for (const r of rules) {
     for (const sel of selectors(r)) {
       if (!/\.btn|button/.test(sel) || !/focus/.test(sel + r.body) && !/outline/.test(r.body)) continue;
-      if (/outline\s*:\s*(none|0(px)?)(?![\w.-])/.test(r.body) || /outline-style\s*:\s*none/.test(r.body)) problems.push(`${sel} removes the outline`);
+      if (/outline\s*:\s*(none|0(px)?)(?![\w.-])/.test(r.body) || /outline-style\s*:\s*none/.test(r.body) || /outline-width\s*:\s*0(px)?(?![\w.-])/.test(r.body)) problems.push(`${sel} removes the outline`);
     }
   }
   assert.deepEqual(problems, []);
@@ -375,7 +391,7 @@ test('6.4: a rule for a class put on a box is read as a rule for a box', () => {
 const FIELD_SELECTOR = /(^|[\s>,])(input|select|textarea)([.:\[#\s>]|$)|\b(input|select|textarea)\b/;
 // A box that fills the width of what holds it, on purpose: each is named with its reason.
 const FILLS_ITS_HOLDER = [
-  { selector: 'textarea', why: 'the plain element rule: published pages, the editor and the signed-out pages keep it' },
+  { selector: 'textarea', why: 'the plain element rule: published pages, the editor and the signed-out pages keep it, and so do Details on Proposals, Description on Teams, Notes on Meetings and Short Bio on Profile, which have no width class and fill their form' },
   { selector: '.add textarea', why: 'the Add Task box\'s Details fills its folded box' },
   { selector: '.task .col-title input', why: 'a box in a table row fills its column (in-row boxes keep their own sizes, WC-385)' },
   { selector: '.task .points', why: 'the points box in a table row fills its column (WC-385)' },
