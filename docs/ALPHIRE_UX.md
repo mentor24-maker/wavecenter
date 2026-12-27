@@ -16,7 +16,7 @@ colour is brought in.
 WC-381 took section 2, the base values. WC-382 took sections 1, 4 and 5:
 capital letters, the title row and headings, and tabs (below). WC-383 takes section 3,
 buttons (below), in slices. Dialogs, forms, messages and tables follow in
-WC-384 to WC-389. WC-385 took section 6, form boxes (below).
+WC-384 to WC-389. WC-385 took section 6, form boxes (below). WC-389, slice A, wrote the rule-by-rule table ("Every rule, sections 1 to 10", below); the browser walk is WC-399 and the written-out sizes WC-400.
 
 ## Where the values live
 
@@ -181,6 +181,94 @@ links drawn as small buttons are done (WC-392): see the last bullet.
   in `NOT_A_KIND`), and, because published pages share them, the header, the
   emoji toggle and the Timeline slider's Close.
 
+## Every rule, sections 1 to 10 (WC-389, slice A)
+
+Written on 2026-12-27 from the code and the tests, with no browser (Dane chose
+slice A on WC-389). The test in `scripts/lib/alphireRuleTable.test.mjs` (in
+`npm run verify`) fails if a rule from 1.1 to 10.10 is missing from the table
+or listed twice; if a **Met** row names no file that exists; if a file named in
+any row is missing; or if an **Open** row names no follow-up ticket. The words:
+
+- **Met**: a check in `npm run verify` fails if the rule breaks. The check is named.
+- **By hand**: done, and written down in this file or a ticket, but nothing checks it yet.
+- **Exception**: held on purpose, with its reason and who chose it.
+- **Open**: not yet met or not yet looked at. WC-399 (a walk in a real browser) or WC-400 (written-out sizes) settles it.
+
+| Rule | What it asks | Status | What checks it | Notes |
+|---|---|---|---|---|
+| 1.1 | Title Case on buttons, headings, labels, tabs | Met | `scripts/lib/screenTitles.test.mjs` | Held exceptions: the Members permission names, small `<dt>` names, published pages |
+| 1.2 | Sentences, names and software words stay as written | Met | `scripts/lib/screenTitles.test.mjs` | The check reads only the words listed in "What the Title Case check reads" |
+| 1.3 | The word-by-word rule | Met | `scripts/lib/screenTitles.test.mjs` | The rule is `scripts/lib/titleCase.mjs`. A small word that is part of the verb is capitalised by hand |
+| 1.4 | The label check fails when it finds far fewer labels | Met | `scripts/lib/screenTitles.test.mjs` | Fails under 300 labels found |
+| 2.1 | No colour or size written into a rule | Open | `scripts/lib/alphireUx.test.mjs` | Colours: met, the test fails on one. Sizes: about 40 written-out font sizes and 150 spacing values remain: WC-400 |
+| 2.2 | The shared names and values are the same | Met | `scripts/lib/alphireUx.test.mjs` | The copy matches the recorded commit and fingerprint |
+| 2.3 | A new colour gets a name first | Met | `scripts/lib/alphireUx.test.mjs` | Only look names are redefined; no colour written in a rule |
+| 2.4 | Text readable on what it sits on | Met | `scripts/lib/alphireUx.test.mjs` | 4.5 to 1 on every box level, both modes |
+| 2.5 | The system font | Exception | `scripts/lib/alphireUx.test.mjs` | WaveCenter keeps its own `--font-sans` (Dane, 2026-12-25) |
+| 2.6 | An app's own tokens come after the shared ones | Met | `scripts/lib/alphireUx.test.mjs` | The shared file loads first |
+| 2.7 | Dark borders, 4.5 to 1 against their background | Open | `scripts/lib/alphireUx.test.mjs` | The gold hairline measures 3.0 to 4.1 on the box levels in light mode and 3.5 to 6.0 in dark: Dane's call, in WC-399 |
+| 3.1 | Every button is `btn` plus a kind | Open | `scripts/lib/buttons.test.mjs` | 77 buttons in 15 files are still counted as not moved (`buttons.pending.json`), most in the page editor and published pages, which are held: WC-399 |
+| 3.2 | The four kinds | Met | `scripts/lib/buttons.test.mjs` | |
+| 3.3 | Two heights | Met | `scripts/lib/buttons.test.mjs` | |
+| 3.4 | Shape: text size, weight, border, never wrapping | Met | `scripts/lib/buttons.test.mjs` | |
+| 3.5 | Disabled is a colour, never a fade | Met | `scripts/lib/buttons.test.mjs` | |
+| 3.6 | Focus is visible | Met | `scripts/lib/buttons.test.mjs` | |
+| 3.7 | One main action per screen, in the title row | By hand | WC-391 (Buttons section above) | One blue per screen was set by hand; nothing counts them. Counted in WC-399 |
+| 3.8 | An icon-only button is a square with an aria-label | By hand | WC-392 (Buttons section above) | `scripts/lib/formLabels.test.mjs` does not read these; sizes are looked at in WC-399 |
+| 3.9 | A choice in a dialog is blue, a Save is green | By hand | WC-391 (Buttons section above) | Looked at in WC-399 |
+| 3.10 | Row actions are icons | By hand | WC-392 (Buttons section above) | Looked at in WC-399 |
+| 3.11 | A control that is not a kind is listed with its reason | Met | `scripts/lib/buttons.test.mjs` | `NOT_A_KIND` |
+| 4.1 | One title row, one `<h1>` | Met | `scripts/lib/screenTitles.test.mjs` | Held: the signed-out pages, Home's boxes, published pages |
+| 4.2 | The bare title, with a trail where pages nest | Met | `scripts/lib/screenTitles.test.mjs` | |
+| 4.3 | At most one line under the title, 150 characters | Open | `app/TitleRow.tsx` | The length is not checked: WC-399 |
+| 4.4 | Three heading levels, none bigger than the title | By hand | Titles, headings and tabs section above | Looked at in WC-399 |
+| 4.5 | No spaced capitals, no pill as a heading | Met | `scripts/lib/screenTitles.test.mjs` | Held: published pages keep theirs |
+| 4.6 | A busy screen's toolbar sits under the title row | By hand | Tables section above | Looked at in WC-399 |
+| 5.1 | A tab bar is its own row under the title | Met | `scripts/lib/screenTitles.test.mjs` | Game and Comm use the one `.tabs` bar |
+| 5.2 | A tab's size, weight and underline | By hand | `app/globals.css` (`.tabs`) | Looked at in WC-399 |
+| 5.3 | Tabs reachable from the keyboard | Met | `scripts/lib/screenTitles.test.mjs` | Links with `aria-current`, the form 5.3 allows |
+| 6.1 | A permanent label on every box | Met | `scripts/lib/formLabels.test.mjs` | Boxes in table rows are named by their column and an aria-label |
+| 6.2 | Short settings beside, text boxes above | By hand | WC-385 (Form boxes section above) | `app/Field.tsx` draws both |
+| 6.3 | Labels and boxes left-aligned | By hand | WC-385 (Form boxes section above) | Looked at in WC-399 |
+| 6.4 | A box sized to what goes in it | Met | `scripts/lib/formLabels.test.mjs` | The three width classes; boxes in table rows keep their own sizes (left for later in WC-385) |
+| 6.5 | Box style | Met | `scripts/lib/formLabels.test.mjs` | Published pages, the editor and the signed-out pages keep the plain rules |
+| 6.6 | Nothing overlaps or is pushed out of view | Open | | Teams (a team's members open) and a task's page scroll sideways at 390px: WC-399 |
+| 6.7 | Radios and checkboxes: control on the left | By hand | WC-385 (Form boxes section above) | |
+| 6.8 | A label wraps one simple control | By hand | `app/Field.tsx` | |
+| 6.9 | The right control; every filter can be cleared | By hand | Tables section above | Clear button on every table with a search |
+| 6.10 | Label wrapping is a setting of each form and table | Exception | | The rulebook says it is built later in each app; not built here |
+| 7.1 | One strip between the header and the page | Exception | `app/lib/messageStrip.test.ts` | Held: in a row or a long list the strip floats over (Dane, 2026-12-26); Sign In and its siblings keep the error beside the form |
+| 7.2 | After a Save, a small card that fades | Exception | `app/lib/messageStrip.test.ts` | WaveCenter shows the saved news in the strip, which closes after four seconds (Dane, 2026-12-26) |
+| 7.3 | An error says what happened and names the thing | Met | `app/lib/messageStrip.test.ts` | Each message names its proposal, member or row |
+| 7.4 | An empty list says what it would hold and why | By hand | CLAUDE.md engineering rule 7 | Looked at in WC-399 |
+| 7.5 | When one action can mean two things, ask | By hand | | No screen has this today |
+| 7.6 | Words never cut through | Open | | Names on Projects and Tags are held (WC-388); the rest is looked at in WC-399 |
+| 7.7 | Say each thing once; closing a dialog is Cancel | By hand | `scripts/lib/dialogs.test.mjs` | The test reads the corner × and Escape, not the word |
+| 7.8 | No stale screens | By hand | | Looked at in WC-399 |
+| 8.1 | One table look; Actions heading left-aligned | Exception | | The Actions heading is centred (Dane, 2026-10-31) |
+| 8.2 | A filter row above the heading row | By hand | Tables section above | |
+| 8.3 | A table sits in a `.table-wrap` | By hand | Tables section above | Looked at in WC-399 |
+| 8.4 | The page never scrolls sideways; no fixed `min-width` | Open | | `table.rule-table` (67rem) and `table.messages` (34rem) are fixed; Teams and a task's page: WC-399 |
+| 8.5 | A name is never cut short | Open | | Projects and Tags: WC-388's last slice, then WC-399 |
+| 8.6 | Search, filters and sort on a list that can grow | By hand | `app/tableFilter.test.ts` | Proposals, Teams, Website pages and the scoring rules |
+| 8.7 | Sorting is a button with `aria-sort` | Met | `scripts/lib/sortHeading.test.mjs` | Read-only tables are held (Tables section above) |
+| 8.8 | A new list takes the shape of the one beside it | By hand | Tables section above | Tags follow Projects; Website pages follow Teams |
+| 8.9 | No `style=""` | Exception | | Left: published modules, the page editor, a score token's size and colour from data |
+| 8.10 | A filter bar is one row, never wraps | Open | `app/tableFilter.test.ts` | Proposals, Teams, Website pages and the scoring rules were made one row; the rest are looked at in WC-399 |
+| 9.1 | A dialog is as wide as what is in it | Met | `scripts/lib/dialogs.test.mjs` | |
+| 9.2 | A form in a dialog never scrolls sideways | Met | `scripts/lib/formLabels.test.mjs` | |
+| 9.3 | Box background, corner ×, Escape | Met | `scripts/lib/dialogs.test.mjs` | The Timeline's Screenshot dialog keeps its Close link (held for published pages) |
+| 10.1 | One line-icon family | By hand | `app/Icon.tsx` | |
+| 10.2 | `!important` is a smell | Exception | | One rule: the phone stack of a published page's sections (held) |
+| 10.3 | Every text box survives a 40-character word | Open | | Several screens set it; a screen that does not is looked at in WC-399 |
+| 10.4 | Layout never lives only inside a breakpoint | Open | | Not checked: WC-399 |
+| 10.5 | An opening section is a `<details>` or has `aria-expanded` | By hand | | No code swaps its own HTML |
+| 10.6 | Real buttons and links; images have alt text | Open | | Not checked: WC-399 |
+| 10.7 | A container's style never reaches the user's own text | By hand | Titles, headings and tabs section above | Comments and descriptions keep their own formatting; looked at in WC-399 |
+| 10.8 | Focus, selection and hover are marked | By hand | `scripts/lib/buttons.test.mjs` | The test covers buttons only: WC-399 for the rest |
+| 10.9 | A page of links is a grid of tiles | By hand | `app/globals.css` (`.dashboard`) | Home's boxes; looked at in WC-399 |
+| 10.10 | Phones | Exception | | The rulebook has not decided it; WaveCenter keeps what it has and adds nothing new |
+
 ## Taking newer shared values
 
 1. From this repository's folder, on the Mini:
@@ -297,7 +385,7 @@ WC-394, WC-395 and WC-396.
   list shows its result in the strip, which sticks to the top of the window. At
   the top of the page it takes its own room and covers nothing; scrolled down it
   floats over the list, and an old error drawn above the row being worked on
-  never moves that row on screen; a long unbroken title wraps so the × stays on screen. Accepted (Dane, 2026-12-26): a strip that took its own room and closes after the reader scrolled down may shift the list by about one line in a browser that does not steady the page itself (scroll anchoring); the worked-on row is still held in place (a score token
+  never moves that row on screen; a long unbroken title wraps so the × stays on screen. Accepted (Dane, 2026-12-26): a strip that took its own room and closes after the reader scrolled down may shift the list by about one line in a browser that does not steady the page itself (scroll anchoring); the worked-on row is held in place, except in one case on Proposals: saving an edit while a refused Add form is still open above it, in a browser that does not steady the page itself, can move that row by about a line (a score token
   no longer scrolls up to the total either: the total just updates) and the result is still in view.
 - **Exception: a pop-up.** A modal dialog covers the strip, so while one is open
   the strip is drawn inside it (`DialogStrip`) and the page strip steps aside, so a
