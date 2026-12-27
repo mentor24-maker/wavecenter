@@ -20,7 +20,7 @@ const doc = readFileSync(`${root}docs/ALPHIRE_UX.md`, 'utf8');
 /** Rules per section of the rulebook, sections 1 to 10 (2 has 2.1 to 2.7). */
 export const RULES_PER_SECTION = { 1: 4, 2: 7, 3: 11, 4: 6, 5: 3, 6: 10, 7: 8, 8: 10, 9: 3, 10: 10 };
 export const STATUSES = ['Met', 'By hand', 'Exception', 'Open'];
-export const FOLLOW_UPS = ['WC-399', 'WC-400', 'WC-401', 'WC-402'];
+export const FOLLOW_UPS = ['WC-399', 'WC-400', 'WC-401', 'WC-402', 'WC-407', 'WC-408', 'WC-409', 'WC-410'];
 
 const expected = Object.entries(RULES_PER_SECTION).flatMap(([sec, n]) => Array.from({ length: n }, (_, i) => `${sec}.${i + 1}`));
 
