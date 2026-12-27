@@ -12,6 +12,7 @@ import { myRole, readRolesAndPermissions } from "../lib/memberRoleStore";
 import { currentUser, SIGN_IN_CHECK_FAILED, supabaseForRequest } from "../lib/supabase";
 import SiteHeader from "../SiteHeader";
 import FormulaExplained from "./FormulaExplained";
+import { MessageProvider } from "../MessageStrip";
 import RatingLane from "./RatingLane";
 import RecalculatePoints from "./RecalculatePoints";
 import RescorePastPoints from "./RescorePastPoints";
@@ -87,6 +88,7 @@ export default async function Admin() {
   return (
     <>
       <SiteHeader name={name} isAdmin={isAdmin} points={points} />
+      <MessageProvider>
       <main>
         <TitleRow title="Admin" />
         {ratio.error !== null ? (
@@ -160,6 +162,7 @@ export default async function Admin() {
           <p className="note" role="status">Your role may not manage the game scoring, so there are no admin tools for you here yet.</p>
         )}
       </main>
+      </MessageProvider>
     </>
   );
 }

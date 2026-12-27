@@ -8,6 +8,7 @@ import { headerName } from "../../lib/memberProfileStore";
 import { myRole, readRolesAndPermissions } from "../../lib/memberRoleStore";
 import { currentUser, SIGN_IN_CHECK_FAILED, supabaseForRequest } from "../../lib/supabase";
 import { listTokenSizes } from "../../lib/tokenStore";
+import { MessageProvider } from "../../MessageStrip";
 import SiteHeader from "../../SiteHeader";
 import GameMenu from "../GameMenu";
 import { NewRuleRow, RuleRow } from "./RuleTable";
@@ -107,6 +108,7 @@ export default async function ManageGame() {
   return (
     <>
       <SiteHeader name={name} isAdmin={isAdmin} points={points} />
+      <MessageProvider>
       <main>
         <TitleRow title="Game" />
         <GameMenu current="manage" mayManage />
@@ -139,6 +141,7 @@ export default async function ManageGame() {
           <Tokens tokens={tokens} />
         </div>
       </main>
+      </MessageProvider>
     </>
   );
 }

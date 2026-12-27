@@ -9,6 +9,7 @@
  */
 import { useState, useTransition } from "react";
 import { playBell } from "../lib/bell";
+import { KeptErrors, useMessages, WorkingLine } from "../MessageStrip";
 import { saveMyContactDing } from "./actions";
 
 const UNREACHABLE =
@@ -17,7 +18,8 @@ const UNREACHABLE =
 export default function ContactSettingsForm({ contacts, dingOn }: { contacts: { id: string; name: string }[]; dingOn: string[] }) {
   const [on, setOn] = useState(() => new Set(dingOn));
   const [contactId, setContactId] = useState("");
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const messages = useMessages();
+  const scope = "contact-ding";
   const [pending, startTransition] = useTransition();
   const [bellProblem, setBellProblem] = useState<string | null>(null);
 
@@ -38,25 +40,30 @@ export default function ContactSettingsForm({ contacts, dingOn }: { contacts: { 
 
   function switchDing(value: boolean) {
     const id = contactId;
-    setMessage(null);
-    startTransition(async () => {
+    messages.retry(scope);
+    const saving = messages.track(scope, "Saving…", async () => {
       try {
-        const result = await saveMyContactDing(id, value);
-        if (result.ok) {
-          show(id, result.dingOnMessage);
-          setMessage({ ok: true, text: "Saved." });
-        } else {
-          if (result.saved !== null) show(id, result.saved);
-          setMessage({ ok: false, text: `Not saved. ${result.error}` });
-        }
+        return await saveMyContactDing(id, value);
       } catch {
-        setMessage({ ok: false, text: UNREACHABLE });
+        return null;
+      }
+    });
+    startTransition(async () => {
+      const result = await saving;
+      if (result?.ok) {
+        show(id, result.dingOnMessage);
+        messages.success(scope, "The ding setting was saved.");
+      } else if (result) {
+        if (result.saved !== null) show(id, result.saved);
+        messages.error(scope, `The ding setting was not saved. ${result.error}`);
+      } else {
+        messages.error(scope, UNREACHABLE);
       }
     });
   }
 
   return (
-    <div className="stack">
+    <div className="stack" data-message-scope={scope}>
       <p className="note">These settings are yours alone. Your contacts cannot see them.</p>
       <label htmlFor="contact-pick">Contact</label>
       <select
@@ -65,7 +72,7 @@ export default function ContactSettingsForm({ contacts, dingOn }: { contacts: { 
         disabled={pending}
         onChange={(e) => {
           setContactId(e.target.value);
-          setMessage(null);
+          messages.retry(scope);
         }}
       >
         <option value="">Choose a contact…</option>
@@ -88,10 +95,8 @@ export default function ContactSettingsForm({ contacts, dingOn }: { contacts: { 
           {bellProblem && <p className="error" role="alert">{bellProblem}</p>}
         </fieldset>
       )}
-      {pending && <p className="note" role="status">Saving…</p>}
-      {message && (
-        <p className={message.ok ? "note" : "error"} role={message.ok ? "status" : "alert"}>{message.text}</p>
-      )}
+      <WorkingLine scope={scope} />
+      <KeptErrors scope={scope} />
     </div>
   );
 }

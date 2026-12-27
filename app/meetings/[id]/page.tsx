@@ -7,6 +7,7 @@ import { supabaseMeetingStore } from "../../lib/meetingStore";
 import { headerName } from "../../lib/memberProfileStore";
 import { currentUser, SIGN_IN_CHECK_FAILED, supabaseForRequest } from "../../lib/supabase";
 import { supabaseTeamStore } from "../../lib/teamStore";
+import { MessageProvider } from "../../MessageStrip";
 import SiteHeader from "../../SiteHeader";
 import AnswerForm from "./AnswerForm";
 import TitleRow from "../../TitleRow";
@@ -120,10 +121,12 @@ function Shell({ name, points, children }: { name?: string | null; points?: Head
   return (
     <>
       <SiteHeader name={name} points={points} />
-      <main>
-        <TitleRow title="Meeting Invitation" />
-        {children}
-      </main>
+      <MessageProvider>
+        <main>
+          <TitleRow title="Meeting Invitation" />
+          {children}
+        </main>
+      </MessageProvider>
     </>
   );
 }

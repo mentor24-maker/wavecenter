@@ -10,6 +10,7 @@
 import DialogClose from "../../DialogClose";
 import { focusFirstField } from "../../focusField";
 import { Field } from "../../Field";
+import { DialogStrip, useMessages, WorkingLine } from "../../MessageStrip";
 import { useEffect, useRef, useState, useTransition, type FormEvent, type SyntheticEvent } from "react";
 
 export default function TextDialog({
@@ -29,7 +30,8 @@ export default function TextDialog({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [text, setText] = useState(value);
-  const [error, setError] = useState<string | null>(null);
+  const messages = useMessages();
+  const scope = "text-dialog";
   const [pending, startTransition] = useTransition();
 
   useEffect(() => {
@@ -49,19 +51,22 @@ export default function TextDialog({
 
   function save(e: FormEvent) {
     e.preventDefault();
-    setError(null);
+    messages.retry(scope);
+    const saving = messages.track(scope, "Saving…", () => onSave(text));
     startTransition(async () => {
-      const refused = await onSave(text);
+      const refused = await saving;
       if (refused === null) dialog.current?.close();
-      else setError(refused);
+      else messages.error(scope, refused);
     });
   }
 
   return (
-    <dialog ref={dialog} className="text-dialog" aria-label={title} onCancel={onCancel} onClose={onClose}>
+    <dialog ref={dialog} className="text-dialog" aria-label={title} onCancel={onCancel} onClose={() => { messages.retry(scope); onClose(); }}>
       <form onSubmit={save} noValidate>
         <DialogClose onClick={close} disabled={pending} />
         <h2>{title}</h2>
+        {/* The pop-up covers the page strip, so its result is drawn here, once. */}
+        <DialogStrip />
         <Field label="Text">
           <textarea
             className="w-long"
@@ -71,15 +76,14 @@ export default function TextDialog({
             readOnly={pending}
             onChange={(e) => {
               setText(e.target.value);
-              setError(null);
+              messages.retry(scope);
             }}
           />
         </Field>
         {maxLength !== undefined && (
           <p className="note">{text.length} of {maxLength} characters</p>
         )}
-        {pending && <p className="note" role="status">Saving…</p>}
-        {error && <p className="error" role="alert">{error}</p>}
+        <WorkingLine scope={scope} />
         <div className="buttons">
           <button className="btn btn-save" type="submit" disabled={pending}>{saveLabel}</button>
           <button type="button" className="btn" onClick={close} disabled={pending}>Cancel</button>

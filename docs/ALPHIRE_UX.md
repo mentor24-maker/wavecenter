@@ -299,7 +299,23 @@ WC-394, WC-395 and WC-396.
   floats over the list, and an old error drawn above the row being worked on
   never moves that row on screen; a long unbroken title wraps so the × stays on screen. Accepted (Dane, 2026-12-26): a strip that took its own room and closes after the reader scrolled down may shift the list by about one line in a browser that does not steady the page itself (scroll anchoring); the worked-on row is still held in place (a score token
   no longer scrolls up to the total either: the total just updates) and the result is still in view.
-- **Exception: the Message dialog.** A modal dialog covers the strip, so the
-  Message form in a member's row keeps its own result inside the dialog.
+- **Exception: a pop-up.** A modal dialog covers the strip, so while one is open
+  the strip is drawn inside it (`DialogStrip`) and the page strip steps aside, so a
+  result shows once, where the reader can see it. This covers the Message pop-up,
+  Make Points Final, the Game Manager's large text box and the Meetings pop-up.
+  A refusal inside Delete / Remove questions stays in that question
+  (`ConfirmDialog`).
+- **Comm, Game, Profile, Admin and the rest (WC-387)** use the same strip:
+  Comm's messages and chats, the Game vote and Manager tables, Your Profile's four
+  forms, Admin's scoring tools, the Website list and page details, a meeting's
+  answer page, and Home's editable box words. Recalculate, Rescore and Rescore's
+  new preview run under one working line (`trackStep`) that every way of ending
+  clears; the lists they show row by row stay in the page as content.
+- **Exception: a chat message that was not sent.** Its words stay in the box and
+  its error stays beside the box as well as in the strip, because the reader is at
+  the bottom of a long chat, not the top. It has its own ×. Only the chat's send box
+  does this.
+- **Exception: Sign in, Register, Forgot Password and Reset Password** keep their
+  error beside the form (the visitor has no header, and no strip, yet).
 - Colours are WaveCenter's: the existing `.error` box and `--message-success`.
   Published pages do not use any of these classes, so none of their rules moved.

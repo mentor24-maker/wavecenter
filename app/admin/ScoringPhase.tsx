@@ -14,12 +14,15 @@ import { useRef, useState, useTransition, type MouseEvent } from "react";
 import { FINAL_CONFIRMATION, type ScoringPhase as Phase } from "../../core/game.ts";
 import { finalWhen, finalWho } from "../lib/scoringPhaseText";
 import { focusFirstField } from "../focusField";
+import { DialogStrip, KeptErrors, useMessages, WorkingLine } from "../MessageStrip";
 import { makeScoringFinalAction } from "./actions";
 
 export default function ScoringPhase({ phase, phaseError, me }: { phase: Phase | null; phaseError: string | null; me: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [typed, setTyped] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const messages = useMessages();
+  const scope = "make-final";
+  const [isOpen, setIsOpen] = useState(false);
   const [pending, startTransition] = useTransition();
 
   if (!phase) {
@@ -40,7 +43,8 @@ export default function ScoringPhase({ phase, phaseError, me }: { phase: Phase |
 
   function open() {
     setTyped("");
-    setError(null);
+    messages.retry(scope);
+    setIsOpen(true);
     dialog.current?.showModal();
     focusFirstField(dialog.current);
   }
@@ -51,15 +55,18 @@ export default function ScoringPhase({ phase, phaseError, me }: { phase: Phase |
   }
 
   function confirm() {
-    setError(null);
+    messages.retry(scope);
+    const working = messages.track(scope, "Working…", () => makeScoringFinalAction(typed));
     startTransition(async () => {
       try {
-        const result = await makeScoringFinalAction(typed);
-        if (result.ok) dialog.current?.close();
-        else setError(result.error);
+        const result = await working;
+        if (result.ok) {
+          dialog.current?.close();
+          messages.success(scope, "Points are now final.");
+        } else messages.error(scope, `Points were not made final. ${result.error}`);
       } catch {
         // The reply was lost, so it may or may not have saved: say that, not "nothing changed".
-        setError("Could not reach WaveCenter, so it cannot tell whether points are final now. Reload the page to see.");
+        messages.error(scope, "Could not reach WaveCenter, so it cannot tell whether points are final now. Reload the page to see.");
       }
     });
   }
@@ -72,9 +79,13 @@ export default function ScoringPhase({ phase, phaseError, me }: { phase: Phase |
       <p>
         <button className="btn btn-save" type="button" onClick={open}>Make Points Final</button>
       </p>
-      <dialog ref={dialog} className="text-dialog factor-dialog" aria-label="Make points final" onClick={onClick} onCancel={(e) => { if (pending) e.preventDefault(); }}>
+      {/* A failure shown while the pop-up was open stays here after it closes. */}
+      <KeptErrors scope={scope} />
+      <dialog ref={dialog} className="text-dialog factor-dialog" aria-label="Make points final" onClick={onClick} onCancel={(e) => { if (pending) e.preventDefault(); }} onClose={() => setIsOpen(false)}>
         <DialogClose onClick={() => dialog.current?.close()} disabled={pending} />
         <h2>Make Points Final?</h2>
+        {/* The dialog covers the page strip, so while it is open the strip is drawn here, once. */}
+        {isOpen && <DialogStrip />}
         <p>
           <b>This cannot be undone.</b> Once points are final, “Rescore past points” stops working for good: every point a
           member has earned keeps the value it was credited, and nobody can rescore history from the app again.
@@ -85,13 +96,12 @@ export default function ScoringPhase({ phase, phaseError, me }: { phase: Phase |
             <input type="text" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} disabled={pending} />
           </label>
         </p>
-        {error && <p className="error" role="alert">{error}</p>}
+        <WorkingLine scope={scope} />
         <div className="buttons">
           <button className="btn btn-save" type="button" onClick={confirm} disabled={pending || typed.trim() !== FINAL_CONFIRMATION}>
             Make Points Final
           </button>
           <button className="btn" type="button" onClick={() => dialog.current?.close()} disabled={pending}>Cancel</button>
-          {pending && <span className="note">Working…</span>}
         </div>
       </dialog>
     </>

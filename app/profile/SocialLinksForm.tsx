@@ -10,6 +10,7 @@
 import { useState, useTransition, type FormEvent } from "react";
 import type { ProfileVisibility } from "../../core/profiles.ts";
 import { SOCIAL_LINKS_MAX, SOCIAL_SITES, SOCIAL_URL_MAX, type SocialLink } from "../../core/socialLinks.ts";
+import { KeptErrors, useMessages, WorkingLine } from "../MessageStrip";
 import { saveMySocialLinks } from "./actions";
 
 type Row = { key: number; site: string; url: string; shown: boolean };
@@ -22,34 +23,40 @@ const toRows = (links: SocialLink[]): Row[] => links.map((l) => ({ key: nextKey+
 
 export default function SocialLinksForm({ initial, profileVisibility }: { initial: SocialLink[]; profileVisibility: ProfileVisibility | null }) {
   const [rows, setRows] = useState<Row[]>(() => toRows(initial));
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const messages = useMessages();
+  const scope = "social-links";
   const [pending, startTransition] = useTransition();
 
   const change = (key: number, patch: Partial<Row>) => {
     setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
-    setMessage((m) => (m?.ok ? null : m));
   };
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    setMessage(null);
-    startTransition(async () => {
+    messages.retry(scope);
+    const sent = rows.map(({ site, url, shown }) => ({ site, url, shown }));
+    const saving = messages.track(scope, "Saving…", async () => {
       try {
-        const result = await saveMySocialLinks(rows.map(({ site, url, shown }) => ({ site, url, shown })));
-        if (result.ok) {
-          setRows(toRows(result.links));
-          setMessage({ ok: true, text: "Saved." });
-        } else {
-          setMessage({ ok: false, text: `Not saved. ${result.error}` });
-        }
+        return await saveMySocialLinks(sent);
       } catch {
-        setMessage({ ok: false, text: UNREACHABLE });
+        return null;
+      }
+    });
+    startTransition(async () => {
+      const result = await saving;
+      if (result?.ok) {
+        setRows(toRows(result.links));
+        messages.success(scope, "Your social media links were saved.");
+      } else if (result) {
+        messages.error(scope, `Your social media links were not saved. ${result.error}`);
+      } else {
+        messages.error(scope, UNREACHABLE);
       }
     });
   }
 
   return (
-    <form className="stack social-links" onSubmit={submit}>
+    <form className="stack social-links" onSubmit={submit} data-message-scope={scope}>
       <p className="note">
         Other members see a link only when your profile is <b>Public</b> and that link is switched on. A new link starts hidden.
         {profileVisibility === null && <> We could not read your profile just now, so we cannot say whether your links are shown.</>}
@@ -81,7 +88,7 @@ export default function SocialLinksForm({ initial, profileVisibility }: { initia
             <input type="checkbox" checked={r.shown} onChange={(e) => change(r.key, { shown: e.target.checked })} />
             <span>Show on My Profile</span>
           </label>
-          <button className="btn btn-danger" type="button" onClick={() => { setRows((rs) => rs.filter((x) => x.key !== r.key)); setMessage(null); }}>
+          <button className="btn btn-danger" type="button" onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}>
             Remove
           </button>
         </fieldset>
@@ -89,14 +96,13 @@ export default function SocialLinksForm({ initial, profileVisibility }: { initia
       <button className="btn"
         type="button"
         disabled={rows.length >= SOCIAL_LINKS_MAX}
-        onClick={() => { setRows((rs) => [...rs, { key: nextKey++, site: "x", url: "", shown: false }]); setMessage(null); }}
+        onClick={() => setRows((rs) => [...rs, { key: nextKey++, site: "x", url: "", shown: false }])}
       >
         Add a Link
       </button>
       <button className="btn btn-save" type="submit" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
-      {message && (
-        <p className={message.ok ? "note" : "error"} role={message.ok ? "status" : "alert"}>{message.text}</p>
-      )}
+      <WorkingLine scope={scope} />
+      <KeptErrors scope={scope} />
     </form>
   );
 }

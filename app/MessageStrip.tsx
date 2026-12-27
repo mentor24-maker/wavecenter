@@ -13,7 +13,7 @@
  * A screen wraps its content in <MessageProvider>; forms call useMessages().
  */
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
-import { displacedFor, emptyStrip, holdShift, stripFloats, TOP_PX, orphanedErrors, stripReducer, SUCCESS_MS, workingFor, type Message, type StripState } from "./lib/messageStrip.ts";
+import { displacedFor, emptyStrip, holdShift, stripFloats, TOP_PX, orphanedErrors, scopeWithin, stripReducer, SUCCESS_MS, trackStep, workingFor, type Message, type StripState } from "./lib/messageStrip.ts";
 
 interface Messages {
   state: StripState;
@@ -40,7 +40,7 @@ function rowFor(scope: string): Element | null {
   let bestLength = -1;
   for (const el of document.querySelectorAll("[data-message-scope]")) {
     const mark = el.getAttribute("data-message-scope") ?? "";
-    if (scope.startsWith(mark) && mark.length > bestLength) {
+    if (scopeWithin(scope, mark) && mark.length > bestLength) {
       best = el;
       bestLength = mark.length;
     }
@@ -74,12 +74,7 @@ export function MessageProvider({ children }: { children: ReactNode }) {
   const retry = useCallback((scope: string) => { hold(scope); dispatch({ type: "retry", scope }); }, [hold]);
   const dismiss = useCallback((id: number) => dispatch({ type: "dismiss", id }), []);
   const track = useCallback(async <T,>(scope: string, text: string, step: () => Promise<T>): Promise<T> => {
-    dispatch({ type: "begin", scope, text });
-    try {
-      return await step();
-    } finally {
-      dispatch({ type: "end", scope });
-    }
+    return trackStep(dispatch, scope, text, step);
   }, []);
 
   // Which scopes have a form or row on screen to draw their kept errors.
@@ -132,6 +127,8 @@ export function MessageProvider({ children }: { children: ReactNode }) {
     anchor.current = null;
     const el = rowFor(held.scope);
     if (!el) return;
+    // A row inside an open pop-up is not held: scrolling would move the page behind it.
+    if (el.closest("dialog[open]")) return;
     const shift = holdShift(held.top, el.getBoundingClientRect().top, window.scrollY);
     if (shift) window.scrollBy(0, shift);
   }, [state, floating]);
@@ -202,6 +199,6 @@ export function KeptErrors({ scope }: { scope: string }) {
 /** The working line for one step, or nothing. With `under`, the line of any step whose scope starts with it. */
 export function WorkingLine({ scope, under = false }: { scope: string; under?: boolean }) {
   const { state } = useMessages();
-  const text = under ? state.working.find((w) => w.scope.startsWith(scope))?.text ?? null : workingFor(state, scope);
+  const text = under ? state.working.find((w) => scopeWithin(w.scope, scope))?.text ?? null : workingFor(state, scope);
   return text ? <span className="note block" role="status">{text}</span> : null;
 }

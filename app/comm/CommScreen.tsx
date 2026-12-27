@@ -10,6 +10,7 @@ import { headerName } from "../lib/memberProfileStore";
 import { listMembers, myRole } from "../lib/memberRoleStore";
 import { currentUser, SIGN_IN_CHECK_FAILED, supabaseForRequest, supabaseSettings } from "../lib/supabase";
 import { shownName } from "../members/memberView";
+import { MessageProvider } from "../MessageStrip";
 import SiteHeader from "../SiteHeader";
 import ChatWindow, { type OpenChat } from "./ChatWindow";
 import { CHAT_ID, SOMEONE, chatList, chatPartnerOptions, chatPeople, chatTopic } from "./chatView";
@@ -184,6 +185,7 @@ function Shell({ mode, name, isAdmin, points, children }: { mode: CommMode; name
   return (
     <>
       <SiteHeader name={name} isAdmin={isAdmin} points={points} />
+      <MessageProvider>
       <main className="chat-page">
         <TitleRow title="Comm" description={current.help} />
         <nav className="tabs" aria-label="Comm mode">
@@ -195,6 +197,7 @@ function Shell({ mode, name, isAdmin, points, children }: { mode: CommMode; name
         </nav>
         {children}
       </main>
+      </MessageProvider>
     </>
   );
 }

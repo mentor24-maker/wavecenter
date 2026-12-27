@@ -15,13 +15,12 @@
 import { useState, useTransition, type FormEvent } from "react";
 import { TOKEN_DIAMETER_MAX, TOKEN_DIAMETER_MIN, TOKEN_NAME_MAX, type TokenSize } from "../../../core/tokens.ts";
 import ConfirmDialog from "../../ConfirmDialog";
+import { KeptErrors, useMessages, WorkingLine } from "../../MessageStrip";
 import { playToken } from "../../TokenAnimation";
 import { deleteTokenSize, saveTokenSize, type TokenForm } from "./actions";
 
 const UNREACHABLE = "Could not reach WaveCenter, so nothing was saved. Check your connection and try again.";
 const BLANK: TokenForm = { name: "", diameter: "20", color: "#005f80", minPoints: "" };
-
-type Message = { ok: boolean; text: string } | null;
 
 function formOf(size: TokenSize): TokenForm {
   return { name: size.name, diameter: String(size.diameter), color: size.color, minPoints: String(size.minPoints) };
@@ -31,19 +30,19 @@ function Swatch({ color, diameter }: { color: string; diameter: number }) {
   return <span className="token-swatch" style={{ background: color, width: diameter, height: diameter }} aria-hidden="true" />;
 }
 
-function MessageRow({ message }: { message: Message }) {
-  if (!message) return null;
+/** A save's working line and any error the strip no longer shows, beside the row they are about. */
+function Lines({ scope }: { scope: string }) {
   return (
-    <tr className="token-message">
-      <td colSpan={5}>
-        <p className={message.ok ? "note" : "error"} role={message.ok ? "status" : "alert"}>{message.text}</p>
-      </td>
-    </tr>
+    <>
+      <WorkingLine scope={scope} />
+      <KeptErrors scope={scope} />
+    </>
   );
 }
 
 /** The boxes for one size, in place of its row. */
-function EditRow({ formId, form, setForm, label, saveLabel, pending, onSave, onCancel }: {
+function EditRow({ scope, formId, form, setForm, label, saveLabel, pending, onSave, onCancel }: {
+  scope: string;
   formId: string;
   form: TokenForm;
   setForm: (form: TokenForm) => void;
@@ -85,6 +84,7 @@ function EditRow({ formId, form, setForm, label, saveLabel, pending, onSave, onC
           <button className="btn btn-save btn-sm" type="submit" disabled={pending}>{pending ? "Saving…" : saveLabel}</button>
           {onCancel && <button type="button" className="btn btn-sm" onClick={onCancel} disabled={pending}>Cancel</button>}
         </form>
+        <Lines scope={scope} />
       </td>
     </tr>
   );
@@ -93,41 +93,44 @@ function EditRow({ formId, form, setForm, label, saveLabel, pending, onSave, onC
 function SizeRow({ size }: { size: TokenSize }) {
   const [form, setForm] = useState<TokenForm | null>(null);
   const [asking, setAsking] = useState(false);
-  const [message, setMessage] = useState<Message>(null);
+  const messages = useMessages();
+  const scope = `token-size:${size.id}`;
   const [pending, startTransition] = useTransition();
 
   function save() {
     if (!form) return;
-    setMessage(null);
+    messages.retry(scope);
+    const typed = form;
+    const saving = messages.track(scope, "Saving…", () => saveTokenSize(size.id, typed));
     startTransition(async () => {
       try {
-        const result = await saveTokenSize(size.id, form);
+        const result = await saving;
         if (result.ok) {
           setForm(null);
-          setMessage({ ok: true, text: `Saved "${result.size.name}".` });
+          messages.success(scope, `The token size "${result.size.name}" was saved.`);
         } else {
-          setMessage({ ok: false, text: `Not saved. ${result.error}` });
+          messages.error(scope, `The token size "${size.name}" was not saved. ${result.error}`);
         }
       } catch {
-        setMessage({ ok: false, text: UNREACHABLE });
+        messages.error(scope, UNREACHABLE);
       }
     });
   }
 
   // A refusal stays in the question, which says why; the size is still there.
   async function remove(): Promise<string | null> {
-    setMessage(null);
+    messages.retry(scope);
     const result = await deleteTokenSize(size.id);
-    return result.ok ? null : `Not removed. ${result.error}`;
+    return result.ok ? null : `The token size "${size.name}" was not removed. ${result.error}`;
   }
 
   return (
     <>
       {form ? (
-        <EditRow formId={`token-${size.id}`} form={form} setForm={(f) => { setForm(f); setMessage(null); }} label={size.name} saveLabel="Save" pending={pending} onSave={save}
-          onCancel={() => { setForm(null); setMessage(null); }} />
+        <EditRow scope={scope} formId={`token-${size.id}`} form={form} setForm={setForm} label={size.name} saveLabel="Save" pending={pending} onSave={save}
+          onCancel={() => { setForm(null); messages.retry(scope); }} />
       ) : (
-        <tr>
+        <tr data-message-scope={scope}>
           <th scope="row">{size.name}</th>
           <td>
             <span className="token-colour">
@@ -142,40 +145,43 @@ function SizeRow({ size }: { size: TokenSize }) {
               const box = e.currentTarget.getBoundingClientRect();
               playToken({ points: size.minPoints, sizes: [size], from: { x: box.left + box.width / 2, y: box.top + box.height / 2 }, preview: true });
             }}>Preview</button>
-            <button type="button" className="btn btn-sm" onClick={() => { setForm(formOf(size)); setMessage(null); }} disabled={pending}>Edit</button>
+            <button type="button" className="btn btn-sm" onClick={() => { setForm(formOf(size)); messages.retry(scope); }} disabled={pending}>Edit</button>
             <button type="button" className="btn btn-danger btn-sm" onClick={() => setAsking(true)} disabled={pending}>Remove</button>
             {asking && (
               <ConfirmDialog title="Remove Token Size" onConfirm={remove} onClose={() => setAsking(false)}>
                 <p>Remove the token size &ldquo;{size.name}&rdquo;? It is taken off the list of sizes.</p>
               </ConfirmDialog>
             )}
+            <Lines scope={scope} />
           </td>
         </tr>
       )}
-      <MessageRow message={message} />
     </>
   );
 }
 
 function NewSizeRow() {
   const [form, setForm] = useState<TokenForm | null>(null);
-  const [message, setMessage] = useState<Message>(null);
+  const messages = useMessages();
+  const scope = "token-size:new";
   const [pending, startTransition] = useTransition();
 
   function save() {
     if (!form) return;
-    setMessage(null);
+    messages.retry(scope);
+    const typed = form;
+    const saving = messages.track(scope, "Saving…", () => saveTokenSize(null, typed));
     startTransition(async () => {
       try {
-        const result = await saveTokenSize(null, form);
+        const result = await saving;
         if (result.ok) {
           setForm(null);
-          setMessage({ ok: true, text: `Added "${result.size.name}".` });
+          messages.success(scope, `The token size "${result.size.name}" was added.`);
         } else {
-          setMessage({ ok: false, text: `Not saved. ${result.error}` });
+          messages.error(scope, `The new token size was not saved. ${result.error}`);
         }
       } catch {
-        setMessage({ ok: false, text: UNREACHABLE });
+        messages.error(scope, UNREACHABLE);
       }
     });
   }
@@ -183,16 +189,16 @@ function NewSizeRow() {
   return (
     <>
       {form ? (
-        <EditRow formId="token-new" form={form} setForm={(f) => { setForm(f); setMessage(null); }} label="New Size" saveLabel="Save" pending={pending} onSave={save}
-          onCancel={() => { setForm(null); setMessage(null); }} />
+        <EditRow scope={scope} formId="token-new" form={form} setForm={setForm} label="New Size" saveLabel="Save" pending={pending} onSave={save}
+          onCancel={() => { setForm(null); messages.retry(scope); }} />
       ) : (
-        <tr>
+        <tr data-message-scope={scope}>
           <td colSpan={5}>
-            <button className="btn" type="button" onClick={() => { setForm(BLANK); setMessage(null); }}>Add Size</button>
+            <button className="btn" type="button" onClick={() => { setForm(BLANK); messages.retry(scope); }}>Add Size</button>
+            <Lines scope={scope} />
           </td>
         </tr>
       )}
-      <MessageRow message={message} />
     </>
   );
 }

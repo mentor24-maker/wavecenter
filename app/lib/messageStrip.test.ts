@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { holdShift, stripFloats, displacedFor, emptyStrip, orphanedErrors, stripReducer, workingFor, type StripAction } from "./messageStrip.ts";
+import { holdShift, stripFloats, displacedFor, emptyStrip, orphanedErrors, stripReducer, trackStep, workingFor, type StripAction } from "./messageStrip.ts";
 
 const run = (...actions: StripAction[]) => actions.reduce(stripReducer, emptyStrip);
 const error = (scope: string, text: string): StripAction => ({ type: "show", kind: "error", text, scope });
@@ -106,4 +106,151 @@ test("a long unbroken title wraps inside the strip and a kept error, and the clo
   assert.match(css, /\.message-strip-item > span[^{]*\{[^}]*min-width: 0;[^}]*overflow-wrap: anywhere/);
   assert.match(css, /\.kept-error[^{]*\{[^}]*overflow-wrap: anywhere/);
   assert.match(css, /\.message-close \{[^}]*flex: none/);
+});
+
+test("a long step that fails, one that succeeds and one cut off each clear their working line", async () => {
+  for (const [name, step] of [
+    ["succeeds", () => Promise.resolve("done")],
+    ["fails", () => Promise.reject(new Error("refused"))],
+    ["is cut off", () => new Promise<string>((_, reject) => {
+      const stop = new AbortController();
+      stop.signal.addEventListener("abort", () => reject(new DOMException("cut off", "AbortError")));
+      stop.abort();
+    })],
+  ] as const) {
+    let s = emptyStrip;
+    const seen: (string | null)[] = [];
+    const dispatch = (a: StripAction) => { s = stripReducer(s, a); seen.push(workingFor(s, "rescore")); };
+    const outcome = await trackStep(dispatch, "rescore", "Working…", step).then(() => "ok", () => "threw");
+    assert.equal(outcome, name === "succeeds" ? "ok" : "threw", name);
+    assert.deepEqual(seen, ["Working…", null], `${name}: the line shows, then is gone`);
+  }
+});
+
+test("a refused result then says how it ended: an error stays, a success replaces it", () => {
+  const failed = run({ type: "begin", scope: "rescore", text: "Working…" }, { type: "end", scope: "rescore" }, error("rescore", "Past points were not rescored. Nothing saved."));
+  assert.equal(workingFor(failed, "rescore"), null);
+  assert.equal(failed.current?.kind, "error");
+  const again = stripReducer(failed, { type: "retry", scope: "rescore" });
+  assert.equal(again.current, null);
+});
+
+// The screens WC-387 moved onto the strip keep no result of their own.
+const MOVED = [
+  "../HomeBoxWords.tsx", "../admin/RecalculatePoints.tsx", "../admin/RescorePastPoints.tsx", "../admin/ScoringPhase.tsx",
+  "../admin/website/WebsitePages.tsx", "../admin/website/[id]/SitePageDetails.tsx",
+  "../comm/Messaging.tsx", "../game/RuleVoteCells.tsx", "../game/manage/RuleTable.tsx", "../game/manage/TextDialog.tsx",
+  "../game/manage/TokenTable.tsx", "../meetings/[id]/AnswerForm.tsx", "../members/MessageButton.tsx",
+  "../profile/ContactSettingsForm.tsx", "../profile/EmailForm.tsx", "../profile/ProfileForm.tsx", "../profile/SocialLinksForm.tsx",
+];
+
+test("no moved screen keeps its own copy of a result", async () => {
+  const { readFileSync } = await import("node:fs");
+  for (const file of MOVED) {
+    const source = readFileSync(new URL(file, import.meta.url), "utf8");
+    assert.match(source, /useMessages\(\)/, `${file} uses the strip`);
+    assert.doesNotMatch(source, /\bset(Message|Notice|Error|RowError)\(/, `${file} keeps its own result state`);
+    assert.doesNotMatch(source, /useState<\{ (ok|kind|error)/, `${file} keeps its own result state`);
+    assert.doesNotMatch(source, /role=\{[^}]*"alert"[^}]*\}[^>]*>\{(message|notice|error)/, `${file} draws its own result`);
+  }
+});
+
+test("a chat's refused message is the one recorded exception: the words stay in the box and the error stays beside it", async () => {
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync(new URL("../comm/ChatWindow.tsx", import.meta.url), "utf8");
+  // Only the send box keeps a local failure; the other chat forms use the strip alone.
+  assert.equal(source.match(/useState<string \| null>\(null\)/g)?.filter(Boolean).length, 2, "the send box's failure, and the unread-mark problem");
+  assert.match(source, /function refuse\(text: string\) \{\n    setFailure\(text\);\n    messages\.error\(scope, text\);/);
+  assert.match(source, /The text stays in the box/);
+  const picker = source.slice(source.indexOf("function ContactPicker"), source.indexOf("export function Conversation"));
+  assert.doesNotMatch(picker, /setFailure/);
+});
+
+test("a scope that only starts with another's letters is a different scope", () => {
+  const s = run(error("rescore-preview", "Preview failed."), error("rescore", "Rescore failed."), error("added_a_project_tag", "Tag vote failed."), error("added_a_project", "Project vote failed."));
+  assert.deepEqual(displacedFor(s, "rescore").map((m) => m.text), ["Rescore failed."]);
+  assert.deepEqual(displacedFor(s, "rescore-preview").map((m) => m.text), ["Preview failed."]);
+  assert.deepEqual(displacedFor(s, "added_a_project_tag").map((m) => m.text), ["Tag vote failed."]);
+  // Only the owner of the shorter scope hears the shorter scope's error.
+  const t = run(error("rescore-preview", "Preview failed."), success("x", "ok"));
+  assert.equal(orphanedErrors(t, ["rescore"]).length, 1);
+  assert.equal(orphanedErrors(t, ["rescore-preview"]).length, 0);
+  // A scope nested under an owner with ":" still belongs to it.
+  const u = run(error("chat:1:notice", "Not sent."), success("x", "ok"));
+  assert.equal(displacedFor(u, "chat:1").length, 1);
+});
+
+// The screens below hold their retry rules in the component code; these read the
+// source so a later edit cannot quietly undo them (WC-387 review, round 2).
+import { readFileSync } from "node:fs";
+const source = (file: string) => readFileSync(new URL(`../../${file}`, import.meta.url), "utf8");
+
+test("Game Manage: leaving the box (the × click) never re-sends the draft the server just refused", () => {
+  const src = source("app/game/manage/RuleTable.tsx");
+  assert.match(src, /function commit\(fromBlur = false\)/);
+  assert.match(src, /if \(fromBlur && refusedDraft\.current === draft\) return;/);
+  assert.match(src, /onBlur: \(\) => commit\(true\)/);
+  // The tracked save starts before the transition, so "Saving…" can show.
+  assert.match(src, /const saving = save\(field, draft\);\s*const sent = draft;\s*startTransition\(/);
+});
+
+test("Admin: a retry clears the error it answers, even when it is filed under another scope", () => {
+  const rescore = source("app/admin/RescorePastPoints.tsx");
+  const load = rescore.slice(rescore.indexOf("function load()"), rescore.indexOf("function rescore()"));
+  assert.match(load, /messages\.retry\("rescore"\)/);
+  const recalc = source("app/admin/RecalculatePoints.tsx");
+  const recalculate = recalc.slice(recalc.indexOf("function recalculate()"), recalc.indexOf("function putLive()"));
+  assert.match(recalculate, /messages\.retry\("put-live"\)/);
+});
+
+test("Message pop-up: a stored-but-not-emailed notice survives Close, and opening again resets the form", () => {
+  const src = source("app/members/MessageButton.tsx");
+  assert.match(src, /if \(!keepNotice\.current\) messages\.retry\(scope\);/);
+  const open = src.slice(src.indexOf("function open()"), src.indexOf("function close()"));
+  assert.match(open, /setDone\(false\)/);
+  assert.match(src, /if \(result\.emailed\) \{[\s\S]*dialog\.current\?\.close\(\)/);
+});
+
+test("Game Manage: starting another cell never overwrites a refused edit's words (round 3)", () => {
+  const src = source("app/game/manage/RuleTable.tsx");
+  const start = src.slice(src.indexOf("function start("), src.indexOf("function commit("));
+  assert.match(start, /if \(editing && refusedDraft\.current !== null && refusedDraft\.current === draft\) \{[\s\S]*?return;\s*\}/);
+  // The early return comes before the draft is replaced.
+  assert.ok(start.indexOf("refusedDraft.current === draft") < start.indexOf("setDraft("));
+});
+
+test("Message pop-up: a send attempt clears the old notice flag before any check (round 3)", () => {
+  const src = source("app/members/MessageButton.tsx");
+  const send = src.slice(src.indexOf("function send("), src.indexOf("return (", src.indexOf("function send(")));
+  assert.ok(send.indexOf("keepNotice.current = false") !== -1);
+  assert.ok(send.indexOf("keepNotice.current = false") < send.indexOf("messageProblem("));
+});
+
+test("Message strip: a row inside an open pop-up is not held by scrolling the page (round 3)", () => {
+  const src = source("app/MessageStrip.tsx");
+  assert.match(src, /el\.closest\("dialog\[open\]"\)\) return;/);
+  assert.ok(src.indexOf('el.closest("dialog[open]")') < src.indexOf("window.scrollBy(0, shift)"));
+});
+
+test("An error goes when its form is closed, replaced or answered (round 4)", () => {
+  // A chat's errors go when the chat closes or another replaces it.
+  const chat = source("app/comm/ChatWindow.tsx");
+  assert.match(chat, /useEffect\(\(\) => \(\) => \{ messages\.retry\(scope\); messages\.retry\(`\$\{scope\}:notice`\); \}/);
+  // A Reply replaces the compose form: the old form's error goes with it.
+  assert.match(source("app/comm/Messaging.tsx"), /useEffect\(\(\) => \(\) => messages\.retry\(scope\)/);
+  // A new Rescore answers the old preview's error; so does putting live for the recalculation.
+  const rescore = source("app/admin/RescorePastPoints.tsx");
+  const fn = rescore.slice(rescore.indexOf("function rescore()"));
+  assert.match(fn.slice(0, fn.indexOf("messages.track")), /messages\.retry\("rescore-preview"\)/);
+  const recalc = source("app/admin/RecalculatePoints.tsx");
+  const live = recalc.slice(recalc.indexOf("function putLive()"));
+  assert.match(live.slice(0, live.indexOf("messages.track")), /messages\.retry\("recalculate"\)/);
+});
+
+test("Game Manage: a click blocked by a refused edit shows the refusal again (round 4)", () => {
+  const src = source("app/game/manage/RuleTable.tsx");
+  const start = src.slice(src.indexOf("function start("), src.indexOf("function commit("));
+  assert.match(start, /messages\.error\(scope, refusedText\.current\)/);
+  assert.ok(start.indexOf("messages.error(scope, refusedText.current)") < start.indexOf("setDraft("));
+  assert.match(src, /refusedText\.current = refused;/);
 });

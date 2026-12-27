@@ -11,6 +11,7 @@ import { supabaseMemberProfileStore, supabaseSocialLinkStore } from "../lib/memb
 import { listMembers, myRole } from "../lib/memberRoleStore";
 import { currentUser, SIGN_IN_CHECK_FAILED, supabaseForRequest } from "../lib/supabase";
 import { shownName } from "../members/memberView";
+import { MessageProvider } from "../MessageStrip";
 import SiteHeader from "../SiteHeader";
 import { signedOutProfilePage } from "../auth/authErrors";
 import ContactSettingsForm from "./ContactSettingsForm";
@@ -96,6 +97,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
   return (
     <>
       <SiteHeader name={profile?.displayName?.trim() || (user.email ?? "you")} isAdmin={isAdmin} points={points} />
+      <MessageProvider>
       <main>
         <TitleRow title="Your Profile" />
         <p>
@@ -175,6 +177,7 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
         <p className="note">Your messages are in <Link href="/comm?mode=async">Comm</Link>, under Async.</p>
         <PrivacySummary />
       </main>
+      </MessageProvider>
     </>
   );
 }

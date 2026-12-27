@@ -10,6 +10,7 @@ import { useState, useTransition, type FormEvent } from "react";
 import {
   AVATARS, BIO_MAX, DISPLAY_NAME_MAX, PROFILE_VISIBILITIES, type MemberProfile, type ProfileVisibility,
 } from "../../core/profiles.ts";
+import { KeptErrors, useMessages, WorkingLine } from "../MessageStrip";
 import { saveMyProfile } from "./actions";
 
 const VISIBILITY: Record<ProfileVisibility, { label: string; means: string }> = {
@@ -29,34 +30,40 @@ export default function ProfileForm({ initial }: { initial: MemberProfile }) {
   const [avatar, setAvatar] = useState<string>(initial.avatar);
   const [bio, setBio] = useState(initial.bio ?? "");
   const [visibility, setVisibility] = useState<string>(initial.visibility);
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const messages = useMessages();
+  const scope = "profile";
   const [pending, startTransition] = useTransition();
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    setMessage(null);
-    startTransition(async () => {
+    messages.retry(scope);
+    const saving = messages.track(scope, "Saving…", async () => {
       try {
-        const result = await saveMyProfile({ displayName, avatar, bio, visibility });
-        if (result.ok) {
-          setDisplayName(result.profile.displayName ?? "");
-          setAvatar(result.profile.avatar);
-          setBio(result.profile.bio ?? "");
-          setVisibility(result.profile.visibility);
-          setMessage({ ok: true, text: "Saved." });
-        } else {
-          setMessage({ ok: false, text: `Not saved. ${result.error}` });
-        }
+        return await saveMyProfile({ displayName, avatar, bio, visibility });
       } catch {
-        setMessage({ ok: false, text: UNREACHABLE });
+        return null;
+      }
+    });
+    startTransition(async () => {
+      const result = await saving;
+      if (result?.ok) {
+        setDisplayName(result.profile.displayName ?? "");
+        setAvatar(result.profile.avatar);
+        setBio(result.profile.bio ?? "");
+        setVisibility(result.profile.visibility);
+        messages.success(scope, "Your profile was saved.");
+      } else if (result) {
+        messages.error(scope, `Your profile was not saved. ${result.error}`);
+      } else {
+        messages.error(scope, UNREACHABLE);
       }
     });
   }
 
-  const edited = () => setMessage((m) => (m?.ok ? null : m));
+  const edited = () => {};
 
   return (
-    <form className="stack profile" onSubmit={submit}>
+    <form className="stack profile" onSubmit={submit} data-message-scope={scope}>
       <label htmlFor="display-name">Display Name</label>
       <input
         id="display-name"
@@ -114,9 +121,8 @@ export default function ProfileForm({ initial }: { initial: MemberProfile }) {
       </fieldset>
 
       <button className="btn btn-save" type="submit" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
-      {message && (
-        <p className={message.ok ? "note" : "error"} role={message.ok ? "status" : "alert"}>{message.text}</p>
-      )}
+      <WorkingLine scope={scope} />
+      <KeptErrors scope={scope} />
     </form>
   );
 }

@@ -16,6 +16,7 @@ import { useRouter } from "next/navigation";
 import { useId, useState, useTransition, type FormEvent } from "react";
 import { SITE_PAGE_NAME_MAX, SITE_PAGE_SLUG_MAX, sitePagePath, type SitePage } from "../../../../core/website.ts";
 import ConfirmDialog from "../../../ConfirmDialog";
+import { KeptErrors, useMessages, WorkingLine } from "../../../MessageStrip";
 import { changePage, deletePage, setHomePage } from "../actions";
 import TitleRow from "../../../TitleRow";
 
@@ -41,53 +42,58 @@ export default function SitePageDetails({ page: initial }: { page: SitePage }) {
   const [name, setName] = useState(initial.name);
   const [slug, setSlug] = useState(initial.slug);
   const [confirming, setConfirming] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const messages = useMessages();
+  const scope = `site-page:${initial.id}`;
   const [pending, startTransition] = useTransition();
   const id = useId();
 
   function begin() {
-    setError(null);
-    setNotice(null);
+    messages.retry(scope);
+  }
+
+  /** Runs one save with a working line; every way it ends clears the line. */
+  function run<T>(text: string, step: () => Promise<Result<T>>): Promise<Result<T>> {
+    begin();
+    return messages.track(scope, text, () => reach(step));
   }
 
   function save(e: FormEvent) {
     e.preventDefault();
-    begin();
+    const saving = run("Saving…", () => changePage(page.id, { name, slug }));
     startTransition(async () => {
-      const result = await reach(() => changePage(page.id, { name, slug }));
+      const result = await saving;
       if (result.ok) {
         setPage(result.page);
         setName(result.page.name);
         setSlug(result.page.slug);
         setEditing(false);
-        setNotice(`Saved. The page is now "${result.page.name}" at the address "${result.page.slug}".`);
-      } else setError(`Not saved. ${result.error}`);
+        messages.success(scope, `Saved. The page is now "${result.page.name}" at the address "${result.page.slug}".`);
+      } else messages.error(scope, `The page "${page.name}" was not saved. ${result.error}`);
     });
   }
 
   function publish(isPublished: boolean) {
-    begin();
+    const saving = run(isPublished ? "Publishing…" : "Saving…", () => changePage(page.id, { isPublished }));
     startTransition(async () => {
-      const result = await reach(() => changePage(page.id, { isPublished }));
+      const result = await saving;
       if (result.ok) {
         setPage(result.page);
-        setNotice(result.page.isPublished ? "Published." : "Taken back to a draft.");
-      } else setError(`Not saved. ${result.error}`);
+        messages.success(scope, result.page.isPublished ? `The page "${page.name}" was published.` : `The page "${page.name}" was taken back to a draft.`);
+      } else messages.error(scope, `The page "${page.name}" was not ${isPublished ? "published" : "taken back to a draft"}. ${result.error}`);
     });
   }
 
   function makeHome(home: boolean) {
-    begin();
+    const saving = run("Saving…", () => setHomePage(home ? page.id : null));
     startTransition(async () => {
-      const result = await reach(() => setHomePage(home ? page.id : null));
+      const result = await saving;
       if (result.ok) {
         setPage({ ...page, isHome: result.homeId === page.id });
-        setNotice(result.homeId === page.id
+        messages.success(scope, result.homeId === page.id
           ? "This is now the home page. Members who are signed in see it at the home address."
           : "This is no longer the home page. Signed-in members see the Home dashboard at the home address again.");
         router.refresh();
-      } else setError(`Not saved. ${result.error}`);
+      } else messages.error(scope, `The home page was not changed. ${result.error}`);
     });
   }
 
@@ -126,7 +132,7 @@ export default function SitePageDetails({ page: initial }: { page: SitePage }) {
       </dl>
 
       {editing ? (
-        <form className="site-page-form" onSubmit={save} aria-label="Edit page" noValidate>
+        <form className="site-page-form" onSubmit={save} aria-label="Edit page" noValidate data-message-scope={scope}>
           <label htmlFor={`${id}-name`}>Name</label>
           <input id={`${id}-name`} type="text" maxLength={SITE_PAGE_NAME_MAX} value={name}
             onChange={(e) => setName(e.target.value)} disabled={pending} />
@@ -170,8 +176,8 @@ export default function SitePageDetails({ page: initial }: { page: SitePage }) {
         </ConfirmDialog>
       )}
 
-      {error && <p className="error" role="alert">{error}</p>}
-      {notice && <p className="note" role="status">{notice}</p>}
+      <WorkingLine scope={scope} />
+      <KeptErrors scope={scope} />
     </section>
   );
 }

@@ -48,6 +48,7 @@ import { addToChat, markChatReadNow, sendChat, startChatWith } from "./actions";
 import { useCommDates } from "./CommDates";
 import EmojiPicker from "./EmojiPicker";
 import { Field } from "../Field";
+import { KeptErrors, useMessages, WorkingLine } from "../MessageStrip";
 import {
   A_TASK,
   addableMembers,
@@ -290,7 +291,8 @@ function DateFilter({
 function ContactPicker({ me, partners, problem }: { me: string; partners: ChatPartnerOption[]; problem: string | null }) {
   const router = useRouter();
   const [picked, setPicked] = useState<string[]>([]);
-  const [failure, setFailure] = useState<string | null>(null);
+  const messages = useMessages();
+  const scope = "start-chat";
   const [pending, startTransition] = useTransition();
   const menu = useRef<HTMLDetailsElement>(null);
 
@@ -302,40 +304,41 @@ function ContactPicker({ me, partners, problem }: { me: string; partners: ChatPa
   const full = picked.length + 1 >= CHAT_MEMBERS_MAX;
   const pickedNames = partners.filter((p) => picked.includes(p.id)).map((p) => p.name);
   const toggle = (id: string, on: boolean) => {
-    setFailure(null);
+    messages.retry(scope);
     setPicked((now) => (on ? (now.includes(id) ? now : [...now, id]) : now.filter((x) => x !== id)));
   };
 
   function start(e: FormEvent) {
     e.preventDefault();
     if (picked.length === 0) {
-      setFailure("No chat was started. Pick a member first.");
+      messages.error(scope, "No chat was started. Pick a member first.");
       return;
     }
     const problem = startChatProblem(me, picked);
     if (problem) {
-      setFailure(notStarted(problem));
+      messages.error(scope, notStarted(problem));
       return;
     }
-    setFailure(null);
+    messages.retry(scope);
+    const saving = messages.track(scope, "Opening…", () => startChatWith(picked));
     startTransition(async () => {
       try {
-        const result = await startChatWith(picked);
+        const result = await saving;
         if (!result.ok) {
-          setFailure(notStarted(result.error));
+          messages.error(scope, notStarted(result.error));
           return;
         }
         setPicked([]);
         if (menu.current) menu.current.open = false;
         router.push(`/comm/${result.id}`);
       } catch {
-        setFailure(START_UNREACHABLE);
+        messages.error(scope, START_UNREACHABLE);
       }
     });
   }
 
   return (
-    <form className="chat-picker task-chat-start" onSubmit={start}>
+    <form className="chat-picker task-chat-start" onSubmit={start} data-message-scope={scope}>
       <span id="chat-with-label">Chat with</span>
       <details ref={menu} className="chat-pick">
         <summary aria-describedby="chat-with-label">{pickedNames.length ? namesInWords(pickedNames) : "Pick Members…"}</summary>
@@ -353,7 +356,8 @@ function ContactPicker({ me, partners, problem }: { me: string; partners: ChatPa
         </fieldset>
       </details>
       <button className="btn" type="submit" disabled={pending}>{pending ? "Opening…" : picked.length > 1 ? "Start Group Chat" : "Open Chat"}</button>
-      {failure && <p className="error" role="alert">{failure}</p>}
+      <WorkingLine scope={scope} />
+      <KeptErrors scope={scope} />
     </form>
   );
 }
@@ -396,13 +400,19 @@ export function Conversation({
 }) {
   const router = useRouter();
   const [text, setText] = useState("");
+  const messages = useMessages();
+  const scope = `chat-send:${chat.id}`;
+  // A message the server refused: its words stay in the box and its error stays beside it, as well as in
+  // the strip, because the reader is at the bottom of the chat, not at the top (Alphire UX 7.2, recorded in docs/ALPHIRE_UX.md).
   const [failure, setFailure] = useState<string | null>(null);
   const [notice, setNotice] = useState(false);
-  const [noticeProblem, setNoticeProblem] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const sending = useRef(false);
   const box = useRef<HTMLDivElement>(null);
   const typing = useRef<HTMLTextAreaElement>(null);
+
+  // An error belongs to its chat: when this chat closes or is replaced by another, its old errors go with it.
+  useEffect(() => () => { messages.retry(scope); messages.retry(`${scope}:notice`); }, [messages.retry, scope]);
 
   const [query, setQuery] = useState("");
   const searching = searchable && isSearching(query);
@@ -456,34 +466,40 @@ export function Conversation({
     };
   }, [chat.id, newest, shown]);
 
+  function refuse(text: string) {
+    setFailure(text);
+    messages.error(scope, text);
+  }
+
   function send(e?: FormEvent) {
     e?.preventDefault();
     if (sending.current) return;
     const problem = chatMessageProblem(text);
     if (problem) {
-      setFailure(`Not sent. ${problem}`);
+      refuse(`The message was not sent. ${problem}`);
       return;
     }
     const body = text;
     sending.current = true;
     setFailure(null);
-    setNoticeProblem(null);
+    messages.retry(scope);
+    messages.retry(`${scope}:notice`);
     const wantsNotice = noticeOption && notice;
     startTransition(async () => {
       try {
         const result = await sendChat(chat.id, body, wantsNotice);
         if (!result.ok) {
           // The text stays in the box, so nothing typed is lost.
-          setFailure(`Not sent. ${result.error}`);
+          refuse(`The message was not sent. ${result.error}`);
           return;
         }
         // Saved: empty the box only if nothing new was typed meanwhile.
         setText((now) => (now === body ? "" : now));
         setNotice(false);
-        if (result.notice) setNoticeProblem(result.notice);
+        if (result.notice) messages.error(`${scope}:notice`, result.notice);
         router.refresh();
       } catch {
-        setFailure(UNREACHABLE);
+        refuse(UNREACHABLE);
       } finally {
         sending.current = false;
       }
@@ -511,7 +527,7 @@ export function Conversation({
   }
 
   const sendForm = (
-    <form className="chat-send" onSubmit={send}>
+    <form className="chat-send" onSubmit={send} data-message-scope={scope}>
       <Field label={`Message ${chat.otherName}`}>
       <textarea
         id={`chat-box-${chat.id}`}
@@ -534,8 +550,13 @@ export function Conversation({
         <button className="btn" type="submit" disabled={pending}>{pending ? "Sending…" : "Send"}</button>
       </div>
       <p className="note chat-hint">Enter sends; Shift+Enter makes a new line.</p>
-      {failure && <p className="error" role="alert">{failure}</p>}
-      {noticeProblem && <p className="error" role="alert">{noticeProblem}</p>}
+      {failure && (
+        <span className="error block kept-error">
+          {failure}
+          <button type="button" className="message-close" aria-label="Close this message" onClick={() => { setFailure(null); messages.retry(scope); }}>×</button>
+        </span>
+      )}
+      <KeptErrors scope={`${scope}:notice`} />
     </form>
   );
   const readLine = readProblem && <p className="note" role="status">This chat could not be marked read, so it may still show as unread: {readProblem}</p>;
@@ -628,7 +649,8 @@ function AddSomeone({ chatId, memberIds, partners, problem }: { chatId: string; 
   const router = useRouter();
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState("");
-  const [failure, setFailure] = useState<string | null>(null);
+  const messages = useMessages();
+  const scope = `chat-add:${chatId}`;
   const [pending, startTransition] = useTransition();
   const candidates = addableMembers(partners, memberIds);
   const full = memberIds.length >= CHAT_MEMBERS_MAX;
@@ -636,27 +658,28 @@ function AddSomeone({ chatId, memberIds, partners, problem }: { chatId: string; 
   function close() {
     setPicking(false);
     setPicked("");
-    setFailure(null);
+    messages.retry(scope);
   }
 
   function add(e: FormEvent) {
     e.preventDefault();
     if (!picked) {
-      setFailure("Nobody was added. Pick a member first.");
+      messages.error(scope, "Nobody was added. Pick a member first.");
       return;
     }
-    setFailure(null);
+    messages.retry(scope);
+    const saving = messages.track(scope, "Adding…", () => addToChat(chatId, picked));
     startTransition(async () => {
       try {
-        const result = await addToChat(chatId, picked);
+        const result = await saving;
         if (!result.ok) {
-          setFailure(notAdded(result.error));
+          messages.error(scope, notAdded(result.error));
           return;
         }
         close();
         router.refresh();
       } catch {
-        setFailure(ADD_UNREACHABLE);
+        messages.error(scope, ADD_UNREACHABLE);
       }
     });
   }
@@ -677,13 +700,13 @@ function AddSomeone({ chatId, memberIds, partners, problem }: { chatId: string; 
           ? EVERYONE_IN_CHAT
           : null;
   return (
-    <form className="chat-add" onSubmit={add}>
+    <form className="chat-add" onSubmit={add} data-message-scope={scope}>
       {why !== null ? (
         <p className={problem !== null ? "error" : "note"} role={problem !== null ? "alert" : "status"}>{why}</p>
       ) : (
         <>
           <label htmlFor={`chat-add-${chatId}`}>Add to This Chat</label>
-          <select id={`chat-add-${chatId}`} value={picked} onChange={(e) => { setPicked(e.target.value); setFailure(null); }}>
+          <select id={`chat-add-${chatId}`} value={picked} onChange={(e) => { setPicked(e.target.value); messages.retry(scope); }}>
             <option value="">Pick a member…</option>
             {candidates.map((p) => (
               <option key={p.id} value={p.id}>{p.name}</option>
@@ -693,7 +716,8 @@ function AddSomeone({ chatId, memberIds, partners, problem }: { chatId: string; 
         </>
       )}
       <button type="button" className="btn" onClick={close} disabled={pending}>{why !== null ? "Close" : "Cancel"}</button>
-      {failure && <p className="error" role="alert">{failure}</p>}
+      <WorkingLine scope={scope} />
+      <KeptErrors scope={scope} />
     </form>
   );
 }

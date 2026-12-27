@@ -13,22 +13,21 @@
  */
 import { useState, useTransition } from "react";
 import { totalAfterRescore, type RescorePreview, type RescoreResult } from "../../core/game.ts";
+import { KeptErrors, useMessages, WorkingLine } from "../MessageStrip";
 import { previewRescoreAction, rescoreAction } from "./actions";
 
 const UNREACHABLE = "Could not reach WaveCenter. Check your connection and try again.";
-
-type Message = { ok: boolean; text: string } | null;
 
 function signed(n: number): string {
   return n > 0 ? `+${n}` : String(n);
 }
 
-function rescored(result: RescoreResult): Message {
+function rescored(result: RescoreResult): { text: string } {
   if (!result.rows) {
-    return { ok: true, text: "Nothing changed: every ticked action is already credited at today's value." };
+    return { text: "Nothing changed: every ticked action is already credited at today's value." };
   }
   const rows = `${result.rows} correction${result.rows === 1 ? "" : "s"}`;
-  return { ok: true, text: `Rescored. ${rows} added, ${signed(result.points)} points in all. No earlier entry was changed.` };
+  return { text: `Rescored. ${rows} added, ${signed(result.points)} points in all. No earlier entry was changed.` };
 }
 
 export default function RescorePastPoints({
@@ -42,7 +41,7 @@ export default function RescorePastPoints({
 }) {
   const [preview, setPreview] = useState<RescorePreview | null>(null);
   const [ticked, setTicked] = useState<string[]>([]);
-  const [message, setMessage] = useState<Message>(null);
+  const messages = useMessages();
   const [pending, startTransition] = useTransition();
   // Final from either: the page (after "Make points final" reloads it) or a preview read since.
   const isFinal = provisional === false || (preview !== null && !preview.provisional);
@@ -56,53 +55,67 @@ export default function RescorePastPoints({
   }
 
   function load() {
-    setMessage(null);
+    const scope = "rescore-preview";
+    messages.retry(scope);
+    // A rescore's "click Preview to try again" error is answered by this click.
+    messages.retry("rescore");
+    const working = messages.track(scope, "Working…", previewRescoreAction);
     startTransition(async () => {
       try {
-        const result = await previewRescoreAction();
+        const result = await working;
         if (result.ok) show(result.value);
-        else setMessage({ ok: false, text: result.error });
+        else messages.error(scope, `The preview was not worked out. ${result.error}`);
       } catch {
-        setMessage({ ok: false, text: `${UNREACHABLE} Nothing was worked out.` });
+        messages.error(scope, `${UNREACHABLE} Nothing was worked out.`);
       }
     });
   }
 
   function rescore() {
     if (!chosen.length) return;
-    setMessage(null);
-    startTransition(async () => {
+    const scope = "rescore";
+    const ticks = chosen;
+    messages.retry(scope);
+    // A fresh preview is coming: the old preview's error is answered.
+    messages.retry("rescore-preview");
+    // One working line for the whole step (the rescore, then the new preview); every way out clears it.
+    const working = messages.track(scope, "Working…", async () => {
       let result: Awaited<ReturnType<typeof rescoreAction>>;
       try {
-        result = await rescoreAction(chosen);
+        result = await rescoreAction(ticks);
       } catch {
-        // The reply was lost, so the rescore may or may not have saved: say that, not "nothing changed".
-        setPreview(null);
-        setTicked([]);
-        setMessage({ ok: false, text: `${UNREACHABLE} WaveCenter cannot tell whether the rescore saved. Reload the page and click Preview to see what saved.` });
-        return;
+        return { lost: true as const };
       }
-      if (!result.ok) {
-        setMessage({ ok: false, text: result.error });
-        return;
-      }
-      const done = rescored(result.value)!.text;
-      setMessage({ ok: true, text: done });
+      if (!result.ok) return { failed: result.error };
+      const done = rescored(result.value).text;
       // The rescore saved; a failed re-preview must not unsay that. The old table is out of date either way.
       let failure: string;
       try {
         const again = await previewRescoreAction();
-        if (again.ok) {
-          show(again.value);
-          return;
-        }
+        if (again.ok) return { done, preview: again.value };
         failure = again.error;
       } catch {
         failure = UNREACHABLE;
       }
-      setPreview(null);
-      setTicked([]);
-      setMessage({ ok: true, text: `${done} The new preview could not be worked out: ${failure} Click Preview to try again.` });
+      return { done, failure };
+    });
+    startTransition(async () => {
+      const out = await working;
+      if ("lost" in out) {
+        // The reply was lost, so the rescore may or may not have saved: say that, not "nothing changed".
+        setPreview(null);
+        setTicked([]);
+        messages.error(scope, `${UNREACHABLE} WaveCenter cannot tell whether the rescore saved. Reload the page and click Preview to see what saved.`);
+      } else if ("failed" in out) {
+        messages.error(scope, `Past points were not rescored. ${out.failed}`);
+      } else if ("failure" in out) {
+        setPreview(null);
+        setTicked([]);
+        messages.error(scope, `${out.done} The new preview could not be worked out: ${out.failure} Click Preview to try again.`);
+      } else {
+        show(out.preview);
+        messages.success(scope, out.done);
+      }
     });
   }
 
@@ -124,9 +137,11 @@ export default function RescorePastPoints({
       )}
       <p>
         <button className="btn" type="button" onClick={load} disabled={pending || isFinal}>Preview</button>
-        {pending && <span className="note"> Working…</span>}
       </p>
-      {message && <p className={message.ok ? "note" : "error"} role={message.ok ? "status" : "alert"}>{message.text}</p>}
+      <WorkingLine scope="rescore-preview" />
+      <WorkingLine scope="rescore" />
+      <KeptErrors scope="rescore-preview" />
+      <KeptErrors scope="rescore" />
       {preview && !isFinal && !preview.actions.length && (
         <p className="note">Nobody has earned any points yet, so there is nothing to rescore.</p>
       )}

@@ -19,6 +19,7 @@ import Mission from "./Mission";
 import SignInForm from "./sign-in/SignInForm";
 import { readSiteModules, withSavedSections } from "./site/readSitePage";
 import SiteSections from "./site/SiteSections";
+import { MessageProvider } from "./MessageStrip";
 import SiteHeader from "./SiteHeader";
 import Evolution from "./tasks/Evolution";
 import { emptyScrollerNote } from "./tasks/evolutionView";
@@ -170,6 +171,7 @@ async function Dashboard({ supabase, user }: { supabase: Supabase; user: { id: s
   return (
     <div className="home-page">
       <SiteHeader name={name} isAdmin={role.error === null && mayOpenAdmin(role.value)} points={points} onPicture />
+      <MessageProvider>
       <main>
         <h1 className="sr-only">Home</h1>
         <div className="dashboard four">
@@ -262,6 +264,7 @@ async function Dashboard({ supabase, user }: { supabase: Supabase; user: { id: s
           </section>
         </div>
       </main>
+      </MessageProvider>
     </div>
   );
 }

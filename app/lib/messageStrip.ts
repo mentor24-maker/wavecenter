@@ -76,9 +76,19 @@ export function stripReducer(state: StripState, action: StripAction): StripState
   }
 }
 
+/**
+ * Whether a message's scope belongs to a form or row's scope: the same scope,
+ * or one nested under it with a ":" (so "task:1:discussion" holds
+ * "task:1:discussion:reply"). A scope that merely starts with the same letters
+ * ("rescore" and "rescore-preview") is a different one.
+ */
+export function scopeWithin(scope: string, owner: string): boolean {
+  return scope === owner || scope.startsWith(owner + ":");
+}
+
 /** Errors a form should draw beside itself: the ones the strip no longer shows. */
-export function displacedFor(state: StripState, scopePrefix: string): Message[] {
-  return state.displaced.filter((m) => m.scope.startsWith(scopePrefix));
+export function displacedFor(state: StripState, scopeOwner: string): Message[] {
+  return state.displaced.filter((m) => scopeWithin(m.scope, scopeOwner));
 }
 
 /** The working line for one scope, or null. */
@@ -93,7 +103,7 @@ export function workingFor(state: StripState, scope: string): string | null {
  * form or row is currently drawing errors for.
  */
 export function orphanedErrors(state: StripState, mounted: readonly string[]): Message[] {
-  return state.displaced.filter((m) => !mounted.some((scope) => m.scope.startsWith(scope)));
+  return state.displaced.filter((m) => !mounted.some((scope) => scopeWithin(m.scope, scope)));
 }
 
 /** Within this many pixels of the top of the page, the reader is "at the top". */
@@ -118,4 +128,18 @@ export function stripFloats(scrollY: number): boolean {
 export function holdShift(topBefore: number, topAfter: number, scrollY: number): number {
   if (scrollY <= TOP_PX) return 0;
   return topAfter - topBefore;
+}
+
+/**
+ * Run a long step with a working line that every way of ending clears: it
+ * finishes, it fails, or it is cut off (a dropped connection, an abort). The
+ * strip component's `track` is this with the component's dispatch.
+ */
+export async function trackStep<T>(dispatch: (action: StripAction) => void, scope: string, text: string, step: () => Promise<T>): Promise<T> {
+  dispatch({ type: "begin", scope, text });
+  try {
+    return await step();
+  } finally {
+    dispatch({ type: "end", scope });
+  }
 }
