@@ -194,7 +194,7 @@ any row is missing; or if an **Open** row names no follow-up ticket. The words:
 - **Met**: a check in `npm run verify` fails if the rule breaks. The check is named.
 - **By hand**: done, and written down in this file or a ticket, but nothing checks it yet.
 - **Exception**: held on purpose, with its reason and who chose it.
-- **Open**: not yet met or not yet looked at. WC-407 (the rest of the walk), WC-408 (published pages), WC-409 (phone leftovers), WC-410 (Dane's call on the gold borders) or WC-400 (written-out sizes) settles it.
+- **Open**: not yet met or not yet looked at. WC-407 (the rest of the walk), WC-408 (published pages), WC-409 (phone leftovers) or WC-400 (written-out sizes) settles it.
 
 | Rule | What it asks | Status | What checks it | Notes |
 |---|---|---|---|---|
@@ -208,7 +208,7 @@ any row is missing; or if an **Open** row names no follow-up ticket. The words:
 | 2.4 | Text readable on what it sits on | Met | `scripts/lib/alphireUx.test.mjs` | 4.5 to 1 on every box level, both modes |
 | 2.5 | The system font | Exception | `scripts/lib/alphireUx.test.mjs` | WaveCenter keeps its own `--font-sans` (Dane, 2026-12-25) |
 | 2.6 | An app's own tokens come after the shared ones | Met | `scripts/lib/alphireUx.test.mjs` | The shared file loads first |
-| 2.7 | Dark borders, 4.5 to 1 against their background | Open | `scripts/lib/alphireUx.test.mjs` | The gold hairline measures 3.0 to 4.1 on the box levels in light mode and 3.5 to 6.0 in dark: Dane's call, in WC-410 |
+| 2.7 | Dark borders, 4.5 to 1 against their background | Exception | `scripts/lib/alphireUx.test.mjs` | WaveCenter keeps its gold hairline: it measures 3.0 to 4.1 to 1 on the box levels in light mode and 3.5 to 6.0 in dark, the 3 to 1 bar web accessibility sets for outlines. Dane chose "keep as exception" (WC-410, 2026-12-27). Nothing on screen changes |
 | 3.1 | Every button is `btn` plus a kind | Open | `scripts/lib/buttons.test.mjs` | 77 buttons in 15 files are still counted as not moved (`buttons.pending.json`), most in the page editor and published pages, which are held: WC-408 |
 | 3.2 | The four kinds | Met | `scripts/lib/alphireByHand.test.mjs` | A button reading Save must be `btn-save`, one reading Delete or Remove `btn-danger`; the removal question's red button and outlined Cancel are held. The test reads the words in a button, including both sides of `{pending ? "Saving…" : "Save"}` and a prop named `saveLabel` or `submitLabel` (read as Save); it cannot tell that a button with other words has the right kind |
 | 3.3 | Two heights | Met | `scripts/lib/alphireByHand.test.mjs` | `.btn` is `--btn-height` (32px) and `.btn-sm` `--btn-height-sm` (24px); a kind sets only colour names, and a height is set only in the one base `.btn` rule and the one base `.btn-sm` rule, outside any `@media`. Exceptions: `.calendar-head button` makes the Teams month arrows (`btn btn-sm`) 26px tall, not 24px; any other `<box> button` rule must be listed in the test |
