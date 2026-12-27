@@ -57,6 +57,8 @@ export default function RecalculatePoints() {
     if (!changing.length) return;
     const scope = "put-live";
     messages.retry(scope);
+    // The preview is being answered: its old error goes.
+    messages.retry("recalculate");
     const working = messages.track(scope, "Working…", async () => {
       const result = await putActionPointsLive(changing.map((r) => ({ kind: r.kind, now: r.now, proposed: r.proposed as number })));
       if (!result.ok) return { result, again: null };

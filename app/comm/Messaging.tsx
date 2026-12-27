@@ -116,6 +116,9 @@ function SendMessage({ recipients, blocked, draft }: { recipients: Recipient[]; 
   const scope = "compose-message";
   const [pending, startTransition] = useTransition();
 
+  // An error belongs to its form: a Reply replaces the form, so the old form's error goes with it.
+  useEffect(() => () => messages.retry(scope), [messages.retry]);
+
   function cancel() {
     if (pending) return;
     setOpen(false);

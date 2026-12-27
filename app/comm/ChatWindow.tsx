@@ -411,6 +411,9 @@ export function Conversation({
   const box = useRef<HTMLDivElement>(null);
   const typing = useRef<HTMLTextAreaElement>(null);
 
+  // An error belongs to its chat: when this chat closes or is replaced by another, its old errors go with it.
+  useEffect(() => () => { messages.retry(scope); messages.retry(`${scope}:notice`); }, [messages.retry, scope]);
+
   const [query, setQuery] = useState("");
   const searching = searchable && isSearching(query);
   const dating = searchable && isDateFiltering(range);

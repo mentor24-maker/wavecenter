@@ -76,6 +76,8 @@ export default function RescorePastPoints({
     const scope = "rescore";
     const ticks = chosen;
     messages.retry(scope);
+    // A fresh preview is coming: the old preview's error is answered.
+    messages.retry("rescore-preview");
     // One working line for the whole step (the rescore, then the new preview); every way out clears it.
     const working = messages.track(scope, "Working…", async () => {
       let result: Awaited<ReturnType<typeof rescoreAction>>;

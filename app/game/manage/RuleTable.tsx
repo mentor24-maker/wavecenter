@@ -153,6 +153,8 @@ export function RuleRow({ rule: stored, active, detail }: { rule: ScoringRule; a
   const cancelled = useRef(false);
   // The draft the server just refused. Clicking the error's × blurs the box; that blur must not send it again.
   const refusedDraft = useRef<string | null>(null);
+  // The words of that refusal, so a blocked click can show them again after the × closed them.
+  const refusedText = useRef<string | null>(null);
 
   /** Save one cell. Returns null when the database took it, or the plain reason it did not. */
   async function save(field: RuleField, typed: string): Promise<string | null> {
@@ -211,7 +213,10 @@ export function RuleRow({ rule: stored, active, detail }: { rule: ScoringRule; a
   function start(field: RuleField) {
     if (pending) return;
     // A refused edit keeps its box, its words and its error; only Escape or a save that works leaves it.
-    if (editing && refusedDraft.current !== null && refusedDraft.current === draft) return;
+    if (editing && refusedDraft.current !== null && refusedDraft.current === draft) {
+      if (refusedText.current) { messages.retry(scope); messages.error(scope, refusedText.current); }
+      return;
+    }
     cancelled.current = false;
     refusedDraft.current = null;
     setDraft(field === "points" ? String(rule.points) : rule[field]);
@@ -238,6 +243,7 @@ export function RuleRow({ rule: stored, active, detail }: { rule: ScoringRule; a
         setEditing(null);
       } else {
         refusedDraft.current = sent;
+        refusedText.current = refused;
         messages.error(scope, refused);
       }
     });

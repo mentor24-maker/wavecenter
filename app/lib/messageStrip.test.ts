@@ -214,7 +214,7 @@ test("Message pop-up: a stored-but-not-emailed notice survives Close, and openin
 test("Game Manage: starting another cell never overwrites a refused edit's words (round 3)", () => {
   const src = source("app/game/manage/RuleTable.tsx");
   const start = src.slice(src.indexOf("function start("), src.indexOf("function commit("));
-  assert.match(start, /if \(editing && refusedDraft\.current !== null && refusedDraft\.current === draft\) return;/);
+  assert.match(start, /if \(editing && refusedDraft\.current !== null && refusedDraft\.current === draft\) \{[\s\S]*?return;\s*\}/);
   // The early return comes before the draft is replaced.
   assert.ok(start.indexOf("refusedDraft.current === draft") < start.indexOf("setDraft("));
 });
@@ -230,4 +230,27 @@ test("Message strip: a row inside an open pop-up is not held by scrolling the pa
   const src = source("app/MessageStrip.tsx");
   assert.match(src, /el\.closest\("dialog\[open\]"\)\) return;/);
   assert.ok(src.indexOf('el.closest("dialog[open]")') < src.indexOf("window.scrollBy(0, shift)"));
+});
+
+test("An error goes when its form is closed, replaced or answered (round 4)", () => {
+  // A chat's errors go when the chat closes or another replaces it.
+  const chat = source("app/comm/ChatWindow.tsx");
+  assert.match(chat, /useEffect\(\(\) => \(\) => \{ messages\.retry\(scope\); messages\.retry\(`\$\{scope\}:notice`\); \}/);
+  // A Reply replaces the compose form: the old form's error goes with it.
+  assert.match(source("app/comm/Messaging.tsx"), /useEffect\(\(\) => \(\) => messages\.retry\(scope\)/);
+  // A new Rescore answers the old preview's error; so does putting live for the recalculation.
+  const rescore = source("app/admin/RescorePastPoints.tsx");
+  const fn = rescore.slice(rescore.indexOf("function rescore()"));
+  assert.match(fn.slice(0, fn.indexOf("messages.track")), /messages\.retry\("rescore-preview"\)/);
+  const recalc = source("app/admin/RecalculatePoints.tsx");
+  const live = recalc.slice(recalc.indexOf("function putLive()"));
+  assert.match(live.slice(0, live.indexOf("messages.track")), /messages\.retry\("recalculate"\)/);
+});
+
+test("Game Manage: a click blocked by a refused edit shows the refusal again (round 4)", () => {
+  const src = source("app/game/manage/RuleTable.tsx");
+  const start = src.slice(src.indexOf("function start("), src.indexOf("function commit("));
+  assert.match(start, /messages\.error\(scope, refusedText\.current\)/);
+  assert.ok(start.indexOf("messages.error(scope, refusedText.current)") < start.indexOf("setDraft("));
+  assert.match(src, /refusedText\.current = refused;/);
 });
