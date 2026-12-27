@@ -100,23 +100,52 @@ test('the stylesheet reader finds rules, media and declarations', () => {
 });
 
 // ---- 3.2 the four kinds: the right kind on the words that name it ----
+/** The words a button shows: its plain text plus every string in its { } expressions, both sides of a ? : (nested elements are other buttons or icons and are read on their own). */
+export function buttonWords(button) {
+  const out = [];
+  const visit = (n) => {
+    if (ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n)) return;
+    if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) out.push(n.text.trim());
+    else if (ts.isTemplateExpression(n)) out.push(n.head.text.trim());
+    else if (ts.isJsxText(n)) out.push(n.text.trim());
+    ts.forEachChild(n, visit);
+  };
+  for (const c of button.children) visit(c);
+  return out.filter(Boolean);
+}
+/** The Save/Delete/Remove buttons in one source file that are not the right kind. */
+export function buttonKindProblems(sf, file) {
+  const problems = [];
+  const visit = (n) => {
+    if (ts.isJsxElement(n) && n.openingElement.tagName.getText() === 'button') {
+      const el = jsxElements(sf, file).find((e) => e.node === n.openingElement);
+      const words = buttonWords(n);
+      const cls = classes(el);
+      const say = words.join(' / ');
+      if (words.some((w) => /^Save\b/.test(w)) && cls.includes('btn') && !cls.includes('btn-save')) problems.push(`${file}:${el.line} "${say}" is not btn-save`);
+      if (words.some((w) => /^(Delete|Remove)\b/.test(w)) && cls.includes('btn') && !cls.includes('btn-danger')) problems.push(`${file}:${el.line} "${say}" is not btn-danger`);
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+  return problems;
+}
 test('3.2: Save is green, what removes is red', () => {
   const problems = [];
   for (const { file, sf } of files) {
     if (HELD(file)) continue;
-    const visit = (n) => {
-      if (ts.isJsxElement(n) && n.openingElement.tagName.getText() === 'button') {
-        const el = jsxElements(sf, file).find((e) => e.node === n.openingElement);
-        const words = n.children.filter(ts.isJsxText).map((t) => t.text.trim()).join(' ').trim();
-        const cls = classes(el);
-        if (/^Save\b/.test(words) && cls.includes('btn') && !cls.includes('btn-save')) problems.push(`${file}:${el.line} "${words}" is not btn-save`);
-        if (/^(Delete|Remove)\b/.test(words) && cls.includes('btn') && !cls.includes('btn-danger')) problems.push(`${file}:${el.line} "${words}" is not btn-danger`);
-      }
-      ts.forEachChild(n, visit);
-    };
-    visit(sf);
+    problems.push(...buttonKindProblems(sf, file));
   }
   assert.deepEqual(problems, []);
+});
+
+test('3.2: the detector reads words inside { } and both sides of a ? :', () => {
+  const parse = (code) => ts.createSourceFile('x.tsx', code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  assert.equal(buttonKindProblems(parse('const a = <button className="btn">Save</button>;'), 'x.tsx').length, 1);
+  assert.equal(buttonKindProblems(parse('const a = <button className="btn">{pending ? "Saving…" : "Save"}</button>;'), 'x.tsx').length, 1);
+  assert.equal(buttonKindProblems(parse('const a = <button className="btn">{busy ? "Removing…" : "Remove"}</button>;'), 'x.tsx').length, 1);
+  assert.equal(buttonKindProblems(parse('const a = <button className="btn btn-save">{pending ? "Saving…" : "Save"}</button>;'), 'x.tsx').length, 0);
+  assert.equal(buttonKindProblems(parse('const a = <button className="btn btn-danger">{`Delete`}</button>;'), 'x.tsx').length, 0);
 });
 
 test('3.2: the removal question draws its red button as btn-danger and its Cancel as plain btn', () => {
@@ -184,6 +213,16 @@ const OWN_H1 = {
   'app/forgot-password/page.tsx': 'signed-out picture page', 'app/register/page.tsx': 'signed-out picture page', 'app/reset-password/page.tsx': 'signed-out picture page', 'app/sign-in/page.tsx': 'signed-out picture page',
   'app/page.tsx': 'Home: its boxes and the signed-out landing keep their look', 'app/tasks/page.tsx': 'Tasks keeps its Launch AI Agents switch beside the title',
 };
+/** Every rule that sets the title's size or weight on a selector ending in h1, other than the one plain `h1` rule and the held looks. */
+export function titleOverrides(ruleList) {
+  return ruleList
+    .filter((r) => r.selector !== 'h1' && /font-size|font-weight/.test(r.body) && !HELD_H1_LOOKS.some((h) => r.selector.includes(h)))
+    .flatMap((r) => selectors(r))
+    .filter((sel) => /(^|[\s>+~)])h1$/.test(sel));
+}
+// The held old looks (docs/ALPHIRE_UX.md, Exceptions): the signed-out picture pages, Home's boxes and published pages keep a smaller h1; the landing intro is a larger one.
+const HELD_H1_LOOKS = [':where(.keeps-look, .landing, .home-page .dashboard) h1', '.landing-intro h1'];
+// (matched against the whole rule head, since a comma inside :where() is not a second selector)
 test('4.1: the title is the 24px, weight 800 h1, and no component draws its own h1 outside the title row', () => {
   const h1 = decls(rules.find((r) => r.selector === 'h1').body);
   assert.equal(h1['font-size'], 'var(--page-title-size)');
@@ -193,8 +232,18 @@ test('4.1: the title is the 24px, weight 800 h1, and no component draws its own 
   const own = elements.filter((e) => e.tag === 'h1' && !HELD(e.file) && !['app/TitleRow.tsx', 'app/InfoPage.tsx', ...Object.keys(OWN_H1)].includes(e.file));
   const where = own.map((e) => `${e.file}:${e.line}`);
   assert.deepEqual(where, [], 'an <h1> outside TitleRow: use the title row');
-  const overrides = rulesFor(/^(\.title-row )?h1$/).filter((r) => r.selector !== 'h1' && /font-size|font-weight/.test(r.body)).map((r) => r.selector);
-  assert.deepEqual(overrides, [], 'a rule resizes the title');
+  assert.deepEqual(titleOverrides(rules), [], 'a rule resizes the title');
+});
+
+test('4.1: each own-title page in OWN_H1 still draws an <h1>', () => {
+  for (const file of Object.keys(OWN_H1)) {
+    assert.ok(elements.some((e) => e.file === file && e.tag === 'h1'), `${file} is named in OWN_H1 but draws no <h1> now: remove it`);
+  }
+});
+
+test('4.1: the detector sees "main h1" and ".tasks-heading h1" resizing the title', () => {
+  const bad = cssRules('main h1 { font-size: 3rem } .x h1 { font-weight: 400 } .tasks-heading h1 { margin: 0 } .landing-intro h1 { font-size: 2rem }');
+  assert.deepEqual(titleOverrides(bad), ['main h1', '.x h1']);
 });
 
 test('4.2: a title is the bare name: no colon, arrow or dash in it, the trail carries the way down', () => {
@@ -284,6 +333,16 @@ const FILLS_ITS_HOLDER = [
   { selector: 'dialog.text-dialog textarea', why: 'the Edit Text box is the dialog\'s whole point and the dialog is as wide as its words' },
   { selector: 'dialog.link-dialog input', why: 'one box in a small dialog, with its own min-width' },
 ];
+/** Is the selector still in the stylesheet with width: 100%? */
+export function fillsItsHolder(ruleList, selector) {
+  return ruleList.some((r) => selectors(r).includes(selector) && decls(r.body).width === '100%');
+}
+test('6.4: the stale-name detector fails a name that no longer sets width: 100%', () => {
+  const r = cssRules('.a input { width: 100% } .b input { width: 20rem }');
+  assert.equal(fillsItsHolder(r, '.a input'), true);
+  assert.equal(fillsItsHolder(r, '.b input'), false);
+  assert.equal(fillsItsHolder(r, '.gone input'), false);
+});
 test('6.4: no box is width: 100% unless it is named here with its reason; the others use w-number, w-short or w-long', () => {
   const problems = [];
   for (const r of rules) {
@@ -295,7 +354,7 @@ test('6.4: no box is width: 100% unless it is named here with its reason; the ot
     }
   }
   assert.deepEqual(problems, [], 'size the box with w-number, w-short or w-long, or name it in FILLS_ITS_HOLDER with its reason');
-  for (const e of FILLS_ITS_HOLDER) assert.ok(rules.some((r) => selectors(r).includes(e.selector)), `${e.selector} is named in FILLS_ITS_HOLDER but no longer in the stylesheet: remove it`);
+  for (const e of FILLS_ITS_HOLDER) assert.ok(fillsItsHolder(rules, e.selector), `${e.selector} is named in FILLS_ITS_HOLDER but no longer sets width: 100%: remove it`);
   const inline = elements.filter((e) => ['input', 'select', 'textarea'].includes(e.tag) && /width\s*:\s*['"]?100%/.test(e.attrs.style?.getText?.() ?? '') && !HELD(e.file)).map((e) => `${e.file}:${e.line}`);
   assert.deepEqual(inline, [], 'a box with style width 100%');
   const widths = Object.fromEntries(['number', 'short', 'long'].map((k) => [k, rules.some((r) => selectors(r).some((s) => s.includes(`.w-${k}`)))]));
@@ -337,19 +396,40 @@ test('8.7: a sort heading is a button with aria-sort, and its focus ring is neve
 });
 
 // ---- 9.1 / 9.2 / 9.3 dialogs ----
-test('9.1: a dialog is as wide as its words: no fixed width in pixels or rem', () => {
+// Dialogs that keep a fixed width on purpose, each with its reason (docs/ALPHIRE_UX.md, Exceptions); not changed here.
+const FIXED_WIDTH_DIALOGS = [
+  { selector: 'dialog.points-dialog', why: 'the points breakdown is a fixed 44rem panel that scrolls inside' },
+  { selector: 'dialog.evolution-full', why: 'the full-size evolution picture needs the room, up to 80rem' },
+  { selector: 'dialog.explore-dialog', why: 'the explorer fills the screen (100vw minus a margin)' },
+];
+/** Dialog rules whose width is not max-content, fit-content or auto, and are not named as exceptions. */
+export function dialogWidthProblems(ruleList, allowed = FIXED_WIDTH_DIALOGS) {
   const problems = [];
-  for (const r of rules) {
+  for (const r of ruleList) {
     for (const sel of selectors(r)) {
       if (!/^dialog\b[^ ]*$/.test(sel) && !/^main:not\(\.keeps-look\) dialog$/.test(sel)) continue;
+      if (sel.includes('::')) continue;
       const w = decls(r.body).width;
-      if (w && /^-?[\d.]+(px|rem|em|vw|ch)$/.test(w)) problems.push(`${sel} is ${w} wide`);
+      if (w && !/^(max-content|fit-content|auto)\b/.test(w) && !allowed.some((e) => e.selector === sel)) problems.push(`${sel} is ${w} wide`);
     }
   }
-  assert.deepEqual(problems, []);
+  return problems;
+}
+test('9.1: a dialog is as wide as its words: width is max-content, fit-content or auto, unless named in FIXED_WIDTH_DIALOGS', () => {
+  assert.deepEqual(dialogWidthProblems(rules), [], 'let the words set the width, or name the dialog in FIXED_WIDTH_DIALOGS with its reason');
+  for (const e of FIXED_WIDTH_DIALOGS) {
+    const w = rules.filter((r) => selectors(r).includes(e.selector)).map((r) => decls(r.body).width).find(Boolean);
+    assert.ok(w && !/^(max-content|fit-content|auto)\b/.test(w), `${e.selector} is named in FIXED_WIDTH_DIALOGS but no longer has a fixed width: remove it`);
+  }
   const confirm = decls(rules.find((r) => r.selector === 'dialog.confirm-dialog').body);
   assert.match(confirm.width, /max-content/);
   assert.match(confirm['max-width'], /75vw/);
+});
+
+test('9.1: the detector sees min(), calc() and a bare size', () => {
+  const r = cssRules('dialog.a { width: min(30rem, 90vw) } dialog.b { width: calc(100vw - 2rem) } dialog.c { width: 900px } dialog.d { width: max-content } dialog.e { width: fit-content }');
+  assert.deepEqual(dialogWidthProblems(r, []), ['dialog.a is min(30rem, 90vw) wide', 'dialog.b is calc(100vw - 2rem) wide', 'dialog.c is 900px wide']);
+  assert.deepEqual(dialogWidthProblems(r, [{ selector: 'dialog.a' }]).length, 2);
 });
 
 test('9.2: a form in a dialog never scrolls sideways', () => {
@@ -414,9 +494,8 @@ test('10.6: an <img> has alt text; nothing clickable is a div or span; a link ha
     if (el.tag === 'img' && !('alt' in el.attrs)) problems.push(`${el.file}:${el.line} <img> has no alt`);
     if (['div', 'span', 'li', 'td', 'p'].includes(el.tag) && 'onClick' in el.attrs && !('role' in el.attrs)) problems.push(`${el.file}:${el.line} <${el.tag}> is clickable with no role: use a <button>`);
     if (el.tag === 'a' && !('href' in el.attrs) && !('role' in el.attrs)) problems.push(`${el.file}:${el.line} <a> has no href: use a <button>`);
-    if (el.tag === 'button' && !('type' in el.attrs) && !el.attrs['aria-label'] && false) problems.push('');
   }
-  assert.deepEqual(problems.filter(Boolean), []);
+  assert.deepEqual(problems, []);
 });
 
 test('10.6: the detector sees a bad img and a clickable div', () => {
