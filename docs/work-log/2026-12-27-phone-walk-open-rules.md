@@ -1,4 +1,4 @@
-## 2026-12-27 — Walk every WaveCenter screen in a browser and settle the Open rules (slice A: phones) (#PR)
+## 2026-12-27 — Walk every WaveCenter screen in a browser and settle the Open rules (slice A: phones) (#357)
 
 Dane chose slice A: phone widths only. I opened 33 screens as an admin at 390 and 360 pixels, in light and dark, on a local stand-in with made-up data, and filled every text box with an 80-letter word to see what broke.
 
