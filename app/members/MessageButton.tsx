@@ -63,12 +63,13 @@ export default function MessageButton({ memberId, who }: { memberId: string; who
 
   function send(e: FormEvent) {
     e.preventDefault();
+    // Whatever happens next, the old stored-but-not-emailed notice is replaced by this attempt's result.
+    keepNotice.current = false;
     const problem = messageProblem(subject, body);
     if (problem) {
       messages.error(scope, `The message to ${who} was not sent. ${problem}`);
       return;
     }
-    keepNotice.current = false;
     messages.retry(scope);
     const saving = messages.track(scope, "Sending…", () => sendMemberMessage(memberId, subject, body));
     startTransition(async () => {

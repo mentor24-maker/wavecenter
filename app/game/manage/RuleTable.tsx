@@ -210,6 +210,8 @@ export function RuleRow({ rule: stored, active, detail }: { rule: ScoringRule; a
 
   function start(field: RuleField) {
     if (pending) return;
+    // A refused edit keeps its box, its words and its error; only Escape or a save that works leaves it.
+    if (editing && refusedDraft.current !== null && refusedDraft.current === draft) return;
     cancelled.current = false;
     refusedDraft.current = null;
     setDraft(field === "points" ? String(rule.points) : rule[field]);

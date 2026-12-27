@@ -127,6 +127,8 @@ export function MessageProvider({ children }: { children: ReactNode }) {
     anchor.current = null;
     const el = rowFor(held.scope);
     if (!el) return;
+    // A row inside an open pop-up is not held: scrolling would move the page behind it.
+    if (el.closest("dialog[open]")) return;
     const shift = holdShift(held.top, el.getBoundingClientRect().top, window.scrollY);
     if (shift) window.scrollBy(0, shift);
   }, [state, floating]);

@@ -210,3 +210,24 @@ test("Message pop-up: a stored-but-not-emailed notice survives Close, and openin
   assert.match(open, /setDone\(false\)/);
   assert.match(src, /if \(result\.emailed\) \{[\s\S]*dialog\.current\?\.close\(\)/);
 });
+
+test("Game Manage: starting another cell never overwrites a refused edit's words (round 3)", () => {
+  const src = source("app/game/manage/RuleTable.tsx");
+  const start = src.slice(src.indexOf("function start("), src.indexOf("function commit("));
+  assert.match(start, /if \(editing && refusedDraft\.current !== null && refusedDraft\.current === draft\) return;/);
+  // The early return comes before the draft is replaced.
+  assert.ok(start.indexOf("refusedDraft.current === draft") < start.indexOf("setDraft("));
+});
+
+test("Message pop-up: a send attempt clears the old notice flag before any check (round 3)", () => {
+  const src = source("app/members/MessageButton.tsx");
+  const send = src.slice(src.indexOf("function send("), src.indexOf("return (", src.indexOf("function send(")));
+  assert.ok(send.indexOf("keepNotice.current = false") !== -1);
+  assert.ok(send.indexOf("keepNotice.current = false") < send.indexOf("messageProblem("));
+});
+
+test("Message strip: a row inside an open pop-up is not held by scrolling the page (round 3)", () => {
+  const src = source("app/MessageStrip.tsx");
+  assert.match(src, /el\.closest\("dialog\[open\]"\)\) return;/);
+  assert.ok(src.indexOf('el.closest("dialog[open]")') < src.indexOf("window.scrollBy(0, shift)"));
+});
