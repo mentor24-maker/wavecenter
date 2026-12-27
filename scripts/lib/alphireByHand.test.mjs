@@ -230,7 +230,7 @@ const BOX_BUTTON_RULES = [
   { selector: '.project-tag-list button', why: 'EXCEPTION: the tag remove button is btn btn-danger; this rule makes its text 14.4px (not --text-sm)' },
   { selector: 'table.calendar td button', why: 'not a .btn: the calendar day cell (className calendar-day)' },
   { selector: 'table.calendar td.today button', why: 'not a .btn: the calendar day cell for today' },
-  { selector: '.comment-editor .toolbar button:not(.link)', why: 'EXCEPTION: the Preview / Back to Writing button is btn btn-sm preview-toggle; this rule (and .comment-editor .toolbar .preview-toggle) makes its text 0.85rem, 13.6px (not --text-xs); its height is right. The other toolbar buttons are not .btn' },
+  { selector: '.comment-editor .toolbar button:not(.link):not(.btn)', why: 'not a .btn: the comment toolbar buttons (the Preview / Back to Writing button is btn btn-sm preview-toggle and is left out by :not(.btn))' },
   { selector: '.emoji-list button, .comment-editor .toolbar .emoji-list button:not(.link)', why: 'not a .btn: the emoji picker choices' },
   { selector: '.emoji-list button:hover, .emoji-list button:focus-visible', why: 'not a .btn: the emoji picker choices, hover and focus colours' },
   { selector: 'table.calendar td button:hover', why: 'not a .btn: the calendar day cell, hover border colour' },
