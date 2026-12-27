@@ -1,0 +1,3 @@
+## 2026-12-27 — Replace sizes written into WaveCenter's stylesheet with the shared steps (#355)
+
+WaveCenter's stylesheet still has text sizes and spacing typed in as plain numbers instead of the shared steps every Alphire app uses. Moving all of them in one go would nudge nearly every screen, so Dane chose to start with a safety net: a check that counts those typed-in numbers (22 text sizes, 128 spacing values) and stops the build if the count grows. If a number is moved onto a shared step, the check asks for the recorded count to be lowered, so it can only go down. No screen looks different. Four follow-up tickets (WC-403 to WC-406) move one group of screens each, with a light and dark look before each merges.
