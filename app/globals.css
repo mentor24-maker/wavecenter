@@ -24,6 +24,8 @@
  *   --fg     15.1 / 13.8 / 12.5 / 11.1
  *   --muted   8.2 /  7.5 /  6.8 /  6.1
  *   --accent  6.8 /  6.2 /  5.6 /  5.0
+ *   --error   7.8 /  7.1 /  6.5 /  5.7   (7.0 on --error-bg)
+ *   --line    4.1 /  3.7 /  3.4 /  3.0   (the gold hairline: a mark, the bar is 3:1)
  *
  * A device set to dark mode gets the same look in deep sea-teal from the
  * dark end of the header picture. There each nested box is one step
@@ -76,6 +78,12 @@
  *      the shade is WaveCenter's.
  *
  * scripts/lib/alphireUx.test.mjs holds all three to those rules.
+ *
+ * Rule by rule, which of the rulebook's sections 1 to 10 this stylesheet and
+ * the screens meet, which are exceptions and what checks each: the table in
+ * docs/ALPHIRE_UX.md ("Every rule, sections 1 to 10"), kept honest by
+ * scripts/lib/alphireRuleTable.test.mjs. All values above were measured again
+ * in WC-389 (2026-12-27) and match the stylesheet.
  */
 :root {
   /* WaveCenter's own names. */
@@ -646,7 +654,6 @@ a.icon-button { text-decoration: none; }
 .field-label { font-size: var(--text-sm); font-weight: 600; color: var(--ink-primary); }
 .field.field-beside { flex-direction: row; align-items: center; gap: var(--space-2); }
 .field.field-beside .field-label { min-width: var(--field-label-min, 0); max-width: var(--field-label-max); }
-.field-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); max-width: 100%; }
 /* The label is bold and small; the box inside it is not: typed text, examples and list choices stay at body weight and size. */
 .field :is(input, select, textarea) { font-weight: 400; font-size: 1rem; }
 /* A tick box or round button: the control on the left, its words on the right, one per line (6.7). */
@@ -1030,7 +1037,6 @@ dialog.message-form .buttons { display: flex; gap: 1rem; align-items: center; }
    scrolling sideways in a narrow column rather than squashing. A starred
    message's star is amber (5.0:1 on white); a trashed row, shown only with
    Show trash ticked, is dimmed. */
-.table-scroll { overflow-x: auto; }
 table.messages { min-width: 34rem; }
 table.messages td.sent { white-space: nowrap; }
 table.messages summary { cursor: pointer; }
@@ -1072,9 +1078,6 @@ button.icon-button.expand .icon { width: 1rem; height: 1rem; }
 .trigger { display: grid; grid-template-columns: max-content 1fr; gap: 0.15rem 1rem; margin: 0 0 0.5rem; font-size: 0.9rem; color: var(--muted); }
 .rule-detail .trigger { grid-template-columns: 1fr; font-size: var(--text-sm); }
 .trigger dd { margin: 0; overflow-wrap: anywhere; }
-table.rule-table tr.rule-message td { padding-top: 0; }
-table.rule-table tr.rule-message p { margin: 0; }
-table.rule-table tr:has(+ tr.rule-message) td { border-bottom: 0; }
 /* The large text pop-up, the same look as the Message form. */
 dialog.text-dialog {
   --surface: var(--level-1);
@@ -1112,9 +1115,6 @@ table.token-table input[type="color"] { width: 2.5rem; height: 2rem; padding: 0.
 .token-colour { display: inline-flex; align-items: center; gap: var(--space-3); }
 .token-swatch { display: inline-block; flex: none; border-radius: 50%; box-shadow: 0 0 0 1px var(--line); }
 .token-buttons { display: flex; gap: var(--space); align-items: center; justify-content: flex-end; margin: 0; }
-table.token-table tr.token-message td { padding-top: 0; }
-table.token-table tr.token-message p { margin: 0; }
-table.token-table tr:has(+ tr.token-message) td, table.token-table tr:has(+ tr.token-message) th { border-bottom: 0; }
 /* The read-only reason behind one factor score (app/admin/FactorDialog.tsx). */
 dialog.factor-dialog { width: max-content; min-width: min(32rem, 100%); max-width: min(75vw, 100%); }
 dialog.factor-dialog h3 { font-size: 1rem; margin: 1rem 0 0.25rem; }
