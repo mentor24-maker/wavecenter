@@ -437,3 +437,80 @@ test('--space stays WaveCenter\'s own 1rem, so published pages follow the reader
   assert.equal(space?.value, '1rem');
   assert.ok(!shared.some((d) => d.name === '--space'), '--space is not a shared name');
 });
+
+// Sizes (Alphire UX 2.1, WC-400 slice 1). A font size, margin, padding or gap
+// written as a length (rem, px, em) in a rule should be a shared step
+// (--text-*, --space-*). Slice 1 changes no screen: it counts what is written
+// out today and fails if the count GROWS. Each later ticket moves one group of
+// screens onto the steps and lowers the ceiling to the new count, so the count
+// only shrinks. Rules for the screens held at their present size
+// (docs/ALPHIRE_UX.md, "Exceptions") are not counted: the header bar, Home and
+// the landing pictures, the Timeline slider, and everything published (.site,
+// .site-* modules such as video, button, poll, leaderboard, section, and the
+// headings). The admin form .site-page-form is NOT published, so it is counted.
+// Shared element rules (label, input, p ...) ARE counted, but are held: do not
+// move them onto a step without checking a published page's computed styles.
+export const SIZE_EXCEPTIONS = /\.brand\b|\.site(?![\w-])|\.site-(?!page-form\b)|\.mark\b|\.who\b|\.way-in\b|\.landing|\.unread-badge|\.keeps-look|\.home-page|\.evolution-|\.site-heading/;
+export const SIZE_CEILING = { font: 22, spacing: 130 };
+
+/** Remove :not(...) groups (brackets nested too): what they name is excluded, not matched. */
+export function withoutNot(selector) {
+  let out = '';
+  for (let i = 0; i < selector.length; ) {
+    if (selector.startsWith(':not(', i)) {
+      let depth = 0;
+      let j = i + 4;
+      for (; j < selector.length; j++) {
+        if (selector[j] === '(') depth++;
+        else if (selector[j] === ')' && --depth === 0) break;
+      }
+      i = j + 1;
+    } else out += selector[i++];
+  }
+  return out;
+}
+const LENGTH = /(?<![\w.-])-?\d*\.?\d+(?:rem|px|em)\b/;
+const SPACING = /^(?:margin|padding|gap|row-gap|column-gap)(?:-|$)/;
+
+/** The written-out sizes in a list of declarations, outside the exceptions, as { font: [...], spacing: [...] }. */
+export function writtenOutSizes(decls) {
+  const found = { font: [], spacing: [] };
+  for (const d of decls) {
+    if (d.block !== 'rule' || SIZE_EXCEPTIONS.test(withoutNot(d.selector)) || !LENGTH.test(d.value)) continue;
+    const line = `${d.selector} { ${d.name}: ${d.value} }`;
+    if (d.name === 'font-size') found.font.push(line);
+    else if (SPACING.test(d.name)) found.spacing.push(line);
+  }
+  return found;
+}
+
+test('written-out sizes only shrink: fewer than the ceiling is fine once the ceiling is lowered to match', () => {
+  const sizes = writtenOutSizes(own);
+  for (const kind of ['font', 'spacing']) {
+    assert.ok(sizes[kind].length <= SIZE_CEILING[kind],
+      `${sizes[kind].length} written-out ${kind} sizes, more than the ${SIZE_CEILING[kind]} allowed. Use a shared step (--text-*, --space-*) instead of a length. Found:\n${sizes[kind].join('\n')}`);
+    assert.ok(sizes[kind].length >= SIZE_CEILING[kind],
+      `${sizes[kind].length} written-out ${kind} sizes, fewer than the ${SIZE_CEILING[kind]} recorded: lower SIZE_CEILING.${kind} in scripts/lib/alphireUx.test.mjs to ${sizes[kind].length} so the count cannot creep back.`);
+  }
+});
+
+test('the size check sees what it should', () => {
+  const rule = (selector, name, value) => ({ block: 'rule', selector, name, value });
+  const sizes = writtenOutSizes([
+    rule('.a', 'font-size', '0.9rem'), rule('.a', 'font-size', 'var(--text-sm)'), rule('.a', 'font-size', 'clamp(2rem, 4vw, 3rem)'),
+    rule('.a', 'padding', '0 var(--space-3)'), rule('.a', 'padding', '0.5rem 1rem'), rule('.a', 'margin-top', '-4px'),
+    rule('.a', 'gap', 'var(--space-2) 6px'), rule('.a', 'margin', '0'), rule('.a', 'margin', 'calc(var(--space) * 1.5)'),
+    rule('.who .menu', 'font-size', '0.8rem'), rule('.landing-intro', 'padding', '2rem'), rule('.a', 'width', '12rem'),
+  ]);
+  assert.equal(sizes.font.length, 2);
+  assert.equal(sizes.spacing.length, 3);
+  // A selector that says "not an exception" is still counted; an admin form is counted; a published module is not.
+  const more = writtenOutSizes([
+    rule('main:not(.keeps-look) dialog form', 'padding', '7px'),
+    rule('form:not(.a:not(.landing))', 'font-size', '13px'),
+    rule('.site-page-form', 'gap', '0.5rem 0.75rem'),
+    rule('.site-video', 'padding', '1rem'), rule('.site-poll-bar', 'margin', '1rem'),
+  ]);
+  assert.equal(more.font.length, 1);
+  assert.equal(more.spacing.length, 2);
+});
