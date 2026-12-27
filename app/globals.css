@@ -870,7 +870,6 @@ table.game.members th:first-child, table.game.members td:first-child { padding-l
 .table-wrap { position: relative; scroll-padding-top: 3.5rem; overflow: auto; max-width: 100%; max-height: 75vh; margin: 0 0 var(--space); }
 .table-wrap > table.game { margin: 0; }
 .table-wrap table.game.members thead th { position: sticky; top: 0; z-index: 1; background: var(--table-head-bg); color: var(--table-head-ink); }
-table.game.members td { overflow-wrap: break-word; }
 table.game.members th button.sort { text-align: left; }
 table.game.members th.num, table.game.members th.num button.sort { text-align: right; justify-content: flex-end; }
 table.game.members.grants th.num, table.game.members.grants th.num button.sort, table.game.members.recalc-table th.num, table.game.members.recalc-table th.num button.sort { text-align: center; justify-content: center; }
