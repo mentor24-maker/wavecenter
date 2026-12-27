@@ -136,5 +136,5 @@ test('a box inside a labelled field keeps body weight and size, not the label\'s
   const css = declarations(readFileSync(`${root}app/globals.css`, 'utf8'));
   const sel = '.field :is(input, select, textarea)';
   assert.equal(css.find((d) => d.selector === sel && d.name === 'font-weight')?.value, '400');
-  assert.equal(css.find((d) => d.selector === sel && d.name === 'font-size')?.value, '1rem');
+  assert.equal(css.find((d) => d.selector === sel && d.name === 'font-size')?.value, 'var(--text-md)');
 });
