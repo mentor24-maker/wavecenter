@@ -43,7 +43,10 @@ export default function HomeBoxWords({
 
   function save(e: FormEvent) {
     e.preventDefault();
-    if (draft.trim() === shown) return setEditing(false);
+    if (draft.trim() === shown) {
+      messages.retry(scope);
+      return setEditing(false);
+    }
     messages.retry(scope);
     const typed = draft;
     const saving = messages.track(scope, "Saving…", () => saveHomeBoxAction(box, typed));
@@ -71,7 +74,7 @@ export default function HomeBoxWords({
         <KeptErrors scope={scope} />
         <span>
           <button className="btn btn-save" type="submit" disabled={pending || !draft.trim()}>{pending ? "Saving…" : "Save"}</button>{" "}
-          <button type="button" className="btn" disabled={pending} onClick={() => setEditing(false)}>Cancel</button>
+          <button type="button" className="btn" disabled={pending} onClick={() => { messages.retry(scope); setEditing(false); }}>Cancel</button>
         </span>
       </form>
     );

@@ -165,3 +165,17 @@ test("a chat's refused message is the one recorded exception: the words stay in 
   const picker = source.slice(source.indexOf("function ContactPicker"), source.indexOf("export function Conversation"));
   assert.doesNotMatch(picker, /setFailure/);
 });
+
+test("a scope that only starts with another's letters is a different scope", () => {
+  const s = run(error("rescore-preview", "Preview failed."), error("rescore", "Rescore failed."), error("added_a_project_tag", "Tag vote failed."), error("added_a_project", "Project vote failed."));
+  assert.deepEqual(displacedFor(s, "rescore").map((m) => m.text), ["Rescore failed."]);
+  assert.deepEqual(displacedFor(s, "rescore-preview").map((m) => m.text), ["Preview failed."]);
+  assert.deepEqual(displacedFor(s, "added_a_project_tag").map((m) => m.text), ["Tag vote failed."]);
+  // Only the owner of the shorter scope hears the shorter scope's error.
+  const t = run(error("rescore-preview", "Preview failed."), success("x", "ok"));
+  assert.equal(orphanedErrors(t, ["rescore"]).length, 1);
+  assert.equal(orphanedErrors(t, ["rescore-preview"]).length, 0);
+  // A scope nested under an owner with ":" still belongs to it.
+  const u = run(error("chat:1:notice", "Not sent."), success("x", "ok"));
+  assert.equal(displacedFor(u, "chat:1").length, 1);
+});

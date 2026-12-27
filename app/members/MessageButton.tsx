@@ -38,9 +38,14 @@ export default function MessageButton({ memberId, who }: { memberId: string; who
     focusFirstField(dialog.current);
   }
 
+  // Close, Cancel and the × only shut the dialog; the clean-up runs once, in onClose.
   function close() {
     if (pending) return;
     dialog.current?.close();
+  }
+
+  function onClose() {
+    setIsOpen(false);
     // A refusal is cleared; a stored-but-not-emailed notice stays in the strip.
     if (!done) messages.retry(scope);
     setDone(false);
@@ -87,7 +92,7 @@ export default function MessageButton({ memberId, who }: { memberId: string; who
           <path d="M3 6h18v12H3zM3 6l9 7 9-7" />
         </svg>
       </button>
-      <dialog ref={dialog} className="message-form" aria-label={`Message ${who}`} onCancel={onCancel} onClose={() => { setIsOpen(false); close(); }}>
+      <dialog ref={dialog} className="message-form" aria-label={`Message ${who}`} onCancel={onCancel} onClose={onClose}>
         <form onSubmit={send}>
           <DialogClose onClick={close} disabled={pending} />
           <h2>Message {who === "yourself" ? "Yourself" : who}</h2>

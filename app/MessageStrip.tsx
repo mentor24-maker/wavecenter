@@ -13,7 +13,7 @@
  * A screen wraps its content in <MessageProvider>; forms call useMessages().
  */
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
-import { displacedFor, emptyStrip, holdShift, stripFloats, TOP_PX, orphanedErrors, stripReducer, SUCCESS_MS, trackStep, workingFor, type Message, type StripState } from "./lib/messageStrip.ts";
+import { displacedFor, emptyStrip, holdShift, stripFloats, TOP_PX, orphanedErrors, scopeWithin, stripReducer, SUCCESS_MS, trackStep, workingFor, type Message, type StripState } from "./lib/messageStrip.ts";
 
 interface Messages {
   state: StripState;
@@ -40,7 +40,7 @@ function rowFor(scope: string): Element | null {
   let bestLength = -1;
   for (const el of document.querySelectorAll("[data-message-scope]")) {
     const mark = el.getAttribute("data-message-scope") ?? "";
-    if (scope.startsWith(mark) && mark.length > bestLength) {
+    if (scopeWithin(scope, mark) && mark.length > bestLength) {
       best = el;
       bestLength = mark.length;
     }
@@ -197,6 +197,6 @@ export function KeptErrors({ scope }: { scope: string }) {
 /** The working line for one step, or nothing. With `under`, the line of any step whose scope starts with it. */
 export function WorkingLine({ scope, under = false }: { scope: string; under?: boolean }) {
   const { state } = useMessages();
-  const text = under ? state.working.find((w) => w.scope.startsWith(scope))?.text ?? null : workingFor(state, scope);
+  const text = under ? state.working.find((w) => scopeWithin(w.scope, scope))?.text ?? null : workingFor(state, scope);
   return text ? <span className="note block" role="status">{text}</span> : null;
 }

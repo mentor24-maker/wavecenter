@@ -61,7 +61,7 @@ export default function TextDialog({
   }
 
   return (
-    <dialog ref={dialog} className="text-dialog" aria-label={title} onCancel={onCancel} onClose={onClose}>
+    <dialog ref={dialog} className="text-dialog" aria-label={title} onCancel={onCancel} onClose={() => { messages.retry(scope); onClose(); }}>
       <form onSubmit={save} noValidate>
         <DialogClose onClick={close} disabled={pending} />
         <h2>{title}</h2>
