@@ -175,8 +175,8 @@ links drawn as small buttons are done (WC-392): see the last bullet.
   a Lucide-style 1px icon from `app/Icon.tsx` and an aria-label; the bin is red
   on every screen (`button.icon-button.danger`). Text links that do something
   are `btn btn-sm`, including the meeting answers (the chosen one adds
-  `btn-primary`) and the two Attach labels (a `label`, so the picker still
-  opens from the keyboard); real links to another page stay links. Left alone:
+  `btn-primary`) and the two Attach labels (a `label` around a hidden file box, so Tab
+  cannot reach the picker yet: WC-399); real links to another page stay links. Left alone:
   three numbers that open something (member count, points, factor score; named
   in `NOT_A_KIND`), and, because published pages share them, the header, the
   emoji toggle and the Timeline slider's Close.
@@ -201,16 +201,16 @@ any row is missing; or if an **Open** row names no follow-up ticket. The words:
 | 1.3 | The word-by-word rule | Met | `scripts/lib/screenTitles.test.mjs` | The rule is `scripts/lib/titleCase.mjs`. A small word that is part of the verb is capitalised by hand |
 | 1.4 | The label check fails when it finds far fewer labels | Met | `scripts/lib/screenTitles.test.mjs` | Fails under 300 labels found |
 | 2.1 | No colour or size written into a rule | Open | `scripts/lib/alphireUx.test.mjs` | Colours: met, the test fails on one. Sizes: about 40 written-out font sizes and 150 spacing values remain: WC-400 |
-| 2.2 | The shared names and values are the same | Met | `scripts/lib/alphireUx.test.mjs` | The copy matches the recorded commit and fingerprint |
+| 2.2 | The shared names and values are the same | Met | `scripts/lib/alphireUx.test.mjs` | The copy matches the recorded commit and fingerprint, from alphire-ux d03515e. The rulebook has since dropped `--border-light` and changed `--border-strong` and two secondary-button borders (645b647); WaveCenter sets its own border colours, so nothing on screen differs |
 | 2.3 | A new colour gets a name first | Met | `scripts/lib/alphireUx.test.mjs` | Only look names are redefined; no colour written in a rule |
 | 2.4 | Text readable on what it sits on | Met | `scripts/lib/alphireUx.test.mjs` | 4.5 to 1 on every box level, both modes |
 | 2.5 | The system font | Exception | `scripts/lib/alphireUx.test.mjs` | WaveCenter keeps its own `--font-sans` (Dane, 2026-12-25) |
 | 2.6 | An app's own tokens come after the shared ones | Met | `scripts/lib/alphireUx.test.mjs` | The shared file loads first |
 | 2.7 | Dark borders, 4.5 to 1 against their background | Open | `scripts/lib/alphireUx.test.mjs` | The gold hairline measures 3.0 to 4.1 on the box levels in light mode and 3.5 to 6.0 in dark: Dane's call, in WC-399 |
 | 3.1 | Every button is `btn` plus a kind | Open | `scripts/lib/buttons.test.mjs` | 77 buttons in 15 files are still counted as not moved (`buttons.pending.json`), most in the page editor and published pages, which are held: WC-399 |
-| 3.2 | The four kinds | Met | `scripts/lib/buttons.test.mjs` | |
+| 3.2 | The four kinds | By hand | `scripts/lib/buttons.test.mjs` | The test checks that every button names a kind, not which colour a kind is; ConfirmDialog's red button is not checked |
 | 3.3 | Two heights | Met | `scripts/lib/buttons.test.mjs` | |
-| 3.4 | Shape: text size, weight, border, never wrapping | Met | `scripts/lib/buttons.test.mjs` | |
+| 3.4 | Shape: text size, weight, border, never wrapping | By hand | `app/globals.css` (`.btn`) | Not checked: wrapping and the border are not read by any test |
 | 3.5 | Disabled is a colour, never a fade | Met | `scripts/lib/buttons.test.mjs` | |
 | 3.6 | Focus is visible | Met | `scripts/lib/buttons.test.mjs` | |
 | 3.7 | One main action per screen, in the title row | By hand | WC-391 (Buttons section above) | One blue per screen was set by hand; nothing counts them. Counted in WC-399 |
@@ -218,13 +218,13 @@ any row is missing; or if an **Open** row names no follow-up ticket. The words:
 | 3.9 | A choice in a dialog is blue, a Save is green | By hand | WC-391 (Buttons section above) | Looked at in WC-399 |
 | 3.10 | Row actions are icons | By hand | WC-392 (Buttons section above) | Looked at in WC-399 |
 | 3.11 | A control that is not a kind is listed with its reason | Met | `scripts/lib/buttons.test.mjs` | `NOT_A_KIND` |
-| 4.1 | One title row, one `<h1>` | Met | `scripts/lib/screenTitles.test.mjs` | Held: the signed-out pages, Home's boxes, published pages |
+| 4.1 | One title row, one `<h1>` | By hand | `scripts/lib/screenTitles.test.mjs` | The test checks one title row and one `<h1>`, not the title's size. Held: the signed-out pages, Home's boxes, published pages |
 | 4.2 | The bare title, with a trail where pages nest | Met | `scripts/lib/screenTitles.test.mjs` | |
 | 4.3 | At most one line under the title, 150 characters | Open | `app/TitleRow.tsx` | The length is not checked: WC-399 |
 | 4.4 | Three heading levels, none bigger than the title | By hand | Titles, headings and tabs section above | Looked at in WC-399 |
 | 4.5 | No spaced capitals, no pill as a heading | Met | `scripts/lib/screenTitles.test.mjs` | Held: published pages keep theirs |
 | 4.6 | A busy screen's toolbar sits under the title row | By hand | Tables section above | Looked at in WC-399 |
-| 5.1 | A tab bar is its own row under the title | Met | `scripts/lib/screenTitles.test.mjs` | Game and Comm use the one `.tabs` bar |
+| 5.1 | A tab bar is its own row under the title | By hand | `scripts/lib/screenTitles.test.mjs` | The test checks Game and Comm use the one `.tabs` bar, not the line under it |
 | 5.2 | A tab's size, weight and underline | By hand | `app/globals.css` (`.tabs`) | Looked at in WC-399 |
 | 5.3 | Tabs reachable from the keyboard | Met | `scripts/lib/screenTitles.test.mjs` | Links with `aria-current`, the form 5.3 allows |
 | 6.1 | A permanent label on every box | Met | `scripts/lib/formLabels.test.mjs` | Boxes in table rows are named by their column and an aria-label |
@@ -242,22 +242,22 @@ any row is missing; or if an **Open** row names no follow-up ticket. The words:
 | 7.3 | An error says what happened and names the thing | Met | `app/lib/messageStrip.test.ts` | Each message names its proposal, member or row |
 | 7.4 | An empty list says what it would hold and why | By hand | CLAUDE.md engineering rule 7 | Looked at in WC-399 |
 | 7.5 | When one action can mean two things, ask | By hand | | No screen has this today |
-| 7.6 | Words never cut through | Open | | Names on Projects and Tags are held (WC-388); the rest is looked at in WC-399 |
+| 7.6 | Words never cut through | Open |  | Projects and Tags names now wrap (WC-388, PR #352; stacked below 1200px); the rest is looked at in WC-399 |
 | 7.7 | Say each thing once; closing a dialog is Cancel | By hand | `scripts/lib/dialogs.test.mjs` | The test reads the corner × and Escape, not the word |
 | 7.8 | No stale screens | By hand | | Looked at in WC-399 |
 | 8.1 | One table look; Actions heading left-aligned | Exception | | The Actions heading is centred (Dane, 2026-10-31) |
 | 8.2 | A filter row above the heading row | By hand | Tables section above | |
 | 8.3 | A table sits in a `.table-wrap` | By hand | Tables section above | Looked at in WC-399 |
 | 8.4 | The page never scrolls sideways; no fixed `min-width` | Open | | `table.rule-table` (67rem) and `table.messages` (34rem) are fixed; Teams and a task's page: WC-399 |
-| 8.5 | A name is never cut short | Open | | Projects and Tags: WC-388's last slice, then WC-399 |
+| 8.5 | A name is never cut short | Open |  | Projects and Tags names now wrap in every name column (WC-388, PR #352); WC-399 looks at every other table |
 | 8.6 | Search, filters and sort on a list that can grow | By hand | `app/tableFilter.test.ts` | Proposals, Teams, Website pages and the scoring rules |
 | 8.7 | Sorting is a button with `aria-sort` | Met | `scripts/lib/sortHeading.test.mjs` | Read-only tables are held (Tables section above) |
 | 8.8 | A new list takes the shape of the one beside it | By hand | Tables section above | Tags follow Projects; Website pages follow Teams |
 | 8.9 | No `style=""` | Exception | | Left: published modules, the page editor, a score token's size and colour from data |
 | 8.10 | A filter bar is one row, never wraps | Open | `app/tableFilter.test.ts` | Proposals, Teams, Website pages and the scoring rules were made one row; the rest are looked at in WC-399 |
-| 9.1 | A dialog is as wide as what is in it | Met | `scripts/lib/dialogs.test.mjs` | |
+| 9.1 | A dialog is as wide as what is in it | By hand | `scripts/lib/dialogs.test.mjs` | The test reads only the removal question, not a dialog's width |
 | 9.2 | A form in a dialog never scrolls sideways | Met | `scripts/lib/formLabels.test.mjs` | |
-| 9.3 | Box background, corner ×, Escape | Met | `scripts/lib/dialogs.test.mjs` | The Timeline's Screenshot dialog keeps its Close link (held for published pages) |
+| 9.3 | Box background, corner ×, Escape | By hand | `scripts/lib/dialogs.test.mjs` | The test reads the corner × and Escape, not the box border or background. The Timeline's Screenshot dialog keeps its Close link (held for published pages) |
 | 10.1 | One line-icon family | By hand | `app/Icon.tsx` | |
 | 10.2 | `!important` is a smell | Exception | | One rule: the phone stack of a published page's sections (held) |
 | 10.3 | Every text box survives a 40-character word | Open | | Several screens set it; a screen that does not is looked at in WC-399 |
@@ -428,8 +428,8 @@ WC-394, WC-395 and WC-396.
   strip shows it. The Filters panel opens under its button, uses WaveCenter's own
   surface colours and closes on Escape or a click elsewhere. A successful add
   clears the filters so the new row shows. Search matches the words on screen.
-- **Still to come (WC-388 was split in three):** names never cut short on
-  Projects and Tags (8.5).
+- **Names (8.5, PR #352):** Projects and Tags stack below 1200px and every name
+  column wraps. WC-399 looks at the other tables.
 - **Exception to 8.1: the Actions heading is centred** on every table that has one
   (Dane, 2026-10-31).
 - **Exception to 8.7: read, not edited.** My Points' tables, the point previews and
