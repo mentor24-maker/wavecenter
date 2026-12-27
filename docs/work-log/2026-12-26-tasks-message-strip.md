@@ -36,3 +36,9 @@ Five more faults were fixed, then walked in a real browser, light and dark:
 - The task page's Project box, Chat and Discussion are marked, so a result in one never moves the reader's place when they post a comment lower down.
 
 Known limit: at the very top of the page, a save result that lands in the middle of a slow click can still shift the rows, because the strip takes its own room there by design.
+
+### Review round 3
+
+- A score refused in the browser no longer makes the page jump under your click. A result from a save made as you click away now waits until just after you let go (`app/lib/pointerHold.ts`); a save made with the Tab key still reports at once.
+- Tick-all's "Saving…" in the table's header bar is readable in light mode (white on the header's blue).
+- Opening a chat that already exists now says "is open" instead of "started", which is true both times.

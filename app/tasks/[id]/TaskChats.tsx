@@ -96,7 +96,7 @@ export default function TaskChats({
           messages.error(scope, `Chat with ${who} about task ${about}: ${notStarted(result.error)}`);
           return;
         }
-        messages.success(scope, `Chat with ${who} about task ${about} started.`);
+        messages.success(scope, `Chat with ${who} about task ${about} is open.`);
         // The start revalidated this page on the server, so the push alone
         // brings the new chat (a refresh as well would render it twice).
         router.push(`/tasks/${taskId}?chat=${result.id}`, { scroll: false });

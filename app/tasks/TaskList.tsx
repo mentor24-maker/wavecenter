@@ -39,9 +39,10 @@
 import ConfirmDialog, { removalReason } from "../ConfirmDialog";
 import Icon from "../Icon";
 import { KeptErrors, useMessages, WorkingLine } from "../MessageStrip";
+import { afterPointerUp, watchPointer } from "../lib/pointerHold";
 import { quoted, type RunSave, type SaveNote } from "./saveNote";
 import Link from "next/link";
-import { useRef, useState, useTransition, type ChangeEvent, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, useTransition, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { agentOrder } from "../../core/agents.ts";
 import type { TaskComment } from "../../core/comments.ts";
 import { TASK_PRIORITIES, type TaskPriority } from "../../core/tasks.ts";
@@ -181,6 +182,7 @@ export default function TaskList({
   comments: { comments: TaskComment[]; error: string | null };
 }) {
   const messages = useMessages();
+  useEffect(() => watchPointer(), []);
   const [pending, startTransition] = useTransition();
   // A failed add keeps its form open with what was typed (it is never folded out of sight).
   const [addFailed, setAddFailed] = useState(false);
@@ -221,6 +223,8 @@ export default function TaskList({
     return new Promise((resolve) => {
       startTransition(async () => {
         const result = await saving;
+        // A save made on blur starts as the pointer goes down: hold its result until just after the release and the click.
+        if (note.late) await afterPointerUp();
         if (note.late) messages.retry(scope);
         if (result.ok) messages.success(scope, note.done);
         else if (!note.asked) messages.error(scope, `${note.failed} ${result.error}`);

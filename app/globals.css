@@ -619,6 +619,7 @@ button.sort:hover { color: var(--fg); }
   border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
 }
 .task.head .note, .task.head .cell small { color: var(--table-head-ink); }
+.task.head .row-working { background: var(--table-head-bg); color: var(--table-head-ink); }
 .task.head button.sort, .task.head [aria-sort] button.sort,
 table.members button.sort, table.members [aria-sort] button.sort { color: var(--table-head-ink); font-weight: 700; }
 .task.head button.sort:hover, table.members button.sort:hover { text-decoration: underline; }
