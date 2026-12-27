@@ -426,7 +426,8 @@ p { margin: 0 0 var(--space); }
 .lede { color: var(--accent); font-size: 1.15rem; margin-bottom: var(--space); }
 
 .note { color: var(--muted); overflow-wrap: anywhere; }
-td.note, td .note { overflow-wrap: break-word; } /* in a table cell, words never split mid-word (Alphire UX 7.6) */
+td.note { overflow-wrap: break-word; } /* a note that is itself a cell: ordinary words never split mid-word (Alphire UX 7.6) */
+td .note { overflow-wrap: inherit; } /* a note inside a cell wraps as its table does, as on main */
 
 /* The one tab bar (Alphire UX 5.1 to 5.3): the Game menu and Comm's Sync and Async are links, the current one marked aria-current. */
 .tabs { display: flex; flex-wrap: wrap; margin: 0 0 var(--space-5); border-bottom: 2px solid var(--border-strong); }
