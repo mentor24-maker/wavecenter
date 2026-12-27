@@ -216,7 +216,7 @@ export default function Discussion({
           {canAttach ? (
             <label className="btn btn-sm attach">
               Attach
-              <input type="file" multiple hidden aria-label={`Attach files to the new comment on "${taskTitle}"`} disabled={pending} onChange={pickFiles} />
+              <input type="file" multiple className="sr-only" aria-label={`Attach files to the new comment on "${taskTitle}"`} disabled={pending} onChange={pickFiles} />
             </label>
           ) : (
             <span className="note">Files can be attached only on your own tasks.</span>
