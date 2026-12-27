@@ -1,0 +1,3 @@
+## 2026-12-27 — Move Game, Points and Calendar tables onto the shared text and spacing steps (#360)
+
+The tables on the Game screens (My Points, Leaderboard, Manage), the points rule and recalculation tables, and the Meetings calendar had their text sizes and gaps typed in as plain numbers. They now use the shared steps every Alphire app uses, picking the nearest step each time, so a size can shift by a hair (the calendar's cell gap grew from 2 to 4 pixels). The safety-net count dropped from 22 to 13 text sizes and from 130 to 112 spacing values, so it can't creep back. Published pages and the page editor were left alone. The build check passes; the before-and-after look in light and dark is left to review.
