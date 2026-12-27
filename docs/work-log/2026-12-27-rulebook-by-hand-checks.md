@@ -1,4 +1,4 @@
-## 2026-12-27 — Add a check for every By hand row of the WaveCenter rulebook table (#PR)
+## 2026-12-27 — Add a check for every By hand row of the WaveCenter rulebook table (#356)
 
 The rulebook table in `docs/ALPHIRE_UX.md` had many rows marked "By hand",
 meaning someone had done the work but nothing would notice if it came undone.
