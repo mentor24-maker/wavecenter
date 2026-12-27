@@ -1058,6 +1058,7 @@ table.messages tr.trashed > td { opacity: 0.7; }
    large pop-up. The table scrolls sideways on a narrow screen. */
 .rule-table-wrap { overflow-x: auto; margin: 0 0 var(--space); }
 table.rule-table { min-width: 67rem; margin: 0; }
+table.rule-table .col-name { width: 14rem; }
 table.rule-table .col-kind { width: 9rem; overflow-wrap: anywhere; font-size: 0.85rem; }
 table.rule-table .col-points { width: 5.5rem; }
 table.rule-table .col-points input { width: 5rem; }
