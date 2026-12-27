@@ -15,6 +15,7 @@
  */
 import { useEffect, useRef, useState, useTransition, type MouseEvent, type ReactNode, type SyntheticEvent } from "react";
 import DialogClose from "./DialogClose";
+import { useHoldEscape } from "./holdEscape";
 
 const UNREACHABLE_REMOVAL = "Could not reach WaveCenter, so nothing was removed. Check your connection and try again.";
 
@@ -58,17 +59,8 @@ export default function ConfirmDialog({
   }
 
   // Chrome lets a page block Escape only so many times in a row, so also stop
-  // the key itself while the removal is under way. The red button disables
-  // itself, which moves the keyboard to the page body, so the dialog never
-  // hears the key: listen on the document instead.
-  useEffect(() => {
-    if (!pending) return;
-    const stop = (e: globalThis.KeyboardEvent) => {
-      if (e.key === "Escape") e.preventDefault();
-    };
-    document.addEventListener("keydown", stop, true);
-    return () => document.removeEventListener("keydown", stop, true);
-  }, [pending]);
+  // the key itself while the removal is under way.
+  useHoldEscape(pending);
 
   // A click counts as outside only when the press began outside the box too:
   // a drag that ends on the margin, or a click on its inside margin, keeps it open.

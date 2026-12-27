@@ -94,9 +94,11 @@ export default function MemberTable({
         <tbody>
           {shown.length === 0 ? (
             <tr>
-              <td colSpan={columns}>
+              <td className="note no-match" colSpan={columns}>
+                <div className="no-match-text">
                 <span className="note" role="status">No member matches these filters. </span>
                 <button type="button" className="btn btn-sm" onClick={() => setFilter(NO_MEMBER_FILTER)}>Clear the Filters</button>
+                </div>
               </td>
             </tr>
           ) : (

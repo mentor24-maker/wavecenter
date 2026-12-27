@@ -511,7 +511,7 @@ export default function TaskList({
                 <span className="field-label">Files</span>
                 <label className="btn btn-sm attach">
                   Attach
-                  <input type="file" multiple hidden aria-label="Attach files to the new task" disabled={pending} onChange={pickForNew} />
+                  <input type="file" multiple className="sr-only" aria-label="Attach files to the new task" disabled={pending} onChange={pickForNew} />
                 </label>
               </div>
             </div>

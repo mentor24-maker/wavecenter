@@ -9,6 +9,7 @@
  */
 import DialogClose from "../../DialogClose";
 import { focusFirstField } from "../../focusField";
+import { useHoldEscape } from "../../holdEscape";
 import { Field } from "../../Field";
 import { DialogStrip, useMessages, WorkingLine } from "../../MessageStrip";
 import { useEffect, useRef, useState, useTransition, type FormEvent, type SyntheticEvent } from "react";
@@ -48,6 +49,8 @@ export default function TextDialog({
   function onCancel(e: SyntheticEvent) {
     if (pending) e.preventDefault();
   }
+  // A third Escape would get past that, so hold the key itself during the save.
+  useHoldEscape(pending);
 
   function save(e: FormEvent) {
     e.preventDefault();
