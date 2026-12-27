@@ -1424,9 +1424,8 @@ table.rule-table .col-factors .factor-reason.empty { opacity: 0.55; font-style: 
 }
 
 /* The Projects section's Projects and Tags (WC-178): two columns whose headings, Add
-   boxes and tables share grid rows, so the two sides line up; table rows
-   have one fixed height and long names cut off with an ellipsis, so row N on
-   the left sits beside row N on the right. Narrow screens stack them. */
+   boxes and tables share grid rows, so the two sides line up; long names wrap (WC-398).
+   Narrow screens stack them. */
 .project-lists {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1452,24 +1451,16 @@ table.rule-table .col-factors .factor-reason.empty { opacity: 0.55; font-style: 
 .project-add summary { cursor: pointer; color: var(--accent); font-weight: 600; }
 .project-add-form { display: flex; gap: var(--space-3); align-items: flex-end; margin-top: var(--space-3); }
 .project-add-form input { flex: 1; min-width: 0; }
-table.project-table { table-layout: fixed; }
-table.project-table th:nth-child(2), table.project-table td:nth-child(2) { width: 30%; }
-table.project-table th:nth-child(3), table.project-table td:nth-child(3) { width: 7.5rem; }
-table.project-table tbody tr { height: 2.6rem; }
-table.project-table td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+/* Names are never cut short (WC-398, Alphire UX 8.5): the columns size to their words,
+   long names wrap (even one 40-letter word), and the table scrolls inside its
+   own box rather than pushing the page sideways. Dates and Actions stay on one line. */
+table.project-table td { vertical-align: middle; overflow-wrap: break-word; }
+table.project-table td:first-child { overflow-wrap: anywhere; }
+table.project-table th:first-child, table.project-table td:first-child { min-width: 7rem; }
+table.project-table td.num, table.project-table td.project-actions { white-space: nowrap; overflow-wrap: normal; }
+table.project-table td.project-actions, table.project-table th.actions { padding-left: 0.75rem; }
+table.project-table th .sort { white-space: nowrap; }
 table.project-table th:last-child, table.project-table td:last-child { padding-right: 0.5rem; }
-/* The Projects table (WC-183): Project, Parent, Added by, Added, Actions. */
-table.project-projects th:nth-child(2), table.project-projects td:nth-child(2) { width: 22%; }
-table.project-projects th:nth-child(3), table.project-projects td:nth-child(3) { width: 18%; }
-table.project-projects th:nth-child(4), table.project-projects td:nth-child(4) { width: 7.5rem; }
-table.project-projects th:nth-child(5), table.project-projects td:nth-child(5) { width: 10.25rem; padding-left: 1rem; }
-table.project-projects th .sort { white-space: nowrap; }
-/* The Tags table (WC-186): Tag, Related Tags, Added by, Added, Actions. */
-table.project-tags th:nth-child(2), table.project-tags td:nth-child(2) { width: 24%; }
-table.project-tags th:nth-child(3), table.project-tags td:nth-child(3) { width: 13%; }
-table.project-tags th:nth-child(4), table.project-tags td:nth-child(4) { width: 6.5rem; }
-table.project-tags th:nth-child(5), table.project-tags td:nth-child(5) { width: 9.75rem; padding-left: 0.5rem; }
-table.project-tags th .sort { white-space: nowrap; }
 td.project-actions > * + * { margin-left: 0.6rem; }
 .project-filters { margin-top: 0; }
 /* One project's page and its edit form. */
