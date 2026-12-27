@@ -69,6 +69,7 @@ export default function WebsitePages({ pages }: { pages: SitePage[] | string }) 
       if (result.ok) {
         setName("");
         setSlug("");
+        setQuery("");
         messages.success(scope, `Made the page "${typed.name.trim()}" at the address "${result.slug}". It is a draft.`);
       } else messages.error(scope, `${typed.name.trim() ? `The page "${typed.name.trim()}"` : "The new page"} was not made. ${result.error}`);
     });
@@ -119,9 +120,11 @@ export default function WebsitePages({ pages }: { pages: SitePage[] | string }) 
               {shown.length === 0 ? (
                 <tr>
                   <td colSpan={4} className="note no-match">
-                    {list.length === 0
-                      ? "No pages yet. Open New page above, give it a name and an address, and click Make page."
-                      : noMatchText("page", [`the words “${query.trim()}”`])}
+                    <div className="no-match-text">
+                      {list.length === 0
+                        ? "No pages yet. Open New page above, give it a name and an address, and click Make page."
+                        : noMatchText("page", [`the words “${query.trim()}”`])}
+                    </div>
                   </td>
                 </tr>
               ) : (

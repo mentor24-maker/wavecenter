@@ -118,7 +118,7 @@ export default function ProposalList({ proposals, projects }: { proposals: ListP
           submitLabel="Add Proposal"
           save={(fields) => addProposal(fields)}
           scope="proposal:new"
-          onDone={(saved) => { setAdding(false); if (saved) messages.success("proposal:new", `Proposal “${saved}” added.`); }}
+          onDone={(saved) => { setAdding(false); if (saved) clearFilters(); if (saved) messages.success("proposal:new", `Proposal “${saved}” added.`); }}
         />
       )}
 
@@ -156,7 +156,7 @@ export default function ProposalList({ proposals, projects }: { proposals: ListP
           </thead>
           <tbody>
             {shown.length === 0 && (
-              <tr><td colSpan={columns} className="note no-match">{noMatch}</td></tr>
+              <tr><td colSpan={columns} className="note no-match"><div className="no-match-text">{noMatch}</div></td></tr>
             )}
             {shown.map((p) => (
               <Fragment key={p.id}>

@@ -101,7 +101,7 @@ export default function TeamManager({
           submitLabel="Save Team"
           save={(input) => createTeamAction(input)}
           scope="team:new"
-          onDone={(saved) => { setCreating(false); if (saved) messages.success("team:new", `Team “${saved}” saved.`); }}
+          onDone={(saved) => { setCreating(false); if (saved) setQuery(""); if (saved) messages.success("team:new", `Team “${saved}” saved.`); }}
         />
       )}
 
@@ -128,7 +128,7 @@ export default function TeamManager({
           </thead>
           <tbody>
             {shown.length === 0 && (
-              <tr><td colSpan={columns} className="note">{noMatchText("team", [`the words “${query.trim()}”`])}</td></tr>
+              <tr><td colSpan={columns} className="note no-match"><div className="no-match-text">{noMatchText("team", [`the words “${query.trim()}”`])}</div></td></tr>
             )}
             {shown.map((t) => (
               <Fragment key={t.id}>

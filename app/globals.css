@@ -1754,19 +1754,24 @@ table.game.leaderboard td:last-child, table.game.leaderboard th:last-child { pad
 .table-search label, .table-search .btn, .table-search summary { flex: none; white-space: nowrap; }
 .table-search input[type="text"] { flex: 1 1 16ch; min-width: 16ch; max-width: 24rem; }
 .table-search .filter-panel { flex: none; }
-.table-search summary { cursor: pointer; padding: var(--space-1) var(--space-2); border: 1px solid var(--border, currentColor); border-radius: 4px; }
-.table-search .filter-pop { position: absolute; left: 0; z-index: 3; display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-2); align-items: center; max-width: 100%; margin-top: var(--space-1); padding: var(--space-2); background: var(--panel-bg, Canvas); color: inherit; border: 1px solid var(--border, currentColor); border-radius: 6px; }
+.table-search summary { cursor: pointer; padding: var(--space-1) var(--space-2); border: 1px solid var(--border-light); border-radius: 4px; }
+.table-search .filter-panel { position: relative; }
+.table-search .filter-pop { position: absolute; left: 0; top: 100%; z-index: 3; display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-2); align-items: center; width: max-content; max-width: calc(100vw - 2rem); margin-top: var(--space-1); padding: var(--space-2); background: var(--bg-surface); color: inherit; border: 1px solid var(--border-light); border-radius: 6px; }
 /* Narrow screens (8.10): smaller words, less space, a tighter box, in that order. */
 @media (max-width: 480px) {
   .table-search .line { gap: 0.25rem; font-size: 0.8125rem; }
   .table-search .btn, .table-search summary { padding: 0.25rem 0.5rem; font-size: inherit; }
   .table-search input[type="text"] { padding-inline: 0.375rem; font-size: inherit; }
   .table-search select { font-size: inherit; }
+  .table-search .filter-pop { left: auto; right: 0; }
 }
 /* Last step (8.10): below 400 the word "Search" leaves the screen but stays for a screen reader; the box says what to do. */
 @media (max-width: 400px) {
   .table-search .line > label:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
-.table-wrap td.no-match { max-width: 0; white-space: normal; overflow-wrap: anywhere; }
+/* The "no match" words stay inside the visible table on a phone even when the table is wider than its wrap. */
+.table-wrap { container-type: inline-size; }
+.table-wrap td.no-match { white-space: normal; overflow-wrap: anywhere; }
+.table-wrap .no-match-text { position: sticky; left: var(--space-2); max-width: calc(100cqi - 2 * var(--space-2)); }
 .table-search p { margin: var(--space-1) 0 0; }
 tr[hidden] { display: none; }

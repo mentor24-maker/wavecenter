@@ -335,8 +335,11 @@ WC-394, WC-395 and WC-396.
   button that resets every filter and returns focus to the box, and a "Showing N of M"
   line. The bar is one row at every width (8.10): the box never narrows below 16ch,
   and Proposals' status and priority sit in a "Filters (n)" panel. A row open for
-  editing stays in the list whatever the search says. Search matches the words
-  on screen.
+  editing (including half-changed factors or a save still running) stays in the
+  list whatever the search says, and a hidden row draws no kept error, so the
+  strip shows it. The Filters panel opens under its button, uses WaveCenter's own
+  surface colours and closes on Escape or a click elsewhere. A successful add
+  clears the filters so the new row shows. Search matches the words on screen.
 - **Still to come (WC-388 was split in three):** names never cut short on
   Projects and Tags (8.5).
 - **Exception to 8.1: the Actions heading is centred** on every table that has one

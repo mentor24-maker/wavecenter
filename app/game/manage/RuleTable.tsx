@@ -167,7 +167,10 @@ export function RuleRow({ rule: stored, active, detail, hidden, onOpen }: {
   const refusedDraft = useRef<string | null>(null);
   // The words of that refusal, so a blocked click can show them again after the × closed them.
   const refusedText = useRef<string | null>(null);
-  const isOpen = editing !== null || popup !== null || reasonPopup !== null;
+  // Half-changed factors and a save still running count as open too: the search must not hide a row still being changed.
+  const savedFactors = factorFormOf(rule);
+  const factorsChanged = FACTOR_KEYS.some((k) => factors[k] !== savedFactors[k]);
+  const isOpen = editing !== null || popup !== null || reasonPopup !== null || factorsChanged || pending;
   useEffect(() => { onOpen?.(isOpen); }, [isOpen, onOpen]);
 
   /** Save one cell. Returns null when the database took it, or the plain reason it did not. */
@@ -329,7 +332,8 @@ export function RuleRow({ rule: stored, active, detail, hidden, onOpen }: {
             {detail}
           </details>
           <WorkingLine scope={scope} />
-          <KeptErrors scope={scope} />
+          {/* A hidden row draws no kept error: the strip then shows it itself, so a failed save is never out of sight. */}
+          {!hidden && <KeptErrors scope={scope} />}
           {popup && (
             <TextDialog
               title={`${FIELD_LABELS[popup]} of ${rule.name}`}
@@ -350,7 +354,7 @@ export function RuleRow({ rule: stored, active, detail, hidden, onOpen }: {
 }
 
 /** The table's last row: a blank action to fill in and add. */
-export function NewRuleRow() {
+export function NewRuleRow({ onAdded }: { onAdded?: () => void } = {}) {
   const [form, setForm] = useState<RuleFormValues>(BLANK_FORM);
   const [factors, setFactors] = useState<FactorForm>(BLANK_FACTORS);
   const [reasons, setReasons] = useState<ReasonForm>(BLANK_REASONS);
@@ -375,6 +379,8 @@ export function NewRuleRow() {
           setForm(BLANK_FORM);
           setFactors(BLANK_FACTORS);
           setReasons(BLANK_REASONS);
+          // The new row must be on screen: a search or filter that hides it would make "It is in the table above" untrue.
+          onAdded?.();
           messages.success(scope, `Added "${result.rule.name}". It is in the table above, marked Not active yet.`);
         } else {
           messages.error(scope, `The new action was not added. ${result.error}`);
@@ -529,13 +535,13 @@ export function SortableRules({ rows, message }: { rows: { rule: ScoringRule; ac
           <tbody>
             {message !== undefined && <tr><td colSpan={7}>{message}</td></tr>}
             {message === undefined && counted === 0 && open.size === 0 && (
-              <tr><td colSpan={7} className="note no-match">{rows.length === 0 ? "No scoring actions yet." : noMatchText("action", [`the words “${query.trim()}”`])}</td></tr>
+              <tr><td colSpan={7} className="note no-match"><div className="no-match-text">{rows.length === 0 ? "No scoring actions yet." : noMatchText("action", [`the words “${query.trim()}”`])}</div></td></tr>
             )}
             {sorted.map((r) => (
               <RuleRow key={r.rule.kind} rule={r.rule} active={r.active} detail={r.detail}
                 hidden={!found(r) && !open.has(r.rule.kind)} onOpen={opener(r.rule.kind)} />
             ))}
-            <NewRuleRow />
+            <NewRuleRow onAdded={() => setQuery("")} />
           </tbody>
         </table>
       </div>
