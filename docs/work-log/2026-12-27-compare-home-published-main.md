@@ -1,0 +1,5 @@
+## 2026-12-27 — Compare Home and a published page of all module kinds with main (#PR)
+
+Nothing a visitor sees was changed. This ticket checked that the earlier look-and-size work left published pages alone. A page built from all 14 module kinds, and Home, were opened on two copies of the site (main before the shared-steps work, and main now) with made-up data on a local test database. Every element's computed styles were compared at 1440 and 390 pixels wide, in light and dark, as a visitor and as a signed-in member.
+
+Result: every module has the same sizes, spacing, colours and fonts as before. The single difference is that long unbroken words inside the note lines and links of the leaderboard, completed tasks, latest members, timeline and poll modules now break to fit their box instead of running past it (from the phone fix in WC-402). Home's boxes, buttons and headings did move onto the shared sizes on purpose, by a pixel or two. The finding is written beside the published-pages rule in `docs/ALPHIRE_UX.md`.

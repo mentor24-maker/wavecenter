@@ -69,6 +69,18 @@ dark.
   in the tickets that restyle titles, buttons, forms and tables, each of which
   must show a published page unchanged. Checked by comparing computed styles
   of a page built from all 14 module kinds, light and dark, before and after.
+  **Compared on 2026-12-27 (WC-408)**: main before the Alphire work (`86929da`)
+  against main now, every element's computed styles, on a local stand-in with
+  made-up data, at 1440 and 390 pixels, light and dark, as a visitor and as a
+  signed-in member. The page held all 14 module kinds (heading, text, image,
+  button, leaderboard, completed tasks, latest members, timeline, poll, word
+  cloud, quiz, video, video table, working tasks). Sizes, spacing, colours and
+  fonts of every module are identical. One value differs: `overflow-wrap`
+  went from `normal` to `anywhere` on the note lines and links inside the
+  leaderboard, completed tasks, latest members, timeline and poll modules (the
+  shared `.note` rule, WC-402). It only changes where a word longer than its
+  box breaks. Home's own boxes, buttons and headings did move onto the shared
+  steps by design (for example box padding 17.6px to 16px).
 - **Dane's own choices keep their look**: the folded, darker Add Task box, grey
   done rows with a black title, the dark blue table headings.
 - **Counted but not changed yet**: every other written-out font size and spacing value is counted by `SIZE_CEILING` in `scripts/lib/alphireUx.test.mjs`. The rules left out of the count are the ones named in `SIZE_EXCEPTIONS`: the header, Home and landing pictures, the Timeline slider, and everything published (`.site` and the `.site-*` modules: video, button, poll, leaderboard, section, headings and the rest). The admin form `.site-page-form` is not published, so it is counted. Shared element rules (label, input and the like) are counted but held: a later ticket must not move them onto a step without comparing a published page's computed styles. A `:not(...)` part of a selector never makes it an exception.
