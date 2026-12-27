@@ -451,7 +451,7 @@ test('--space stays WaveCenter\'s own 1rem, so published pages follow the reader
 // Shared element rules (label, input, p ...) ARE counted, but are held: do not
 // move them onto a step without checking a published page's computed styles.
 export const SIZE_EXCEPTIONS = /\.brand\b|\.site(?![\w-])|\.site-(?!page-form\b)|\.mark\b|\.who\b|\.way-in\b|\.landing|\.unread-badge|\.keeps-look|\.home-page|\.evolution-|\.site-heading/;
-export const SIZE_CEILING = { font: 11, spacing: 95 };
+export const SIZE_CEILING = { font: 10, spacing: 88 };
 
 /** Remove :not(...) groups (brackets nested too): what they name is excluded, not matched. */
 export function withoutNot(selector) {
