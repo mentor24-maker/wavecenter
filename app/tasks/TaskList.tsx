@@ -65,6 +65,7 @@ import {
 } from "./actions";
 import AttachedFiles from "./AttachedFiles";
 import { Field } from "../Field";
+import PhoneFilters from "../PhoneFilters";
 import Discussion from "./Discussion";
 import { picked, screenFiles, UNREACHABLE, uploadFiles } from "./upload";
 import {
@@ -566,60 +567,62 @@ export default function TaskList({
                 onChange={(e) => setFilter({ ...filter, text: e.target.value })}
               />
             </Field>
-            <Field label="Priority">
-              <select
-                value={filter.priority}
-                onChange={(e) => setFilter({ ...filter, priority: e.target.value as Filter["priority"] })}
-              >
-                <option value="all">Any priority</option>
-                {TASK_PRIORITIES.map((p) => (
-                  <option key={p} value={p}>{PRIORITY_LABEL[p]}</option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Status">
-              <select
-                value={filter.status}
-                onChange={(e) => chooseFilter({ ...filter, status: e.target.value as Filter["status"] })}
-              >
-                {STATUS_FILTERS.map((s) => (
-                  <option key={s} value={s}>{STATUS_FILTER_LABEL[s]}</option>
-                ))}
-              </select>
-            </Field>
-            <span className="range">
-              <Field label="Fewest Points">
-                <input
-                  type="number"
-                  step="1"
-                  inputMode="numeric"
-                  placeholder="From"
-                  value={filter.minPoints}
-                  onChange={(e) => setFilter({ ...filter, minPoints: e.target.value })}
-                />
+            <PhoneFilters count={(filter.priority !== DEFAULT_FILTER.priority ? 1 : 0) + (filter.status !== DEFAULT_FILTER.status ? 1 : 0) + (filter.minPoints.trim() !== "" || filter.maxPoints.trim() !== "" ? 1 : 0) + (filter.creator !== DEFAULT_FILTER.creator ? 1 : 0)}>
+              <Field label="Priority">
+                <select
+                  value={filter.priority}
+                  onChange={(e) => setFilter({ ...filter, priority: e.target.value as Filter["priority"] })}
+                >
+                  <option value="all">Any priority</option>
+                  {TASK_PRIORITIES.map((p) => (
+                    <option key={p} value={p}>{PRIORITY_LABEL[p]}</option>
+                  ))}
+                </select>
               </Field>
-              <Field label="Most Points">
-                <input
-                  type="number"
-                  step="1"
-                  inputMode="numeric"
-                  placeholder="To"
-                  value={filter.maxPoints}
-                  onChange={(e) => setFilter({ ...filter, maxPoints: e.target.value })}
-                />
+              <Field label="Status">
+                <select
+                  value={filter.status}
+                  onChange={(e) => chooseFilter({ ...filter, status: e.target.value as Filter["status"] })}
+                >
+                  {STATUS_FILTERS.map((s) => (
+                    <option key={s} value={s}>{STATUS_FILTER_LABEL[s]}</option>
+                  ))}
+                </select>
               </Field>
-            </span>
-            <Field label="Created By">
-              <select
-                value={filter.creator}
-                onChange={(e) => setFilter({ ...filter, creator: e.target.value })}
-              >
-                <option value="all">Created by anyone</option>
-                {creators.map((id) => (
-                  <option key={id} value={id}>Created by {id === userId ? "you" : `member ${id.slice(0, 8)}`}</option>
-                ))}
-              </select>
-            </Field>
+              <span className="range">
+                <Field label="Fewest Points">
+                  <input
+                    type="number"
+                    step="1"
+                    inputMode="numeric"
+                    placeholder="From"
+                    value={filter.minPoints}
+                    onChange={(e) => setFilter({ ...filter, minPoints: e.target.value })}
+                  />
+                </Field>
+                <Field label="Most Points">
+                  <input
+                    type="number"
+                    step="1"
+                    inputMode="numeric"
+                    placeholder="To"
+                    value={filter.maxPoints}
+                    onChange={(e) => setFilter({ ...filter, maxPoints: e.target.value })}
+                  />
+                </Field>
+              </span>
+              <Field label="Created By">
+                <select
+                  value={filter.creator}
+                  onChange={(e) => setFilter({ ...filter, creator: e.target.value })}
+                >
+                  <option value="all">Created by anyone</option>
+                  {creators.map((id) => (
+                    <option key={id} value={id}>Created by {id === userId ? "you" : `member ${id.slice(0, 8)}`}</option>
+                  ))}
+                </select>
+              </Field>
+            </PhoneFilters>
             {filtering && (
               <button type="button" className="btn btn-sm" onClick={() => chooseFilter(DEFAULT_FILTER)}>Clear Filters</button>
             )}

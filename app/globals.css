@@ -342,8 +342,8 @@ html, body {
   border-radius: var(--radius); background: var(--black-75); color: var(--on-picture); font-size: 0.8rem; text-align: right; }
 .who .account { display: flex; align-items: baseline; gap: 0.4rem; min-width: 0; max-width: 100%; line-height: 1.25; font-size: 0.8rem; }
 /* The member's name (a link to their Profile) and Log out share one line,
-   as "Name | Log out"; a long name is cut short with "…" so Log out stays on screen. */
-.who .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+   as "Name | Log out"; a long name wraps onto a second line, never cut short (8.5). */
+.who .name { min-width: 0; overflow-wrap: anywhere; }
 /* An admin's Admin link sits on this line too, just before Log out
    ("Name · 1,234 points | Admin | Log out"), and never gives way to the name. */
 .who .sep, .who .account form, .who .account .admin { flex: none; }
@@ -1048,7 +1048,6 @@ dialog.message-form .buttons { display: flex; gap: 1rem; align-items: center; }
    scrolling sideways in a narrow column rather than squashing. A starred
    message's star is amber (5.0:1 on white); a trashed row, shown only with
    Show trash ticked, is dimmed. */
-table.messages { min-width: 34rem; }
 table.messages td.sent { white-space: nowrap; }
 table.messages summary { cursor: pointer; }
 table.messages .subject { font-weight: 600; overflow-wrap: anywhere; }
@@ -1068,7 +1067,7 @@ table.messages tr.trashed > td { opacity: 0.7; }
    clicked, then a box in place; text cells have an expand button for the
    large pop-up. The table scrolls sideways on a narrow screen. */
 .rule-table-wrap { overflow-x: auto; margin: 0 0 var(--space); }
-table.rule-table { min-width: 67rem; margin: 0; }
+table.rule-table { margin: 0; }
 table.rule-table .col-name { width: 14rem; }
 table.rule-table .col-kind { width: 9rem; overflow-wrap: anywhere; font-size: var(--text-sm); }
 table.rule-table .col-points { width: 5.5rem; }
@@ -1766,6 +1765,20 @@ table.game.leaderboard td:last-child, table.game.leaderboard th:last-child { pad
 .table-search summary { cursor: pointer; padding: var(--space-1) var(--space-2); border: 1px solid var(--border-light); border-radius: 4px; }
 .table-search .filter-panel { position: relative; }
 .table-search .filter-pop { position: absolute; left: auto; right: 0; top: 100%; z-index: 3; display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-2); align-items: center; width: max-content; max-width: calc(100vw - 2rem); margin-top: var(--space-1); padding: var(--space-2); background: var(--bg-surface); color: inherit; border: 1px solid var(--border-light); border-radius: 6px; }
+.filters { position: relative; }
+.filters .filter-pop { position: absolute; right: 0; top: 100%; z-index: 3; display: flex; flex-direction: column; }
+/* A phone (8.10): Members, Projects and Tasks keep the search box, the Filters button and Clear on one row;
+   the other boxes fold into the panel under the button (app/PhoneFilters.tsx). */
+@media (max-width: 480px) {
+  .filters { flex-wrap: nowrap; gap: var(--space-1); font-size: var(--text-sm); }
+  .filters .field:has(input[type="search"]) { flex: 1 1 0; min-width: 0; }
+  .filters .btn, .filters .filter-panel summary { flex: none; white-space: nowrap; font-size: inherit; padding: var(--space-1) var(--space-2); }
+  .filters .filter-panel { flex: none; }
+  .filters .filter-panel summary { cursor: pointer; border: 1px solid var(--border-light); border-radius: 4px; }
+  .filters .filter-pop { gap: var(--space-2); width: max-content; max-width: calc(100vw - 2rem); margin-top: var(--space-1); padding: var(--space-2); background: var(--bg-surface); color: var(--fg); border: 1px solid var(--border-light); border-radius: 6px; }
+  .filters .filter-pop .field { flex: none; }
+  .filters .filter-pop .range { flex-wrap: wrap; }
+}
 /* Narrow screens (8.10): smaller words, less space, a tighter box, in that order. */
 @media (max-width: 480px) {
   .table-search .line { gap: 0.25rem; font-size: 0.8125rem; }
