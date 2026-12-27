@@ -217,8 +217,39 @@ test('3.4: a button is --text-sm, weight 600, a 1px border, never wrapping', () 
   assert.match(base['border-radius'], /var\(--radius-btn\)/);
   const sm = decls(rules.find((r) => r.selector === '.btn-sm').body);
   assert.match(sm['font-size'], /var\(--text-xs\)/);
-  const wraps = rules.filter((r) => selectors(r).some((s) => /(^|[\s>])(button\.)?\.btn(-sm|-primary|-save|-danger)?$/.test(s) || /^\.btn/.test(s)) && /white-space\s*:\s*(normal|wrap|pre-wrap)/.test(r.body));
+  const wraps = rules.filter((r) => selectors(r).some((s) => /(^|[\s>])(button)?\.btn(-sm|-primary|-save|-danger)?$/.test(s) || /^\.btn/.test(s)) && /white-space\s*:\s*(normal|wrap|pre-wrap)/.test(r.body));
   assert.deepEqual(wraps.map((r) => r.selector), [], 'a button rule lets the words wrap');
+});
+
+// A rule written for "<box> button" reaches a button that also carries .btn, so
+// it can change its height, text, weight, border or wrapping without naming .btn.
+// Every such rule found today is listed with whether the buttons it styles carry
+// .btn; a new one fails until it is read and added here on purpose.
+const BOX_BUTTON_RULES = [
+  { selector: '.calendar-head button', why: 'EXCEPTION: the Teams month arrows are btn btn-sm; this rule makes their text 24px (not --text-xs) and them 26px tall (not 24px)' },
+  { selector: '.project-tag-list button', why: 'EXCEPTION: the tag remove button is btn btn-danger; this rule makes its text 14.4px (not --text-sm)' },
+  { selector: 'table.calendar td button', why: 'not a .btn: the calendar day cell (className calendar-day)' },
+  { selector: 'table.calendar td.today button', why: 'not a .btn: the calendar day cell for today' },
+  { selector: '.comment-editor .toolbar button:not(.link)', why: 'not a .btn: the comment toolbar icon buttons' },
+  { selector: '.emoji-list button, .comment-editor .toolbar .emoji-list button:not(.link)', why: 'not a .btn: the emoji picker choices' },
+  { selector: '.emoji-list button:hover, .emoji-list button:focus-visible', why: 'not a .btn: the emoji picker choices, hover and focus colours' },
+  { selector: 'table.calendar td button:hover', why: 'not a .btn: the calendar day cell, hover border colour' },
+  { selector: '.site-video-spot > button', why: 'not a .btn: the video thumbnail button (a picture, no .btn class)' },
+];
+/** Rules for "<box> button" (a bare button after an ancestor) that set a height, text size, weight, border or wrapping. */
+export function boxButtonRules(ruleList) {
+  return ruleList.filter((r) => {
+    const bare = selectors(r).some((s) => /\s(>\s*)?button(:[\w-]+(\([^)]*\))?)*$/.test(s) && !/\.btn/.test(s));
+    return bare && /(^|;|\s)(height|min-height|max-height|font-size|font-weight|border[\w-]*|white-space)\s*:/.test(r.body);
+  });
+}
+test('3.3/3.4: every "<box> button" rule that sets size, text, border or wrapping is read and listed', () => {
+  const listed = new Set(BOX_BUTTON_RULES.map((e) => e.selector.replace(/\s+/g, ' ')));
+  const unlisted = boxButtonRules(rules).map((r) => r.selector.replace(/\s+/g, ' ')).filter((s) => !listed.has(s));
+  assert.deepEqual(unlisted, [], 'a new "<box> button" rule: read whether its buttons carry .btn, then list it in BOX_BUTTON_RULES');
+  // bad example: a new rule is caught
+  assert.equal(boxButtonRules(cssRules('.x button { font-size: 20px }')).length, 1);
+  assert.equal(boxButtonRules(cssRules('.x button { color: red }')).length, 0);
 });
 
 test('3.6: no rule takes the focus ring off a button', () => {
