@@ -325,7 +325,8 @@ function RulesTable({ rules, votes }: { rules: Read<ScoringRule[]>; votes: Read<
       {votes.error !== null && (
         <p className="error" role="alert">The members&apos; votes could not be loaded, so you cannot vote right now: {votes.error}. Try reloading the page.</p>
       )}
-      <table className="game compact">
+      <div className="table-wrap">
+      <table className="game compact members">
         <thead>
           <tr>
             <th scope="col">What You Do</th>
@@ -354,6 +355,7 @@ function RulesTable({ rules, votes }: { rules: Read<ScoringRule[]>; votes: Read<
           ))}
         </tbody>
       </table>
+      </div>
     </>
   );
   return (
@@ -396,7 +398,8 @@ function History({ latest, rules }: { latest: Read<Engagement[]>; rules: Scoring
   const newest = latest.value[0];
   const table = (
     <>
-      <table className="game compact">
+      <div className="table-wrap">
+      <table className="game compact members">
         <thead>
           <tr>
             <th scope="col">What You Did</th>
@@ -416,6 +419,7 @@ function History({ latest, rules }: { latest: Read<Engagement[]>; rules: Scoring
           ))}
         </tbody>
       </table>
+      </div>
       {latest.value.length === LATEST && <p className="note">Showing your latest {LATEST}.</p>}
     </>
   );

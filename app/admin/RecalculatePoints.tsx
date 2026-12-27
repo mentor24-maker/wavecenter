@@ -106,7 +106,8 @@ export default function RecalculatePoints() {
           </p>
           <p className="note">Click any E, V, R or F number to see why the action got that score.</p>
           <div className="rule-table-wrap">
-            <table className="game recalc-table">
+            <div className="table-wrap">
+            <table className="game members recalc-table">
               <thead>
                 <tr>
                   <th scope="col">Action</th>
@@ -143,6 +144,7 @@ export default function RecalculatePoints() {
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
           {/* Keyed, and closing clears only its own choice, so a late close
               from the last pop-up never shuts the next one. */}

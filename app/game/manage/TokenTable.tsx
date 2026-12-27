@@ -16,6 +16,8 @@ import { useState, useTransition, type FormEvent } from "react";
 import { TOKEN_DIAMETER_MAX, TOKEN_DIAMETER_MIN, TOKEN_NAME_MAX, type TokenSize } from "../../../core/tokens.ts";
 import ConfirmDialog from "../../ConfirmDialog";
 import { KeptErrors, useMessages, WorkingLine } from "../../MessageStrip";
+import SortHeading, { type ColumnSort } from "../../SortHeading";
+import { nextColumnSort, sortRows } from "../../tableSort";
 import { playToken } from "../../TokenAnimation";
 import { deleteTokenSize, saveTokenSize, type TokenForm } from "./actions";
 
@@ -203,16 +205,24 @@ function NewSizeRow() {
   );
 }
 
+type TokenSortKey = "name" | "color" | "diameter" | "minPoints";
+
 export default function TokenTable({ sizes }: { sizes: TokenSize[] }) {
+  // Opens smallest point level first, as the sizes are read; a row open for editing is keyed by its id, so it keeps its place with its own row.
+  const [sort, setSort] = useState<ColumnSort<TokenSortKey>>(null);
+  const shown = sortRows(sizes, sort, (s, key) => s[key]);
+  const heading = (key: TokenSortKey, label: string) => (
+    <SortHeading label={label} columnKey={key} sort={sort} onSort={(k) => setSort(nextColumnSort(sort, k as TokenSortKey))} />
+  );
   return (
-    <div className="rule-table-wrap">
-      <table className="game token-table">
+    <div className="rule-table-wrap table-wrap">
+      <table className="game members token-table">
         <thead>
           <tr>
-            <th scope="col">Name</th>
-            <th scope="col">Colour</th>
-            <th scope="col">Size</th>
-            <th scope="col">Point Level</th>
+            {heading("name", "Name")}
+            {heading("color", "Colour")}
+            {heading("diameter", "Size")}
+            {heading("minPoints", "Point Level")}
             <th scope="col"><span className="sr-only">Change</span></th>
           </tr>
         </thead>
@@ -227,7 +237,7 @@ export default function TokenTable({ sizes }: { sizes: TokenSize[] }) {
               </td>
             </tr>
           )}
-          {sizes.map((s) => <SizeRow key={s.id} size={s} />)}
+          {shown.map((s) => <SizeRow key={s.id} size={s} />)}
           <NewSizeRow />
         </tbody>
       </table>

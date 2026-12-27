@@ -20,6 +20,9 @@ import { Fragment, useId, useState, useTransition, type FormEvent } from "react"
 import { AVATARS } from "../../core/profiles.ts";
 import { TEAM_DESCRIPTION_MAX, TEAM_NAME_MAX, TEAM_SLUG_MAX, type Team, type TeamInput } from "../../core/teams.ts";
 import { KeptErrors, useMessages, WorkingLine } from "../MessageStrip";
+import SortHeading, { type ColumnSort } from "../SortHeading";
+import TableSearch from "../TableSearch";
+import { matchesSearch, nextColumnSort, sortRows } from "../tableSort";
 import TitleAction from "../TitleAction";
 import {
   addTeamMemberAction, createTeamAction, deleteTeamAction, removeTeamMemberAction, updateTeamAction, type TeamSaveResult,
@@ -43,6 +46,17 @@ async function attempt(action: () => Promise<TeamSaveResult>): Promise<TeamSaveR
   }
 }
 
+type TeamSortKey = "name" | "slug" | "description" | "members";
+
+const teamValue = (t: TeamView, key: TeamSortKey): string | number => {
+  switch (key) {
+    case "name": return t.name;
+    case "slug": return t.slug;
+    case "description": return t.description ?? "";
+    case "members": return t.members.length;
+  }
+};
+
 const symbolOf = (avatar: string | null) => AVATARS.find((a) => a.id === avatar)?.symbol ?? "👤";
 
 export default function TeamManager({
@@ -61,6 +75,13 @@ export default function TeamManager({
   const [open, setOpen] = useState<string | null>(null);
   const messages = useMessages();
   const columns = 4 + (manage ? 1 : 0);
+  const [sort, setSort] = useState<ColumnSort<TeamSortKey>>(null);
+  const [search, setSearch] = useState("");
+  const shown = sortRows(teams.filter((t) => matchesSearch(`${t.name} ${t.slug} ${t.description ?? ""}`, search)), sort, teamValue);
+  const heading = (key: TeamSortKey, label: string, className?: string, firstAscending = true) => (
+    <SortHeading label={label} columnKey={key} sort={sort} className={className}
+      onSort={(k) => setSort(nextColumnSort(sort, k as TeamSortKey, firstAscending))} />
+  );
 
   return (
     <div className="panel">
@@ -88,18 +109,25 @@ export default function TeamManager({
           Some example teams: {EXAMPLE_TEAMS.join(", ")}.
         </p>
       ) : (
-        <table className="game teams">
+        <>
+        <TableSearch label="Filter Teams" value={search} onChange={setSearch} placeholder="Search teams" />
+        {search.trim() !== "" && <p className="note" role="status">Showing {shown.length} of {teams.length} teams.</p>}
+        <div className="table-wrap">
+        <table className="game members teams">
           <thead>
             <tr>
-              <th scope="col">Team</th>
-              <th scope="col">Slug</th>
-              <th scope="col">Description</th>
-              <th scope="col" className="num">Members</th>
-              {manage && <th scope="col">Actions</th>}
+              {heading("name", "Team")}
+              {heading("slug", "Slug")}
+              {heading("description", "Description")}
+              {heading("members", "Members", "num", false)}
+              {manage && <th scope="col" className="actions">Actions</th>}
             </tr>
           </thead>
           <tbody>
-            {teams.map((t) => (
+            {shown.length === 0 && (
+              <tr><td colSpan={columns} className="note" role="status">No team matches “{search.trim()}”. Click Clear to see all {teams.length}.</td></tr>
+            )}
+            {shown.map((t) => (
               <Fragment key={t.id}>
                 {editing === t.id ? (
                   <tr>
@@ -154,6 +182,8 @@ export default function TeamManager({
             ))}
           </tbody>
         </table>
+        </div>
+        </>
       )}
     </div>
   );

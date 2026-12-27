@@ -11,6 +11,7 @@
  * a pop-up with how they were worked out (WC-300). That breakdown is drawn on
  * the server and handed in by task id, so nothing is read in the browser.
  */
+import SortHeading from "../SortHeading";
 import { useState, type ReactNode } from "react";
 import { Field } from "../Field";
 import PointsDialog from "./PointsDialog";
@@ -38,17 +39,9 @@ export default function FinishedTasksTable({ tasks, scoring }: {
   const shown = filterFinished(sortFinished(tasks, sort), text);
 
   /** A heading that sorts the table: shows the sort and its direction, and says so to screen readers. */
-  const sortHeading = (key: FinishedSortKey, label: string, className?: string) => {
-    const on = sort.key === key;
-    return (
-      <th scope="col" className={className} aria-sort={on ? (sort.ascending ? "ascending" : "descending") : "none"}>
-        <button type="button" className="sort" onClick={() => setSort(nextSort(sort, key))}>
-          {label}
-          <span aria-hidden="true" className="arrow">{on ? (sort.ascending ? "▲" : "▼") : ""}</span>
-        </button>
-      </th>
-    );
-  };
+  const sortHeading = (key: FinishedSortKey, label: string, className?: string) => (
+    <SortHeading label={label} columnKey={key} sort={sort} className={className} onSort={(k) => setSort(nextSort(sort, k as FinishedSortKey))} />
+  );
 
   return (
     <>
@@ -69,7 +62,8 @@ export default function FinishedTasksTable({ tasks, scoring }: {
         <p className="note" role="status">Showing {shown.length} of {tasks.length} finished tasks.</p>
       )}
 
-      <table className="game compact finished">
+      <div className="table-wrap">
+      <table className="game compact members finished">
         <thead>
           <tr>
             {sortHeading("title", "Task", "task-title")}
@@ -102,6 +96,7 @@ export default function FinishedTasksTable({ tasks, scoring }: {
           )}
         </tbody>
       </table>
+      </div>
     </>
   );
 }

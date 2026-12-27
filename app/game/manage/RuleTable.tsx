@@ -28,6 +28,9 @@ import { useRef, useState, useTransition, type KeyboardEvent, type ReactNode } f
 import { FACTOR_KEYS, FACTOR_TESTS, type FactorKey, type ScoringRule } from "../../../core/game.ts";
 import { addScoringAction, saveFactorReason, saveScoringFactors, saveScoringRule } from "./actions";
 import { KeptErrors, useMessages, WorkingLine } from "../../MessageStrip";
+import SortHeading, { type ColumnSort } from "../../SortHeading";
+import TableSearch from "../../TableSearch";
+import { matchesSearch, nextColumnSort, sortRows } from "../../tableSort";
 import TextDialog from "./TextDialog";
 import { factorHeading } from "../../admin/FactorDialog";
 import {
@@ -447,6 +450,67 @@ export function NewRuleRow() {
           )}
         </td>
       </tr>
+    </>
+  );
+}
+
+type RuleSortKey = "name" | "kind" | "points" | "description" | "criteria" | "status";
+
+const ruleValue = (r: { rule: ScoringRule; active: boolean }, key: RuleSortKey): string | number => {
+  switch (key) {
+    case "name": return r.rule.name;
+    case "kind": return r.rule.kind;
+    case "points": return r.rule.points;
+    case "description": return r.rule.description;
+    case "criteria": return r.rule.criteria;
+    case "status": return r.active ? "Active" : "Not wired";
+  }
+};
+
+/**
+ * The rule table with its search and sortable headings. It opens in the
+ * order the Game page lists the actions. A row open for editing is keyed by
+ * its action, so it stays open and stays with its own row when the order
+ * changes. The "new action" row stays last whatever the sort.
+ */
+export function SortableRules({ rows }: { rows: { rule: ScoringRule; active: boolean; detail: ReactNode }[] }) {
+  const [sort, setSort] = useState<ColumnSort<RuleSortKey>>(null);
+  const [search, setSearch] = useState("");
+  const shown = sortRows(
+    rows.filter((r) => matchesSearch(`${r.rule.name} ${r.rule.kind} ${r.rule.description} ${r.rule.criteria}`, search)),
+    sort,
+    ruleValue,
+  );
+  const heading = (key: RuleSortKey, label: string, firstAscending = true) => (
+    <SortHeading label={label} columnKey={key} sort={sort}
+      onSort={(k) => setSort(nextColumnSort(sort, k as RuleSortKey, firstAscending))} />
+  );
+  return (
+    <>
+      <TableSearch label="Filter Actions" value={search} onChange={setSearch} placeholder="Search actions" />
+      {search.trim() !== "" && <p className="note" role="status">Showing {shown.length} of {rows.length} actions.</p>}
+      <div className="rule-table-wrap table-wrap">
+        <table className="game members rule-table">
+          <thead>
+            <tr>
+              {heading("name", "Name")}
+              {heading("kind", "Kind")}
+              {heading("points", "Points", false)}
+              <th scope="col" title="Effort, Value, Rarity, Farm risk: the formula's four factors">Factors</th>
+              {heading("description", "Description")}
+              {heading("criteria", "What Counts")}
+              {heading("status", "Status")}
+            </tr>
+          </thead>
+          <tbody>
+            {shown.length === 0 && (
+              <tr><td colSpan={7} className="note" role="status">No action matches “{search.trim()}”. Click Clear to see all {rows.length}.</td></tr>
+            )}
+            {shown.map((r) => <RuleRow key={r.rule.kind} rule={r.rule} active={r.active} detail={r.detail} />)}
+            <NewRuleRow />
+          </tbody>
+        </table>
+      </div>
     </>
   );
 }

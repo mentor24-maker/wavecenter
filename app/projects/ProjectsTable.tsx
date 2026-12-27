@@ -12,6 +12,7 @@
  */
 import ConfirmDialog from "../ConfirmDialog";
 import { Field } from "../Field";
+import SortHeading from "../SortHeading";
 import Icon from "../Icon";
 import { useMessages } from "../MessageStrip";
 import Link from "next/link";
@@ -44,17 +45,9 @@ export default function ProjectsTable({ projects }: { projects: ViewProject[] })
   // A parent chosen in the filter that has since lost its sub-projects stays choosable, so the dropdown never lies.
   const chosenGone = filter.parent !== "any" && filter.parent !== "none" && !parents.some((p) => p.id === filter.parent);
 
-  const sortHeading = (key: ProjectSortKey, label: string, className?: string) => {
-    const on = sort?.key === key;
-    return (
-      <th scope="col" className={className} aria-sort={on ? (sort.ascending ? "ascending" : "descending") : "none"}>
-        <button type="button" className="sort" onClick={() => setSort(nextProjectSort(sort, key))}>
-          {label}
-          <span aria-hidden="true" className="arrow">{on ? (sort.ascending ? "▲" : "▼") : ""}</span>
-        </button>
-      </th>
-    );
-  };
+  const sortHeading = (key: ProjectSortKey, label: string, className?: string) => (
+    <SortHeading label={label} columnKey={key} sort={sort} className={className} onSort={(k) => setSort(nextProjectSort(sort, k as ProjectSortKey))} />
+  );
 
   // A refusal stays in the question, which says why; the project is still there.
   async function remove(project: ViewProject): Promise<string | null> {
@@ -92,6 +85,7 @@ export default function ProjectsTable({ projects }: { projects: ViewProject[] })
       </form>
       {filtering && <p className="note" role="status">Showing {shown.length} of {projects.length} projects.</p>}
 
+      <div className="table-wrap">
       <table className="game members project-table project-projects">
         <thead>
           <tr>
@@ -148,6 +142,7 @@ export default function ProjectsTable({ projects }: { projects: ViewProject[] })
           )}
         </tbody>
       </table>
+      </div>
       {asking && (
         <ConfirmDialog title="Delete Project" onConfirm={() => remove(asking)} onClose={() => setAsking(null)}>
           <p>Delete the project &ldquo;{asking.name}&rdquo;? Its discussion threads and their posts are deleted with it, and its sub-projects will have no parent.</p>

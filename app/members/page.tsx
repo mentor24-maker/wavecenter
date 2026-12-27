@@ -184,7 +184,8 @@ function PermissionTable({ lists }: { lists: Read<RolesAndPermissions> }) {
     );
   }
   return (
-    <table className="game grants">
+    <div className="table-wrap">
+    <table className="game members grants">
       <thead>
         <tr>
           <th scope="col">Role</th>
@@ -213,5 +214,6 @@ function PermissionTable({ lists }: { lists: Read<RolesAndPermissions> }) {
         ))}
       </tbody>
     </table>
+    </div>
   );
 }

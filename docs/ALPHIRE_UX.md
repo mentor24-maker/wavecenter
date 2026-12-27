@@ -319,3 +319,23 @@ WC-394, WC-395 and WC-396.
   error beside the form (the visitor has no header, and no strip, yet).
 - Colours are WaveCenter's: the existing `.error` box and `--message-success`.
   Published pages do not use any of these classes, so none of their rules moved.
+
+## Tables (Alphire UX 8, WC-388)
+
+- **One look.** Every table sits in a `.table-wrap` that scrolls inside itself
+  (sideways and down) with the dark blue heading row fixed at the top
+  (8.1 to 8.4). Colours are WaveCenter's: `--table-head-bg` and `--table-head-ink`.
+- **One sort heading.** `app/SortHeading.tsx` draws a heading as a button with an
+  arrow and `aria-sort` (8.7). Tasks, Members, Messages, Projects, Tags, finished
+  tasks, Proposals, Teams, Website pages, the scoring rules and token sizes all use
+  it, with the helpers in `app/tableSort.ts`. A table opens in the order it did
+  before. A row open for editing is keyed by its own id, so it stays open and stays
+  with its row when the order changes.
+- **One search box.** `app/TableSearch.tsx`, with a Clear button, on Proposals (also
+  filtered by status and priority), Teams, Website pages and the scoring rules (8.6).
+- **A name is never cut short** (8.5): Projects and Tags wrap long names.
+- **Exception to 8.1: the Actions heading is centred** on every table that has one
+  (Dane, 2026-10-31).
+- **Exception to 8.7: read, not edited.** My Points' tables, the point previews and
+  the roles grid take the look but do not sort. The Leaderboard stays in rank order.
+- A 40-character word wraps instead of pushing the page sideways (10.3).
