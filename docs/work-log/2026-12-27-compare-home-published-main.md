@@ -1,4 +1,4 @@
-## 2026-12-27 — Compare Home and a published page of all module kinds with main (#PR)
+## 2026-12-27 — Compare Home and a published page of all module kinds with main (#363)
 
 Nothing a visitor sees was changed. This ticket checked that the earlier look-and-size work left published pages alone. A page built from all 14 module kinds, and Home, were opened on two copies of the site (main before the shared-steps work, and main now) with made-up data on a local test database. Every element's computed styles were compared at 1440 and 390 pixels wide, in light and dark, as a visitor and as a signed-in member.
 
