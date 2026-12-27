@@ -443,11 +443,32 @@ test('--space stays WaveCenter\'s own 1rem, so published pages follow the reader
 // (--text-*, --space-*). Slice 1 changes no screen: it counts what is written
 // out today and fails if the count GROWS. Each later ticket moves one group of
 // screens onto the steps and lowers the ceiling to the new count, so the count
-// only shrinks. Rules held at their present size (docs/ALPHIRE_UX.md,
-// "Exceptions") are not counted: the header bar, Home and the landing pictures,
-// the Timeline slider and the published-page headings.
-export const SIZE_EXCEPTIONS = /\.brand\b|\.site\b|\.site-|\.mark\b|\.who\b|\.way-in\b|\.landing|\.unread-badge|\.keeps-look|\.home-page|\.evolution-|\.site-heading/;
-export const SIZE_CEILING = { font: 22, spacing: 128 };
+// only shrinks. Rules for the screens held at their present size
+// (docs/ALPHIRE_UX.md, "Exceptions") are not counted: the header bar, Home and
+// the landing pictures, the Timeline slider, and everything published (.site,
+// .site-* modules such as video, button, poll, leaderboard, section, and the
+// headings). The admin form .site-page-form is NOT published, so it is counted.
+// Shared element rules (label, input, p ...) ARE counted, but are held: do not
+// move them onto a step without checking a published page's computed styles.
+export const SIZE_EXCEPTIONS = /\.brand\b|\.site(?![\w-])|\.site-(?!page-form\b)|\.mark\b|\.who\b|\.way-in\b|\.landing|\.unread-badge|\.keeps-look|\.home-page|\.evolution-|\.site-heading/;
+export const SIZE_CEILING = { font: 22, spacing: 130 };
+
+/** Remove :not(...) groups (brackets nested too): what they name is excluded, not matched. */
+export function withoutNot(selector) {
+  let out = '';
+  for (let i = 0; i < selector.length; ) {
+    if (selector.startsWith(':not(', i)) {
+      let depth = 0;
+      let j = i + 4;
+      for (; j < selector.length; j++) {
+        if (selector[j] === '(') depth++;
+        else if (selector[j] === ')' && --depth === 0) break;
+      }
+      i = j + 1;
+    } else out += selector[i++];
+  }
+  return out;
+}
 const LENGTH = /(?<![\w.-])-?\d*\.?\d+(?:rem|px|em)\b/;
 const SPACING = /^(?:margin|padding|gap|row-gap|column-gap)(?:-|$)/;
 
@@ -455,7 +476,7 @@ const SPACING = /^(?:margin|padding|gap|row-gap|column-gap)(?:-|$)/;
 export function writtenOutSizes(decls) {
   const found = { font: [], spacing: [] };
   for (const d of decls) {
-    if (d.block !== 'rule' || SIZE_EXCEPTIONS.test(d.selector) || !LENGTH.test(d.value)) continue;
+    if (d.block !== 'rule' || SIZE_EXCEPTIONS.test(withoutNot(d.selector)) || !LENGTH.test(d.value)) continue;
     const line = `${d.selector} { ${d.name}: ${d.value} }`;
     if (d.name === 'font-size') found.font.push(line);
     else if (SPACING.test(d.name)) found.spacing.push(line);
@@ -483,4 +504,13 @@ test('the size check sees what it should', () => {
   ]);
   assert.equal(sizes.font.length, 2);
   assert.equal(sizes.spacing.length, 3);
+  // A selector that says "not an exception" is still counted; an admin form is counted; a published module is not.
+  const more = writtenOutSizes([
+    rule('main:not(.keeps-look) dialog form', 'padding', '7px'),
+    rule('form:not(.a:not(.landing))', 'font-size', '13px'),
+    rule('.site-page-form', 'gap', '0.5rem 0.75rem'),
+    rule('.site-video', 'padding', '1rem'), rule('.site-poll-bar', 'margin', '1rem'),
+  ]);
+  assert.equal(more.font.length, 1);
+  assert.equal(more.spacing.length, 2);
 });
