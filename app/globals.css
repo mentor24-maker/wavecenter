@@ -425,7 +425,7 @@ p { margin: 0 0 var(--space); }
 
 .lede { color: var(--accent); font-size: 1.15rem; margin-bottom: var(--space); }
 
-.note { color: var(--muted); }
+.note { color: var(--muted); overflow-wrap: anywhere; }
 
 /* The one tab bar (Alphire UX 5.1 to 5.3): the Game menu and Comm's Sync and Async are links, the current one marked aria-current. */
 .tabs { display: flex; flex-wrap: wrap; margin: 0 0 var(--space-5); border-bottom: 2px solid var(--border-strong); }
@@ -922,6 +922,7 @@ table.teams .num { padding-right: 1.5rem; }
 .task-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .task-notes { white-space: pre-wrap; overflow-wrap: anywhere; }
 .task-links { padding-left: var(--space); margin: 0 0 var(--space); }
+.task-links li { min-width: 0; overflow-wrap: anywhere; }
 .task-discussion { margin-top: var(--space); }
 .task-discussion summary { cursor: pointer; font-weight: 600; font-size: var(--text-lg); }
 .task-discussion .discussion { margin: var(--space-3) 0 0; }
@@ -1395,7 +1396,8 @@ table.rule-table .col-factors .factor-reason.empty { opacity: 0.55; font-style: 
 .chat-dates-clear { white-space: nowrap; }
 .chat-list-count { margin: 0 0 var(--space-3); font-size: var(--text-sm); }
 @media (max-width: 48rem) {
-  .chat-window { grid-template-columns: 1fr; }
+  .chat-window { grid-template-columns: minmax(0, 1fr); }
+  .chat-list, .chat-conversation { min-width: 0; }
   /* On a phone the list shows alone, with the contact selector over it (WC-235). */
   .chat-window.showing-list .chat-conversation { order: -1; }
   .chat-window.showing-list .chat-conversation > :not(.chat-top-row) { display: none; }
@@ -1477,6 +1479,7 @@ td.project-actions > * + * { margin-left: 0.6rem; }
 .project-facts dt { font-weight: 600; }
 .project-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .project-details { margin: 0 0 var(--space); }
+.project-details { min-width: 0; overflow-wrap: anywhere; }
 .project-details p { white-space: pre-wrap; margin: 0 0 var(--space-2); }
 .project-details ul, .project-details ol { margin: 0 0 var(--space-2); padding-left: var(--space-6); }
 .project-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space); max-width: 46rem; }
@@ -1486,6 +1489,7 @@ td.project-actions > * + * { margin-left: 0.6rem; }
 .project-form .buttons { display: flex; gap: var(--space-4); align-items: center; }
 .project-pods { margin-top: calc(var(--space) * 1.5); }
 .project-subprojects { margin: 0 0 var(--space); padding-left: var(--space-6); }
+.project-subprojects li { min-width: 0; overflow-wrap: anywhere; }
 .project-family { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space); max-width: 46rem; margin: 0 0 var(--space); }
 .project-picker { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
 .project-picker .label { margin: 0; }
@@ -1496,7 +1500,8 @@ td.project-actions > * + * { margin-left: 0.6rem; }
 .project-tags-editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); max-width: 46rem; margin: calc(var(--space) * 1.5) 0 var(--space); }
 .project-tags-editor h2 { margin: 0; }
 .project-tag-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
-.project-tag-list li { display: inline-flex; gap: var(--space-2); align-items: center; border: 1px solid var(--line); border-radius: var(--radius); padding: var(--space-1) var(--space-3); }
+.project-tag-list li { min-width: 0; max-width: 100%; overflow-wrap: anywhere; display: inline-flex; gap: var(--space-2); align-items: center; border: 1px solid var(--line); border-radius: var(--radius); padding: var(--space-1) var(--space-3); }
+.project-tag-list li a { min-width: 0; overflow-wrap: anywhere; }
 .project-tag-list button { padding: var(--space-1) var(--space-2); font-size: var(--text-code); }
 
 /* A tag's edit form: its related tags as a list of tick boxes. */
@@ -1711,7 +1716,7 @@ table.game.leaderboard td:last-child, table.game.leaderboard th:last-child { pad
 .project-threads { list-style: none; padding: 0; margin: 0; }
 .project-thread-row { padding: var(--space-3) 0; border-bottom: 1px solid var(--line); }
 .project-thread-row .note { margin: var(--space-1) 0 0; }
-.project-thread-title { font-weight: 600; }
+.project-thread-title { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .discussion.project-thread { margin: var(--space-3) 0 0; }
 
 /* The Word cloud panel's tab menu (WC-370). */

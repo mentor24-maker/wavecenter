@@ -233,7 +233,7 @@ any row is missing; or if an **Open** row names no follow-up ticket. The words:
 | 6.3 | Labels and boxes left-aligned | By hand | WC-385 (Form boxes section above) | To look at in WC-407 |
 | 6.4 | A box sized to what goes in it | Open | `scripts/lib/formLabels.test.mjs` | The test reads that the three width classes exist, not that boxes use them. The Message form's boxes now use the long width (WC-399 slice A), so none is `width: 100%`; the test still does not check it. Boxes in table rows keep their own sizes (WC-385). WC-401 |
 | 6.5 | Box style | By hand | `scripts/lib/formLabels.test.mjs` | The test reads the shared box rule, not an override (a `.w-long` box with no border and a glow would pass). Published pages, the editor and the signed-out pages keep the plain rules. To look at in WC-407 |
-| 6.6 | Nothing overlaps or is pushed out of view | Open | | Walked in a browser as an admin at 390px and 360px, light and dark, on 33 screens, with 40-letter names in every field (WC-402 slice A): none scrolls sideways. Dialogs, errors, empty lists, desktop widths and a visitor are still to walk: WC-407 |
+| 6.6 | Nothing overlaps or is pushed out of view | Open | | Walked in a browser as an admin at 390px and 360px, light and dark, on 34 screens, with 80-letter words in every text box and linked content in place (WC-402 slice A, after a send-back that found three screens the first walk missed): none scrolls sideways. Dialogs, errors, empty lists, desktop widths and a visitor are still to walk: WC-407 |
 | 6.7 | Radios and checkboxes: control on the left | By hand | WC-385 (Form boxes section above) | |
 | 6.8 | A label wraps one simple control | By hand | `app/Field.tsx` | |
 | 6.9 | The right control; every filter can be cleared | By hand | Tables section above | Clear button on every table with a search |
@@ -249,7 +249,7 @@ any row is missing; or if an **Open** row names no follow-up ticket. The words:
 | 8.1 | One table look; Actions heading left-aligned | Exception | | The Actions heading is centred (Dane, 2026-10-31) |
 | 8.2 | A filter row above the heading row | By hand | Tables section above | |
 | 8.3 | A table sits in a `.table-wrap` | By hand | Tables section above | To look at in WC-407 |
-| 8.4 | The page never scrolls sideways; no fixed `min-width` | Open | | No page scrolls sideways at 390px or 360px on 33 screens (WC-402 slice A fixed the facts lists, the Add a Tag box and long headings). `table.rule-table` (67rem) and `table.messages` (34rem) are still fixed and scroll inside their box: WC-409 |
+| 8.4 | The page never scrolls sideways; no fixed `min-width` | Open | | No page scrolls sideways at 390px or 360px on 34 screens (WC-402 slice A fixed the facts lists, the Add a Tag box, long headings, the chat list, project details, tags, linked tasks and thread titles). `table.rule-table` (67rem) and `table.messages` (34rem) are still fixed and scroll inside their box: WC-409 |
 | 8.5 | A name is never cut short | Open |  | Projects and Tags names now wrap in every name column (WC-388, PR #352). The header's member name is still cut with an ellipsis on a phone: WC-409 |
 | 8.6 | Search, filters and sort on a list that can grow | By hand | `app/tableFilter.test.ts` | Proposals, Teams, Website pages and the scoring rules |
 | 8.7 | Sorting is a button with `aria-sort` | By hand | `scripts/lib/sortHeading.test.mjs` | The test reads the button and `aria-sort`, not its focus ring. Read-only tables are held (Tables section above). To look at in WC-407 |
@@ -261,7 +261,7 @@ any row is missing; or if an **Open** row names no follow-up ticket. The words:
 | 9.3 | Box background, corner ×, Escape | By hand | `scripts/lib/dialogs.test.mjs` | The test reads the corner × and Escape, not the box border or background. The Timeline's Screenshot dialog keeps its Close link (held for published pages) |
 | 10.1 | One line-icon family | By hand | `app/Icon.tsx` | |
 | 10.2 | `!important` is a smell | Exception | | One rule: the phone stack of a published page's sections (held) |
-| 10.3 | Every text box survives a 40-character word | By hand | | Every visible text box on 33 screens was filled with an 80-letter word at 390px and 360px, light and dark (WC-402 slice A): the page stayed in the window each time. Desktop and dialogs: WC-407 |
+| 10.3 | Every text box survives a 40-character word | By hand | | Every visible text box on 34 screens was filled with an 80-letter word at 390px and 360px, light and dark (WC-402 slice A): the page stayed in the window each time. Desktop and dialogs: WC-407 |
 | 10.4 | Layout never lives only inside a breakpoint | Open | | Not checked: WC-401 |
 | 10.5 | An opening section is a `<details>` or has `aria-expanded` | By hand | | No code swaps its own HTML |
 | 10.6 | Real buttons and links; images have alt text | Open | | Not checked: WC-401 |
