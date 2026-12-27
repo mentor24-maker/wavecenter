@@ -29,8 +29,7 @@ import { FACTOR_KEYS, FACTOR_TESTS, type FactorKey, type ScoringRule } from "../
 import { addScoringAction, saveFactorReason, saveScoringFactors, saveScoringRule } from "./actions";
 import { KeptErrors, useMessages, WorkingLine } from "../../MessageStrip";
 import SortHeading, { type ColumnSort } from "../../SortHeading";
-import TableSearch from "../../TableSearch";
-import { matchesSearch, nextColumnSort, sortRows } from "../../tableSort";
+import { nextColumnSort, sortRows } from "../../tableSort";
 import TextDialog from "./TextDialog";
 import { factorHeading } from "../../admin/FactorDialog";
 import {
@@ -468,27 +467,20 @@ const ruleValue = (r: { rule: ScoringRule; active: boolean }, key: RuleSortKey):
 };
 
 /**
- * The rule table with its search and sortable headings. It opens in the
+ * The rule table with its sortable headings. It opens in the
  * order the Game page lists the actions. A row open for editing is keyed by
  * its action, so it stays open and stays with its own row when the order
  * changes. The "new action" row stays last whatever the sort.
  */
-export function SortableRules({ rows }: { rows: { rule: ScoringRule; active: boolean; detail: ReactNode }[] }) {
+export function SortableRules({ rows, message }: { rows: { rule: ScoringRule; active: boolean; detail: ReactNode }[]; message?: ReactNode }) {
   const [sort, setSort] = useState<ColumnSort<RuleSortKey>>(null);
-  const [search, setSearch] = useState("");
-  const shown = sortRows(
-    rows.filter((r) => matchesSearch(`${r.rule.name} ${r.rule.kind} ${r.rule.description} ${r.rule.criteria}`, search)),
-    sort,
-    ruleValue,
-  );
+  const shown = sortRows(rows, sort, ruleValue);
   const heading = (key: RuleSortKey, label: string, firstAscending = true) => (
     <SortHeading label={label} columnKey={key} sort={sort}
       onSort={(k) => setSort(nextColumnSort(sort, k as RuleSortKey, firstAscending))} />
   );
   return (
     <>
-      <TableSearch label="Filter Actions" value={search} onChange={setSearch} placeholder="Search actions" />
-      {search.trim() !== "" && <p className="note" role="status">Showing {shown.length} of {rows.length} actions.</p>}
       <div className="rule-table-wrap table-wrap">
         <table className="game members rule-table">
           <thead>
@@ -503,9 +495,7 @@ export function SortableRules({ rows }: { rows: { rule: ScoringRule; active: boo
             </tr>
           </thead>
           <tbody>
-            {shown.length === 0 && (
-              <tr><td colSpan={7} className="note" role="status">No action matches “{search.trim()}”. Click Clear to see all {rows.length}.</td></tr>
-            )}
+            {message !== undefined && <tr><td colSpan={7}>{message}</td></tr>}
             {shown.map((r) => <RuleRow key={r.rule.kind} rule={r.rule} active={r.active} detail={r.detail} />)}
             <NewRuleRow />
           </tbody>

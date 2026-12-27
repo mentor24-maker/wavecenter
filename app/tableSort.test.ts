@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { matchesSearch, nextColumnSort, sortRows } from "./tableSort.ts";
+import { nextColumnSort, sortRows } from "./tableSort.ts";
 
 const rows = [{ n: "Team 10", c: 3 }, { n: "team 2", c: 1 }, { n: "", c: 2 }];
 
@@ -21,10 +21,4 @@ test("a click sorts, a second click turns it round, another column starts fresh"
   assert.deepEqual(a, { key: "n", ascending: true });
   assert.deepEqual(nextColumnSort(a, "n", true), { key: "n", ascending: false });
   assert.deepEqual(nextColumnSort(a, "c", false), { key: "c", ascending: false });
-});
-
-test("search needs every word, any case", () => {
-  assert.ok(matchesSearch("Fix the Roof", "roof FIX"));
-  assert.ok(!matchesSearch("Fix the Roof", "roof door"));
-  assert.ok(matchesSearch("anything", "  "));
 });

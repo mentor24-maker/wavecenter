@@ -867,9 +867,9 @@ table.game.members th:first-child, table.game.members td:first-child { padding-l
    scrolls inside itself, sideways and down, so a wide table or a long list never moves
    the page; the dark blue heading row stays fixed at the top of the wrap. A word of
    forty letters wraps rather than pushing the page sideways (10.3). */
-.table-wrap { overflow: auto; max-width: 100%; max-height: 75vh; margin: 0 0 var(--space); }
+.table-wrap { position: relative; overflow: auto; max-width: 100%; max-height: 75vh; margin: 0 0 var(--space); }
 .table-wrap > table.game { margin: 0; }
-.table-wrap table.game.members th { position: sticky; top: 0; z-index: 1; background: var(--table-head-bg); color: var(--table-head-ink); }
+.table-wrap table.game.members thead th { position: sticky; top: 0; z-index: 1; background: var(--table-head-bg); color: var(--table-head-ink); }
 table.game.members td { overflow-wrap: anywhere; }
 table.game.members th button.sort { text-align: left; }
 table.game.members th.num, table.game.members th.num button.sort { text-align: right; justify-content: flex-end; }
@@ -1456,8 +1456,7 @@ table.project-table { table-layout: fixed; }
 table.project-table th:nth-child(2), table.project-table td:nth-child(2) { width: 30%; }
 table.project-table th:nth-child(3), table.project-table td:nth-child(3) { width: 7.5rem; }
 table.project-table tbody tr { height: 2.6rem; }
-/* A name is never cut short (Alphire UX 8.5): it wraps, even a long word with no spaces. */
-table.project-table td { overflow-wrap: anywhere; vertical-align: middle; }
+table.project-table td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
 table.project-table th:last-child, table.project-table td:last-child { padding-right: 0.5rem; }
 /* The Projects table (WC-183): Project, Parent, Added by, Added, Actions. */
 table.project-projects th:nth-child(2), table.project-projects td:nth-child(2) { width: 22%; }

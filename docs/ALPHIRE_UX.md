@@ -329,11 +329,10 @@ WC-394, WC-395 and WC-396.
   arrow and `aria-sort` (8.7). Tasks, Members, Messages, Projects, Tags, finished
   tasks, Proposals, Teams, Website pages, the scoring rules and token sizes all use
   it, with the helpers in `app/tableSort.ts`. A table opens in the order it did
-  before. A row open for editing is keyed by its own id, so it stays open and stays
-  with its row when the order changes.
-- **One search box.** `app/TableSearch.tsx`, with a Clear button, on Proposals (also
-  filtered by status and priority), Teams, Website pages and the scoring rules (8.6).
-- **A name is never cut short** (8.5): Projects and Tags wrap long names.
+  before.
+- **Still to come (WC-388 was split in three):** search with a Clear button and
+  the Proposals filters (8.6); rows open for editing staying with their row, and
+  names never cut short on Projects and Tags (8.5).
 - **Exception to 8.1: the Actions heading is centred** on every table that has one
   (Dane, 2026-10-31).
 - **Exception to 8.7: read, not edited.** My Points' tables, the point previews and

@@ -1,6 +1,6 @@
 /**
- * Plain sorting and search for the tables that sort in the browser on rows
- * the page already loaded (Alphire UX 8.6, 8.7). Nothing here reads or
+ * Plain sorting for the tables that sort in the browser on rows
+ * the page already loaded (Alphire UX 8.7). Nothing here reads or
  * writes the database. A column is text, a number or a date; text sorts
  * A to Z ignoring case, with numbers in order ("Team 2" before "Team 10").
  */
@@ -37,12 +37,4 @@ export function sortRows<T, K extends string>(rows: T[], sort: ColumnSort<K>, va
       return sign * compareValues(a, b) || x.i - y.i;
     })
     .map((x) => x.row);
-}
-
-/** Does the row hold every word typed? Case does not matter. */
-export function matchesSearch(text: string, search: string): boolean {
-  const needles = search.toLowerCase().split(/\s+/).filter(Boolean);
-  if (needles.length === 0) return true;
-  const hay = text.toLowerCase();
-  return needles.every((n) => hay.includes(n));
 }

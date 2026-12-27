@@ -21,8 +21,7 @@ import { AVATARS } from "../../core/profiles.ts";
 import { TEAM_DESCRIPTION_MAX, TEAM_NAME_MAX, TEAM_SLUG_MAX, type Team, type TeamInput } from "../../core/teams.ts";
 import { KeptErrors, useMessages, WorkingLine } from "../MessageStrip";
 import SortHeading, { type ColumnSort } from "../SortHeading";
-import TableSearch from "../TableSearch";
-import { matchesSearch, nextColumnSort, sortRows } from "../tableSort";
+import { nextColumnSort, sortRows } from "../tableSort";
 import TitleAction from "../TitleAction";
 import {
   addTeamMemberAction, createTeamAction, deleteTeamAction, removeTeamMemberAction, updateTeamAction, type TeamSaveResult,
@@ -76,8 +75,7 @@ export default function TeamManager({
   const messages = useMessages();
   const columns = 4 + (manage ? 1 : 0);
   const [sort, setSort] = useState<ColumnSort<TeamSortKey>>(null);
-  const [search, setSearch] = useState("");
-  const shown = sortRows(teams.filter((t) => matchesSearch(`${t.name} ${t.slug} ${t.description ?? ""}`, search)), sort, teamValue);
+  const shown = sortRows(teams, sort, teamValue);
   const heading = (key: TeamSortKey, label: string, className?: string, firstAscending = true) => (
     <SortHeading label={label} columnKey={key} sort={sort} className={className}
       onSort={(k) => setSort(nextColumnSort(sort, k as TeamSortKey, firstAscending))} />
@@ -110,8 +108,6 @@ export default function TeamManager({
         </p>
       ) : (
         <>
-        <TableSearch label="Filter Teams" value={search} onChange={setSearch} placeholder="Search teams" />
-        {search.trim() !== "" && <p className="note" role="status">Showing {shown.length} of {teams.length} teams.</p>}
         <div className="table-wrap">
         <table className="game members teams">
           <thead>
@@ -124,9 +120,6 @@ export default function TeamManager({
             </tr>
           </thead>
           <tbody>
-            {shown.length === 0 && (
-              <tr><td colSpan={columns} className="note" role="status">No team matches “{search.trim()}”. Click Clear to see all {teams.length}.</td></tr>
-            )}
             {shown.map((t) => (
               <Fragment key={t.id}>
                 {editing === t.id ? (

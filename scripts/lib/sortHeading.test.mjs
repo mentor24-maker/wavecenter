@@ -23,10 +23,3 @@ test("the shared heading is a real button with aria-sort", () => {
   assert.match(src, /<button type="button" className="sort"/);
   assert.match(src, /aria-sort=\{state\}/);
 });
-
-test("the tables with search use the shared search box with a Clear button", () => {
-  for (const file of ["app/proposals/ProposalList.tsx", "app/teams/TeamManager.tsx", "app/admin/website/WebsitePages.tsx", "app/game/manage/RuleTable.tsx"]) {
-    assert.match(readFileSync(file, "utf8"), /<TableSearch/);
-  }
-  assert.match(readFileSync("app/TableSearch.tsx", "utf8"), />Clear</);
-});

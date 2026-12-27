@@ -147,18 +147,17 @@ export default async function ManageGame() {
 }
 
 function RuleTable({ rules }: { rules: Read<ScoringRule[]> }) {
-  if (rules.error !== null) {
-    return <p className="error" role="alert">The scoring rules could not be loaded: {rules.error}. Try reloading the page.</p>;
-  }
-  if (!rules.value.length) {
-    return (
-      <p className="error" role="alert">
-        No scoring rules are set up in the database yet, so there is nothing to manage. The game-layer migration
-        has not been applied.
-      </p>
-    );
-  }
-  return <SortableRules rows={rules.value.map((r) => ({ rule: r, active: isWired(r.kind), detail: <Trigger kind={r.kind} /> }))} />;
+  // The table, and its row for adding an action, stay on the page when the rules cannot be read or none exist.
+  const rows = rules.error !== null ? [] : rules.value.map((r) => ({ rule: r, active: isWired(r.kind), detail: <Trigger kind={r.kind} /> }));
+  const message = rules.error !== null ? (
+    <p className="error" role="alert">The scoring rules could not be loaded: {rules.error}. Try reloading the page.</p>
+  ) : !rules.value.length ? (
+    <p className="error" role="alert">
+      No scoring rules are set up in the database yet, so there is nothing to manage. The game-layer migration
+      has not been applied.
+    </p>
+  ) : undefined;
+  return <SortableRules rows={rows} message={message} />;
 }
 
 function Tokens({ tokens }: { tokens: Read<TokenSize[]> }) {
