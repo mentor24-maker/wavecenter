@@ -853,7 +853,7 @@ dialog.points-dialog::backdrop { background: var(--black-55, rgb(0 0 0 / 0.55));
 .points-inner { padding: var(--space-4) var(--space); }
 .points-inner .task-score { margin: 0; }
 table.game.compact .block { font-size: 0.85rem; }
-table.game.compact th { position: sticky; top: 0; background: var(--surface); }
+table.game.compact thead th { position: sticky; top: 0; background: var(--surface); }
 /* The finished-tasks table (WC-299): the Task column is capped so long
    titles wrap inside it, and the dates and points never wrap. The table is
    only as wide as it needs, so the dates sit beside the titles. */
@@ -861,18 +861,19 @@ table.game.finished { width: auto; max-width: 100%; }
 table.game.finished td.task-title > span { display: block; max-width: 36rem; overflow-wrap: anywhere; }
 table.game.finished .date, table.game.finished .num { white-space: nowrap; }
 .explore-body .filters { margin-top: 0; }
-table.game.members th { background: var(--table-head-bg); color: var(--table-head-ink); font-weight: 700; border-bottom: 0; }
+table.game.members thead th { background: var(--table-head-bg); color: var(--table-head-ink); font-weight: 700; border-bottom: 0; }
 table.game.members th:first-child, table.game.members td:first-child { padding-left: 0.5rem; }
 /* One look for every table (Alphire UX 8.1 to 8.4, WC-388): the table sits in a wrap that
    scrolls inside itself, sideways and down, so a wide table or a long list never moves
    the page; the dark blue heading row stays fixed at the top of the wrap. A word of
    forty letters wraps rather than pushing the page sideways (10.3). */
-.table-wrap { position: relative; overflow: auto; max-width: 100%; max-height: 75vh; margin: 0 0 var(--space); }
+.table-wrap { position: relative; scroll-padding-top: 3.5rem; overflow: auto; max-width: 100%; max-height: 75vh; margin: 0 0 var(--space); }
 .table-wrap > table.game { margin: 0; }
 .table-wrap table.game.members thead th { position: sticky; top: 0; z-index: 1; background: var(--table-head-bg); color: var(--table-head-ink); }
-table.game.members td { overflow-wrap: anywhere; }
+table.game.members td { overflow-wrap: break-word; }
 table.game.members th button.sort { text-align: left; }
 table.game.members th.num, table.game.members th.num button.sort { text-align: right; justify-content: flex-end; }
+table.game.members.grants th.num, table.game.members.grants th.num button.sort, table.game.members.recalc-table th.num, table.game.members.recalc-table th.num button.sort { text-align: center; justify-content: center; }
 table.game.members th.actions { text-align: center; }
 table.game.members td.actions { text-align: center; }
 table.game.members th.actions { text-align: center; }
