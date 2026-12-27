@@ -1,4 +1,4 @@
-## 2026-12-27 — Walk every WaveCenter screen in a browser against the shared rulebook (slice A: fit fixes)
+## 2026-12-27 — Walk every WaveCenter screen in a browser against the shared rulebook (slice A: fit fixes) (#354)
 
 Dane chose slice A of this ticket: the fit fixes only. What changed:
 
