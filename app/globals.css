@@ -1425,7 +1425,7 @@ table.rule-table .col-factors .factor-reason.empty { opacity: 0.55; font-style: 
 
 /* The Projects section's Projects and Tags (WC-178): two columns whose headings, Add
    boxes and tables share grid rows, so the two sides line up; long names wrap (WC-398).
-   Narrow screens stack them. */
+   They stack below 75rem (1200px) so each table has room for whole names. */
 .project-lists {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1434,7 +1434,7 @@ table.rule-table .col-factors .factor-reason.empty { opacity: 0.55; font-style: 
   align-items: start;
   margin-top: var(--space);
 }
-@media (min-width: 48rem) {
+@media (min-width: 75rem) {
   .project-lists {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas: "project-title tag-title" "project-add tag-add" "project-table tag-table";
@@ -1454,9 +1454,10 @@ table.rule-table .col-factors .factor-reason.empty { opacity: 0.55; font-style: 
 /* Names are never cut short (WC-398, Alphire UX 8.5): the columns size to their words,
    long names wrap (even one 40-letter word), and the table scrolls inside its
    own box rather than pushing the page sideways. Dates and Actions stay on one line. */
-table.project-table td { vertical-align: middle; overflow-wrap: break-word; }
-table.project-table td:first-child { overflow-wrap: anywhere; }
+table.project-table td { vertical-align: middle; overflow-wrap: anywhere; }
 table.project-table th:first-child, table.project-table td:first-child { min-width: 7rem; }
+table.project-table th:nth-child(2), table.project-table td:nth-child(2),
+table.project-table th:nth-child(3), table.project-table td:nth-child(3) { min-width: 5rem; }
 table.project-table td.num, table.project-table td.project-actions { white-space: nowrap; overflow-wrap: normal; }
 table.project-table td.project-actions, table.project-table th.actions { padding-left: 0.75rem; }
 table.project-table th .sort { white-space: nowrap; }
