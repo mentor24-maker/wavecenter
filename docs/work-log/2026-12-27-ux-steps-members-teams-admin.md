@@ -1,4 +1,4 @@
-## 2026-12-27 — Move Members, Teams and Admin screens onto the shared text and spacing steps (#PR)
+## 2026-12-27 — Move Members, Teams and Admin screens onto the shared text and spacing steps (#359)
 
 Ten rules for the Members table, the Teams table, the grants table and the
 Admin scoring screens (rule table, recalculation table, factor dialog) used
