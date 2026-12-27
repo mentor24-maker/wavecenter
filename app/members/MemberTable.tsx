@@ -9,6 +9,7 @@
  * but your own: nobody chats with themselves. Filtering and sorting work
  * on the members already loaded (memberView.ts).
  */
+import SortHeading from "../SortHeading";
 import { useState } from "react";
 import { ROLES, type MemberActionKey } from "../../core/members.ts";
 import { AVATARS } from "../../core/profiles.ts";
@@ -43,18 +44,10 @@ export default function MemberTable({
   const shown = filterMembers(sortMembers(members, sort), filter);
   const columns = 3 + (showEmails ? 2 : 0) + (actions.length ? 1 : 0);
 
-  /** A heading that sorts the table: shows the sort and its direction, and says so to screen readers. */
-  const sortHeading = (key: MemberSortKey, label: string) => {
-    const on = sort?.key === key;
-    return (
-      <th scope="col" aria-sort={on ? (sort.ascending ? "ascending" : "descending") : "none"}>
-        <button type="button" className="sort" onClick={() => setSort(nextSort(sort, key))}>
-          {label}
-          <span aria-hidden="true" className="arrow">{on ? (sort.ascending ? "▲" : "▼") : ""}</span>
-        </button>
-      </th>
-    );
-  };
+  /** A heading that sorts the table (the shared one: app/SortHeading.tsx). */
+  const sortHeading = (key: MemberSortKey, label: string) => (
+    <SortHeading label={label} columnKey={key} sort={sort} onSort={(k) => setSort(nextSort(sort, k as MemberSortKey))} />
+  );
 
   return (
     <>
@@ -86,6 +79,7 @@ export default function MemberTable({
         <p className="note" role="status">Showing {shown.length} of {members.length} members.</p>
       )}
 
+      <div className="table-wrap">
       <table className="game members">
         <thead>
           <tr>
@@ -135,6 +129,7 @@ export default function MemberTable({
           )}
         </tbody>
       </table>
+      </div>
     </>
   );
 }

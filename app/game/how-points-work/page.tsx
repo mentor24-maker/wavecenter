@@ -79,7 +79,8 @@ export default async function HowPointsWork() {
         </p>
 
         <h2>Two Kinds of Points</h2>
-        <table className="game compact">
+        <div className="table-wrap">
+        <table className="game compact members">
           <thead>
             <tr>
               <th scope="col"></th>
@@ -93,6 +94,7 @@ export default async function HowPointsWork() {
             <tr><th scope="row">When You Get Them</th><td>Instantly, as you act</td><td>When the task is finished</td></tr>
           </tbody>
         </table>
+        </div>
         <p className="note">
           Granular points are deliberately small, so most of a total is meant to come from globular points: real, valuable
           work, not clicking a lot.
@@ -174,7 +176,8 @@ function RulesList({ rules }: { rules: Read<ScoringRule[]> }) {
     return <p className="error" role="alert">No scoring rules are set up in the database yet, so nothing can earn points. The game-layer migration has not been applied.</p>;
   }
   return (
-    <table className="game compact">
+    <div className="table-wrap">
+    <table className="game compact members">
       <thead>
         <tr>
           <th scope="col">What You Do</th>
@@ -196,6 +199,7 @@ function RulesList({ rules }: { rules: Read<ScoringRule[]> }) {
         ))}
       </tbody>
     </table>
+    </div>
   );
 }
 

@@ -26,6 +26,7 @@
  * the browser: members are named only as their profile allows. Filtering and
  * sorting work on the messages already loaded (messageView.ts).
  */
+import SortHeading from "../SortHeading";
 import { useRouter } from "next/navigation";
 import { Field } from "../Field";
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
@@ -272,17 +273,9 @@ function MessageTable({
     setSaving((x) => ({ ...x, [m.id]: false }));
   }
 
-  const sortHeading = (key: MessageSortKey, label: string) => {
-    const on = sort.key === key;
-    return (
-      <th scope="col" aria-sort={on ? (sort.ascending ? "ascending" : "descending") : "none"}>
-        <button type="button" className="sort" onClick={() => setSort(nextSort(sort, key))}>
-          {label}
-          <span aria-hidden="true" className="arrow">{on ? (sort.ascending ? "▲" : "▼") : ""}</span>
-        </button>
-      </th>
-    );
-  };
+  const sortHeading = (key: MessageSortKey, label: string) => (
+    <SortHeading label={label} columnKey={key} sort={sort} onSort={(k) => setSort(nextSort(sort, k as MessageSortKey))} />
+  );
 
   // Why the table is empty, in plain words (engineering rule 7).
   const emptyWhy = filtering
@@ -333,7 +326,7 @@ function MessageTable({
         <p className="note" role="status">Showing {shown.length} of {all.length - (filter.showTrash ? 0 : inTrash)} messages.</p>
       )}
 
-      <div className="table-scroll">
+      <div className="table-wrap">
         <table className="game members messages">
           <thead>
             <tr>

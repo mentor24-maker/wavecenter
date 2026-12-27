@@ -90,6 +90,7 @@ export default async function Leaderboard() {
 
 function Board({ rows }: { rows: LeaderboardRow[] }) {
   return (
+    <div className="table-wrap">
     <table className="game members leaderboard">
       <caption className="sr-only">Members Ranked by Total Points</caption>
       <thead>
@@ -125,5 +126,6 @@ function Board({ rows }: { rows: LeaderboardRow[] }) {
         ))}
       </tbody>
     </table>
+    </div>
   );
 }

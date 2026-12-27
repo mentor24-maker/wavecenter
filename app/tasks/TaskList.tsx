@@ -36,6 +36,7 @@
  * so, cannot be ticked off or handed to AI agents, and waits for an admin,
  * who sees an Approve button on it. Whoever added it is told so straight away.
  */
+import SortHeading from "../SortHeading";
 import ConfirmDialog, { removalReason } from "../ConfirmDialog";
 import Icon from "../Icon";
 import { KeptErrors, useMessages, WorkingLine } from "../MessageStrip";
@@ -372,21 +373,9 @@ export default function TaskList({
   };
 
   /** A header that sorts the list: shows the sort and its direction, and says so to screen readers. */
-  const sortHeader = (key: SortKey, label: string) => {
-    const on = sort?.key === key;
-    return (
-      <span
-        className={`col-${key}`}
-        role="columnheader"
-        aria-sort={on ? (sort.ascending ? "ascending" : "descending") : "none"}
-      >
-        <button type="button" className="sort" onClick={() => setSort(nextSort(sort, key))}>
-          {label}
-          <span aria-hidden="true" className="arrow">{on ? (sort.ascending ? "▲" : "▼") : ""}</span>
-        </button>
-      </span>
-    );
-  };
+  const sortHeader = (key: SortKey, label: string) => (
+    <SortHeading as="span" label={label} columnKey={key} sort={sort} className={`col-${key}`} onSort={(k) => setSort(nextSort(sort, k as SortKey))} />
+  );
 
   /** The header row of a section: column names, the sortable ones as buttons. */
   const head = (tickAll: ReactNode, scope?: string) => (

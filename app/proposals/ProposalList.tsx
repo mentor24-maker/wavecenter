@@ -21,6 +21,8 @@ import { Fragment, useId, useState, useTransition, type FormEvent } from "react"
 import { PROPOSAL_STATUSES, type ProposalStatus } from "../../core/proposals.ts";
 import { TASK_PRIORITIES, type TaskPriority } from "../../core/tasks.ts";
 import { fullDate, PRIORITY_LABEL, shortDate } from "../tasks/listView.ts";
+import SortHeading, { type ColumnSort } from "../SortHeading";
+import { nextColumnSort, sortRows } from "../tableSort";
 import TitleAction from "../TitleAction";
 import { addProposal, editProposal, removeProposal, type ProposalFields, type ProposalSaveResult } from "./actions";
 
@@ -54,12 +56,31 @@ async function attempt(action: () => Promise<ProposalSaveResult>): Promise<Propo
 /** A project as the forms and the table name it. */
 export type ProjectChoice = { id: string; name: string };
 
+type ProposalSortKey = "title" | "status" | "priority" | "points" | "made";
+
+/** A proposal's value in a column. Status and priority sort in their own order (To do, Doing, Done; Urgent down to Low), not A to Z. */
+function proposalValue(p: ListProposal, key: ProposalSortKey): string | number {
+  switch (key) {
+    case "title": return p.title;
+    case "status": return PROPOSAL_STATUSES.indexOf(p.status);
+    case "priority": return TASK_PRIORITIES.indexOf(p.priority);
+    case "points": return p.points;
+    case "made": return p.createdAt;
+  }
+}
+
 /** `projects` is null when the list could not be read; the page says why. */
 export default function ProposalList({ proposals, projects }: { proposals: ListProposal[]; projects: ProjectChoice[] | null }) {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const messages = useMessages();
   const columns = 6;
+  const [sort, setSort] = useState<ColumnSort<ProposalSortKey>>(null);
+  const shown = sortRows(proposals, sort, proposalValue);
+  const heading = (key: ProposalSortKey, label: string, className?: string, firstAscending = true) => (
+    <SortHeading label={label} columnKey={key} sort={sort} className={className}
+      onSort={(k) => setSort(nextColumnSort(sort, k as ProposalSortKey, firstAscending))} />
+  );
 
   return (
     <div className="panel">
@@ -86,19 +107,21 @@ export default function ProposalList({ proposals, projects }: { proposals: ListP
           No proposals yet: nobody has proposed a change. Click Add Proposal to make the first one.
         </p>
       ) : (
+        <>
+        <div className="table-wrap">
         <table className="game members proposals">
           <thead>
             <tr>
-              <th scope="col">Proposal</th>
-              <th scope="col">Status</th>
-              <th scope="col">Priority</th>
-              <th scope="col" className="num">Points</th>
-              <th scope="col">Made</th>
+              {heading("title", "Proposal")}
+              {heading("status", "Status")}
+              {heading("priority", "Priority")}
+              {heading("points", "Points", "num", false)}
+              {heading("made", "Made", undefined, false)}
               <th scope="col" className="actions">Actions</th>
             </tr>
           </thead>
           <tbody>
-            {proposals.map((p) => (
+            {shown.map((p) => (
               <Fragment key={p.id}>
                 {editing === p.id ? (
                   <tr>
@@ -149,6 +172,8 @@ export default function ProposalList({ proposals, projects }: { proposals: ListP
             ))}
           </tbody>
         </table>
+        </div>
+        </>
       )}
     </div>
   );

@@ -153,7 +153,8 @@ export default function RescorePastPoints({
               : "Every action is already credited at today's value. There is nothing to rescore."}
           </p>
           <div className="rule-table-wrap">
-            <table className="game">
+            <div className="table-wrap">
+            <table className="game members">
               <thead>
                 <tr>
                   <th scope="col">Rescore</th>
@@ -193,11 +194,13 @@ export default function RescorePastPoints({
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
           <h3>Each Member</h3>
           <p className="note">Total after counts only the ticked actions.</p>
           <div className="rule-table-wrap">
-            <table className="game">
+            <div className="table-wrap">
+            <table className="game members">
               <thead>
                 <tr>
                   <th scope="col">Member</th>
@@ -222,6 +225,7 @@ export default function RescorePastPoints({
                 })}
               </tbody>
             </table>
+            </div>
           </div>
           <p>
             <button className="btn btn-save" type="button" onClick={rescore} disabled={pending || !chosen.length}>Rescore These</button>

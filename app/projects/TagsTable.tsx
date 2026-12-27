@@ -20,6 +20,7 @@ import { deleteTag } from "./actions";
 import { attempt, DATE } from "./projectClient";
 import { filterTags, nextTagSort, sortTags, type TagSort, type TagSortKey, type ViewTag } from "./tagView";
 import { Field } from "../Field";
+import SortHeading from "../SortHeading";
 
 const NOT_YOURS = "Only the member who added this tag, or an admin, can change or delete it.";
 
@@ -31,17 +32,9 @@ export default function TagsTable({ tags }: { tags: ViewTag[] }) {
   const filtering = filter.trim() !== "";
   const shown = filterTags(sortTags(tags, sort), filter);
 
-  const sortHeading = (key: TagSortKey, label: string, className?: string) => {
-    const on = sort?.key === key;
-    return (
-      <th scope="col" className={className} aria-sort={on ? (sort.ascending ? "ascending" : "descending") : "none"}>
-        <button type="button" className="sort" onClick={() => setSort(nextTagSort(sort, key))}>
-          {label}
-          <span aria-hidden="true" className="arrow">{on ? (sort.ascending ? "▲" : "▼") : ""}</span>
-        </button>
-      </th>
-    );
-  };
+  const sortHeading = (key: TagSortKey, label: string, className?: string) => (
+    <SortHeading label={label} columnKey={key} sort={sort} className={className} onSort={(k) => setSort(nextTagSort(sort, k as TagSortKey))} />
+  );
 
   // A refusal stays in the question, which says why; the tag is still there.
   async function remove(tag: ViewTag): Promise<string | null> {
@@ -68,6 +61,7 @@ export default function TagsTable({ tags }: { tags: ViewTag[] }) {
       </form>
       {filtering && <p className="note" role="status">Showing {shown.length} of {tags.length} tags.</p>}
 
+      <div className="table-wrap">
       <table className="game members project-table project-tags">
         <thead>
           <tr>
@@ -131,6 +125,7 @@ export default function TagsTable({ tags }: { tags: ViewTag[] }) {
           )}
         </tbody>
       </table>
+      </div>
       {asking && (
         <ConfirmDialog title="Delete Tag" onConfirm={() => remove(asking)} onClose={() => setAsking(null)}>
           <p>Delete the tag &ldquo;{asking.name}&rdquo;? It is taken off every item it is on, and its links to related tags go too.</p>

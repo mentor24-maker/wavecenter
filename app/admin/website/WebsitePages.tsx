@@ -14,11 +14,24 @@
 import Link from "next/link";
 import { useId, useState, useTransition, type FormEvent } from "react";
 import { SITE_PAGE_NAME_MAX, SITE_PAGE_SLUG_MAX, sitePageSlug, type SitePage } from "../../../core/website.ts";
+import SortHeading, { type ColumnSort } from "../../SortHeading";
+import { nextColumnSort, sortRows } from "../../tableSort";
 import { KeptErrors, useMessages, WorkingLine } from "../../MessageStrip";
 import { addPage, type SitePageSaveResult } from "./actions";
 
 const UNREACHABLE = "Could not reach WaveCenter, so nothing was saved. Check your connection and try again; what you typed is still here.";
 const DATE = new Intl.DateTimeFormat("en-US", { timeZone: "America/Denver", month: "short", day: "numeric", year: "numeric" });
+
+type PageSortKey = "name" | "slug" | "status" | "made";
+
+const pageValue = (p: SitePage, key: PageSortKey): string => {
+  switch (key) {
+    case "name": return p.name;
+    case "slug": return p.slug;
+    case "status": return p.isHome ? "Home page" : p.isPublished ? "Published" : "Draft";
+    case "made": return p.createdAt;
+  }
+};
 
 export default function WebsitePages({ pages }: { pages: SitePage[] | string }) {
   const [name, setName] = useState("");
@@ -27,6 +40,13 @@ export default function WebsitePages({ pages }: { pages: SitePage[] | string }) 
   const scope = "new-page";
   const [pending, startTransition] = useTransition();
   const id = useId();
+  const [sort, setSort] = useState<ColumnSort<PageSortKey>>(null);
+  const list = typeof pages === "string" ? [] : pages;
+  const shown = sortRows(list, sort, pageValue);
+  const heading = (key: PageSortKey, label: string, className?: string, firstAscending = true) => (
+    <SortHeading label={label} columnKey={key} sort={sort} className={className}
+      onSort={(k) => setSort(nextColumnSort(sort, k as PageSortKey, firstAscending))} />
+  );
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -76,36 +96,40 @@ export default function WebsitePages({ pages }: { pages: SitePage[] | string }) 
           The pages could not be read: {pages}. Nothing has been lost; try reloading the page.
         </p>
       ) : (
-        <table className="game members">
-          <thead>
-            <tr>
-              <th scope="col">Name</th>
-              <th scope="col">Address</th>
-              <th scope="col">Status</th>
-              <th scope="col" className="num">Made</th>
-            </tr>
-          </thead>
-          <tbody>
-            {pages.length === 0 ? (
+        <>
+          <div className="table-wrap">
+          <table className="game members">
+            <thead>
               <tr>
-                <td colSpan={4} className="note">
-                  No pages yet. Open New page above, give it a name and an address, and click Make page.
-                </td>
+                {heading("name", "Name")}
+                {heading("slug", "Address")}
+                {heading("status", "Status")}
+                {heading("made", "Made", "num", false)}
               </tr>
-            ) : (
-              pages.map((page) => (
-                <tr key={page.id}>
-                  <td title={page.name}><Link href={`/admin/website/${page.id}`}>{page.name}</Link></td>
-                  <td><code>{page.slug}</code></td>
-                  <td>{page.isPublished ? "Published" : "Draft"}{page.isHome && <> · <b>Home page</b></>}</td>
-                  <td className="num note">
-                    <time dateTime={page.createdAt}>{DATE.format(new Date(page.createdAt))}</time>
+            </thead>
+            <tbody>
+              {shown.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="note">
+                    No pages yet. Open New page above, give it a name and an address, and click Make page.
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              ) : (
+                shown.map((page) => (
+                  <tr key={page.id}>
+                    <td title={page.name}><Link href={`/admin/website/${page.id}`}>{page.name}</Link></td>
+                    <td><code>{page.slug}</code></td>
+                    <td>{page.isPublished ? "Published" : "Draft"}{page.isHome && <> · <b>Home page</b></>}</td>
+                    <td className="num note">
+                      <time dateTime={page.createdAt}>{DATE.format(new Date(page.createdAt))}</time>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+          </div>
+        </>
       )}
     </section>
   );
