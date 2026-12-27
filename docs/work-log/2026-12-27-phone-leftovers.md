@@ -1,4 +1,4 @@
-## 2026-12-27 — Fix the phone leftovers found in the WC-402 walk: filters, names, widths (#PR)
+## 2026-12-27 — Fix the phone leftovers found in the WC-402 walk: filters, names, widths (#364)
 
 On a phone, the Members, Projects and Tasks filter bars wrapped onto several
 rows. Now the search box, a "Filters (n)" button and Clear stay on one row, and
