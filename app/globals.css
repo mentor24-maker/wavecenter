@@ -391,12 +391,12 @@ h1 {
 
 h2 {
   font-size: var(--text-lg); font-weight: 700; line-height: var(--leading-tight);
-  margin: calc(var(--space) * 1.25) 0 var(--space-2); color: var(--fg);
+  margin: calc(var(--space) * 1.25) 0 var(--space-2); color: var(--fg); overflow-wrap: anywhere;
 }
 
 h3 {
   font-size: var(--text-base); font-weight: 700; line-height: var(--leading-tight);
-  margin: var(--space) 0 var(--space-1);
+  margin: var(--space) 0 var(--space-1); overflow-wrap: anywhere;
 }
 
 /* Held at their old values (Dane's limits on WC-382): a published website
@@ -425,7 +425,9 @@ p { margin: 0 0 var(--space); }
 
 .lede { color: var(--accent); font-size: 1.15rem; margin-bottom: var(--space); }
 
-.note { color: var(--muted); }
+.note { color: var(--muted); overflow-wrap: anywhere; }
+td.note { overflow-wrap: break-word; } /* a note that is itself a cell: ordinary words never split mid-word (Alphire UX 7.6) */
+td .note { overflow-wrap: inherit; } /* a note inside a cell wraps as its table does, as on main */
 
 /* The one tab bar (Alphire UX 5.1 to 5.3): the Game menu and Comm's Sync and Async are links, the current one marked aria-current. */
 .tabs { display: flex; flex-wrap: wrap; margin: 0 0 var(--space-5); border-bottom: 2px solid var(--border-strong); }
@@ -610,7 +612,7 @@ button:disabled, input:disabled, select:disabled { opacity: 0.5; cursor: default
 .task.head > span { white-space: nowrap; }
 button.sort {
   background: none; padding: 0; border-radius: 0.25rem; color: var(--muted);
-  font-weight: 600; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 0.25rem;
+  font-weight: 600; font-size: 0.85rem; display: inline-flex; align-items: center; gap: var(--space-1);
 }
 button.sort:hover { color: var(--fg); }
 [aria-sort="ascending"] button.sort, [aria-sort="descending"] button.sort { color: var(--accent); }
@@ -623,7 +625,7 @@ button.sort:hover { color: var(--fg); }
    table's own bar is with the table rules below. */
 .task.head {
   background: var(--table-head-bg); color: var(--table-head-ink); font-weight: 700; border-bottom: 0;
-  margin: 0 calc(-1 * var(--pad-x)); padding: 0.45rem var(--pad-x);
+  margin: 0 calc(-1 * var(--pad-x)); padding: var(--space-3) var(--pad-x);
   border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
 }
 .task.head .note, .task.head .cell small { color: var(--table-head-ink); }
@@ -771,17 +773,17 @@ button.icon-button .count {
 .comment { padding: var(--space-3) 0; border-bottom: 1px solid var(--line); }
 .comment .meta { margin: 0; font-size: var(--text-sm); }
 .comment .meta .note { margin: 0; }
-.comment .body { margin: 0.3rem 0 0; overflow-wrap: anywhere; }
-.comment .body p, .comment-editor .preview p { margin: 0 0 0.4rem; white-space: pre-wrap; }
+.comment .body { margin: var(--space-1) 0 0; overflow-wrap: anywhere; }
+.comment .body p, .comment-editor .preview p { margin: 0 0 var(--space-2); white-space: pre-wrap; }
 .comment .body li, .comment-editor .preview li { white-space: pre-wrap; }
-.comment .body ul, .comment .body ol, .comment-editor .preview ul, .comment-editor .preview ol { margin: 0 0 0.4rem; padding-left: 1.5rem; }
+.comment .body ul, .comment .body ol, .comment-editor .preview ul, .comment-editor .preview ol { margin: 0 0 var(--space-2); padding-left: var(--space-6); }
 .comment .body > :last-child, .comment-editor .preview .body > :last-child { margin-bottom: 0; }
 .comment .body a, .comment-editor .preview a { color: var(--accent); }
-.comment-editor { display: flex; flex-direction: column; gap: 0.3rem; }
-.comment-editor .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; }
-.comment-editor .toolbar button:not(.link) { padding: 0.15rem 0.55rem; font-size: 0.85rem; min-width: 2rem; }
-.comment-editor .toolbar .preview-toggle { margin-left: auto; font-size: 0.85rem; }
-.comment-editor .preview { min-height: 4.5rem; padding: 0.5rem 0.6rem; border: 1px dashed var(--line); border-radius: var(--radius); }
+.comment-editor { display: flex; flex-direction: column; gap: var(--space-1); }
+.comment-editor .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.comment-editor .toolbar button:not(.link):not(.btn) { padding: var(--space-1) var(--space-3); font-size: var(--text-sm); min-width: 2rem; }
+.comment-editor .toolbar .preview-toggle { margin-left: auto; }
+.comment-editor .preview { min-height: 4.5rem; padding: var(--space-3); border: 1px dashed var(--line); border-radius: var(--radius); }
 .comment-editor .error { margin: 0; }
 .comment .comment-actions { margin: var(--space-1) 0 0; font-size: var(--text-sm); }
 .comment .edit { margin-top: var(--space-1); }
@@ -871,7 +873,7 @@ table.game.finished td.task-title > span { display: block; max-width: 36rem; ove
 table.game.finished .date, table.game.finished .num { white-space: nowrap; }
 .explore-body .filters { margin-top: 0; }
 table.game.members thead th { background: var(--table-head-bg); color: var(--table-head-ink); font-weight: 700; border-bottom: 0; }
-table.game.members th:first-child, table.game.members td:first-child { padding-left: 0.5rem; }
+table.game.members th:first-child, table.game.members td:first-child { padding-left: var(--space-3); }
 /* One look for every table (Alphire UX 8.1 to 8.4, WC-388): the table sits in a wrap that
    scrolls inside itself, sideways and down, so a wide table or a long list never moves
    the page; the dark blue heading row stays fixed at the top of the wrap. A word of
@@ -886,7 +888,7 @@ table.game.members th.actions { text-align: center; }
 table.game.members td.actions { text-align: center; }
 table.game.members th.actions { text-align: center; }
 /* The Members page's roles-and-permissions grid: space between the permission columns. */
-table.grants .num { text-align: center; padding: 0.5rem 0.75rem; }
+table.grants .num { text-align: center; padding: var(--space-3) var(--space-4); }
 /* The Team Manager: a team's form and its member list, opened under its row. */
 .team-form, .proposal-form { max-width: 32rem; margin: var(--space-3) 0 var(--space); }
 .team-form h3, .team-members h3, .proposal-form h3 { margin: 0 0 var(--space-1); font-size: var(--text-md); }
@@ -903,7 +905,7 @@ table.teams td { overflow-wrap: anywhere; }
 /* A row opened under a team (its members, its edit form) stays inside the visible box when the table is wider than a phone, so nothing is cut off at the edge (Alphire UX 8.4). */
 table.teams td[colspan]:not(.no-match) > * { position: sticky; left: var(--space-2); max-width: calc(100cqw - 2 * var(--space-2)); }
 table.teams td[colspan]:not(.no-match) > .team-form { max-width: min(32rem, calc(100cqw - 2 * var(--space-2))); }
-table.teams .num { padding-right: 1.5rem; }
+table.teams .num { padding-right: var(--space-6); }
 
 /* Whose a task is, under its date; and the vote line under every task. */
 .task .col-created .owner { display: block; color: var(--muted); font-size: var(--text-sm); white-space: normal; }
@@ -917,11 +919,12 @@ table.teams .num { padding-right: 1.5rem; }
    with their line breaks, and the Discussion, closed until clicked. */
 .task .col-title a.title { color: inherit; text-decoration: none; }
 .task .col-title a.title:hover { text-decoration: underline; }
-.task-facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-1) var(--space); margin: 0 0 var(--space); }
+.task-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space); margin: 0 0 var(--space); }
 .task-facts dt { color: var(--muted); font-weight: 600; font-size: var(--text-base); }
-.task-facts dd { margin: 0; overflow-wrap: anywhere; }
+.task-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .task-notes { white-space: pre-wrap; overflow-wrap: anywhere; }
 .task-links { padding-left: var(--space); margin: 0 0 var(--space); }
+.task-links li { min-width: 0; overflow-wrap: anywhere; }
 .task-discussion { margin-top: var(--space); }
 .task-discussion summary { cursor: pointer; font-weight: 600; font-size: var(--text-lg); }
 .task-discussion .discussion { margin: var(--space-3) 0 0; }
@@ -1067,7 +1070,7 @@ table.messages tr.trashed > td { opacity: 0.7; }
 .rule-table-wrap { overflow-x: auto; margin: 0 0 var(--space); }
 table.rule-table { min-width: 67rem; margin: 0; }
 table.rule-table .col-name { width: 14rem; }
-table.rule-table .col-kind { width: 9rem; overflow-wrap: anywhere; font-size: 0.85rem; }
+table.rule-table .col-kind { width: 9rem; overflow-wrap: anywhere; font-size: var(--text-sm); }
 table.rule-table .col-points { width: 5.5rem; }
 table.rule-table .col-points input { width: 5rem; }
 table.rule-table .col-status { width: 10rem; }
@@ -1075,10 +1078,10 @@ table.rule-table .col-status { width: 10rem; }
 .rule-cell-inner > input, .rule-cell-inner > textarea { flex: 1 1 auto; min-width: 0; width: 100%; }
 button.cell-edit {
   flex: 1 1 auto; min-width: 0; background: none; color: inherit; font-weight: 400; text-align: left;
-  padding: 0.35rem 0.4rem; border-radius: 0.375rem; cursor: text; white-space: pre-wrap; overflow-wrap: anywhere;
+  padding: var(--space-2); border-radius: 0.375rem; cursor: text; white-space: pre-wrap; overflow-wrap: anywhere;
 }
 button.cell-edit:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 10%, transparent); }
-button.icon-button.expand { flex: none; padding: 0.3rem; }
+button.icon-button.expand { flex: none; padding: var(--space-1); }
 button.icon-button.expand .icon { width: 1rem; height: 1rem; }
 .rule-detail { margin-top: var(--space-2); font-size: var(--text-sm); }
 .rule-detail summary { cursor: pointer; color: var(--accent); }
@@ -1119,7 +1122,7 @@ table.token-table { min-width: 40rem; margin: 0; }
 table.token-table td, table.token-table th { vertical-align: middle; }
 table.token-table input[type="text"] { width: 10rem; }
 table.token-table input[type="number"] { width: 5rem; }
-table.token-table input[type="color"] { width: 2.5rem; height: 2rem; padding: 0.1rem; }
+table.token-table input[type="color"] { width: 2.5rem; height: 2rem; padding: var(--space-1); }
 .token-colour { display: inline-flex; align-items: center; gap: var(--space-3); }
 .token-swatch { display: inline-block; flex: none; border-radius: 50%; box-shadow: 0 0 0 1px var(--line); }
 .token-buttons { display: flex; gap: var(--space); align-items: center; justify-content: flex-end; margin: 0; }
@@ -1186,7 +1189,7 @@ dialog.factor-dialog h3 { font-size: var(--text-md); margin: var(--space-5) 0 va
 /* The Tasks page's heading line, which the "Launch AI Agents" switch shares. */
 .tasks-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-3) var(--space-6); }
 .tasks-heading h1 { margin: 0; }
-main > .tasks-heading { margin: 0 0 0.35rem; }
+main > .tasks-heading { margin: 0 0 var(--space-2); }
 
 /* Evolution, on Home: one row of cards that scrolls sideways (a swipe on a
    phone), each card snapping into place; the full-size picture is a dialog.
@@ -1258,19 +1261,19 @@ table.recalc-table { min-width: 36rem; margin: 0; }
 table.recalc-table tr.recalc-changes td { background: var(--level-2); }
 /* Every cell gets space on both sides, and the number columns and Change
    are centred, so Proposed and Change never run together ("3" + "1 → 3" read "31 → 3"). */
-table.recalc-table th, table.recalc-table td { padding: 0.5rem 0.75rem; }
+table.recalc-table th, table.recalc-table td { padding: var(--space-3) var(--space-4); }
 table.recalc-table th:first-child, table.recalc-table td:first-child { padding-left: 0; }
-table.recalc-table .num { text-align: center; padding-right: 0.75rem; }
+table.recalc-table .num { text-align: center; padding-right: var(--space-4); }
 table.recalc-table .change { text-align: center; white-space: nowrap; }
 /* Each factor number opens the reason behind it; a wide enough target to tap. */
 table.recalc-table button.factor-score { font: inherit; min-width: 1.75rem; min-height: 1.75rem; }
 table.rule-table .col-factors { width: 11rem; }
-table.rule-table .col-factors .factor { display: flex; align-items: center; gap: 0.3rem; margin: 0 0 0.2rem; }
-table.rule-table .col-factors .factor label { display: flex; align-items: center; gap: 0.3rem; }
+table.rule-table .col-factors .factor { display: flex; align-items: center; gap: var(--space-1); margin: 0 0 var(--space-1); }
+table.rule-table .col-factors .factor label { display: flex; align-items: center; gap: var(--space-1); }
 table.rule-table .col-factors .factor span { width: 1rem; font-weight: 600; }
 table.rule-table .col-factors select { width: 9rem; }
 /* "why" beside each factor opens its reason; faint until one is written. */
-table.rule-table .col-factors .factor-reason { font-size: 0.8rem; padding: 0.1rem 0.35rem; }
+table.rule-table .col-factors .factor-reason { font-size: var(--text-sm); padding: var(--space-1) var(--space-2); }
 table.rule-table .col-factors .factor-reason.empty { opacity: 0.55; font-style: italic; }
 
 /* Home's editable boxes (core/homeBoxes.ts): the words, and for a role with
@@ -1308,7 +1311,7 @@ table.rule-table .col-factors .factor-reason.empty { opacity: 0.55; font-style: 
 /* "How this task is scored" on a task's page: each factor opens to the
    models' ratings and reasons; then the parts and the final score's sum. */
 .task-score { margin: var(--space) 0; }
-.task-score .factor-list { list-style: none; padding-left: 0; margin: 0.5rem 0 var(--space); }
+.task-score .factor-list { list-style: none; padding-left: 0; margin: var(--space-3) 0 var(--space); }
 .task-score .factor-list > li { margin-bottom: var(--space-2); }
 .task-score summary { cursor: pointer; }
 .task-score .factor-name { font-weight: 600; color: var(--accent); }
@@ -1395,7 +1398,8 @@ table.rule-table .col-factors .factor-reason.empty { opacity: 0.55; font-style: 
 .chat-dates-clear { white-space: nowrap; }
 .chat-list-count { margin: 0 0 var(--space-3); font-size: var(--text-sm); }
 @media (max-width: 48rem) {
-  .chat-window { grid-template-columns: 1fr; }
+  .chat-window { grid-template-columns: minmax(0, 1fr); }
+  .chat-list, .chat-conversation { min-width: 0; }
   /* On a phone the list shows alone, with the contact selector over it (WC-235). */
   .chat-window.showing-list .chat-conversation { order: -1; }
   .chat-window.showing-list .chat-conversation > :not(.chat-top-row) { display: none; }
@@ -1467,16 +1471,17 @@ table.project-table th:first-child, table.project-table td:first-child { min-wid
 table.project-table th:nth-child(2), table.project-table td:nth-child(2),
 table.project-table th:nth-child(3), table.project-table td:nth-child(3) { min-width: 5rem; }
 table.project-table td.num, table.project-table td.project-actions { white-space: nowrap; overflow-wrap: normal; }
-table.project-table td.project-actions, table.project-table th.actions { padding-left: 0.75rem; }
+table.project-table td.project-actions, table.project-table th.actions { padding-left: var(--space-4); }
 table.project-table th .sort { white-space: nowrap; }
-table.project-table th:last-child, table.project-table td:last-child { padding-right: 0.5rem; }
-td.project-actions > * + * { margin-left: 0.6rem; }
+table.project-table th:last-child, table.project-table td:last-child { padding-right: var(--space-3); }
+td.project-actions > * + * { margin-left: var(--space-3); }
 .project-filters { margin-top: 0; }
 /* One project's page and its edit form. */
-.project-facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space); margin: 0 0 var(--space); }
+.project-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-2) var(--space); margin: 0 0 var(--space); }
 .project-facts dt { font-weight: 600; }
-.project-facts dd { margin: 0; }
+.project-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .project-details { margin: 0 0 var(--space); }
+.project-details { min-width: 0; overflow-wrap: anywhere; }
 .project-details p { white-space: pre-wrap; margin: 0 0 var(--space-2); }
 .project-details ul, .project-details ol { margin: 0 0 var(--space-2); padding-left: var(--space-6); }
 .project-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space); max-width: 46rem; }
@@ -1486,17 +1491,19 @@ td.project-actions > * + * { margin-left: 0.6rem; }
 .project-form .buttons { display: flex; gap: var(--space-4); align-items: center; }
 .project-pods { margin-top: calc(var(--space) * 1.5); }
 .project-subprojects { margin: 0 0 var(--space); padding-left: var(--space-6); }
-.project-family { display: grid; gap: var(--space); max-width: 46rem; margin: 0 0 var(--space); }
-.project-picker { display: grid; gap: var(--space-1); }
+.project-subprojects li { min-width: 0; overflow-wrap: anywhere; }
+.project-family { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space); max-width: 46rem; margin: 0 0 var(--space); }
+.project-picker { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
 .project-picker .label { margin: 0; }
 .project-picker-row { display: flex; gap: var(--space-4); align-items: center; flex-wrap: wrap; }
-.project-picker-row select { min-width: 16rem; }
+.project-picker-row select { min-width: min(16rem, 100%); max-width: 100%; }
 
 /* A project's tags (WC-249): as links on its page, and with Remove buttons on its edit page. */
-.project-tags-editor { display: grid; gap: var(--space-3); max-width: 46rem; margin: calc(var(--space) * 1.5) 0 var(--space); }
+.project-tags-editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); max-width: 46rem; margin: calc(var(--space) * 1.5) 0 var(--space); }
 .project-tags-editor h2 { margin: 0; }
 .project-tag-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
-.project-tag-list li { display: inline-flex; gap: var(--space-2); align-items: center; border: 1px solid var(--line); border-radius: var(--radius); padding: var(--space-1) var(--space-3); }
+.project-tag-list li { min-width: 0; max-width: 100%; overflow-wrap: anywhere; display: inline-flex; gap: var(--space-2); align-items: center; border: 1px solid var(--line); border-radius: var(--radius); padding: var(--space-1) var(--space-3); }
+.project-tag-list li a { min-width: 0; overflow-wrap: anywhere; }
 .project-tag-list button { padding: var(--space-1) var(--space-2); font-size: var(--text-code); }
 
 /* A tag's edit form: its related tags as a list of tick boxes. */
@@ -1535,7 +1542,7 @@ dialog.meeting-dialog .task-facts { margin-bottom: var(--space-1); }
 .invite-picker li { padding: var(--space-1) 0; }
 
 /* Admin → Website: the New page form (WC-206). */
-.site-page-form { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.5rem 0.75rem; align-items: center; margin-top: 0.5rem; max-width: 36rem; }
+.site-page-form { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-3) var(--space-4); align-items: center; margin-top: var(--space-3); max-width: 36rem; }
 .site-page-form .note, .site-page-form button { grid-column: 1 / -1; margin: 0; }
 .site-page-form button { justify-self: start; }
 
@@ -1711,7 +1718,7 @@ table.game.leaderboard td:last-child, table.game.leaderboard th:last-child { pad
 .project-threads { list-style: none; padding: 0; margin: 0; }
 .project-thread-row { padding: var(--space-3) 0; border-bottom: 1px solid var(--line); }
 .project-thread-row .note { margin: var(--space-1) 0 0; }
-.project-thread-title { font-weight: 600; }
+.project-thread-title { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .discussion.project-thread { margin: var(--space-3) 0 0; }
 
 /* The Word cloud panel's tab menu (WC-370). */
