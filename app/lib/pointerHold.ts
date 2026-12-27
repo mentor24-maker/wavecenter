@@ -15,7 +15,8 @@ let down = 0;
 let listening = false;
 const waiting = new Set<() => void>();
 
-function onDown() { down += 1; }
+/** Only the main button makes a click; any other press (a right-click's menu may eat its release) is not counted. */
+function onDown(e: PointerEvent) { if (e.button === 0) down += 1; }
 function onUp() {
   down = 0;
   if (waiting.size === 0) return;
@@ -30,6 +31,9 @@ function listen() {
   window.addEventListener("pointerdown", onDown, true);
   window.addEventListener("pointerup", onUp, true);
   window.addEventListener("pointercancel", onUp, true);
+  // A context menu or a window losing focus can swallow the release: stop counting the press.
+  window.addEventListener("contextmenu", onUp, true);
+  window.addEventListener("blur", onUp);
 }
 
 /** Start watching the pointer (call once the page is on screen, before any save can happen). */

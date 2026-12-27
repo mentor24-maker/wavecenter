@@ -221,11 +221,14 @@ export default function TaskList({
       }
     });
     return new Promise((resolve) => {
-      startTransition(async () => {
-        const result = await saving;
-        // A save made on blur starts as the pointer goes down: hold its result until just after the release and the click.
-        if (note.late) await afterPointerUp();
-        if (note.late) messages.retry(scope);
+      // The transition ends as soon as the save has its answer, so the row's controls are enabled again at once.
+      startTransition(async () => { await saving; });
+      saving.then(async (result) => {
+        // A save made on blur starts as the pointer goes down: hold only its message until just after the release and the click.
+        if (note.late) {
+          await afterPointerUp();
+          messages.retry(scope);
+        }
         if (result.ok) messages.success(scope, note.done);
         else if (!note.asked) messages.error(scope, `${note.failed} ${result.error}`);
         resolve(result.ok);

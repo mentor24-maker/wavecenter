@@ -42,3 +42,8 @@ Known limit: at the very top of the page, a save result that lands in the middle
 - A score refused in the browser no longer makes the page jump under your click. A result from a save made as you click away now waits until just after you let go (`app/lib/pointerHold.ts`); a save made with the Tab key still reports at once.
 - Tick-all's "Saving…" in the table's header bar is readable in light mode (white on the header's blue).
 - Opening a chat that already exists now says "is open" instead of "started", which is true both times.
+
+### Review round 4
+
+- After a refused score, a click on Done, the AI box or the bin button in the same row now works the first time. Only the message waits for the release of the click; the row's controls are switched back on as soon as the save has its answer (`app/tasks/TaskList.tsx`).
+- A right-click, or a press whose release never arrives, no longer holds a message back for three seconds. Only the main button counts, and a context menu or the window losing focus clears a press (`app/lib/pointerHold.ts`, with two new tests).
