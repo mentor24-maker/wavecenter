@@ -2,33 +2,44 @@
 
 /**
  * The Project box on a task's own page (WC-332): choosing saves at once. A
- * save that fails says so and the box goes back to what is stored (rule 6).
+ * save that fails says so, in the message strip, and the box goes back to
+ * what is stored (rule 6). Each result names the task.
  */
 import { useState, useTransition } from "react";
 import { changeProject } from "../actions";
+import { KeptErrors, useMessages, WorkingLine } from "../../MessageStrip";
+import { quoted } from "../saveNote";
 import { UNREACHABLE } from "../upload";
 
 export default function ProjectPicker({
   taskId,
   projectId,
   projects,
+  taskTitle,
 }: {
+  taskTitle: string;
   taskId: string;
   projectId: string | null;
   projects: { id: string; name: string }[];
 }) {
   const [chosen, setChosen] = useState(projectId ?? "");
-  const [failure, setFailure] = useState<string | null>(null);
+  const messages = useMessages();
+  const scope = `task:${taskId}:project`;
   const [pending, startTransition] = useTransition();
 
   function choose(next: string) {
     setChosen(next);
-    setFailure(null);
+    messages.retry(scope);
+    const name = quoted(taskTitle);
+    const saving = messages.track(scope, "Saving…", () => changeProject(taskId, next || null).catch(() => ({ ok: false as const, error: UNREACHABLE })));
     startTransition(async () => {
-      const result = await changeProject(taskId, next || null).catch(() => ({ ok: false as const, error: UNREACHABLE }));
-      if (!result.ok) {
+      const result = await saving;
+      if (result.ok) {
+        const project = projects.find((p) => p.id === next);
+        messages.success(scope, project ? `Task ${name} put in project ${quoted(project.name)}.` : `Task ${name} taken out of its project.`);
+      } else {
         setChosen(projectId ?? "");
-        setFailure(result.error);
+        messages.error(scope, `The project of task ${name} was not changed. ${result.error}`);
       }
     });
   }
@@ -36,13 +47,16 @@ export default function ProjectPicker({
   return (
     <>
       <br />
-      <select aria-label="Project of this task" value={chosen} disabled={pending} onChange={(e) => choose(e.target.value)}>
-        <option value="">No project</option>
-        {projects.map((p) => (
-          <option key={p.id} value={p.id}>{p.name}</option>
-        ))}
-      </select>
-      {failure && <span className="error" role="alert"> {failure}</span>}
+      <div data-message-scope={scope}>
+        <select aria-label="Project of this task" value={chosen} disabled={pending} onChange={(e) => choose(e.target.value)}>
+          <option value="">No project</option>
+          {projects.map((p) => (
+            <option key={p.id} value={p.id}>{p.name}</option>
+          ))}
+        </select>
+        <WorkingLine scope={scope} />
+        <KeptErrors scope={scope} />
+      </div>
     </>
   );
 }

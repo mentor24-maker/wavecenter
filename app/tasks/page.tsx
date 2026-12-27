@@ -7,6 +7,7 @@ import { headerIsAdmin, myRoleAndPermissions } from "../lib/memberRoleStore";
 import { listProjectEntries } from "../lib/projectStore";
 import { ROLES } from "../../core/members.ts";
 import { loadComments, loadFiles } from "../lib/taskReads";
+import { MessageProvider } from "../MessageStrip";
 import SiteHeader from "../SiteHeader";
 import { viewFrom } from "./evolutionView";
 import { listIntro, type ListAccess } from "./listView";
@@ -97,6 +98,7 @@ async function YourTasks({ supabase, user }: { supabase: Supabase; user: { id: s
   return (
     <>
       <SiteHeader name={name} isAdmin={isAdmin} points={points} />
+      <MessageProvider>
       <main>
         {error ? (
           <>
@@ -151,6 +153,7 @@ async function YourTasks({ supabase, user }: { supabase: Supabase; user: { id: s
           </>
         )}
       </main>
+      </MessageProvider>
     </>
   );
 }

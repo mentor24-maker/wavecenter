@@ -14,12 +14,15 @@
  * Private: the page reads chats through the member's own session, so
  * row-level security only ever hands back chats they are in. Another member
  * on this page sees their own chats, never these, and no sign of them.
- * Every empty or failed part says why (rules 6 and 7).
+ * Every empty or failed part says why (rules 6 and 7). What starting a chat
+ * did, or why it did not, shows in the message strip, naming the task.
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 import type { LiveSettings } from "../../lib/realtimeClient";
+import { KeptErrors, useMessages } from "../../MessageStrip";
+import { quoted } from "../saveNote";
 import { startChatWith } from "../../comm/actions";
 import { CHAT_PAUSED, Conversation, useChatLive, type OpenChat } from "../../comm/ChatWindow";
 import { listTimeLabel, notStarted, preview, type ChatListItem } from "../../comm/chatView";
@@ -41,6 +44,7 @@ const UNREACHABLE = "Could not reach WaveCenter, so no chat was started. Check y
 export default function TaskChats({
   me,
   taskId,
+  taskTitle,
   partners,
   partnersError,
   chats,
@@ -52,6 +56,7 @@ export default function TaskChats({
 }: {
   me: string;
   taskId: string;
+  taskTitle: string;
   /** Everyone the member may chat with, the task's maker first. */
   partners: ChatPartnerOption[];
   /** Why the members could not be listed, or null. */
@@ -71,34 +76,38 @@ export default function TaskChats({
   const router = useRouter();
   const liveState = useChatLive(me, live);
   const [partner, setPartner] = useState(partners[0]?.id ?? "");
-  const [failure, setFailure] = useState<string | null>(null);
+  const messages = useMessages();
+  const scope = `task:${taskId}:chat`;
   const [pending, startTransition] = useTransition();
 
   function start(e: FormEvent) {
     e.preventDefault();
+    const about = quoted(taskTitle);
+    messages.retry(scope);
     if (!partner) {
-      setFailure("Pick a member to chat with first.");
+      messages.error(scope, `Chat about task ${about}: pick a member to chat with first.`);
       return;
     }
-    setFailure(null);
+    const who = partners.find((p) => p.id === partner)?.name ?? "that member";
     startTransition(async () => {
       try {
         const result = await startChatWith(partner, taskId);
         if (!result.ok) {
-          setFailure(notStarted(result.error));
+          messages.error(scope, `Chat with ${who} about task ${about}: ${notStarted(result.error)}`);
           return;
         }
+        messages.success(scope, `Chat with ${who} about task ${about} is open.`);
         // The start revalidated this page on the server, so the push alone
         // brings the new chat (a refresh as well would render it twice).
         router.push(`/tasks/${taskId}?chat=${result.id}`, { scroll: false });
       } catch {
-        setFailure(UNREACHABLE);
+        messages.error(scope, `Chat with ${who} about task ${about}: ${UNREACHABLE}`);
       }
     });
   }
 
   return (
-    <aside className="task-chats box" aria-label="Chat about this task">
+    <aside className="task-chats box" aria-label="Chat about this task" data-message-scope={scope}>
       <h2>Chat About This Task</h2>
       <p className="note">{TASK_CHATS_PRIVATE}</p>
       {liveState === "paused" && <p className="note live-paused" role="status">{CHAT_PAUSED}</p>}
@@ -116,7 +125,7 @@ export default function TaskChats({
             ))}
           </select>
           <button className="btn" type="submit" disabled={pending}>{pending ? "Starting…" : "Start Chat"}</button>
-          {failure && <p className="error" role="alert">{failure}</p>}
+          <KeptErrors scope={scope} />
         </form>
       )}
 

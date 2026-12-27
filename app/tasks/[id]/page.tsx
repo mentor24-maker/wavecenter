@@ -10,6 +10,7 @@ import { listProjectEntries } from "../../lib/projectStore";
 import { currentUser, SIGN_IN_CHECK_FAILED, supabaseForRequest, supabaseSettings } from "../../lib/supabase";
 import { loadComments, loadFiles } from "../../lib/taskReads";
 import { fromRow } from "../../lib/taskStore";
+import { MessageProvider } from "../../MessageStrip";
 import SiteHeader from "../../SiteHeader";
 import { fullDate, PRIORITY_LABEL, rowControls } from "../listView.ts";
 import ProjectPicker from "./ProjectPicker";
@@ -145,7 +146,7 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
           ) : (
             <>
               {project ? <Link href={`/projects/items/${project.id}`}>{project.name}</Link> : <span className="note">No project.</span>}
-              {mayEdit && <ProjectPicker key={task.projectId ?? ""} taskId={task.id} projectId={task.projectId} projects={projects.list} />}
+              {mayEdit && <ProjectPicker key={task.projectId ?? ""} taskId={task.id} taskTitle={task.title} projectId={task.projectId} projects={projects.list} />}
               {mayEdit === null && <span className="note"> Your role could not be read, so it cannot be changed until you reload.</span>}
             </>
           )}
@@ -174,7 +175,7 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
           </>
         )}
       </dl>
-      <TaskChats me={user.id} taskId={task.id} live={liveSettings()} {...chatPanel} />
+      <TaskChats me={user.id} taskId={task.id} taskTitle={task.title} live={liveSettings()} {...chatPanel} />
       </div>
 
       <h2>Details</h2>
@@ -275,10 +276,12 @@ function Shell({ name, isAdmin, points, title, children }: { name?: string; isAd
   return (
     <>
       <SiteHeader name={name} isAdmin={isAdmin} points={points} />
-      <main>
-        <TitleRow title={title ?? "Task"} trail={[{ label: "Tasks", href: "/tasks" }]} />
-        <div className="panel">{children}</div>
-      </main>
+      <MessageProvider>
+        <main>
+          <TitleRow title={title ?? "Task"} trail={[{ label: "Tasks", href: "/tasks" }]} />
+          <div className="panel">{children}</div>
+        </main>
+      </MessageProvider>
     </>
   );
 }

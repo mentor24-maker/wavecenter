@@ -7,7 +7,8 @@
  */
 import { useState } from "react";
 import ConfirmDialog, { removalReason } from "../ConfirmDialog";
-import { removeAttachment, type SaveResult } from "./actions";
+import { removeAttachment } from "./actions";
+import { quoted, type RunSave } from "./saveNote";
 import type { ListFile } from "./TaskList";
 
 export default function AttachedFiles({
@@ -15,12 +16,15 @@ export default function AttachedFiles({
   removable,
   pending,
   run,
+  of,
 }: {
   files: ListFile[];
   /** The signed-in member's own files, so they may remove them. */
   removable: boolean;
   pending: boolean;
-  run: (action: () => Promise<SaveResult>) => Promise<boolean>;
+  run: RunSave;
+  /** What the files are on, for the message strip: `task “Write the plan”`. */
+  of: string;
 }) {
   const [asking, setAsking] = useState<ListFile | null>(null);
   return (
@@ -53,7 +57,10 @@ export default function AttachedFiles({
         onClose={() => setAsking(null)}
         onConfirm={async () => {
           // A refusal keeps this question open and says why; the file stays.
-          return removalReason(run, () => removeAttachment(asking.id));
+          return removalReason(
+            (action) => run(action, { key: `file:${asking.id}`, failed: `File ${quoted(asking.name)} was not removed from ${of}.`, done: `File ${quoted(asking.name)} removed from ${of}.`, asked: true }),
+            () => removeAttachment(asking.id),
+          );
         }}
       >
         <p>Remove &ldquo;{asking.name}&rdquo;? The file is deleted from storage and cannot be brought back.</p>

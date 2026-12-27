@@ -34,6 +34,20 @@ interface Messages {
   claimDialog: () => () => void;
 }
 
+/** The row a scope's message is about: the element marked with the longest scope the message's scope starts with. */
+function rowFor(scope: string): Element | null {
+  let best: Element | null = null;
+  let bestLength = -1;
+  for (const el of document.querySelectorAll("[data-message-scope]")) {
+    const mark = el.getAttribute("data-message-scope") ?? "";
+    if (scope.startsWith(mark) && mark.length > bestLength) {
+      best = el;
+      bestLength = mark.length;
+    }
+  }
+  return best;
+}
+
 const Context = createContext<Messages | null>(null);
 
 export function useMessages(): Messages {
@@ -48,7 +62,7 @@ export function MessageProvider({ children }: { children: ReactNode }) {
   // the layout above it, so it can be held still afterwards.
   const anchor = useRef<{ scope: string; top: number } | null>(null);
   const hold = useCallback((scope: string) => {
-    const el = document.querySelector(`[data-message-scope="${CSS.escape(scope)}"]`);
+    const el = rowFor(scope);
     if (!el) return;
     const mine = { scope, top: el.getBoundingClientRect().top };
     anchor.current = mine;
@@ -116,7 +130,7 @@ export function MessageProvider({ children }: { children: ReactNode }) {
     const held = anchor.current;
     if (!held) return;
     anchor.current = null;
-    const el = document.querySelector(`[data-message-scope="${CSS.escape(held.scope)}"]`);
+    const el = rowFor(held.scope);
     if (!el) return;
     const shift = holdShift(held.top, el.getBoundingClientRect().top, window.scrollY);
     if (shift) window.scrollBy(0, shift);
@@ -185,9 +199,9 @@ export function KeptErrors({ scope }: { scope: string }) {
   );
 }
 
-/** The working line for one step, or nothing. */
-export function WorkingLine({ scope }: { scope: string }) {
+/** The working line for one step, or nothing. With `under`, the line of any step whose scope starts with it. */
+export function WorkingLine({ scope, under = false }: { scope: string; under?: boolean }) {
   const { state } = useMessages();
-  const text = workingFor(state, scope);
+  const text = under ? state.working.find((w) => w.scope.startsWith(scope))?.text ?? null : workingFor(state, scope);
   return text ? <span className="note block" role="status">{text}</span> : null;
 }

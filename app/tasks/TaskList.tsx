@@ -38,8 +38,11 @@
  */
 import ConfirmDialog, { removalReason } from "../ConfirmDialog";
 import Icon from "../Icon";
+import { KeptErrors, useMessages, WorkingLine } from "../MessageStrip";
+import { afterPointerUp, watchPointer } from "../lib/pointerHold";
+import { quoted, type RunSave, type SaveNote } from "./saveNote";
 import Link from "next/link";
-import { useRef, useState, useTransition, type ChangeEvent, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, useTransition, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { agentOrder } from "../../core/agents.ts";
 import type { TaskComment } from "../../core/comments.ts";
 import { TASK_PRIORITIES, type TaskPriority } from "../../core/tasks.ts";
@@ -135,11 +138,11 @@ export interface AgentsSwitch {
 }
 
 
-/** Where a failed save happened: "new" for the add box, "agents" for the switch, "all" for tick-all, or a task id. */
-type Failure = { at: string; message: string } | null;
-
-/** Said under the add form when the task just added waits for an admin. */
-export const PROPOSED_NOTICE = "Your task was added as Proposed. An admin needs to approve it before work starts.";
+/** What the strip files the add box's, the switch's and tick-all's messages under; a row's are "task:<id>:<action>". */
+const NEW_SCOPE = "tasks:new";
+const AGENTS_SCOPE = "tasks:agents";
+const ALL_SCOPE = "tasks:all";
+const rowScope = (taskId: string) => `task:${taskId}`;
 
 /** The add form when empty: no details, no parent, no project, Normal priority. */
 const EMPTY_DRAFT = { title: "", notes: "", parentTaskId: "", priority: "normal" as TaskPriority, projectId: "" };
@@ -178,13 +181,15 @@ export default function TaskList({
   /** Every Discussion comment, or why they could not be loaded. */
   comments: { comments: TaskComment[]; error: string | null };
 }) {
-  const [failure, setFailure] = useState<Failure>(null);
+  const messages = useMessages();
+  useEffect(() => watchPointer(), []);
   const [pending, startTransition] = useTransition();
+  // A failed add keeps its form open with what was typed (it is never folded out of sight).
+  const [addFailed, setAddFailed] = useState(false);
   const [draft, setDraft] = useState(EMPTY_DRAFT);
   const [draftFiles, setDraftFiles] = useState<File[]>([]);
   const [sort, setSort] = useState<Sort>(null);
   const [filter, setFilter] = useState<Filter>(DEFAULT_FILTER);
-  const [justProposed, setJustProposed] = useState(false);
   // Done starts folded, so the page leads with the work still to do.
   const [doneOpen, setDoneOpen] = useState(false);
   /** The Add Task form starts folded shut, so the page leads with the list. */
@@ -203,17 +208,29 @@ export default function TaskList({
     if (!statusShowsDone(filter.status)) setFilter({ ...filter, status: "all" });
   }
 
-  /** Run one save; report how it went. Resolves true only on a confirmed save. */
-  function run(at: string, action: () => Promise<SaveResult>): Promise<boolean> {
+  /** Run one save and tell the message strip how it went. Resolves true only on a confirmed save. */
+  function run(scope: string, action: () => Promise<SaveResult>, note: SaveNote): Promise<boolean> {
+    // A save made on blur clears its old error when its result arrives (note.late), so nothing moves between the press and the release of the click that caused it.
+    if (!note.late) messages.retry(scope);
+    // Started here, outside the transition: React holds a transition's own updates back until it ends, which would hide "Saving…".
+    const saving = messages.track(scope, "Saving…", async (): Promise<SaveResult> => {
+      try {
+        return await action();
+      } catch {
+        return { ok: false, error: UNREACHABLE };
+      }
+    });
     return new Promise((resolve) => {
-      startTransition(async () => {
-        let result: SaveResult;
-        try {
-          result = await action();
-        } catch {
-          result = { ok: false, error: UNREACHABLE };
+      // The transition ends as soon as the save has its answer, so the row's controls are enabled again at once.
+      startTransition(async () => { await saving; });
+      saving.then(async (result) => {
+        // A save made on blur starts as the pointer goes down: hold only its message until just after the release and the click.
+        if (note.late) {
+          await afterPointerUp();
+          messages.retry(scope);
         }
-        setFailure(result.ok ? null : { at, message: result.error });
+        if (result.ok) messages.success(scope, note.done);
+        else if (!note.asked) messages.error(scope, `${note.failed} ${result.error}`);
         resolve(result.ok);
       });
     });
@@ -228,18 +245,31 @@ export default function TaskList({
     // The same for a project deleted since it was picked.
     const projectId = projects.projects.some((p) => p.id === draft.projectId) ? draft.projectId : null;
     const sent = { ...draft, parentTaskId, projectId };
-    setJustProposed(false);
+    const name = quoted(draft.title);
+    let proposed = false;
+    let stored = false;
     // Cleared only on a confirmed save; a failed one keeps every field as typed.
-    const added = await run("new", async () => {
+    const added = await run(NEW_SCOPE, async () => {
       const result = await addTask(sent);
-      if (result.ok && result.proposed) setJustProposed(true);
+      if (result.ok && result.proposed) proposed = true;
+      // The task is stored: a refused file's old error is no longer about anything pending.
+      if (result.ok) {
+        stored = true;
+        messages.retry(`${NEW_SCOPE}:files`);
+      }
       if (!result.ok || !result.id || !draftFiles.length) return result;
       // The task exists now, so clear the form even if a file fails: adding again would make it twice.
       setDraft(EMPTY_DRAFT);
       const attached = await uploadFiles(result.id, draftFiles);
       setDraftFiles([]);
-      return attached.ok ? attached : { ok: false, error: `The task was added, but not every file: ${attached.error}` };
+      return attached;
+    }, {
+      key: "add",
+      // Read after the save ends, once `stored` and `proposed` are known: a stored task with a file missing is a part-success.
+      get failed() { return stored ? `Task ${name} was added${proposed ? " as Proposed (an admin needs to approve it before work starts)" : ""}, but not every file was attached.` : `Adding task ${name} did not finish cleanly.`; },
+      get done() { return proposed ? `Task ${name} added as Proposed. An admin needs to approve it before work starts.` : `Task ${name} added.`; },
     });
+    setAddFailed(!added);
     if (added) {
       setDraft(EMPTY_DRAFT);
       setDraftFiles([]);
@@ -250,7 +280,9 @@ export default function TaskList({
   function pickForNew(e: ChangeEvent<HTMLInputElement>) {
     const { ok, refused } = screenFiles(picked(e));
     setDraftFiles((now) => [...now, ...ok]);
-    setFailure(refused.length ? { at: "new", message: refused.join(" ") } : null);
+    const scope = `${NEW_SCOPE}:files`;
+    messages.retry(scope);
+    if (refused.length) messages.error(scope, `Files for the new task were not attached. ${refused.join(" ")}`);
   }
 
   const done = tasks.filter((t) => t.status === "done");
@@ -288,7 +320,7 @@ export default function TaskList({
   const creators = [...new Set(tasks.map((t) => t.ownerId))].sort((a, b) => (a === userId ? -1 : b === userId ? 1 : 0));
 
   // A failed add is never folded out of sight: its error keeps the form open.
-  const addShown = addOpen || failure?.at === "new";
+  const addShown = addOpen || addFailed;
 
   const row = (t: ListTask, inSection: ListTask[], sub = false) => {
     const taskVotes = votesByTask.get(t.id) ?? [];
@@ -315,9 +347,8 @@ export default function TaskList({
       userId={userId}
       admin={admin}
       place={agents.on ? placeInLine.get(t.id) : undefined}
-      failure={failure?.at === t.id ? failure.message : null}
       pending={pending}
-      run={(action) => run(t.id, action)}
+      run={(action, note) => run(`${rowScope(t.id)}:${note.key}`, action, note)}
     />
     );
   };
@@ -358,8 +389,8 @@ export default function TaskList({
   };
 
   /** The header row of a section: column names, the sortable ones as buttons. */
-  const head = (tickAll: ReactNode) => (
-    <li className="task head" role="row">
+  const head = (tickAll: ReactNode, scope?: string) => (
+    <li className="task head" role="row" data-message-scope={scope}>
       <span className="cell" role="columnheader">{tickAll}<small>AI</small></span>
       {sortHeader("title", "Title")}
       {sortHeader("priority", "Priority")}
@@ -367,11 +398,8 @@ export default function TaskList({
       {sortHeader("created", "Created")}
       <span className="col-parent note" role="columnheader">Parent</span>
       <span className="col-actions note" role="columnheader">Actions</span>
-      {failure?.at === "all" && tickAll && (
-        <div className="full" role="cell">
-          <p className="error" role="alert">{failure.message}</p>
-        </div>
-      )}
+      {/* Tick-all's working line and older errors sit with its box, over the header and never in it, so the rows below stay where they are. */}
+      {scope && <HeadNotes scope={scope} />}
     </li>
   );
 
@@ -389,7 +417,7 @@ export default function TaskList({
         {heading}
         {/* The explanation pops up only while the switch is hovered or
             focused (Dane, 2026-10-29); errors always show (rule 6). */}
-        <section className="agents" aria-label="AI agents">
+        <section className="agents" aria-label="AI agents" data-message-scope={AGENTS_SCOPE}>
           {agents.on === null ? (
             <p className="error" role="alert">
               Could not read whether AI agents are on: {agents.error}. Agents are treated as off; try reloading the page.
@@ -403,7 +431,11 @@ export default function TaskList({
                   checked={agents.on}
                   disabled={pending}
                   aria-describedby="agents-explain"
-                  onChange={() => run("agents", () => switchAgents(!agents.on))}
+                  onChange={() => run(AGENTS_SCOPE, () => switchAgents(!agents.on), {
+                    key: "agents",
+                    failed: `The Launch AI Agents switch was not turned ${agents.on ? "off" : "on"}.`,
+                    done: `Launch AI Agents turned ${agents.on ? "off" : "on"}.`,
+                  })}
                 />
                 <span>Launch AI Agents</span>
               </label>
@@ -413,7 +445,8 @@ export default function TaskList({
               </div>
             </>
           )}
-          {failure?.at === "agents" && <p className="error" role="alert">{failure.message}</p>}
+          <WorkingLine scope={AGENTS_SCOPE} />
+          <KeptErrors scope={AGENTS_SCOPE} />
         </section>
       </div>
       {intro}
@@ -421,9 +454,9 @@ export default function TaskList({
       {!mayAdd ? (
         <p className="note add-blocked">{addBlockedLine(access)}</p>
       ) : (
-      <form onSubmit={add} className="add box level-3" aria-labelledby="add-task-heading">
+      <form onSubmit={add} className="add box level-3" aria-labelledby="add-task-heading" data-message-scope={NEW_SCOPE}>
         <h2 id="add-task-heading">
-          <button type="button" className="section-toggle" aria-expanded={addShown} aria-controls="add-task-fields" onClick={() => setAddOpen(!addShown)}>
+          <button type="button" className="section-toggle" aria-expanded={addShown} aria-controls="add-task-fields" onClick={() => { setAddFailed(false); setAddOpen(!addShown); }}>
             <span aria-hidden="true">{addShown ? "▾" : "▸"}</span> Add Task
           </button>
         </h2>
@@ -509,10 +542,10 @@ export default function TaskList({
                 ))}
               </p>
             )}
-            {failure?.at === "new" && <p className="error" role="alert">{failure.message}</p>}
           </div>
         )}
-        {justProposed && <p className="note proposed-notice" role="status">{PROPOSED_NOTICE}</p>}
+        <WorkingLine scope={NEW_SCOPE} />
+        <KeptErrors scope={NEW_SCOPE} />
       </form>
       )}
       {files.error && (
@@ -626,15 +659,19 @@ export default function TaskList({
                       checked={allTicked}
                       ref={(el) => { if (el) el.indeterminate = someTicked && !allTicked; }}
                       disabled={pending || !tickable.length}
-                      onChange={() => run("all", () => chooseForAgents(tickable.map((t) => t.id), !allTicked))}
+                      onChange={() => run(ALL_SCOPE, () => chooseForAgents(tickable.map((t) => t.id), !allTicked), {
+                        key: "all",
+                        failed: `${allTicked ? "Taking your open tasks back from" : "Handing your open tasks to"} AI agents did not finish cleanly.`,
+                        done: `Your ${tickable.length} open task${tickable.length === 1 ? "" : "s"} ${allTicked ? "taken back from" : "handed to"} AI agents.`,
+                      })}
                     />,
+                    ALL_SCOPE,
                   )}
                   {section(shownOpen)}
                 </ul>
               ) : (
                 noMatch("open")
               )}
-              {!shownOpen.length && failure?.at === "all" && <p className="error" role="alert">{failure.message}</p>}
             </>
           )}
           {!done.length ? (
@@ -699,7 +736,6 @@ function TaskRow({
   userId,
   admin,
   place,
-  failure,
   pending,
   run,
 }: {
@@ -735,10 +771,10 @@ function TaskRow({
   admin: boolean;
   /** Its place in the agents' line, shown while agents are on. */
   place?: number;
-  failure: string | null;
   pending: boolean;
-  run: (action: () => Promise<SaveResult>) => Promise<boolean>;
+  run: RunSave;
 }) {
+  const name = quoted(task.title);
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(task.title);
   const [notes, setNotes] = useState(task.notes ?? "");
@@ -761,7 +797,7 @@ function TaskRow({
   async function saveEdit(e: FormEvent) {
     e.preventDefault();
     if (title.trim() === task.title && notes.trim() === (task.notes ?? "")) return setEditing(false);
-    if (await run(() => editTask(task.id, title, notes))) setEditing(false);
+    if (await run(() => editTask(task.id, title, notes), { key: "edit", failed: `Task ${name} was not saved.`, done: `Task ${name}: changes saved.` })) setEditing(false);
   }
 
   function cancelEdit() {
@@ -779,7 +815,7 @@ function TaskRow({
     const saved = await run(async () =>
       points.trim() === "" || !Number.isInteger(value)
         ? { ok: false, error: `Points must be a whole number, like 0, 3 or 10; "${points}" is not one.` }
-        : changePoints(task.id, value));
+        : changePoints(task.id, value), { key: "points", late: true, failed: `Your score for ${name} was not saved.`, done: `Your score for ${name} saved as ${value}.` });
     // A refused number goes back to what is stored; the message says why.
     if (!saved) setPointsText(ownScore);
   }
@@ -795,12 +831,13 @@ function TaskRow({
         ? vote(task.id, { points: null })
         : !Number.isInteger(value)
           ? { ok: false, error: `A points vote must be a whole number, like 0, 3 or 10; "${votePoints}" is not one.` }
-          : vote(task.id, { points: value }));
+          : vote(task.id, { points: value }),
+      { key: "vote-points", late: true, failed: `Your points vote on ${name} was not saved.`, done: votePoints.trim() === "" ? `Your points vote on ${name} withdrawn.` : `Your points vote on ${name} saved as ${value}.` });
     if (!saved) setVotePoints(was);
   }
 
   return (
-    <li className={["task", done && "done", sub && "sub", context && "context"].filter(Boolean).join(" ")} role="row">
+    <li className={["task", done && "done", sub && "sub", context && "context"].filter(Boolean).join(" ")} role="row" data-message-scope={rowScope(task.id)}>
       <span className="cell" role="cell">
         {mine && controls.edit && !done && !proposed && !task.agentTicketUrl && (
           <input
@@ -809,7 +846,11 @@ function TaskRow({
             aria-label={task.agentSelected ? `Take "${task.title}" back from AI agents` : `Hand "${task.title}" to AI agents`}
             checked={task.agentSelected}
             disabled={pending}
-            onChange={() => run(() => chooseForAgents([task.id], !task.agentSelected))}
+            onChange={() => run(() => chooseForAgents([task.id], !task.agentSelected), {
+              key: "agents",
+              failed: `Task ${name} was not ${task.agentSelected ? "taken back from" : "handed to"} AI agents.`,
+              done: `Task ${name} ${task.agentSelected ? "taken back from" : "handed to"} AI agents.`,
+            })}
           />
         )}
       </span>
@@ -863,7 +904,10 @@ function TaskRow({
             aria-label={`Priority of "${task.title}"`}
             value={task.priority}
             disabled={pending}
-            onChange={(e) => run(() => changePriority(task.id, e.target.value as TaskPriority))}
+            onChange={(e) => {
+              const next = e.target.value as TaskPriority;
+              void run(() => changePriority(task.id, next), { key: "priority", failed: `Priority of ${name} was not saved.`, done: `Priority of ${name} set to ${PRIORITY_LABEL[next]}.` });
+            }}
           >
             {TASK_PRIORITIES.map((p) => (
               <option key={p} value={p}>{PRIORITY_LABEL[p]}</option>
@@ -912,7 +956,14 @@ function TaskRow({
             aria-label={`Make "${task.title}" a sub-task of`}
             value={task.parentTaskId ?? ""}
             disabled={pending}
-            onChange={(e) => run(() => moveUnder(task.id, e.target.value || null))}
+            onChange={(e) => {
+              const parent = parents.find((p) => p.id === e.target.value);
+              void run(() => moveUnder(task.id, e.target.value || null), {
+                key: "parent",
+                failed: `Task ${name} was not moved.`,
+                done: parent ? `Task ${name} made a sub-task of ${quoted(parent.title)}.` : `Task ${name} is no longer a sub-task.`,
+              });
+            }}
           >
             <option value="">Not a sub-task</option>
             {parents.map((p) => (
@@ -931,7 +982,7 @@ function TaskRow({
             className="btn btn-save btn-sm approve"
             aria-label={`Approve "${task.title}"`}
             disabled={pending}
-            onClick={() => run(() => approve(task.id))}
+            onClick={() => run(() => approve(task.id), { key: "approve", failed: `Task ${name} was not approved.`, done: `Task ${name} approved.` })}
           >
             Approve
           </button>
@@ -945,7 +996,11 @@ function TaskRow({
             aria-label={done ? `Reopen "${task.title}"` : `Mark "${task.title}" done`}
             checked={done}
             disabled={pending || !controls.edit || proposed}
-            onChange={() => run(() => markDone(task.id, !done))}
+            onChange={() => run(() => markDone(task.id, !done), {
+              key: "done",
+              failed: `Task ${name} was not ${done ? "reopened" : "marked done"}.`,
+              done: `Task ${name} ${done ? "reopened" : "marked done"}.`,
+            })}
           />
           <span aria-hidden="true">Done</span>
         </label>
@@ -983,7 +1038,11 @@ function TaskRow({
           disabled={pending}
           onChange={(e) => {
             const chosen = picked(e);
-            if (chosen.length) void run(() => uploadFiles(task.id, chosen));
+            if (chosen.length) void run(() => uploadFiles(task.id, chosen), {
+              key: "files",
+              failed: `Files for ${name} were not all attached.`,
+              done: `${chosen.length === 1 ? `File “${chosen[0].name}”` : `${chosen.length} files`} attached to ${name}.`,
+            });
           }}
         />
         <button
@@ -1017,7 +1076,10 @@ function TaskRow({
             onClose={() => setAskingDelete(false)}
             onConfirm={async () => {
               // A refusal keeps this question open and says why; the task stays where it is.
-              return removalReason(run, () => removeTask(task.id));
+              return removalReason(
+                (action) => run(action, { key: "delete", failed: `Task ${name} was not deleted.`, done: `Task ${name} deleted.`, asked: true }),
+                () => removeTask(task.id),
+              );
             }}
           >
             <p>Delete &ldquo;{task.title}&rdquo;? Its comments, votes, ratings and attached files are deleted with it. Any sub-tasks stay, as tasks of their own.</p>
@@ -1026,7 +1088,7 @@ function TaskRow({
       </span>
       {files.length > 0 && (
         <div className="full" role="cell">
-          <AttachedFiles files={files} removable={mine} pending={pending} run={run} />
+          <AttachedFiles files={files} removable={mine} pending={pending} run={run} of={`task ${name}`} />
         </div>
       )}
       <div className="full votes" role="cell">
@@ -1067,7 +1129,14 @@ function TaskRow({
               aria-label={`Your priority vote on "${task.title}"`}
               value={myVote?.priority ?? ""}
               disabled={pending}
-              onChange={(e) => run(() => vote(task.id, { priority: (e.target.value || null) as TaskPriority | null }))}
+              onChange={(e) => {
+                const next = (e.target.value || null) as TaskPriority | null;
+                void run(() => vote(task.id, { priority: next }), {
+                  key: "vote-priority",
+                  failed: `Your priority vote on ${name} was not saved.`,
+                  done: next ? `Your priority vote on ${name} saved as ${PRIORITY_LABEL[next]}.` : `Your priority vote on ${name} withdrawn.`,
+                });
+              }}
             >
               <option value="">No priority vote</option>
               {TASK_PRIORITIES.map((p) => (
@@ -1079,7 +1148,7 @@ function TaskRow({
                 type="button"
                 className="btn btn-sm"
                 disabled={pending}
-                onClick={() => run(() => vote(task.id, { points: null, priority: null }))}
+                onClick={() => run(() => vote(task.id, { points: null, priority: null }), { key: "vote-withdraw", failed: `Your vote on ${name} was not withdrawn.`, done: `Your vote on ${name} withdrawn.` })}
               >
                 Withdraw My Vote
               </button>
@@ -1101,11 +1170,38 @@ function TaskRow({
           />
         </div>
       )}
-      {failure && (
-        <div className="full" role="cell">
-          <p className="error" role="alert">{failure}</p>
-        </div>
-      )}
+      <RowNotes scope={rowScope(task.id)} />
     </li>
+  );
+}
+
+/** Tick-all's working line (over the header, like a row's) and its older errors. */
+function HeadNotes({ scope }: { scope: string }) {
+  const { state } = useMessages();
+  return (
+    <>
+      {state.working.filter((w) => w.scope === scope).map((w) => (
+        <span key={w.scope} className="note row-working" role="status">{w.text}</span>
+      ))}
+      <div className="full row-notes" role="cell">
+        <KeptErrors scope={scope} />
+      </div>
+    </>
+  );
+}
+
+/** A row's working line, and its older errors the strip no longer shows (nothing at all when there are none). */
+function RowNotes({ scope }: { scope: string }) {
+  const { state } = useMessages();
+  return (
+    <>
+      {/* Over the row, not in it: a line added to the row would push the rows below it down. */}
+      {state.working.filter((w) => w.scope.startsWith(scope)).map((w) => (
+        <span key={w.scope} className="note row-working" role="status">{w.text}</span>
+      ))}
+      <div className="full row-notes" role="cell">
+        <KeptErrors scope={scope} />
+      </div>
+    </>
   );
 }
