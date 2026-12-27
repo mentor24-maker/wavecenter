@@ -57,6 +57,8 @@ export default function RescorePastPoints({
   function load() {
     const scope = "rescore-preview";
     messages.retry(scope);
+    // A rescore's "click Preview to try again" error is answered by this click.
+    messages.retry("rescore");
     const working = messages.track(scope, "Working…", previewRescoreAction);
     startTransition(async () => {
       try {

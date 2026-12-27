@@ -26,13 +26,17 @@ export default function MessageButton({ memberId, who }: { memberId: string; who
   // True once the message is stored (sent, or saved but not emailed), so the
   // form locks: sending again would store it twice.
   const [done, setDone] = useState(false);
+  // True while a stored-but-not-emailed notice is the scope's message: opening or closing the pop-up must not wipe it.
+  const keepNotice = useRef(false);
   const [isOpen, setIsOpen] = useState(false);
   const [pending, startTransition] = useTransition();
 
   function open() {
     // Clear an old refusal. A result that came while the dialog was shut shows
     // in the page's strip; the fields were emptied when it was stored, so it cannot go twice.
-    messages.retry(scope);
+    if (!keepNotice.current) messages.retry(scope);
+    // The fields were emptied and locked by an earlier send; a pop-up shut mid-send never got to reset that.
+    setDone(false);
     setIsOpen(true);
     dialog.current?.showModal();
     focusFirstField(dialog.current);
@@ -47,7 +51,7 @@ export default function MessageButton({ memberId, who }: { memberId: string; who
   function onClose() {
     setIsOpen(false);
     // A refusal is cleared; a stored-but-not-emailed notice stays in the strip.
-    if (!done) messages.retry(scope);
+    if (!keepNotice.current) messages.retry(scope);
     setDone(false);
   }
 
@@ -64,6 +68,7 @@ export default function MessageButton({ memberId, who }: { memberId: string; who
       messages.error(scope, `The message to ${who} was not sent. ${problem}`);
       return;
     }
+    keepNotice.current = false;
     messages.retry(scope);
     const saving = messages.track(scope, "Sending…", () => sendMemberMessage(memberId, subject, body));
     startTransition(async () => {
@@ -77,8 +82,14 @@ export default function MessageButton({ memberId, who }: { memberId: string; who
         setSubject("");
         setBody("");
         setDone(true);
-        if (result.emailed) messages.success(scope, `The message to ${who} was sent. It is saved and was emailed.`);
-        else messages.error(scope, `The message to ${who} is saved in WaveCenter, but it was not emailed. ${result.reason}`);
+        if (result.emailed) {
+          messages.success(scope, `The message to ${who} was sent. It is saved and was emailed.`);
+          // Nothing is left to do in the form: shut it, and the result closes by itself in the page's strip.
+          dialog.current?.close();
+        } else {
+          keepNotice.current = true;
+          messages.error(scope, `The message to ${who} is saved in WaveCenter, but it was not emailed. ${result.reason}`);
+        }
       } catch {
         messages.error(scope, UNREACHABLE);
       }

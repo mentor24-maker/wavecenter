@@ -151,6 +151,8 @@ export function RuleRow({ rule: stored, active, detail }: { rule: ScoringRule; a
   const [reasonPopup, setReasonPopup] = useState<FactorKey | null>(null);
   // Escape unmounts the box; a blur that follows must not save it.
   const cancelled = useRef(false);
+  // The draft the server just refused. Clicking the error's × blurs the box; that blur must not send it again.
+  const refusedDraft = useRef<string | null>(null);
 
   /** Save one cell. Returns null when the database took it, or the plain reason it did not. */
   async function save(field: RuleField, typed: string): Promise<string | null> {
@@ -209,23 +211,33 @@ export function RuleRow({ rule: stored, active, detail }: { rule: ScoringRule; a
   function start(field: RuleField) {
     if (pending) return;
     cancelled.current = false;
+    refusedDraft.current = null;
     setDraft(field === "points" ? String(rule.points) : rule[field]);
     setEditing(field);
     messages.retry(scope);
   }
 
-  function commit() {
+  function commit(fromBlur = false) {
     const field = editing;
     if (!field || pending || cancelled.current) return;
     if (!isChanged(rule, field, draft)) {
       setEditing(null);
       return;
     }
+    if (fromBlur && refusedDraft.current === draft) return;
     messages.retry(scope);
+    // Start the tracked save before the transition, so "Saving…" shows while it runs.
+    const saving = save(field, draft);
+    const sent = draft;
     startTransition(async () => {
-      const refused = await save(field, draft);
-      if (refused === null) setEditing(null);
-      else messages.error(scope, refused);
+      const refused = await saving;
+      if (refused === null) {
+        refusedDraft.current = null;
+        setEditing(null);
+      } else {
+        refusedDraft.current = sent;
+        messages.error(scope, refused);
+      }
     });
   }
 
@@ -233,6 +245,7 @@ export function RuleRow({ rule: stored, active, detail }: { rule: ScoringRule; a
     if (e.key === "Escape") {
       e.preventDefault();
       cancelled.current = true;
+      refusedDraft.current = null;
       setEditing(null);
       messages.retry(scope);
     } else if (e.key === "Enter" && !e.shiftKey) {
@@ -245,7 +258,7 @@ export function RuleRow({ rule: stored, active, detail }: { rule: ScoringRule; a
     const label = `${FIELD_LABELS[field]} of ${rule.name}`;
     const shown = field === "points" ? String(rule.points) : rule[field];
     const isText = TEXT_FIELDS.includes(field);
-    const box = { value: draft, autoFocus: true, readOnly: pending, "aria-label": label, onKeyDown: onKey, onBlur: commit };
+    const box = { value: draft, autoFocus: true, readOnly: pending, "aria-label": label, onKeyDown: onKey, onBlur: () => commit(true) };
     return (
       <td className={`rule-cell col-${field}`}>
         <div className="rule-cell-inner">

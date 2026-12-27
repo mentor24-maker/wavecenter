@@ -179,3 +179,34 @@ test("a scope that only starts with another's letters is a different scope", () 
   const u = run(error("chat:1:notice", "Not sent."), success("x", "ok"));
   assert.equal(displacedFor(u, "chat:1").length, 1);
 });
+
+// The screens below hold their retry rules in the component code; these read the
+// source so a later edit cannot quietly undo them (WC-387 review, round 2).
+import { readFileSync } from "node:fs";
+const source = (file: string) => readFileSync(new URL(`../../${file}`, import.meta.url), "utf8");
+
+test("Game Manage: leaving the box (the × click) never re-sends the draft the server just refused", () => {
+  const src = source("app/game/manage/RuleTable.tsx");
+  assert.match(src, /function commit\(fromBlur = false\)/);
+  assert.match(src, /if \(fromBlur && refusedDraft\.current === draft\) return;/);
+  assert.match(src, /onBlur: \(\) => commit\(true\)/);
+  // The tracked save starts before the transition, so "Saving…" can show.
+  assert.match(src, /const saving = save\(field, draft\);\s*const sent = draft;\s*startTransition\(/);
+});
+
+test("Admin: a retry clears the error it answers, even when it is filed under another scope", () => {
+  const rescore = source("app/admin/RescorePastPoints.tsx");
+  const load = rescore.slice(rescore.indexOf("function load()"), rescore.indexOf("function rescore()"));
+  assert.match(load, /messages\.retry\("rescore"\)/);
+  const recalc = source("app/admin/RecalculatePoints.tsx");
+  const recalculate = recalc.slice(recalc.indexOf("function recalculate()"), recalc.indexOf("function putLive()"));
+  assert.match(recalculate, /messages\.retry\("put-live"\)/);
+});
+
+test("Message pop-up: a stored-but-not-emailed notice survives Close, and opening again resets the form", () => {
+  const src = source("app/members/MessageButton.tsx");
+  assert.match(src, /if \(!keepNotice\.current\) messages\.retry\(scope\);/);
+  const open = src.slice(src.indexOf("function open()"), src.indexOf("function close()"));
+  assert.match(open, /setDone\(false\)/);
+  assert.match(src, /if \(result\.emailed\) \{[\s\S]*dialog\.current\?\.close\(\)/);
+});

@@ -38,6 +38,8 @@ export default function RecalculatePoints() {
   function recalculate() {
     const scope = "recalculate";
     messages.retry(scope);
+    // A fresh proposal answers an old "not put live" error.
+    messages.retry("put-live");
     // The working line stays until the step ends, however it ends.
     const working = messages.track(scope, "Working…", recalculateActionPoints);
     startTransition(async () => {
