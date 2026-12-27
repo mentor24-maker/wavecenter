@@ -1078,10 +1078,10 @@ table.rule-table .col-status { width: 10rem; }
 .rule-cell-inner > input, .rule-cell-inner > textarea { flex: 1 1 auto; min-width: 0; width: 100%; }
 button.cell-edit {
   flex: 1 1 auto; min-width: 0; background: none; color: inherit; font-weight: 400; text-align: left;
-  padding: 0.35rem 0.4rem; border-radius: 0.375rem; cursor: text; white-space: pre-wrap; overflow-wrap: anywhere;
+  padding: var(--space-2); border-radius: 0.375rem; cursor: text; white-space: pre-wrap; overflow-wrap: anywhere;
 }
 button.cell-edit:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 10%, transparent); }
-button.icon-button.expand { flex: none; padding: 0.3rem; }
+button.icon-button.expand { flex: none; padding: var(--space-1); }
 button.icon-button.expand .icon { width: 1rem; height: 1rem; }
 .rule-detail { margin-top: var(--space-2); font-size: var(--text-sm); }
 .rule-detail summary { cursor: pointer; color: var(--accent); }
@@ -1122,7 +1122,7 @@ table.token-table { min-width: 40rem; margin: 0; }
 table.token-table td, table.token-table th { vertical-align: middle; }
 table.token-table input[type="text"] { width: 10rem; }
 table.token-table input[type="number"] { width: 5rem; }
-table.token-table input[type="color"] { width: 2.5rem; height: 2rem; padding: 0.1rem; }
+table.token-table input[type="color"] { width: 2.5rem; height: 2rem; padding: var(--space-1); }
 .token-colour { display: inline-flex; align-items: center; gap: var(--space-3); }
 .token-swatch { display: inline-block; flex: none; border-radius: 50%; box-shadow: 0 0 0 1px var(--line); }
 .token-buttons { display: flex; gap: var(--space); align-items: center; justify-content: flex-end; margin: 0; }
@@ -1542,7 +1542,7 @@ dialog.meeting-dialog .task-facts { margin-bottom: 0.25rem; }
 .invite-picker li { padding: var(--space-1) 0; }
 
 /* Admin → Website: the New page form (WC-206). */
-.site-page-form { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.5rem 0.75rem; align-items: center; margin-top: 0.5rem; max-width: 36rem; }
+.site-page-form { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-3) var(--space-4); align-items: center; margin-top: var(--space-3); max-width: 36rem; }
 .site-page-form .note, .site-page-form button { grid-column: 1 / -1; margin: 0; }
 .site-page-form button { justify-self: start; }
 
