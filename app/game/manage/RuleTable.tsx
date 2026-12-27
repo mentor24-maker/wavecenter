@@ -474,7 +474,7 @@ const ruleValue = (r: { rule: ScoringRule; active: boolean }, key: RuleSortKey):
     case "points": return r.rule.points;
     case "description": return r.rule.description;
     case "criteria": return r.rule.criteria;
-    case "status": return r.active ? "Active" : "Not wired";
+    case "status": return r.active ? "Active" : "Not active yet";
   }
 };
 
@@ -499,8 +499,9 @@ export function SortableRules({ rows, message }: { rows: { rule: ScoringRule; ac
     return f;
   };
   const found = (r: { rule: ScoringRule; active: boolean }) =>
-    matchesSearch(query, r.rule.name, r.rule.kind, r.rule.points, r.rule.description, r.rule.criteria, r.active ? "Active" : "Not wired");
-  const counted = rows.filter((r) => found(r)).length;
+    matchesSearch(query, r.rule.name, r.rule.kind, r.rule.points, r.rule.description, r.rule.criteria, r.active ? "Active" : "Not active yet");
+  // A row open for editing is on screen whatever the search says, so it is counted.
+  const counted = rows.filter((r) => found(r) || open.has(r.rule.kind)).length;
   const sorted = sortRows(rows, sort, ruleValue);
   const heading = (key: RuleSortKey, label: string, firstAscending = true) => (
     <SortHeading label={label} columnKey={key} sort={sort}
@@ -508,8 +509,10 @@ export function SortableRules({ rows, message }: { rows: { rule: ScoringRule; ac
   );
   return (
     <>
-      <TableSearch label="Search Scoring Rules" noun="action" query={query} onQuery={setQuery} onClear={() => setQuery("")}
-        filtered={query.trim() !== ""} shown={counted} total={rows.length} />
+      {rows.length > 0 && (
+        <TableSearch label="Search" noun="action" query={query} onQuery={setQuery} onClear={() => setQuery("")}
+          filtered={query.trim() !== ""} shown={counted} total={rows.length} />
+      )}
       <div className="rule-table-wrap table-wrap">
         <table className="game members rule-table">
           <thead>
@@ -525,8 +528,8 @@ export function SortableRules({ rows, message }: { rows: { rule: ScoringRule; ac
           </thead>
           <tbody>
             {message !== undefined && <tr><td colSpan={7}>{message}</td></tr>}
-            {counted === 0 && open.size === 0 && (
-              <tr><td colSpan={7} className="note">{rows.length === 0 ? "No scoring actions yet." : noMatchText("action", [`the words “${query.trim()}”`])}</td></tr>
+            {message === undefined && counted === 0 && open.size === 0 && (
+              <tr><td colSpan={7} className="note no-match">{rows.length === 0 ? "No scoring actions yet." : noMatchText("action", [`the words “${query.trim()}”`])}</td></tr>
             )}
             {sorted.map((r) => (
               <RuleRow key={r.rule.kind} rule={r.rule} active={r.active} detail={r.detail}

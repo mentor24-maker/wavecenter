@@ -45,7 +45,7 @@ export default function WebsitePages({ pages }: { pages: SitePage[] | string }) 
   const [sort, setSort] = useState<ColumnSort<PageSortKey>>(null);
   const list = typeof pages === "string" ? [] : pages;
   const [query, setQuery] = useState("");
-  const matching = list.filter((p) => matchesSearch(query, p.name, p.slug, pageValue(p, "status")));
+  const matching = list.filter((p) => matchesSearch(query, p.name, p.slug, p.isPublished ? "Published" : "Draft", p.isHome ? "Home page" : ""));
   const shown = sortRows(matching, sort, pageValue);
   const heading = (key: PageSortKey, label: string, className?: string, firstAscending = true) => (
     <SortHeading label={label} columnKey={key} sort={sort} className={className}
@@ -102,7 +102,7 @@ export default function WebsitePages({ pages }: { pages: SitePage[] | string }) 
       ) : (
         <>
           {list.length > 0 && (
-            <TableSearch label="Search Pages" noun="page" query={query} onQuery={setQuery} onClear={() => setQuery("")}
+            <TableSearch label="Search" noun="page" query={query} onQuery={setQuery} onClear={() => setQuery("")}
               filtered={query.trim() !== ""} shown={matching.length} total={list.length} />
           )}
           <div className="table-wrap">
@@ -118,7 +118,7 @@ export default function WebsitePages({ pages }: { pages: SitePage[] | string }) 
             <tbody>
               {shown.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="note">
+                  <td colSpan={4} className="note no-match">
                     {list.length === 0
                       ? "No pages yet. Open New page above, give it a name and an address, and click Make page."
                       : noMatchText("page", [`the words “${query.trim()}”`])}

@@ -128,8 +128,9 @@ export default function ProposalList({ proposals, projects }: { proposals: ListP
         </p>
       ) : (
         <>
-        <TableSearch label="Search Proposals" noun="proposal" query={query} onQuery={setQuery} onClear={clearFilters}
-          filtered={filtered} shown={matching.length} total={proposals.length}>
+        <TableSearch label="Search" noun="proposal" query={query} onQuery={setQuery} onClear={clearFilters}
+          filtered={filtered} shown={matching.length} total={proposals.length}
+          filterCount={(statusFilter ? 1 : 0) + (priorityFilter ? 1 : 0)}>
           <label htmlFor={`${filterId}-status`}>Status</label>
           <select id={`${filterId}-status`} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as ProposalStatus | "")}>
             <option value="">Any status</option>
@@ -155,7 +156,7 @@ export default function ProposalList({ proposals, projects }: { proposals: ListP
           </thead>
           <tbody>
             {shown.length === 0 && (
-              <tr><td colSpan={columns} className="note">{noMatch}</td></tr>
+              <tr><td colSpan={columns} className="note no-match">{noMatch}</td></tr>
             )}
             {shown.map((p) => (
               <Fragment key={p.id}>

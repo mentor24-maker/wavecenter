@@ -7,7 +7,7 @@
  * is announced to a screen reader. Escape in the box clears everything. The
  * table owns the filter state; this only draws it.
  */
-import { useId, type ReactNode } from "react";
+import { useId, useRef, type ReactNode } from "react";
 import { showingLabel } from "./tableFilter";
 
 export default function TableSearch({
@@ -19,9 +19,10 @@ export default function TableSearch({
   filtered,
   shown,
   total,
+  filterCount,
   children,
 }: {
-  /** The box's label, e.g. "Search Proposals". */
+  /** The box's label, e.g. "Search". */
   label: string;
   /** One row's name, for "Showing 3 of 12 proposals". */
   noun: string;
@@ -33,18 +34,32 @@ export default function TableSearch({
   filtered: boolean;
   shown: number;
   total: number;
+  /**
+   * When the table has extra filters (the children), their number now in force.
+   * They sit in a small "Filters (n)" panel so the bar stays one row at any
+   * width (Alphire UX 8.10).
+   */
+  filterCount?: number;
   children?: ReactNode;
 }) {
   const id = useId();
+  const box = useRef<HTMLInputElement>(null);
+  // Clear removes its own button; put focus back in the box so a keyboard user keeps their place.
+  const clear = () => { onClear(); box.current?.focus(); };
   return (
     <div className="table-search" role="search" aria-label={`Filter the ${noun}s`}>
       <div className="line">
-        <label htmlFor={`${id}-q`}>{label}</label>{" "}
-        <input id={`${id}-q`} type="text" autoComplete="off" value={query} placeholder="Type to filter"
+        <label htmlFor={`${id}-q`}>{label}</label>
+        <input ref={box} id={`${id}-q`} type="text" autoComplete="off" value={query} placeholder="Type to filter"
           onChange={(e) => onQuery(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Escape" && filtered) { e.preventDefault(); onClear(); } }} />
-        {children}
-        {filtered && <button type="button" className="btn" onClick={onClear}>Clear</button>}
+          onKeyDown={(e) => { if (e.key === "Escape" && filtered) { e.preventDefault(); clear(); } }} />
+        {children && (
+          <details className="filter-panel">
+            <summary>Filters{filterCount ? ` (${filterCount})` : ""}</summary>
+            <div className="filter-pop">{children}</div>
+          </details>
+        )}
+        {filtered && <button type="button" className="btn" onClick={clear}>Clear</button>}
       </div>
       <p className="note" role="status">{showingLabel(shown, total, noun)}</p>
     </div>

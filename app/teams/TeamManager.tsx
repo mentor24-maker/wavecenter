@@ -113,7 +113,7 @@ export default function TeamManager({
         </p>
       ) : (
         <>
-        <TableSearch label="Search Teams" noun="team" query={query} onQuery={setQuery} onClear={() => setQuery("")}
+        <TableSearch label="Search" noun="team" query={query} onQuery={setQuery} onClear={() => setQuery("")}
           filtered={query.trim() !== ""} shown={matching.length} total={teams.length} />
         <div className="table-wrap">
         <table className="game members teams">
