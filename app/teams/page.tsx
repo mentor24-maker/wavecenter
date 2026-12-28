@@ -123,12 +123,10 @@ export default async function Teams() {
       <SiteHeader name={name} points={points} />
       <MessageProvider>
       <main>
-        <TitleRow title="Team Manager" />
-        <p>
-          Teams are groups of members who focus on specific parts of the WaveCenter project. Here is every
-          team and who is on it.{" "}
-          {manage ? "You can make, change and delete teams and their member lists." : "Only an admin or an editor can change the teams."}
-        </p>
+        <TitleRow
+          title="Team Manager"
+          description={manage ? "Every team and who is on it. You can make, change and delete teams and their members." : "Every team and who is on it. Only an admin or an editor can change the teams."}
+        />
         {loadError !== null ? (
           <p className="error" role="alert">The teams could not be loaded: {loadError}. Try reloading the page.</p>
         ) : (

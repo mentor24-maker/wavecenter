@@ -24,16 +24,15 @@ export default async function Website() {
       <SiteHeader {...load.header} />
       <MessageProvider>
       <main>
-        <TitleRow title="Website" trail={[{ label: "Admin", href: "/admin" }]} />
+        <TitleRow
+          title="Website"
+          trail={[{ label: "Admin", href: "/admin" }]}
+          description={load.ok ? "The pages of WaveCenter's website. A new page starts as a draft; click a name to change, publish or delete it." : undefined}
+        />
         {!load.ok ? (
           <p className={load.kind} role={load.kind === "error" ? "alert" : "status"}>{load.problem}</p>
         ) : (
           <>
-            <p className="note">
-              The pages of WaveCenter&apos;s website. A new page starts as a draft with nothing on it. Click a
-              page&apos;s name to rename it, change its address, publish it or delete it. Building a page&apos;s
-              sections and showing it at its address come next.
-            </p>
             <WebsitePages pages={load.pages} />
           </>
         )}

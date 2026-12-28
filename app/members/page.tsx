@@ -104,23 +104,24 @@ export default async function Members() {
       <SiteHeader name={name} isAdmin={role.error === null && mayOpenAdmin(role.value)} points={points} />
       <MessageProvider>
       <main>
-        <TitleRow title="Members" />
-        <p>
-          Everyone in WaveCenter and their role.{" "}
-          {actions.includes("change-role") ? "A role change saves as soon as you pick it." : "Only an admin can change a role."}
-          {actions.includes("message") && ` ${messageEnvelopeNote(brevoMailer() !== null && serviceAddressBook() !== null)}`}
-        </p>
-        <p className="note">
-          Task permissions decide what each role may do on tasks: Read task to see them, Create task to add one, Edit
-          task and Delete task for your own, and Edit anyone&apos;s task and Delete anyone&apos;s task for every
-          member&apos;s. Only a task&apos;s owner changes its points.
-        </p>
+        <TitleRow
+          title="Members"
+          description={actions.includes("change-role") ? "Everyone in WaveCenter and their role. A role change saves when you pick it." : "Everyone in WaveCenter and their role. Only an admin can change a role."}
+        />
 
         <div className="panel">
           <h2>Members</h2>
+          {actions.includes("message") && (
+            <p className="note">{messageEnvelopeNote(brevoMailer() !== null && serviceAddressBook() !== null)}</p>
+          )}
           <MemberList members={members} emails={emails} me={user.id} actions={actions} />
 
           <h2>Roles and Permissions</h2>
+          <p className="note">
+            Task permissions decide what each role may do on tasks: Read task to see them, Create task to add one, Edit
+            task and Delete task for your own, and Edit anyone&apos;s task and Delete anyone&apos;s task for every
+            member&apos;s. Only a task&apos;s owner changes its points.
+          </p>
           <PermissionTable lists={lists} />
         </div>
       </main>

@@ -91,16 +91,14 @@ export default async function Projects() {
       <SiteHeader name={name} isAdmin={isAdmin} points={points} />
       <MessageProvider>
       <main>
-        <TitleRow title="Projects" />
-        <p>
-          Projects is where members collaboratively curate projects, tags and threads to discuss and exchange ideas. The
-          aim of all the discussion is to produce proposals, which then appear on the{" "}
-          <Link href="/proposals">Proposals</Link> page.
-        </p>
-        <p className="note">
-          Projects are what members discuss; tags sort the discussions. Any member can add either one; the member who added a project or tag, or an admin, can change or delete it. Open a project, then its Discussion pod, to start a thread or join one.
-        </p>
+        <TitleRow
+          title="Projects"
+          description={<>Members discuss projects and sort them with tags; the best ideas become <Link href="/proposals">Proposals</Link>.</>}
+        />
         <ProjectLists projects={projects} tags={tags} />
+        <p className="note">
+          Any member can add a project or tag; whoever added it, or an admin, can change or delete it. Open a project, then its Discussion pod, to start a thread or join one.
+        </p>
       </main>
       </MessageProvider>
     </>

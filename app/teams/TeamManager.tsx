@@ -89,6 +89,7 @@ export default function TeamManager({
   return (
     <div className="panel">
       <h2>Teams</h2>
+      <p className="note">Teams are groups of members who focus on specific parts of the WaveCenter project.</p>
       {manage && !creating && (
         <TitleAction>
           <button className="btn btn-primary" type="button" onClick={() => setCreating(true)}>Create Team</button>
