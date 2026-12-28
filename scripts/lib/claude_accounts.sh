@@ -35,10 +35,16 @@ _first_account() {
   _with_lane_doppler "$DOPPLER_BIN" secrets get CLAUDE_ACCOUNT --plain --project "$TOKEN_PROJECT" --config "$TOKEN_CONFIG" 2>/dev/null | head -n 1
 }
 
+# Tests pin the clock with CLAUDE_ACCOUNTS_NOW (an epoch); unset on the Mini,
+# where the real clock is right. Prints `--now <epoch>` when pinned, else nothing.
+_pinned_now() {
+  case "${CLAUDE_ACCOUNTS_NOW:-}" in ''|*[!0-9]*) ;; *) printf '%s' "--now $CLAUDE_ACCOUNTS_NOW" ;; esac
+}
+
 # Marks an account out until an epoch (as a whole, or with $3 a model family,
 # for that model only); a failure is logged, never fatal.
 mark_claude_account_out() {
-  node "$REPO/scripts/lib/claudeAccounts.mjs" mark --record "$ACCOUNTS_OUT" --account "$1" --until "$2" ${3:+--model "$3"} 2>/dev/null \
+  node "$REPO/scripts/lib/claudeAccounts.mjs" mark --record "$ACCOUNTS_OUT" --account "$1" --until "$2" ${3:+--model "$3"} $(_pinned_now) 2>/dev/null \
     || echo "[loop-runner] $(date "+%H:%M:%S") could not write the Claude accounts record $ACCOUNTS_OUT" >> "$LOG"
 }
 
@@ -72,7 +78,7 @@ select_claude_account() {
   names="$(_stored_secret_names)"
   first="$(_first_account)"
   if [ -n "$names" ]; then
-    plan_line="$(printf '%s\n' "$names" | node "$REPO/scripts/lib/claudeAccounts.mjs" plan --record "$ACCOUNTS_OUT" --first "$first" --model "$PASS_MODEL_FAMILY" 2>/dev/null)"
+    plan_line="$(printf '%s\n' "$names" | node "$REPO/scripts/lib/claudeAccounts.mjs" plan --record "$ACCOUNTS_OUT" --first "$first" --model "$PASS_MODEL_FAMILY" $(_pinned_now) 2>/dev/null)"
     case "$plan_line" in
       "try "*)
         for acct in ${plan_line#try }; do
@@ -99,7 +105,7 @@ select_claude_account() {
         # Every account is in the record. Never sleep on the record alone: the
         # Settings cutoff or the check itself may have changed since. Ask once, of
         # the account whose reset is earliest; only a check that still says over sleeps.
-        earliest="$(printf '%s\n' "$names" | node "$REPO/scripts/lib/claudeAccounts.mjs" earliest --record "$ACCOUNTS_OUT" --first "$first" --model "$PASS_MODEL_FAMILY" 2>/dev/null)"
+        earliest="$(printf '%s\n' "$names" | node "$REPO/scripts/lib/claudeAccounts.mjs" earliest --record "$ACCOUNTS_OUT" --first "$first" --model "$PASS_MODEL_FAMILY" $(_pinned_now) 2>/dev/null)"
         if [ -n "$earliest" ]; then
           CLAUDE_TOKEN_KEY="CLAUDE_CODE_OAUTH_TOKEN_$earliest"
           CLAUDE_ACCOUNT_LABEL="$earliest"
@@ -117,7 +123,7 @@ select_claude_account() {
             else
               # Not over (under, off or unknown): the whole-account entry was stale. Use it.
               # Only that entry goes: the check says nothing about a model's own limit.
-              node "$REPO/scripts/lib/claudeAccounts.mjs" unmark --record "$ACCOUNTS_OUT" --account "$earliest" 2>/dev/null \
+              node "$REPO/scripts/lib/claudeAccounts.mjs" unmark --record "$ACCOUNTS_OUT" --account "$earliest" $(_pinned_now) 2>/dev/null \
                 || echo "[loop-runner] $(date "+%H:%M:%S") could not update the Claude accounts record $ACCOUNTS_OUT" >> "$LOG"
               CLAUDE_ACCOUNT_USED="$earliest"
               return 0
@@ -130,7 +136,7 @@ select_claude_account() {
     # is a sleep until the earliest reset; accounts that merely could not be read
     # fall through to today's behaviour.
     if [ "$tried_over" = 1 ] || [ "${plan_line%% *}" = "sleep" ]; then
-      plan_line="$(printf '%s\n' "$names" | node "$REPO/scripts/lib/claudeAccounts.mjs" plan --record "$ACCOUNTS_OUT" --first "$first" --model "$PASS_MODEL_FAMILY" ${cutoff:+--cutoff "$cutoff"} 2>/dev/null)"
+      plan_line="$(printf '%s\n' "$names" | node "$REPO/scripts/lib/claudeAccounts.mjs" plan --record "$ACCOUNTS_OUT" --first "$first" --model "$PASS_MODEL_FAMILY" ${cutoff:+--cutoff "$cutoff"} $(_pinned_now) 2>/dev/null)"
       case "$plan_line" in
         "sleep "*)
           plan_line="${plan_line#sleep }"

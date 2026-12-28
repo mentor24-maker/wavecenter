@@ -657,7 +657,7 @@ a.icon-button { text-decoration: none; }
 .field.field-beside { flex-direction: row; align-items: center; gap: var(--space-2); }
 .field.field-beside .field-label { min-width: var(--field-label-min, 0); max-width: var(--field-label-max); }
 /* The label is bold and small; the box inside it is not: typed text, examples and list choices stay at body weight and size. */
-.field :is(input, select, textarea) { font-weight: 400; font-size: 1rem; }
+.field :is(input, select, textarea) { font-weight: 400; font-size: var(--text-md); }
 /* A tick box or round button: the control on the left, its words on the right, one per line (6.7). */
 label.check, label.switch { display: inline-flex; flex-direction: row; align-items: center; gap: var(--space-2); }
 /* A form in a dialog never scrolls, least of all sideways (9.2): the dialog widens instead. */
@@ -799,11 +799,11 @@ button.icon-button .count {
 /* The Game page: the points total, and the rules and history tables. */
 .score { font-size: var(--text-xl); }
 .score b { font-size: var(--text-3xl); color: var(--accent); }
-table.game { width: 100%; border-collapse: collapse; margin: 0 0 var(--space); font-size: 0.95rem; }
-table.game th { text-align: left; font-size: 0.85rem; color: var(--muted); font-weight: 600; }
-table.game th, table.game td { padding: 0.5rem 0.5rem 0.5rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.game { width: 100%; border-collapse: collapse; margin: 0 0 var(--space); font-size: var(--text-base); }
+table.game th { text-align: left; font-size: var(--text-sm); color: var(--muted); font-weight: 600; }
+table.game th, table.game td { padding: var(--space-3) var(--space-3) var(--space-3) 0; border-bottom: 1px solid var(--line); vertical-align: top; }
 table.game .num { text-align: right; white-space: nowrap; padding-right: 0; }
-table.game .block { display: block; font-size: 0.9rem; }
+table.game .block { display: block; font-size: var(--text-base); }
 /* The Members table's header: the same dark blue bar as the task list's
    (above). The Game page's tables and the permissions grid stay plain. The
    first column steps in so its text clears the bar's edge. */
@@ -847,11 +847,11 @@ dialog.explore-dialog::backdrop { background: var(--black-55, rgb(0 0 0 / 0.55))
 .explore-body { flex: 1; min-height: 0; overflow: auto; }
 .explore-body > :last-child { margin-bottom: 0; }
 /* The compact table: tight padding and line height, so more rows fit. */
-table.game.compact { font-size: 0.9rem; line-height: 1.3; }
-table.game.compact th, table.game.compact td { padding: 0.2rem 0.6rem 0.2rem 0; }
-table.game .rule-vote { display: flex; gap: 0.4rem; align-items: center; margin-top: 0.2rem; }
+table.game.compact { font-size: var(--text-base); line-height: 1.3; }
+table.game.compact th, table.game.compact td { padding: var(--space-1) var(--space-3) var(--space-1) 0; }
+table.game .rule-vote { display: flex; gap: var(--space-2); align-items: center; margin-top: var(--space-1); }
 table.game .rule-vote input { width: 4.5rem; }
-table.game.compact .vote-gap { padding-left: 1rem; }
+table.game.compact .vote-gap { padding-left: var(--space-5); }
 table.game.compact .num { padding-right: 0; }
 /* A finished task's points pop-up (WC-300): on top of the Explore pop-up, never taller than the screen, scrolling inside. */
 dialog.points-dialog {
@@ -863,7 +863,7 @@ dialog.points-dialog {
 dialog.points-dialog::backdrop { background: var(--black-55, rgb(0 0 0 / 0.55)); }
 .points-inner { padding: var(--space-4) var(--space); }
 .points-inner .task-score { margin: 0; }
-table.game.compact .block { font-size: 0.85rem; }
+table.game.compact .block { font-size: var(--text-sm); }
 table.game.compact thead th { position: sticky; top: 0; background: var(--surface); }
 /* The finished-tasks table (WC-299): the Task column is capped so long
    titles wrap inside it, and the dates and points never wrap. The table is
@@ -890,7 +890,7 @@ table.game.members th.actions { text-align: center; }
 /* The Members page's roles-and-permissions grid: space between the permission columns. */
 table.grants .num { text-align: center; padding: var(--space-3) var(--space-4); }
 /* The Team Manager: a team's form and its member list, opened under its row. */
-.team-form, .proposal-form { max-width: 32rem; margin: 0.5rem 0 var(--space); }
+.team-form, .proposal-form { max-width: 32rem; margin: var(--space-3) 0 var(--space); }
 .team-form h3, .team-members h3, .proposal-form h3 { margin: 0 0 var(--space-1); font-size: var(--text-md); }
 .team-form p, .team-members p, .proposal-form p { margin: 0 0 var(--space-3); }
 /* The Proposals table: long titles and details wrap rather than widen it. */
@@ -1018,13 +1018,13 @@ td.member-actions .block { white-space: normal; }
 dialog.message-form {
   --surface: var(--level-1);
   background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: var(--radius);
-  padding: 1rem 1.25rem; width: max-content; min-width: min(32rem, 100%); max-width: min(75vw, 100%); white-space: normal; text-align: left;
+  padding: var(--space-5) var(--space-6); width: max-content; min-width: min(32rem, 100%); max-width: min(75vw, 100%); white-space: normal; text-align: left;
 }
 dialog.message-form::backdrop { background: var(--black-45, rgb(0 0 0 / 0.45)); }
 dialog.message-form h2 { margin-top: 0; }
-dialog.message-form label { display: block; margin-bottom: 0.75rem; font-weight: 600; }
-dialog.message-form input, dialog.message-form textarea { display: block; width: var(--field-w-long); max-width: 100%; margin-top: 0.25rem; font-weight: 400; }
-dialog.message-form .buttons { display: flex; gap: 1rem; align-items: center; }
+dialog.message-form label { display: block; margin-bottom: var(--space-4); font-weight: 600; }
+dialog.message-form input, dialog.message-form textarea { display: block; width: var(--field-w-long); max-width: 100%; margin-top: var(--space-1); font-weight: 400; }
+dialog.message-form .buttons { display: flex; gap: var(--space-5); align-items: center; }
 .messaging h3 { font-size: var(--text-md); margin: var(--space-4) 0 var(--space-2); }
 .message-compose { max-width: none; margin-bottom: var(--space-3); }
 .message-compose label { display: flex; flex-direction: column; gap: var(--space-1); font-weight: 600; }
@@ -1057,7 +1057,7 @@ table.messages .message-body p, table.messages .message-body ul, table.messages 
 table.messages .message-body ul, table.messages .message-body ol { padding-left: 1.5rem; }
 table.messages .message-body > :last-child { margin-bottom: 0; }
 table.messages .message-body a { color: var(--accent); }
-table.messages .error { margin: 0.25rem 0 0; }
+table.messages .error { margin: var(--space-1) 0 0; }
 table.messages tr.trashed > td { opacity: 0.7; }
 .star-mark, button.icon-button.starred { color: var(--star-ink); }
 .icon.filled { fill: currentColor; }
@@ -1092,13 +1092,13 @@ button.icon-button.expand .icon { width: 1rem; height: 1rem; }
 dialog.text-dialog {
   --surface: var(--level-1);
   background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: var(--radius);
-  padding: 1rem 1.25rem; width: max-content; min-width: min(48rem, 100%); max-width: min(75vw, 100%); white-space: normal; text-align: left;
+  padding: var(--space-5) var(--space-6); width: max-content; min-width: min(48rem, 100%); max-width: min(75vw, 100%); white-space: normal; text-align: left;
 }
 dialog.text-dialog::backdrop { background: var(--black-45, rgb(0 0 0 / 0.45)); }
 dialog.text-dialog h2 { margin-top: 0; }
 dialog.text-dialog textarea { display: block; width: 100%; }
-dialog.text-dialog p { margin: 0.5rem 0; }
-dialog.text-dialog .buttons { display: flex; gap: 1rem; align-items: center; margin-top: 0.75rem; }
+dialog.text-dialog p { margin: var(--space-3) 0; }
+dialog.text-dialog .buttons { display: flex; gap: var(--space-5); align-items: center; margin-top: var(--space-4); }
 /* The corner × of every dialog (Alphire UX 9.3), and the one removal question (WC-384, 9.1): as wide as its words, never wider than three quarters of the screen. */
 button.icon-button.dialog-close { position: absolute; top: var(--space-2); right: var(--space-2); }
 dialog.confirm-dialog {
@@ -1110,7 +1110,7 @@ dialog.confirm-dialog {
 dialog.confirm-dialog::backdrop { background: var(--black-45, rgb(0 0 0 / 0.45)); }
 dialog.confirm-dialog h2 { margin-top: 0; padding-right: 2.5rem; }
 dialog.confirm-dialog .confirm-words { max-width: 56ch; overflow-wrap: anywhere; }
-dialog.confirm-dialog .confirm-words p { margin: 0 0 0.5rem; }
+dialog.confirm-dialog .confirm-words p { margin: 0 0 var(--space-3); }
 dialog.link-dialog label { display: block; font-weight: 600; margin-bottom: 0.25rem; }
 dialog.link-dialog input { display: block; width: 100%; min-width: min(20rem, 100%); max-width: 100%; }
 .explore-bar button.dialog-close, .evolution-full-bar button.dialog-close { position: static; }
@@ -1519,23 +1519,23 @@ td.project-actions > * + * { margin-left: var(--space-3); }
 .calendar-head h3 { margin: 0; font-size: var(--text-lg); }
 .calendar-head button { font-size: var(--text-2xl); line-height: 1; padding: 0 var(--space-3); }
 table.calendar { width: 100%; table-layout: fixed; border-collapse: collapse; }
-table.calendar th { font-size: 0.8rem; color: var(--muted); text-align: center; padding: 0.25rem 0; }
-table.calendar td { padding: 2px; text-align: center; }
+table.calendar th { font-size: var(--text-sm); color: var(--muted); text-align: center; padding: var(--space-1) 0; }
+table.calendar td { padding: var(--space-1); text-align: center; }
 table.calendar td button {
-  width: 100%; min-height: 2.75rem; padding: 0.25rem; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  width: 100%; min-height: 2.75rem; padding: var(--space-1); display: flex; flex-direction: column; align-items: center; justify-content: center;
   background: var(--field); color: var(--fg); border: 1px solid transparent; border-radius: 6px; font-weight: 400; cursor: pointer;
 }
 table.calendar td button:hover { border-color: var(--accent); }
 table.calendar td.today button { border-color: var(--accent); font-weight: 700; }
 table.calendar td.has-meeting button { background: var(--level-2); }
-table.calendar .meeting-dot { font-size: 0.7rem; color: var(--accent); line-height: 1; }
+table.calendar .meeting-dot { font-size: var(--text-xs); color: var(--accent); line-height: 1; }
 /* Centred by hand: Chrome puts a tall dialog's spare room all above it, which sat it at the bottom of the window. */
 dialog.meeting-dialog { max-height: calc(100dvh - 2rem); overflow-y: auto; }
 dialog.meeting-dialog[open] { inset: 50% auto auto 50%; margin: 0; translate: -50% -50%; }
-dialog.meeting-dialog .meeting-list { list-style: none; padding: 0; margin: 0 0 0.5rem; }
-dialog.meeting-dialog .meeting-list > li { border-top: 1px solid var(--line); padding-top: 0.5rem; }
-dialog.meeting-dialog .meeting-list h3 { margin: 0 0 0.25rem; }
-dialog.meeting-dialog .task-facts { margin-bottom: 0.25rem; }
+dialog.meeting-dialog .meeting-list { list-style: none; padding: 0; margin: 0 0 var(--space-3); }
+dialog.meeting-dialog .meeting-list > li { border-top: 1px solid var(--line); padding-top: var(--space-3); }
+dialog.meeting-dialog .meeting-list h3 { margin: 0 0 var(--space-1); }
+dialog.meeting-dialog .task-facts { margin-bottom: var(--space-1); }
 .invite-picker { border: 1px solid var(--line); border-radius: var(--radius-chip); padding: var(--space-3) var(--space-4); margin: var(--space-3) 0 0; }
 .invite-picker ul { list-style: none; padding: 0; margin: 0; max-height: 12rem; overflow-y: auto; }
 .invite-picker li { padding: var(--space-1) 0; }
@@ -1690,8 +1690,8 @@ h4.site-heading { font-size: 1.1rem; }
    member's own row marked by an accent bar and a tint. */
 table.game.leaderboard tr.you td { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 table.game.leaderboard tr.you td:first-child { box-shadow: inset 4px 0 0 var(--accent); }
-table.game.leaderboard th.num, table.game.leaderboard td.num { padding-left: 0.75rem; }
-table.game.leaderboard td:last-child, table.game.leaderboard th:last-child { padding-right: 0.5rem; }
+table.game.leaderboard th.num, table.game.leaderboard td.num { padding-left: var(--space-4); }
+table.game.leaderboard td:last-child, table.game.leaderboard th:last-child { padding-right: var(--space-3); }
 .leaderboard-avatar { font-size: var(--text-lg); }
 .leaderboard-anonymous { color: var(--muted); }
 .leaderboard-you { color: var(--accent); }
@@ -1742,10 +1742,10 @@ table.game.leaderboard td:last-child, table.game.leaderboard th:last-child { pad
 .message-strip-item { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); margin: 0; border-radius: 0; }
 .message-strip-item.message-success {
   color: var(--message-success); background: var(--surface);
-  border: 1px solid var(--message-success); border-left-width: 4px; padding: 0.5rem 0.75rem;
+  border: 1px solid var(--message-success); border-left-width: 4px; padding: var(--space-3) var(--space-4);
 }
 .message-strip-item > span { min-width: 0; overflow-wrap: anywhere; }
-.message-close { flex: none; border: 0; background: transparent; color: inherit; font-size: 1.25rem; line-height: 1; cursor: pointer; padding: 0 0.25rem; }
+.message-close { flex: none; border: 0; background: transparent; color: inherit; font-size: var(--text-xl); line-height: 1; cursor: pointer; padding: 0 var(--space-1); }
 .kept-error { min-width: 0; overflow-wrap: anywhere; display: flex; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-1); }
 
 /* A row's room for its working line and older errors: none when it has neither. */
