@@ -340,7 +340,7 @@ html, body {
 /* The bell could not ring (app/ChatLink.tsx): its own line under the menu, dark behind so it reads on the picture. */
 .who .menu .bell-problem { flex-basis: 100%; max-width: 24rem; margin-left: auto; padding: 0.2rem 0.6rem;
   border-radius: var(--radius); background: var(--black-75); color: var(--on-picture); font-size: 0.8rem; text-align: right; }
-.who .account { display: flex; align-items: baseline; gap: 0.4rem; min-width: 0; max-width: 100%; line-height: 1.25; font-size: 0.8rem; }
+.who .account { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: 0.4rem; min-width: 0; max-width: 100%; line-height: 1.25; font-size: 0.8rem; }
 /* The member's name (a link to their Profile) and Log out share one line,
    as "Name | Log out"; a long name wraps onto a second line, never cut short (8.5). */
 .who .account a.quiet.name { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
@@ -696,6 +696,14 @@ main:not(.keeps-look) dialog form { max-width: 100%; overflow: visible; }
   .task.head .col-parent, .task.head .col-actions { display: none; }
 }
 
+@media (max-width: 45rem) {
+  /* Seven menu items leave no room for the name on a large phone or small tablet: the logo alone
+     still leads home, and its link keeps the "WaveCenter home" label. */
+  .brand span { display: none; }
+  /* The 90px rings would run into the menu; the bar stays 150px tall. */
+  .mark { width: 4rem; height: 4rem; }
+}
+
 @media (max-width: 30rem) {
   main { padding: 0.75rem 0.75rem calc(var(--space) * 2); }
   .site-inner { padding: 0.6rem 0.75rem; }
@@ -703,11 +711,6 @@ main:not(.keeps-look) dialog form { max-width: 100%; overflow: visible; }
   .tasks { --pad-x: 0.75rem; }
   .task.sub .col-title { padding-left: var(--space-4); }
   .task .col-priority { margin-left: 0; }
-  /* Seven menu items leave no room for the name on a phone: the logo alone
-     still leads home, and its link keeps the "WaveCenter home" label. */
-  .brand span { display: none; }
-  /* The 90px rings would run into the menu; the bar stays 150px tall. */
-  .mark { width: 4rem; height: 4rem; }
   /* Profile left the menu, so the name, points and Log out get a little more room. */
   .who .account { max-width: 15rem; flex-wrap: wrap; justify-content: flex-end; }
 }
@@ -1067,7 +1070,7 @@ table.messages tr.trashed > td { opacity: 0.7; }
   table.messages, table.messages tbody, table.messages tr, table.messages td { display: block; width: 100%; }
   table.messages thead { display: none; }
   table.messages tr { border-bottom: 1px solid var(--line); padding: var(--space-2) 0; }
-  table.messages td { border-bottom: 0; padding: var(--space-1) 0; width: auto; }
+  table.game.members.messages td, table.game.members.messages td:first-child { border-bottom: 0; padding: var(--space-1) 0; width: auto; }
   table.messages td[class*="col-"]::before { display: block; font-size: var(--text-sm); color: var(--muted); font-weight: 600; }
   table.messages td.col-direction::before { content: "Direction"; }
   table.messages td.col-member::before { content: "Member"; }
