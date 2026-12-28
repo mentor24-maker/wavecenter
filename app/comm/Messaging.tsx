@@ -27,6 +27,7 @@
  * sorting work on the messages already loaded (messageView.ts).
  */
 import SortHeading from "../SortHeading";
+import PhoneFilters from "../PhoneFilters";
 import { useRouter } from "next/navigation";
 import { Field } from "../Field";
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
@@ -301,24 +302,26 @@ function MessageTable({
             onChange={(e) => setFilter({ ...filter, text: e.target.value })}
           />
         </Field>
-        <Field label="Show">
-          <select
-            value={filter.direction}
-            onChange={(e) => setFilter({ ...filter, direction: e.target.value as MessageFilter["direction"] })}
-          >
-            <option value="all">All messages</option>
-            <option value="received">Received</option>
-            <option value="sent">Sent</option>
-          </select>
-        </Field>
-        <label className="check">
-          <input type="checkbox" checked={filter.starredOnly} onChange={(e) => setFilter({ ...filter, starredOnly: e.target.checked })} />
-          Starred Only
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={filter.showTrash} onChange={(e) => setFilter({ ...filter, showTrash: e.target.checked })} />
-          Show Trash{inTrash > 0 ? ` (${inTrash})` : ""}
-        </label>
+        <PhoneFilters count={(filter.direction !== "all" ? 1 : 0) + (filter.starredOnly ? 1 : 0) + (filter.showTrash ? 1 : 0)}>
+          <Field label="Show">
+            <select
+              value={filter.direction}
+              onChange={(e) => setFilter({ ...filter, direction: e.target.value as MessageFilter["direction"] })}
+            >
+              <option value="all">All messages</option>
+              <option value="received">Received</option>
+              <option value="sent">Sent</option>
+            </select>
+          </Field>
+          <label className="check">
+            <input type="checkbox" checked={filter.starredOnly} onChange={(e) => setFilter({ ...filter, starredOnly: e.target.checked })} />
+            Starred Only
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={filter.showTrash} onChange={(e) => setFilter({ ...filter, showTrash: e.target.checked })} />
+            Show Trash{inTrash > 0 ? ` (${inTrash})` : ""}
+          </label>
+        </PhoneFilters>
         {(filtering || filter.showTrash) && (
           <button type="button" className="btn btn-sm" onClick={() => setFilter(NO_MESSAGE_FILTER)}>Clear Filters</button>
         )}
@@ -356,9 +359,9 @@ function MessageTable({
                 const label = about(m);
                 return (
                   <tr key={m.id} className={m.trashed ? "trashed" : undefined} data-message-scope={`mark:${m.id}`}>
-                    <td className="note">{directionLabel(m.direction)}</td>
-                    <td>{m.direction === "self" ? <span className="note">You</span> : m.other}</td>
-                    <td className="message-subject">
+                    <td className="note col-direction">{directionLabel(m.direction)}</td>
+                    <td className="col-member">{m.direction === "self" ? <span className="note">You</span> : m.other}</td>
+                    <td className="message-subject col-subject">
                       <details>
                         <summary>
                           {m.starred && <span className="star-mark" role="img" aria-label="Starred">★ </span>}
@@ -369,7 +372,7 @@ function MessageTable({
                       </details>
                       <KeptErrors scope={`mark:${m.id}`} />
                     </td>
-                    <td className="note sent">{m.when}</td>
+                    <td className="note sent col-sent">{m.when}</td>
                     <td className="member-actions">
                       {m.direction !== "self" && (
                         <button type="button" className="icon-button" aria-label={`Reply to ${label}`} title="Reply" onClick={() => onReply(m)}>
