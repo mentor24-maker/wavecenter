@@ -849,7 +849,7 @@ dialog.explore-dialog {
   padding: 0; width: calc(100vw - 2rem); max-width: none; height: auto; max-height: calc(100vh - 2rem);
 }
 dialog.explore-dialog::backdrop { background: var(--black-55, rgb(0 0 0 / 0.55)); }
-.explore-inner { display: flex; flex-direction: column; max-height: calc(100vh - 2rem); box-sizing: border-box; padding: var(--space-4) var(--space); }
+.explore-inner { display: flex; flex-direction: column; max-height: calc(100vh - 2rem - 2px); box-sizing: border-box; padding: var(--space-4) var(--space); }
 .explore-bar { display: flex; align-items: center; gap: var(--space); margin-bottom: var(--space-3); }
 .explore-bar h2 { margin: 0; flex: 1; }
 .explore-body { flex: 1; min-height: 0; overflow: auto; }

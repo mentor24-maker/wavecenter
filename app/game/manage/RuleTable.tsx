@@ -206,20 +206,24 @@ export function RuleRow({ rule: stored, active, detail, hidden, onOpen }: {
     if (factorFormState(next) === "some") return;
     messages.retry(scope);
     const saving = messages.track(scope, "Saving…", () => saveScoringFactors(rule.kind, factorsFromForm(next)));
+    // A refused edit still open in this row keeps its refusal on screen, in the same message as the factors' result
+    // (one scope shows one message, so two would replace each other).
+    const stillRefused = () => (editing !== null && refusedDraft.current !== null && refusedDraft.current === draft && refusedText.current ? ` ${refusedText.current}` : "");
     startTransition(async () => {
       try {
         const result = await saving;
         if (!result.ok) {
-          messages.error(scope, `The factors of "${rule.name}" were not saved. ${result.error}`);
+          messages.error(scope, `The factors of "${rule.name}" were not saved. ${result.error}${stillRefused()}`);
           return;
         }
         setRule(result.rule);
         setFactors(factorFormOf(result.rule));
-        messages.success(scope, `The factors of "${result.rule.name}" were ${result.rule.factors ? "changed" : "cleared"}. Its points change only when an admin puts the Admin page's recalculation live.`);
-        // A refused edit is still open in this row: its refusal stays on screen beside the factors' result.
-        if (refusedDraft.current !== null && refusedText.current) messages.error(scope, refusedText.current);
+        const said = `The factors of "${result.rule.name}" were ${result.rule.factors ? "changed" : "cleared"}. Its points change only when an admin puts the Admin page's recalculation live.`;
+        const refusal = stillRefused();
+        if (refusal) messages.error(scope, `${said}${refusal}`);
+        else messages.success(scope, said);
       } catch {
-        messages.error(scope, UNREACHABLE);
+        messages.error(scope, `${UNREACHABLE}${stillRefused()}`);
       }
     });
   }
@@ -257,6 +261,7 @@ export function RuleRow({ rule: stored, active, detail, hidden, onOpen }: {
     const field = editing;
     if (!field || pending || cancelled.current) return;
     if (!isChanged(rule, field, draft)) {
+      refusedDraft.current = null;
       setEditing(null);
       return;
     }
@@ -353,7 +358,7 @@ export function RuleRow({ rule: stored, active, detail, hidden, onOpen }: {
               maxLength={FIELD_MAX[popup]}
               onSave={async (text) => {
                 const refused = await save(popup, text);
-                if (refused === null && editing === popup) setEditing(null);
+                if (refused === null && editing === popup) { refusedDraft.current = null; setEditing(null); }
                 return refused;
               }}
               onClose={() => setPopup(null)}
