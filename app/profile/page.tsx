@@ -109,12 +109,12 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
           </p>
         ) : (
           <>
-            {neverSaved && (
-              <p className="note" role="status">
-                You have not set up a profile yet, so you are <strong>Anonymous</strong>: no name, just an avatar.
-              </p>
-            )}
             <div className="panel">
+              {neverSaved && (
+                <p className="note" role="status">
+                  You have not set up a profile yet, so you are <strong>Anonymous</strong>: no name, just an avatar.
+                </p>
+              )}
               <ProfileForm initial={profile} />
             </div>
           </>
