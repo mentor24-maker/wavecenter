@@ -22,6 +22,7 @@ import {
   type CommentFilter,
   type TaskComment,
 } from "../../core/comments.ts";
+import PhoneFilters from "../PhoneFilters";
 import ConfirmDialog, { removalReason } from "../ConfirmDialog";
 import { changeComment, deleteComment, postComment } from "./actions";
 import AttachedFiles from "./AttachedFiles";
@@ -131,16 +132,18 @@ export default function Discussion({
               onChange={(e) => setFilter({ ...filter, text: e.target.value })}
             />
           </Field>
-          <Field label="Show">
-            <select
-              value={filter.kind}
-              onChange={(e) => setFilter({ ...filter, kind: e.target.value as CommentFilter["kind"] })}
-            >
-              <option value="both">Human and AI</option>
-              <option value="human">Human only</option>
-              <option value="ai">AI only</option>
-            </select>
-          </Field>
+          <PhoneFilters count={filter.kind !== "both" ? 1 : 0}>
+            <Field label="Show">
+              <select
+                value={filter.kind}
+                onChange={(e) => setFilter({ ...filter, kind: e.target.value as CommentFilter["kind"] })}
+              >
+                <option value="both">Human and AI</option>
+                <option value="human">Human only</option>
+                <option value="ai">AI only</option>
+              </select>
+            </Field>
+          </PhoneFilters>
           {filtering && (
             <button type="button" className="btn btn-sm" onClick={() => setFilter(NO_COMMENT_FILTER)}>Clear</button>
           )}
