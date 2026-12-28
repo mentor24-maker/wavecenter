@@ -709,7 +709,7 @@ main:not(.keeps-look) dialog form { max-width: 100%; overflow: visible; }
   /* The 90px rings would run into the menu; the bar stays 150px tall. */
   .mark { width: 4rem; height: 4rem; }
   /* Profile left the menu, so the name, points and Log out get a little more room. */
-  .who .account { max-width: 15rem; }
+  .who .account { max-width: 15rem; flex-wrap: wrap; justify-content: flex-end; }
 }
 
 /* Handing tasks to AI agents: the switch on the heading's line, the tick-box columns. */
@@ -1048,6 +1048,7 @@ dialog.message-form .buttons { display: flex; gap: var(--space-5); align-items: 
    scrolling sideways in a narrow column rather than squashing. A starred
    message's star is amber (5.0:1 on white); a trashed row, shown only with
    Show trash ticked, is dimmed. */
+table.messages { min-width: 34rem; }
 table.messages td.sent { white-space: nowrap; }
 table.messages summary { cursor: pointer; }
 table.messages .subject { font-weight: 600; overflow-wrap: anywhere; }
@@ -1059,6 +1060,20 @@ table.messages .message-body > :last-child { margin-bottom: 0; }
 table.messages .message-body a { color: var(--accent); }
 table.messages .error { margin: var(--space-1) 0 0; }
 table.messages tr.trashed > td { opacity: 0.7; }
+/* On a phone each message is a card, each cell under its own column name,
+   so no subject word splits and nothing scrolls sideways (WC-409). */
+@media (max-width: 40rem) {
+  table.messages { min-width: 0; }
+  table.messages, table.messages tbody, table.messages tr, table.messages td { display: block; width: 100%; }
+  table.messages thead { display: none; }
+  table.messages tr { border-bottom: 1px solid var(--line); padding: var(--space-2) 0; }
+  table.messages td { border-bottom: 0; padding: var(--space-1) 0; width: auto; }
+  table.messages td[class*="col-"]::before { display: block; font-size: var(--text-sm); color: var(--muted); font-weight: 600; }
+  table.messages td.col-direction::before { content: "Direction"; }
+  table.messages td.col-member::before { content: "Member"; }
+  table.messages td.col-subject::before { content: "Subject"; }
+  table.messages td.col-sent::before { content: "Sent"; }
+}
 .star-mark, button.icon-button.starred { color: var(--star-ink); }
 .icon.filled { fill: currentColor; }
 .filters label.check { display: inline-flex; align-items: center; gap: var(--space-1); white-space: nowrap; font-size: var(--text-base); }
@@ -1067,7 +1082,7 @@ table.messages tr.trashed > td { opacity: 0.7; }
    clicked, then a box in place; text cells have an expand button for the
    large pop-up. The table scrolls sideways on a narrow screen. */
 .rule-table-wrap { overflow-x: auto; margin: 0 0 var(--space); }
-table.rule-table { margin: 0; }
+table.rule-table { margin: 0; min-width: 67rem; }
 table.rule-table .col-name { width: 14rem; }
 table.rule-table .col-kind { width: 9rem; overflow-wrap: anywhere; font-size: var(--text-sm); }
 table.rule-table .col-points { width: 5.5rem; }
@@ -1077,8 +1092,9 @@ table.rule-table .col-status { width: 10rem; }
    carries its own column name, so nothing scrolls sideways (WC-409, Dane: "stack it"). */
 @media (max-width: 40rem) {
   .rule-table-wrap { overflow-x: visible; }
+  table.rule-table { min-width: 0; }
   table.rule-table, table.rule-table tbody, table.rule-table tr, table.rule-table td { display: block; width: 100%; }
-  table.rule-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  table.rule-table thead { display: none; }
   table.rule-table tr.rule-row { border-bottom: 1px solid var(--line); padding: var(--space-2) 0; }
   table.rule-table tr.rule-row[hidden] { display: none; }
   table.rule-table td { border-bottom: 0; padding: var(--space-1) 0; width: auto; }

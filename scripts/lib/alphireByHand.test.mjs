@@ -592,9 +592,15 @@ const LAYOUT_ONLY_IN_BREAKPOINT = [
   { selector: 'table.rule-table tbody', property: 'display', why: 'the Game rules table stacks into cards on a phone (WC-409); the wide table is the browser default' },
   { selector: 'table.rule-table tr', property: 'display', why: 'the Game rules table stacks into cards on a phone (WC-409); the wide table is the browser default' },
   { selector: 'table.rule-table td', property: 'display', why: 'the Game rules table stacks into cards on a phone (WC-409); the wide table is the browser default' },
-  { selector: 'table.rule-table thead', property: 'position', why: 'the Game rules table stacks into cards on a phone (WC-409); the wide table is the browser default' },
+  { selector: 'table.rule-table thead', property: 'display', why: 'the Game rules table stacks into cards on a phone (WC-409); the wide table is the browser default' },
   { selector: 'table.rule-table tr.rule-row[hidden]', property: 'display', why: 'the Game rules table stacks into cards on a phone (WC-409); the wide table is the browser default' },
   { selector: 'table.rule-table td[class*="col-"]::before', property: 'display', why: 'the Game rules table stacks into cards on a phone (WC-409); the wide table is the browser default' },
+  { selector: 'table.messages', property: 'display', why: 'the Comm messages table stacks into cards on a phone (WC-409); the wide table is the browser default' },
+  { selector: 'table.messages tbody', property: 'display', why: 'the Comm messages table stacks into cards on a phone (WC-409); the wide table is the browser default' },
+  { selector: 'table.messages tr', property: 'display', why: 'the Comm messages table stacks into cards on a phone (WC-409); the wide table is the browser default' },
+  { selector: 'table.messages td', property: 'display', why: 'the Comm messages table stacks into cards on a phone (WC-409); the wide table is the browser default' },
+  { selector: 'table.messages thead', property: 'display', why: 'the Comm messages table stacks into cards on a phone (WC-409); the wide table is the browser default' },
+  { selector: 'table.messages td[class*="col-"]::before', property: 'display', why: 'the Comm messages table stacks into cards on a phone (WC-409); the wide table is the browser default' },
 ];
 
 // ---- 10.6 real buttons and links; images have alt text ----
