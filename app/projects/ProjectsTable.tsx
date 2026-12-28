@@ -12,6 +12,7 @@
  */
 import ConfirmDialog from "../ConfirmDialog";
 import { Field } from "../Field";
+import PhoneFilters from "../PhoneFilters";
 import SortHeading from "../SortHeading";
 import Icon from "../Icon";
 import { useMessages } from "../MessageStrip";
@@ -69,16 +70,18 @@ export default function ProjectsTable({ projects }: { projects: ViewProject[] })
             onChange={(e) => setFilter({ ...filter, text: e.target.value })}
           />
         </Field>
-        <Field label="Parent">
-          <select value={filter.parent} onChange={(e) => setFilter({ ...filter, parent: e.target.value })}>
-            <option value="any">Any parent</option>
-            <option value="none">No parent</option>
-            {parents.map((p) => (
-              <option key={p.id} value={p.id}>Under {p.name}</option>
-            ))}
-            {chosenGone && <option value={filter.parent}>Under a project with no sub-projects now</option>}
-          </select>
-        </Field>
+        <PhoneFilters count={filter.parent !== "any" ? 1 : 0}>
+          <Field label="Parent">
+            <select value={filter.parent} onChange={(e) => setFilter({ ...filter, parent: e.target.value })}>
+              <option value="any">Any parent</option>
+              <option value="none">No parent</option>
+              {parents.map((p) => (
+                <option key={p.id} value={p.id}>Under {p.name}</option>
+              ))}
+              {chosenGone && <option value={filter.parent}>Under a project with no sub-projects now</option>}
+            </select>
+          </Field>
+        </PhoneFilters>
         {filtering && (
           <button type="button" className="btn btn-sm" onClick={() => setFilter(NO_PROJECT_FILTER)}>Clear Filters</button>
         )}
