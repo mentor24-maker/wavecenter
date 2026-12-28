@@ -1,3 +1,3 @@
-## 2026-12-27 — Decide whether the Teams calendar grid sits in a table wrap (#PR)
+## 2026-12-27 — Decide whether the Teams calendar grid sits in a table wrap (#370)
 
 The rulebook says every table sits in a scrolling, bordered frame (a "table wrap"). The walk of every screen found one table that does not: the month calendar in Teams' Meeting Manager. I looked at what the frame does (a border, a heading row that stays put, and scrolling inside the frame) and none of that suits a calendar, which is a grid of seven short columns of date buttons with no long list to scroll. So the calendar stays as it is, and row 8.3 of the rulebook now records it as a named exception with that reason. Nothing on screen changes.
