@@ -99,11 +99,10 @@ export default async function Profile({ searchParams }: { searchParams: Promise<
       <SiteHeader name={profile?.displayName?.trim() || (user.email ?? "you")} isAdmin={isAdmin} points={points} />
       <MessageProvider>
       <main>
-        <TitleRow title="Your Profile" />
-        <p>
-          Your profile starts completely anonymous. You choose what, if anything, other members can see.{" "}
-          <Link href="/privacy">Why WaveCenter puts privacy first</Link>
-        </p>
+        <TitleRow
+          title="Your Profile"
+          description={<>You start anonymous and choose what other members see. <Link href="/privacy">Why privacy comes first</Link></>}
+        />
         {readError !== null || !profile ? (
           <p className="error" role="alert">
             Your profile could not be loaded: {readError}. Nothing is shown so nothing wrong is saved over it; try reloading the page.
