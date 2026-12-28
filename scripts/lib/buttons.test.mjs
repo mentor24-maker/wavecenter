@@ -132,3 +132,20 @@ test('the button check sees what it should', () => {
   assert.deepEqual(found.map((b) => [hasKind(b.classText), isListed(b.classText)]), [[true, false], [false, false], [false, true]]);
   assert.equal(hasKind('"btn-sm"'), false);
 });
+
+// 3.8 (WC-412): an icon button is the 32px size, and the 24px size in a table cell.
+test('icon buttons are --icon-btn-size, and --icon-btn-size-sm in a table cell', () => {
+  const css = readFileSync(`${root}app/globals.css`, 'utf8');
+  const rule = (start) => {
+    const at = css.indexOf(start);
+    assert.ok(at >= 0, `app/globals.css has a rule starting ${start}`);
+    return css.slice(at, css.indexOf('}', at));
+  };
+  const base = rule('button.icon-button, a.icon-button, span.icon-button {');
+  assert.match(base, /width: var\(--icon-btn-size\)/);
+  assert.match(base, /height: var\(--icon-btn-size\)/);
+  assert.match(base, /border-radius: var\(--radius-sm\)/);
+  const cell = rule('td button.icon-button, td a.icon-button, td span.icon-button {');
+  assert.match(cell, /width: var\(--icon-btn-size-sm\)/);
+  assert.match(cell, /height: var\(--icon-btn-size-sm\)/);
+});

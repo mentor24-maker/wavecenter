@@ -122,7 +122,7 @@ export default function ProjectsTable({ projects }: { projects: ViewProject[] })
                   <time dateTime={t.createdAt}>{DATE.format(new Date(t.createdAt))}</time>
                 </td>
                 <td className="member-actions project-actions">
-                  <Link href={`/projects/items/${t.id}`} aria-label={`View ${t.name}`}>View</Link>
+                  <Link href={`/projects/items/${t.id}`} className="icon-button" aria-label={`View ${t.name}`} title="View"><Icon name="view" /></Link>
                   {t.mayChange ? (
                     <Link href={`/projects/items/${t.id}/edit`} className="icon-button" aria-label={`Edit ${t.name}`} title="Edit"><Icon name="edit" /></Link>
                   ) : (
