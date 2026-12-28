@@ -343,7 +343,7 @@ html, body {
 .who .account { display: flex; align-items: baseline; gap: 0.4rem; min-width: 0; max-width: 100%; line-height: 1.25; font-size: 0.8rem; }
 /* The member's name (a link to their Profile) and Log out share one line,
    as "Name | Log out"; a long name wraps onto a second line, never cut short (8.5). */
-.who .name { min-width: 0; overflow-wrap: anywhere; }
+.who .account a.quiet.name { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 /* An admin's Admin link sits on this line too, just before Log out
    ("Name · 1,234 points | Admin | Log out"), and never gives way to the name. */
 .who .sep, .who .account form, .who .account .admin { flex: none; }
