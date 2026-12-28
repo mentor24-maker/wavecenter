@@ -1,0 +1,3 @@
+## 2026-12-27 — Fix four small Game, Admin and My Points edge cases from the walk (#369)
+
+Four small rough spots found while walking the screens on a desktop. On Game Manage, changing a factor no longer wipes a refusal still showing for another edit in the same row, and a row now follows the rule when the page re-reads, so it cannot show an old value while the table sorts by the new one. On Admin, if "Put These Live" saves but the new list cannot be read, a message now says the table is out of date. On My Points, the Explore pop-up fits its content and only the pop-up scrolls, not the table inside it. No scoring changed.
