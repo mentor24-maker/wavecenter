@@ -177,6 +177,10 @@ export function RuleRow({ rule: stored, active, detail, hidden, onOpen }: {
   const refusedDraft = useRef<string | null>(null);
   // The words of that refusal, so a blocked click can show them again after the × closed them.
   const refusedText = useRef<string | null>(null);
+  // The words the open box (or large box) started with. Leaving a box whose words are still these is no edit,
+  // so it never saves them over a change another admin made since the box opened.
+  const openedWith = useRef<string | null>(null);
+  const popupOpenedWith = useRef<string | null>(null);
   // Half-changed factors and a save still running count as open too: the search must not hide a row still being changed.
   const savedFactors = factorFormOf(rule);
   const factorsChanged = FACTOR_KEYS.some((k) => factors[k] !== savedFactors[k]);
@@ -193,7 +197,7 @@ export function RuleRow({ rule: stored, active, detail, hidden, onOpen }: {
       messages.success(scope, `${FIELD_LABELS[field]} of "${result.rule.name}" was saved.`);
       return null;
     } catch {
-      return UNREACHABLE;
+      return `${FIELD_LABELS[field]} of "${rule.name}" was not saved. ${UNREACHABLE}`;
     }
   }
 
@@ -252,7 +256,9 @@ export function RuleRow({ rule: stored, active, detail, hidden, onOpen }: {
     }
     cancelled.current = false;
     refusedDraft.current = null;
-    setDraft(field === "points" ? String(rule.points) : rule[field]);
+    const opening = field === "points" ? String(rule.points) : rule[field];
+    openedWith.current = opening;
+    setDraft(opening);
     setEditing(field);
     messages.retry(scope);
   }
@@ -260,7 +266,7 @@ export function RuleRow({ rule: stored, active, detail, hidden, onOpen }: {
   function commit(fromBlur = false) {
     const field = editing;
     if (!field || pending || cancelled.current) return;
-    if (!isChanged(rule, field, draft)) {
+    if (!isChanged(rule, field, draft) || (openedWith.current !== null && draft === openedWith.current)) {
       refusedDraft.current = null;
       setEditing(null);
       return;
@@ -317,7 +323,7 @@ export function RuleRow({ rule: stored, active, detail, hidden, onOpen }: {
               {shown || <span className="note">Empty, click to add</span>}
             </button>
           )}
-          {isText && <ExpandButton label={`Open ${label} in a Large Box`} onClick={() => setPopup(field)} disabled={pending} />}
+          {isText && <ExpandButton label={`Open ${label} in a Large Box`} onClick={() => { popupOpenedWith.current = editing === field ? draft : String(rule[field]); setPopup(field); }} disabled={pending} />}
         </div>
       </td>
     );
@@ -357,6 +363,8 @@ export function RuleRow({ rule: stored, active, detail, hidden, onOpen }: {
               value={editing === popup ? draft : String(rule[popup])}
               maxLength={FIELD_MAX[popup]}
               onSave={async (text) => {
+                // Words unchanged since the large box opened are no edit: nothing is saved over a newer value.
+                if (popupOpenedWith.current !== null && text === popupOpenedWith.current) return null;
                 const refused = await save(popup, text);
                 if (refused === null && editing === popup) { refusedDraft.current = null; setEditing(null); }
                 return refused;

@@ -847,12 +847,14 @@ dialog.explore-dialog {
   --surface: var(--level-1);
   background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: var(--radius);
   padding: 0; width: calc(100vw - 2rem); max-width: none; height: fit-content; max-height: calc(100vh - 2rem);
+  /* Pinned to the top so a search that shortens the list moves only the bottom edge, not the search box. */
+  margin-top: var(--space); margin-bottom: auto;
 }
 dialog.explore-dialog::backdrop { background: var(--black-55, rgb(0 0 0 / 0.55)); }
 .explore-inner { display: flex; flex-direction: column; max-height: calc(100vh - 2rem - 2px); box-sizing: border-box; padding: var(--space-4) var(--space); }
 .explore-bar { display: flex; align-items: center; gap: var(--space); margin-bottom: var(--space-3); }
 .explore-bar h2 { margin: 0; flex: 1; }
-.explore-body { flex: 1; min-height: 0; overflow: auto; }
+.explore-body { flex: 1; min-height: 0; overflow: auto; scroll-padding-top: 3.5rem; }
 .explore-body > :last-child { margin-bottom: 0; }
 /* The pop-up scrolls, not the table inside it (one scroll at a time). */
 .explore-body .table-wrap { max-height: none; overflow: visible; }
