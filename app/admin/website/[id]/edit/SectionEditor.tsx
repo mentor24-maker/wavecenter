@@ -42,7 +42,7 @@
  * group a module has, under the section's settings. The editor draws each
  * column's modules inside a box with that style, as the public page does.
  */
-import Link from "next/link";
+import TitleRow from "../../../../TitleRow";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, useTransition, type CSSProperties, type MouseEvent } from "react";
 import {
@@ -421,8 +421,13 @@ export default function SectionEditor({ page: initial, pages, saved: initialSave
   return (
     <section aria-label="Section editor" className={open ? "builder with-panel" : "builder"}>
       <div className="builder-main">
-      <p className="note"><Link href={`/admin/website/${page.id}`} onClick={leaving}>← {page.name}</Link></p>
-      <h1>Edit sections: {page.name}</h1>
+      {/* The trail's links are the way out, so they ask first too (as the old back link did). */}
+      <div onClickCapture={(e) => { if ((e.target as HTMLElement).closest("a")) leaving(e); }}>
+        <TitleRow
+          title="Edit sections"
+          trail={[{ label: "Admin", href: "/admin" }, { label: "Website", href: "/admin/website" }, { label: page.name, href: `/admin/website/${page.id}` }]}
+        />
+      </div>
       <p className="note">
         A page is a stack of sections, top to bottom. Each section&apos;s layout splits it into cells, and each
         cell holds modules: headings, text, pictures and buttons. Choose a module to change it in the panel.

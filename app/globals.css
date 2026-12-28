@@ -340,10 +340,10 @@ html, body {
 /* The bell could not ring (app/ChatLink.tsx): its own line under the menu, dark behind so it reads on the picture. */
 .who .menu .bell-problem { flex-basis: 100%; max-width: 24rem; margin-left: auto; padding: 0.2rem 0.6rem;
   border-radius: var(--radius); background: var(--black-75); color: var(--on-picture); font-size: 0.8rem; text-align: right; }
-.who .account { display: flex; align-items: baseline; gap: 0.4rem; min-width: 0; max-width: 100%; line-height: 1.25; font-size: 0.8rem; }
+.who .account { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: 0.4rem; min-width: 0; max-width: 100%; line-height: 1.25; font-size: 0.8rem; }
 /* The member's name (a link to their Profile) and Log out share one line,
-   as "Name | Log out"; a long name is cut short with "…" so Log out stays on screen. */
-.who .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+   as "Name | Log out"; a long name wraps onto a second line, never cut short (8.5). */
+.who .account a.quiet.name { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 /* An admin's Admin link sits on this line too, just before Log out
    ("Name · 1,234 points | Admin | Log out"), and never gives way to the name. */
 .who .sep, .who .account form, .who .account .admin { flex: none; }
@@ -416,6 +416,7 @@ h3 {
 /* The trail above a bare title where pages nest (Alphire UX 4.2), and the one line under a title (4.3). */
 .trail { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2);
   margin: 0 0 var(--space-1); font-size: var(--text-sm); color: var(--ink-secondary); }
+.trail .crumb { min-width: 0; overflow-wrap: anywhere; }
 .trail a { color: var(--ink-secondary); }
 .trail [aria-current="page"] { color: var(--ink-secondary); }
 .trail .sep { color: var(--ink-muted); }
@@ -641,7 +642,8 @@ table.members button.sort, table.members [aria-sort] button.sort { color: var(--
 
 /* Edit, attach and delete: icon buttons, each named for screen readers and with a tooltip. */
 button.icon-button, a.icon-button, span.icon-button {
-  background: none; color: var(--accent); padding: 0.35rem; border-radius: 0.375rem;
+  background: none; color: var(--accent); padding: 0; border-radius: var(--radius-sm);
+  width: var(--icon-btn-size); height: var(--icon-btn-size); flex: none;
   display: inline-flex; align-items: center; justify-content: center; line-height: 0;
 }
 button.icon-button:hover:not(:disabled), a.icon-button:hover { background: color-mix(in srgb, var(--accent) 15%, transparent); }
@@ -649,6 +651,9 @@ button.icon-button.danger { color: var(--error); }
 button.icon-button.danger:hover:not(:disabled) { color: var(--error); background: var(--error-bg); }
 span.icon-button.disabled { color: var(--muted); cursor: not-allowed; }
 a.icon-button { text-decoration: none; }
+/* In a table row an icon button is the small size (Alphire UX 3.8): 24px, its icon 1rem. */
+td button.icon-button, td a.icon-button, td span.icon-button { width: var(--icon-btn-size-sm); height: var(--icon-btn-size-sm); }
+td .icon-button .icon { width: 1rem; height: 1rem; }
 .icon { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
 
 /* A field: its visible label and its box (`app/Field.tsx`). The label sits above a text box and beside a short setting. */
@@ -696,6 +701,14 @@ main:not(.keeps-look) dialog form { max-width: 100%; overflow: visible; }
   .task.head .col-parent, .task.head .col-actions { display: none; }
 }
 
+@media (max-width: 45rem) {
+  /* Seven menu items leave no room for the name on a large phone or small tablet: the logo alone
+     still leads home, and its link keeps the "WaveCenter home" label. */
+  .brand span { display: none; }
+  /* The 90px rings would run into the menu; the bar stays 150px tall. */
+  .mark { width: 4rem; height: 4rem; }
+}
+
 @media (max-width: 30rem) {
   main { padding: 0.75rem 0.75rem calc(var(--space) * 2); }
   .site-inner { padding: 0.6rem 0.75rem; }
@@ -703,13 +716,8 @@ main:not(.keeps-look) dialog form { max-width: 100%; overflow: visible; }
   .tasks { --pad-x: 0.75rem; }
   .task.sub .col-title { padding-left: var(--space-4); }
   .task .col-priority { margin-left: 0; }
-  /* Seven menu items leave no room for the name on a phone: the logo alone
-     still leads home, and its link keeps the "WaveCenter home" label. */
-  .brand span { display: none; }
-  /* The 90px rings would run into the menu; the bar stays 150px tall. */
-  .mark { width: 4rem; height: 4rem; }
   /* Profile left the menu, so the name, points and Log out get a little more room. */
-  .who .account { max-width: 15rem; }
+  .who .account { max-width: 15rem; flex-wrap: wrap; justify-content: flex-end; }
 }
 
 /* Handing tasks to AI agents: the switch on the heading's line, the tick-box columns. */
@@ -1060,6 +1068,20 @@ table.messages .message-body > :last-child { margin-bottom: 0; }
 table.messages .message-body a { color: var(--accent); }
 table.messages .error { margin: var(--space-1) 0 0; }
 table.messages tr.trashed > td { opacity: 0.7; }
+/* On a phone each message is a card, each cell under its own column name,
+   so no subject word splits and nothing scrolls sideways (WC-409). */
+@media (max-width: 40rem) {
+  table.messages { min-width: 0; }
+  table.messages, table.messages tbody, table.messages tr, table.messages td { display: block; width: 100%; }
+  table.messages thead { display: none; }
+  table.messages tr { border-bottom: 1px solid var(--line); padding: var(--space-2) 0; }
+  table.game.members.messages td, table.game.members.messages td:first-child { border-bottom: 0; padding: var(--space-1) 0; width: auto; }
+  table.messages td[class*="col-"]::before { display: block; font-size: var(--text-sm); color: var(--muted); font-weight: 600; }
+  table.messages td.col-direction::before { content: "Direction"; }
+  table.messages td.col-member::before { content: "Member"; }
+  table.messages td.col-subject::before { content: "Subject"; }
+  table.messages td.col-sent::before { content: "Sent"; }
+}
 .star-mark, button.icon-button.starred { color: var(--star-ink); }
 .icon.filled { fill: currentColor; }
 .filters label.check { display: inline-flex; align-items: center; gap: var(--space-1); white-space: nowrap; font-size: var(--text-base); }
@@ -1068,12 +1090,32 @@ table.messages tr.trashed > td { opacity: 0.7; }
    clicked, then a box in place; text cells have an expand button for the
    large pop-up. The table scrolls sideways on a narrow screen. */
 .rule-table-wrap { overflow-x: auto; margin: 0 0 var(--space); }
-table.rule-table { min-width: 67rem; margin: 0; }
+table.rule-table { margin: 0; min-width: 67rem; }
 table.rule-table .col-name { width: 14rem; }
 table.rule-table .col-kind { width: 9rem; overflow-wrap: anywhere; font-size: var(--text-sm); }
 table.rule-table .col-points { width: 5.5rem; }
 table.rule-table .col-points input { width: 5rem; }
 table.rule-table .col-status { width: 10rem; }
+/* On a phone each action is a card: the table's boxes stack, and each cell
+   carries its own column name, so nothing scrolls sideways (WC-409, Dane: "stack it"). */
+@media (max-width: 40rem) {
+  .rule-table-wrap { overflow-x: visible; }
+  table.rule-table { min-width: 0; }
+  table.rule-table, table.rule-table tbody, table.rule-table tr, table.rule-table td { display: block; width: 100%; }
+  table.rule-table thead { display: none; }
+  table.rule-table tr.rule-row { border-bottom: 1px solid var(--line); padding: var(--space-2) 0; }
+  table.rule-table tr.rule-row[hidden] { display: none; }
+  table.rule-table td { border-bottom: 0; padding: var(--space-1) 0; width: auto; }
+  table.rule-table td[class*="col-"]::before { display: block; font-size: var(--text-sm); color: var(--muted); font-weight: 600; }
+  table.rule-table td.col-name::before { content: "Name"; }
+  table.rule-table td.col-kind::before { content: "Kind"; }
+  table.rule-table td.col-points::before { content: "Points"; }
+  table.rule-table td.col-factors::before { content: "Factors"; }
+  table.rule-table td.col-description::before { content: "Description"; }
+  table.rule-table td.col-criteria::before { content: "What Counts"; }
+  table.rule-table td.col-status::before { content: "Status"; }
+  table.rule-table .col-factors, table.rule-table .col-status, table.rule-table .col-kind, table.rule-table .col-name, table.rule-table .col-points { width: auto; }
+}
 .rule-cell-inner { display: flex; align-items: flex-start; gap: var(--space-1); }
 .rule-cell-inner > input, .rule-cell-inner > textarea { flex: 1 1 auto; min-width: 0; width: 100%; }
 button.cell-edit {
@@ -1081,7 +1123,7 @@ button.cell-edit {
   padding: var(--space-2); border-radius: 0.375rem; cursor: text; white-space: pre-wrap; overflow-wrap: anywhere;
 }
 button.cell-edit:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 10%, transparent); }
-button.icon-button.expand { flex: none; padding: var(--space-1); }
+button.icon-button.expand { flex: none; }
 button.icon-button.expand .icon { width: 1rem; height: 1rem; }
 .rule-detail { margin-top: var(--space-2); font-size: var(--text-sm); }
 .rule-detail summary { cursor: pointer; color: var(--accent); }
@@ -1101,7 +1143,9 @@ dialog.text-dialog textarea { display: block; width: 100%; }
 dialog.text-dialog p { margin: var(--space-3) 0; }
 dialog.text-dialog .buttons { display: flex; gap: var(--space-5); align-items: center; margin-top: var(--space-4); }
 /* The corner × of every dialog (Alphire UX 9.3), and the one removal question (WC-384, 9.1): as wide as its words, never wider than three quarters of the screen. */
-button.icon-button.dialog-close { position: absolute; top: var(--space-2); right: var(--space-2); }
+button.icon-button.dialog-close { position: absolute; top: var(--space-2); right: var(--space-2); 
+  width: var(--icon-btn-size); height: var(--icon-btn-size); }
+button.icon-button.dialog-close .icon { width: 1.2rem; height: 1.2rem; }
 dialog.confirm-dialog {
   --surface: var(--level-1);
   background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: var(--radius);
@@ -1268,6 +1312,7 @@ table.recalc-table .change { text-align: center; white-space: nowrap; }
 /* Each factor number opens the reason behind it; a wide enough target to tap. */
 table.recalc-table button.factor-score { font: inherit; min-width: 1.75rem; min-height: 1.75rem; }
 table.rule-table .col-factors { width: 11rem; }
+@media (max-width: 40rem) { table.rule-table .col-factors { width: auto; } }
 table.rule-table .col-factors .factor { display: flex; align-items: center; gap: var(--space-1); margin: 0 0 var(--space-1); }
 table.rule-table .col-factors .factor label { display: flex; align-items: center; gap: var(--space-1); }
 table.rule-table .col-factors .factor span { width: 1rem; font-weight: 600; }
@@ -1766,6 +1811,20 @@ table.game.leaderboard td:last-child, table.game.leaderboard th:last-child { pad
 .table-search summary { cursor: pointer; padding: var(--space-1) var(--space-2); border: 1px solid var(--border-light); border-radius: 4px; }
 .table-search .filter-panel { position: relative; }
 .table-search .filter-pop { position: absolute; left: auto; right: 0; top: 100%; z-index: 3; display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-2); align-items: center; width: max-content; max-width: calc(100vw - 2rem); margin-top: var(--space-1); padding: var(--space-2); background: var(--bg-surface); color: inherit; border: 1px solid var(--border-light); border-radius: 6px; }
+.filters { position: relative; }
+.filters .filter-pop { position: absolute; right: 0; top: 100%; z-index: 3; display: flex; flex-direction: column; }
+/* A phone (8.10): Members, Projects and Tasks keep the search box, the Filters button and Clear on one row;
+   the other boxes fold into the panel under the button (app/PhoneFilters.tsx). */
+@media (max-width: 480px) {
+  .filters { flex-wrap: nowrap; gap: var(--space-1); font-size: var(--text-sm); }
+  .filters .field:has(input[type="search"]) { flex: 1 1 0; min-width: 0; }
+  .filters .btn, .filters .filter-panel summary { flex: none; white-space: nowrap; font-size: inherit; padding: var(--space-1) var(--space-2); }
+  .filters .filter-panel { flex: none; }
+  .filters .filter-panel summary { cursor: pointer; border: 1px solid var(--border-light); border-radius: 4px; }
+  .filters .filter-pop { gap: var(--space-2); width: max-content; max-width: calc(100vw - 2rem); margin-top: var(--space-1); padding: var(--space-2); background: var(--bg-surface); color: var(--fg); border: 1px solid var(--border-light); border-radius: 6px; }
+  .filters .filter-pop .field { flex: none; }
+  .filters .filter-pop .range { flex-wrap: wrap; }
+}
 /* Narrow screens (8.10): smaller words, less space, a tighter box, in that order. */
 @media (max-width: 480px) {
   .table-search .line { gap: 0.25rem; font-size: 0.8125rem; }

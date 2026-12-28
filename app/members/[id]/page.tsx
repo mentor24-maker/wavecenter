@@ -9,6 +9,9 @@ import { currentUser, SIGN_IN_CHECK_FAILED, supabaseForRequest } from "../../lib
 import SiteHeader from "../../SiteHeader";
 import TitleRow from "../../TitleRow";
 
+/** The trail under the title: a profile is reached from the leaderboard (Alphire UX 4.2). */
+const LEADERBOARD_TRAIL = [{ label: "Game", href: "/game" }, { label: "Leaderboard", href: "/game/leaderboard" }];
+
 type Read<T> = { value: T; error: null } | { value: null; error: string };
 
 async function read<T>(load: () => Promise<T>): Promise<Read<T>> {
@@ -48,7 +51,7 @@ export default async function MemberProfilePage({ params }: { params: Promise<{ 
       <>
         <SiteHeader />
         <main>
-          <TitleRow title="Member Profile" />
+          <TitleRow title="Member Profile" trail={LEADERBOARD_TRAIL} />
           <p className="error" role="alert">
             {!supabase ? "This copy of WaveCenter has no database settings, so there is no profile to show." : SIGN_IN_CHECK_FAILED}
           </p>
@@ -70,7 +73,7 @@ export default async function MemberProfilePage({ params }: { params: Promise<{ 
     <>
       <SiteHeader name={name} isAdmin={isAdmin} points={points} />
       <main>
-        <TitleRow title="Member Profile" />
+        <TitleRow title="Member Profile" trail={LEADERBOARD_TRAIL} />
         {profile.error !== null ? (
           <p className="error" role="alert">This profile could not be loaded: {profile.error}. Try reloading the page.</p>
         ) : profile.value === null ? (
@@ -83,9 +86,6 @@ export default async function MemberProfilePage({ params }: { params: Promise<{ 
             This is how other members see you. <Link href="/profile">Change your profile</Link>
           </p>
         )}
-        <p>
-          <Link href="/game/leaderboard">Back to the leaderboard</Link>
-        </p>
       </main>
     </>
   );
