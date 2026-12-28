@@ -846,7 +846,7 @@ button.pod-explore { align-self: flex-start; margin-top: auto; }
 dialog.explore-dialog {
   --surface: var(--level-1);
   background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: var(--radius);
-  padding: 0; width: calc(100vw - 2rem); max-width: none; height: auto; max-height: calc(100vh - 2rem);
+  padding: 0; width: calc(100vw - 2rem); max-width: none; height: fit-content; max-height: calc(100vh - 2rem);
 }
 dialog.explore-dialog::backdrop { background: var(--black-55, rgb(0 0 0 / 0.55)); }
 .explore-inner { display: flex; flex-direction: column; max-height: calc(100vh - 2rem - 2px); box-sizing: border-box; padding: var(--space-4) var(--space); }
