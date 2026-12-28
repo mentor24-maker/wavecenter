@@ -588,6 +588,13 @@ const LAYOUT_ONLY_IN_BREAKPOINT = [
   { selector: '.chat-dates', property: 'flex-direction', why: 'stacks the dates on a phone; the wide row is the default' },
   { selector: '.chat-window.showing-conversation .chat-list', property: 'display', why: 'a phone shows the list or the conversation, one at a time; wide screens show both by default' },
   { selector: '.table-search .line > label:first-child', property: 'position', why: 'hides the search label off-screen on the narrowest phones; the filter bar stays one row' },
+  { selector: 'table.rule-table', property: 'display', why: 'the Game rules table stacks into cards on a phone (WC-409); the wide table is the browser default' },
+  { selector: 'table.rule-table tbody', property: 'display', why: 'the Game rules table stacks into cards on a phone (WC-409); the wide table is the browser default' },
+  { selector: 'table.rule-table tr', property: 'display', why: 'the Game rules table stacks into cards on a phone (WC-409); the wide table is the browser default' },
+  { selector: 'table.rule-table td', property: 'display', why: 'the Game rules table stacks into cards on a phone (WC-409); the wide table is the browser default' },
+  { selector: 'table.rule-table thead', property: 'position', why: 'the Game rules table stacks into cards on a phone (WC-409); the wide table is the browser default' },
+  { selector: 'table.rule-table tr.rule-row[hidden]', property: 'display', why: 'the Game rules table stacks into cards on a phone (WC-409); the wide table is the browser default' },
+  { selector: 'table.rule-table td[class*="col-"]::before', property: 'display', why: 'the Game rules table stacks into cards on a phone (WC-409); the wide table is the browser default' },
 ];
 
 // ---- 10.6 real buttons and links; images have alt text ----

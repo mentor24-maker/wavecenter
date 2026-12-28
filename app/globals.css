@@ -1073,6 +1073,25 @@ table.rule-table .col-kind { width: 9rem; overflow-wrap: anywhere; font-size: va
 table.rule-table .col-points { width: 5.5rem; }
 table.rule-table .col-points input { width: 5rem; }
 table.rule-table .col-status { width: 10rem; }
+/* On a phone each action is a card: the table's boxes stack, and each cell
+   carries its own column name, so nothing scrolls sideways (WC-409, Dane: "stack it"). */
+@media (max-width: 40rem) {
+  .rule-table-wrap { overflow-x: visible; }
+  table.rule-table, table.rule-table tbody, table.rule-table tr, table.rule-table td { display: block; width: 100%; }
+  table.rule-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  table.rule-table tr.rule-row { border-bottom: 1px solid var(--line); padding: var(--space-2) 0; }
+  table.rule-table tr.rule-row[hidden] { display: none; }
+  table.rule-table td { border-bottom: 0; padding: var(--space-1) 0; width: auto; }
+  table.rule-table td[class*="col-"]::before { display: block; font-size: var(--text-sm); color: var(--muted); font-weight: 600; }
+  table.rule-table td.col-name::before { content: "Name"; }
+  table.rule-table td.col-kind::before { content: "Kind"; }
+  table.rule-table td.col-points::before { content: "Points"; }
+  table.rule-table td.col-factors::before { content: "Factors"; }
+  table.rule-table td.col-description::before { content: "Description"; }
+  table.rule-table td.col-criteria::before { content: "What Counts"; }
+  table.rule-table td.col-status::before { content: "Status"; }
+  table.rule-table .col-factors, table.rule-table .col-status, table.rule-table .col-kind, table.rule-table .col-name, table.rule-table .col-points { width: auto; }
+}
 .rule-cell-inner { display: flex; align-items: flex-start; gap: var(--space-1); }
 .rule-cell-inner > input, .rule-cell-inner > textarea { flex: 1 1 auto; min-width: 0; width: 100%; }
 button.cell-edit {
@@ -1267,6 +1286,7 @@ table.recalc-table .change { text-align: center; white-space: nowrap; }
 /* Each factor number opens the reason behind it; a wide enough target to tap. */
 table.recalc-table button.factor-score { font: inherit; min-width: 1.75rem; min-height: 1.75rem; }
 table.rule-table .col-factors { width: 11rem; }
+@media (max-width: 40rem) { table.rule-table .col-factors { width: auto; } }
 table.rule-table .col-factors .factor { display: flex; align-items: center; gap: var(--space-1); margin: 0 0 var(--space-1); }
 table.rule-table .col-factors .factor label { display: flex; align-items: center; gap: var(--space-1); }
 table.rule-table .col-factors .factor span { width: 1rem; font-weight: 600; }
