@@ -154,13 +154,22 @@ export function RuleRow({ rule: stored, active, detail, hidden, onOpen }: {
   onOpen?: (open: boolean) => void;
 }) {
   const [rule, setRule] = useState(stored);
+  const [factors, setFactors] = useState<FactorForm>(() => factorFormOf(stored));
+  // The page re-reads after another admin's change: the row shows what the table sorts by, not an old copy.
+  const [seen, setSeen] = useState(stored);
+  if (seen !== stored) {
+    setSeen(stored);
+    if (JSON.stringify(seen) !== JSON.stringify(stored)) {
+      setRule(stored);
+      setFactors((now) => (FACTOR_KEYS.some((k) => now[k] !== factorFormOf(rule)[k]) ? now : factorFormOf(stored)));
+    }
+  }
   const [editing, setEditing] = useState<RuleField | null>(null);
   const [draft, setDraft] = useState("");
   const [popup, setPopup] = useState<RuleField | null>(null);
   const messages = useMessages();
   const scope = `rule:${stored.kind}`;
   const [pending, startTransition] = useTransition();
-  const [factors, setFactors] = useState<FactorForm>(() => factorFormOf(stored));
   const [reasonPopup, setReasonPopup] = useState<FactorKey | null>(null);
   // Escape unmounts the box; a blur that follows must not save it.
   const cancelled = useRef(false);
@@ -207,6 +216,8 @@ export function RuleRow({ rule: stored, active, detail, hidden, onOpen }: {
         setRule(result.rule);
         setFactors(factorFormOf(result.rule));
         messages.success(scope, `The factors of "${result.rule.name}" were ${result.rule.factors ? "changed" : "cleared"}. Its points change only when an admin puts the Admin page's recalculation live.`);
+        // A refused edit is still open in this row: its refusal stays on screen beside the factors' result.
+        if (refusedDraft.current !== null && refusedText.current) messages.error(scope, refusedText.current);
       } catch {
         messages.error(scope, UNREACHABLE);
       }

@@ -838,14 +838,16 @@ button.pod-explore { align-self: flex-start; margin-top: auto; }
 dialog.explore-dialog {
   --surface: var(--level-1);
   background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: var(--radius);
-  padding: 0; width: calc(100vw - 2rem); max-width: none; height: calc(100vh - 2rem); max-height: none;
+  padding: 0; width: calc(100vw - 2rem); max-width: none; height: auto; max-height: calc(100vh - 2rem);
 }
 dialog.explore-dialog::backdrop { background: var(--black-55, rgb(0 0 0 / 0.55)); }
-.explore-inner { display: flex; flex-direction: column; height: 100%; padding: var(--space-4) var(--space); }
+.explore-inner { display: flex; flex-direction: column; max-height: calc(100vh - 2rem); box-sizing: border-box; padding: var(--space-4) var(--space); }
 .explore-bar { display: flex; align-items: center; gap: var(--space); margin-bottom: var(--space-3); }
 .explore-bar h2 { margin: 0; flex: 1; }
 .explore-body { flex: 1; min-height: 0; overflow: auto; }
 .explore-body > :last-child { margin-bottom: 0; }
+/* The pop-up scrolls, not the table inside it (one scroll at a time). */
+.explore-body .table-wrap { max-height: none; overflow: visible; }
 /* The compact table: tight padding and line height, so more rows fit. */
 table.game.compact { font-size: var(--text-base); line-height: 1.3; }
 table.game.compact th, table.game.compact td { padding: var(--space-1) var(--space-3) var(--space-1) 0; }

@@ -75,6 +75,8 @@ export default function RecalculatePoints() {
         }
         say(scope, applied(result.value));
         if (again?.ok) setRows(again.value);
+        // The save stands, but the table on screen is the old one: say so rather than leave it looking unchanged.
+        else messages.error("recalculate", `The new list could not be read, so the table below is out of date. ${again && !again.ok ? again.error : UNREACHABLE} Click “Recalculate Action Points” to read it again.`);
       } catch {
         messages.error(scope, `${UNREACHABLE} Nothing was saved.`);
       }
