@@ -103,7 +103,7 @@ export default function TagsTable({ tags }: { tags: ViewTag[] }) {
                   <time dateTime={t.createdAt}>{DATE.format(new Date(t.createdAt))}</time>
                 </td>
                 <td className="member-actions project-actions">
-                  <Link href={`/projects/tags/${t.id}`} aria-label={`View ${t.name}`}>View</Link>
+                  <Link href={`/projects/tags/${t.id}`} className="icon-button" aria-label={`View ${t.name}`} title="View"><Icon name="view" /></Link>
                   {t.mayChange ? (
                     <Link href={`/projects/tags/${t.id}/edit`} className="icon-button" aria-label={`Edit ${t.name}`} title="Edit"><Icon name="edit" /></Link>
                   ) : (
