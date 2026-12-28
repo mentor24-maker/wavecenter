@@ -69,6 +69,26 @@ dark.
   in the tickets that restyle titles, buttons, forms and tables, each of which
   must show a published page unchanged. Checked by comparing computed styles
   of a page built from all 14 module kinds, light and dark, before and after.
+  **Compared on 2026-12-27 (WC-408)**: main before the Alphire work (`86929da`)
+  against main at `3129229` (after #358 to #366), every element's computed
+  styles, on a local stand-in with made-up data, at 1440 and 390 pixels, light
+  and dark, as a visitor and as a signed-in member, at normal and large
+  (24px) browser text. The page held all 14 module kinds (heading, text,
+  image, button, leaderboard, completed tasks, latest members, timeline, poll,
+  word cloud, quiz, video, video table, working tasks), each checked to draw
+  something (the video and video table with real YouTube addresses, the table
+  scrolling), plus an answered poll and an answered quiz. Modules are named by
+  their section, not by CSS class. Heading, text, picture, button, video,
+  video table and word cloud have no difference at all. The only value that
+  differs inside any module is `overflow-wrap`, `normal` to `anywhere`, on the
+  note lines and "Sign in" links of the leaderboard, completed tasks, working
+  tasks, latest members, timeline, poll and quiz modules (the shared `.note`
+  rule, WC-402). It only changes where a word longer than its box breaks.
+  In the page header "Log out" became "Log Out", about 2px wider. Home's own
+  boxes, buttons and headings moved onto the shared steps by design: box
+  padding 17.6px / 18.4px to 16px, box and section headings 13.6px to 13.12px,
+  the visually hidden page title 28px to 24px, and the landing page's Log In
+  button from 38.4px tall with 16px words to 32px tall with 13.12px words.
 - **Dane's own choices keep their look**: the folded, darker Add Task box, grey
   done rows with a black title, the dark blue table headings.
 - **Counted but not changed yet**: every other written-out font size and spacing value is counted by `SIZE_CEILING` in `scripts/lib/alphireUx.test.mjs`. The rules left out of the count are the ones named in `SIZE_EXCEPTIONS`: the header, Home and landing pictures, the Timeline slider, and everything published (`.site` and the `.site-*` modules: video, button, poll, leaderboard, section, headings and the rest). The admin form `.site-page-form` is not published, so it is counted. Shared element rules (label, input and the like) are counted but held: a later ticket must not move them onto a step without comparing a published page's computed styles. A `:not(...)` part of a selector never makes it an exception.
@@ -194,7 +214,7 @@ any row is missing; or if an **Open** row names no follow-up ticket. The words:
 - **Met**: a check in `npm run verify` fails if the rule breaks. The check is named.
 - **By hand**: done, and written down in this file or a ticket, but nothing checks it yet.
 - **Exception**: held on purpose, with its reason and who chose it.
-- **Open**: not yet met or not yet looked at. WC-408 (published pages), WC-409 (phone leftovers), WC-412 (icon buttons and row actions), WC-413 (trails on nested pages), WC-415 (the Teams calendar outside a wrap), WC-416 (text under the title), WC-410 (Dane's call on the gold borders) or WC-400 (written-out sizes) settles it.
+- **Open**: not yet met or not yet looked at. WC-408 (published pages), WC-409 (phone leftovers), WC-412 (icon buttons and row actions), WC-413 (trails on nested pages), WC-415 (the Teams calendar outside a wrap), WC-416 (text under the title) or WC-400 (written-out sizes) settles it.
 
 | Rule | What it asks | Status | What checks it | Notes |
 |---|---|---|---|---|
@@ -208,7 +228,7 @@ any row is missing; or if an **Open** row names no follow-up ticket. The words:
 | 2.4 | Text readable on what it sits on | Met | `scripts/lib/alphireUx.test.mjs` | 4.5 to 1 on every box level, both modes |
 | 2.5 | The system font | Exception | `scripts/lib/alphireUx.test.mjs` | WaveCenter keeps its own `--font-sans` (Dane, 2026-12-25) |
 | 2.6 | An app's own tokens come after the shared ones | Met | `scripts/lib/alphireUx.test.mjs` | The shared file loads first |
-| 2.7 | Dark borders, 4.5 to 1 against their background | Open | `scripts/lib/alphireUx.test.mjs` | The gold hairline measures 3.0 to 4.1 on the box levels in light mode and 3.5 to 6.0 in dark: Dane's call, in WC-410 |
+| 2.7 | Dark borders, 4.5 to 1 against their background | Exception | `scripts/lib/alphireUx.test.mjs` | WaveCenter keeps its gold hairline: it measures 3.0 to 4.1 to 1 on the box levels in light mode and 3.5 to 6.0 in dark, the 3 to 1 bar web accessibility sets for outlines. Dane chose "keep as exception" (WC-410, 2026-12-27). Nothing on screen changes |
 | 3.1 | Every button is `btn` plus a kind | Open | `scripts/lib/buttons.test.mjs` | 77 buttons in 15 files are still counted as not moved (`buttons.pending.json`), most in the page editor and published pages, which are held: WC-408 |
 | 3.2 | The four kinds | Met | `scripts/lib/alphireByHand.test.mjs` | A button reading Save must be `btn-save`, one reading Delete or Remove `btn-danger`; the removal question's red button and outlined Cancel are held. The test reads the words in a button, including both sides of `{pending ? "Saving…" : "Save"}` and a prop named `saveLabel` or `submitLabel` (read as Save); it cannot tell that a button with other words has the right kind |
 | 3.3 | Two heights | Met | `scripts/lib/alphireByHand.test.mjs` | `.btn` is `--btn-height` (32px) and `.btn-sm` `--btn-height-sm` (24px); a kind sets only colour names, and a height is set only in the one base `.btn` rule and the one base `.btn-sm` rule, outside any `@media`. Exceptions: `.calendar-head button` makes the Teams month arrows (`btn btn-sm`) 26px tall, not 24px; any other `<box> button` rule must be listed in the test |
