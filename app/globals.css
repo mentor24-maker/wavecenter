@@ -1105,7 +1105,9 @@ dialog.text-dialog textarea { display: block; width: 100%; }
 dialog.text-dialog p { margin: var(--space-3) 0; }
 dialog.text-dialog .buttons { display: flex; gap: var(--space-5); align-items: center; margin-top: var(--space-4); }
 /* The corner × of every dialog (Alphire UX 9.3), and the one removal question (WC-384, 9.1): as wide as its words, never wider than three quarters of the screen. */
-button.icon-button.dialog-close { position: absolute; top: var(--space-2); right: var(--space-2); }
+button.icon-button.dialog-close { position: absolute; top: var(--space-2); right: var(--space-2); 
+  width: var(--icon-btn-size); height: var(--icon-btn-size); }
+button.icon-button.dialog-close .icon { width: 1.2rem; height: 1.2rem; }
 dialog.confirm-dialog {
   --surface: var(--level-1);
   background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: var(--radius);

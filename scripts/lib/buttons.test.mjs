@@ -148,4 +148,8 @@ test('icon buttons are --icon-btn-size, and --icon-btn-size-sm in a table cell',
   const cell = rule('td button.icon-button, td a.icon-button, td span.icon-button {');
   assert.match(cell, /width: var\(--icon-btn-size-sm\)/);
   assert.match(cell, /height: var\(--icon-btn-size-sm\)/);
+  // The corner × of a pop-up is a dialog's, not a row's: 32px even when the pop-up is drawn inside a cell.
+  const close = rule('button.icon-button.dialog-close {');
+  assert.match(close, /width: var\(--icon-btn-size\)/);
+  assert.match(close, /height: var\(--icon-btn-size\)/);
 });

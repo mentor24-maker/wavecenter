@@ -204,6 +204,7 @@ function SendMessage({ recipients, blocked, draft }: { recipients: Recipient[]; 
 const ICON_PATHS = {
   reply: "M10 8L4 13l6 5M4 13h10a6 6 0 0 1 6 6v1",
   star: "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z",
+  restore: "M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11",
   trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6",
 };
 
@@ -387,8 +388,15 @@ function MessageTable({
                         <Icon name="star" filled={m.starred} />
                       </button>
                       {m.trashed ? (
-                        <button type="button" className="btn btn-sm" disabled={busy} onClick={() => mark(m, { trashed: false })} aria-label={`Restore ${label} from your trash`}>
-                          Restore
+                        <button
+                          type="button"
+                          className="icon-button"
+                          aria-label={`Restore ${label} from your trash`}
+                          title="Restore: Put It Back in Your Messages"
+                          disabled={busy}
+                          onClick={() => mark(m, { trashed: false })}
+                        >
+                          <Icon name="restore" />
                         </button>
                       ) : (
                         <button
