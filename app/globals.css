@@ -416,6 +416,7 @@ h3 {
 /* The trail above a bare title where pages nest (Alphire UX 4.2), and the one line under a title (4.3). */
 .trail { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2);
   margin: 0 0 var(--space-1); font-size: var(--text-sm); color: var(--ink-secondary); }
+.trail .crumb { min-width: 0; overflow-wrap: anywhere; }
 .trail a { color: var(--ink-secondary); }
 .trail [aria-current="page"] { color: var(--ink-secondary); }
 .trail .sep { color: var(--ink-muted); }

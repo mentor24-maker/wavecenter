@@ -110,9 +110,6 @@ export default async function MeetingAnswerPage({
           <AnswerForm meetingId={meeting.id} picked={picked ?? response} />
         </>
       )}
-      <p className="note">
-        <Link href="/teams">See every meeting on the Teams page</Link>
-      </p>
     </Shell>
   );
 }
@@ -123,7 +120,7 @@ function Shell({ name, points, children }: { name?: string | null; points?: Head
       <SiteHeader name={name} points={points} />
       <MessageProvider>
         <main>
-          <TitleRow title="Meeting Invitation" />
+          <TitleRow title="Meeting Invitation" trail={[{ label: "Teams", href: "/teams" }]} />
           {children}
         </main>
       </MessageProvider>
