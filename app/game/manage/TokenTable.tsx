@@ -15,6 +15,7 @@
 import { useState, useTransition, type FormEvent } from "react";
 import { TOKEN_DIAMETER_MAX, TOKEN_DIAMETER_MIN, TOKEN_NAME_MAX, type TokenSize } from "../../../core/tokens.ts";
 import ConfirmDialog from "../../ConfirmDialog";
+import Icon from "../../Icon";
 import { KeptErrors, useMessages, WorkingLine } from "../../MessageStrip";
 import SortHeading, { type ColumnSort } from "../../SortHeading";
 import { nextColumnSort, sortRows } from "../../tableSort";
@@ -143,12 +144,12 @@ function SizeRow({ size }: { size: TokenSize }) {
           <td>{size.diameter} px</td>
           <td>{size.minPoints}+ points</td>
           <td className="token-buttons">
-            <button type="button" className="btn btn-sm" aria-label={`Preview ${size.name}`} onClick={(e) => {
+            <button type="button" className="icon-button" aria-label={`Preview ${size.name}`} title="Preview" onClick={(e) => {
               const box = e.currentTarget.getBoundingClientRect();
               playToken({ points: size.minPoints, sizes: [size], from: { x: box.left + box.width / 2, y: box.top + box.height / 2 }, preview: true });
-            }}>Preview</button>
-            <button type="button" className="btn btn-sm" onClick={() => { setForm(formOf(size)); messages.retry(scope); }} disabled={pending}>Edit</button>
-            <button type="button" className="btn btn-danger btn-sm" onClick={() => setAsking(true)} disabled={pending}>Remove</button>
+            }}><Icon name="preview" /></button>
+            <button type="button" className="icon-button" aria-label={`Edit ${size.name}`} title="Edit" onClick={() => { setForm(formOf(size)); messages.retry(scope); }} disabled={pending}><Icon name="edit" /></button>
+            <button type="button" className="icon-button danger" aria-label={`Remove ${size.name}`} title="Remove" onClick={() => setAsking(true)} disabled={pending}><Icon name="delete" /></button>
             {asking && (
               <ConfirmDialog title="Remove Token Size" onConfirm={remove} onClose={() => setAsking(false)}>
                 <p>Remove the token size &ldquo;{size.name}&rdquo;? It is taken off the list of sizes.</p>
