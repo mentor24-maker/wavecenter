@@ -181,6 +181,7 @@ export function RuleRow({ rule: stored, active, detail, hidden, onOpen }: {
   // so it never saves them over a change another admin made since the box opened.
   const openedWith = useRef<string | null>(null);
   const popupOpenedWith = useRef<string | null>(null);
+  const reasonOpenedWith = useRef<string | null>(null);
   // Half-changed factors and a save still running count as open too: the search must not hide a row still being changed.
   const savedFactors = factorFormOf(rule);
   const factorsChanged = FACTOR_KEYS.some((k) => factors[k] !== savedFactors[k]);
@@ -234,7 +235,7 @@ export function RuleRow({ rule: stored, active, detail, hidden, onOpen }: {
 
   /** Save one factor's reason from its pop-up. Returns null when the database took it, or the plain reason it did not. */
   async function saveReason(key: FactorKey, typed: string): Promise<string | null> {
-    if (reasonFormOf(rule)[key].trim() === typed.trim()) return null;
+    if (typed === reasonOpenedWith.current || reasonFormOf(rule)[key].trim() === typed.trim()) return null;
     try {
       const result = await messages.track(scope, "Saving…", () => saveFactorReason(rule.kind, key, typed));
       const name = FACTOR_TESTS[key].name;
@@ -323,7 +324,7 @@ export function RuleRow({ rule: stored, active, detail, hidden, onOpen }: {
               {shown || <span className="note">Empty, click to add</span>}
             </button>
           )}
-          {isText && <ExpandButton label={`Open ${label} in a Large Box`} onClick={() => { popupOpenedWith.current = editing === field ? draft : String(rule[field]); setPopup(field); }} disabled={pending} />}
+          {isText && <ExpandButton label={`Open ${label} in a Large Box`} onClick={() => { popupOpenedWith.current = editing === field ? openedWith.current : String(rule[field]); setPopup(field); }} disabled={pending} />}
         </div>
       </td>
     );
@@ -335,7 +336,7 @@ export function RuleRow({ rule: stored, active, detail, hidden, onOpen }: {
         {cell("name")}
         <td className="col-kind"><code>{rule.kind}</code></td>
         {cell("points")}
-        <FactorCell form={factors} reasons={reasonFormOf(rule)} label={rule.name} disabled={pending} onChange={chooseFactor} onReason={setReasonPopup}>
+        <FactorCell form={factors} reasons={reasonFormOf(rule)} label={rule.name} disabled={pending} onChange={chooseFactor} onReason={(k) => { reasonOpenedWith.current = reasonFormOf(rule)[k]; setReasonPopup(k); }}>
           {reasonPopup && (
             <ReasonDialog
               factor={reasonPopup}
@@ -364,8 +365,7 @@ export function RuleRow({ rule: stored, active, detail, hidden, onOpen }: {
               maxLength={FIELD_MAX[popup]}
               onSave={async (text) => {
                 // Words unchanged since the large box opened are no edit: nothing is saved over a newer value.
-                if (popupOpenedWith.current !== null && text === popupOpenedWith.current) return null;
-                const refused = await save(popup, text);
+                const refused = text === popupOpenedWith.current ? null : await save(popup, text);
                 if (refused === null && editing === popup) { refusedDraft.current = null; setEditing(null); }
                 return refused;
               }}
