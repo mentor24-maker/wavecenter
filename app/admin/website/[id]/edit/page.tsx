@@ -1,4 +1,4 @@
-import Link from "next/link";
+import TitleRow from "../../../../TitleRow";
 import { openSiteSectionsForEditor, resolveSiteSections, type SiteSavedSection, type SiteSection } from "../../../../../core/website.ts";
 import SiteHeader from "../../../../SiteHeader";
 import { readLeaderboardTop } from "../../../../lib/engagementStore";
@@ -95,8 +95,7 @@ export default async function EditSitePage({ params }: { params: Promise<{ id: s
           />
         ) : (
           <>
-            <p className="note"><Link href="/admin/website">← Website</Link></p>
-            <h1>Edit sections</h1>
+            <TitleRow title="Edit sections" trail={[{ label: "Admin", href: "/admin" }, { label: "Website", href: "/admin/website" }]} />
             {!load.ok && <p className={load.kind} role={load.kind === "note" ? "status" : "alert"}>{load.problem}</p>}
           </>
         )}

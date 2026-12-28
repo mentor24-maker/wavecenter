@@ -154,13 +154,22 @@ export function RuleRow({ rule: stored, active, detail, hidden, onOpen }: {
   onOpen?: (open: boolean) => void;
 }) {
   const [rule, setRule] = useState(stored);
+  const [factors, setFactors] = useState<FactorForm>(() => factorFormOf(stored));
+  // The page re-reads after another admin's change: the row shows what the table sorts by, not an old copy.
+  const [seen, setSeen] = useState(stored);
+  if (seen !== stored) {
+    setSeen(stored);
+    if (JSON.stringify(seen) !== JSON.stringify(stored)) {
+      setRule(stored);
+      setFactors((now) => (FACTOR_KEYS.some((k) => now[k] !== factorFormOf(rule)[k]) ? now : factorFormOf(stored)));
+    }
+  }
   const [editing, setEditing] = useState<RuleField | null>(null);
   const [draft, setDraft] = useState("");
   const [popup, setPopup] = useState<RuleField | null>(null);
   const messages = useMessages();
   const scope = `rule:${stored.kind}`;
   const [pending, startTransition] = useTransition();
-  const [factors, setFactors] = useState<FactorForm>(() => factorFormOf(stored));
   const [reasonPopup, setReasonPopup] = useState<FactorKey | null>(null);
   // Escape unmounts the box; a blur that follows must not save it.
   const cancelled = useRef(false);
@@ -168,6 +177,11 @@ export function RuleRow({ rule: stored, active, detail, hidden, onOpen }: {
   const refusedDraft = useRef<string | null>(null);
   // The words of that refusal, so a blocked click can show them again after the × closed them.
   const refusedText = useRef<string | null>(null);
+  // The words the open box (or large box) started with. Leaving a box whose words are still these is no edit,
+  // so it never saves them over a change another admin made since the box opened.
+  const openedWith = useRef<string | null>(null);
+  const popupOpenedWith = useRef<string | null>(null);
+  const reasonOpenedWith = useRef<string | null>(null);
   // Half-changed factors and a save still running count as open too: the search must not hide a row still being changed.
   const savedFactors = factorFormOf(rule);
   const factorsChanged = FACTOR_KEYS.some((k) => factors[k] !== savedFactors[k]);
@@ -184,7 +198,7 @@ export function RuleRow({ rule: stored, active, detail, hidden, onOpen }: {
       messages.success(scope, `${FIELD_LABELS[field]} of "${result.rule.name}" was saved.`);
       return null;
     } catch {
-      return UNREACHABLE;
+      return `${FIELD_LABELS[field]} of "${rule.name}" was not saved. ${UNREACHABLE}`;
     }
   }
 
@@ -197,25 +211,31 @@ export function RuleRow({ rule: stored, active, detail, hidden, onOpen }: {
     if (factorFormState(next) === "some") return;
     messages.retry(scope);
     const saving = messages.track(scope, "Saving…", () => saveScoringFactors(rule.kind, factorsFromForm(next)));
+    // A refused edit still open in this row keeps its refusal on screen, in the same message as the factors' result
+    // (one scope shows one message, so two would replace each other).
+    const stillRefused = () => (editing !== null && refusedDraft.current !== null && refusedDraft.current === draft && refusedText.current ? ` ${refusedText.current}` : "");
     startTransition(async () => {
       try {
         const result = await saving;
         if (!result.ok) {
-          messages.error(scope, `The factors of "${rule.name}" were not saved. ${result.error}`);
+          messages.error(scope, `The factors of "${rule.name}" were not saved. ${result.error}${stillRefused()}`);
           return;
         }
         setRule(result.rule);
         setFactors(factorFormOf(result.rule));
-        messages.success(scope, `The factors of "${result.rule.name}" were ${result.rule.factors ? "changed" : "cleared"}. Its points change only when an admin puts the Admin page's recalculation live.`);
+        const said = `The factors of "${result.rule.name}" were ${result.rule.factors ? "changed" : "cleared"}. Its points change only when an admin puts the Admin page's recalculation live.`;
+        const refusal = stillRefused();
+        if (refusal) messages.error(scope, `${said}${refusal}`);
+        else messages.success(scope, said);
       } catch {
-        messages.error(scope, UNREACHABLE);
+        messages.error(scope, `${UNREACHABLE}${stillRefused()}`);
       }
     });
   }
 
   /** Save one factor's reason from its pop-up. Returns null when the database took it, or the plain reason it did not. */
   async function saveReason(key: FactorKey, typed: string): Promise<string | null> {
-    if (reasonFormOf(rule)[key].trim() === typed.trim()) return null;
+    if (typed === reasonOpenedWith.current || reasonFormOf(rule)[key].trim() === typed.trim()) return null;
     try {
       const result = await messages.track(scope, "Saving…", () => saveFactorReason(rule.kind, key, typed));
       const name = FACTOR_TESTS[key].name;
@@ -237,7 +257,9 @@ export function RuleRow({ rule: stored, active, detail, hidden, onOpen }: {
     }
     cancelled.current = false;
     refusedDraft.current = null;
-    setDraft(field === "points" ? String(rule.points) : rule[field]);
+    const opening = field === "points" ? String(rule.points) : rule[field];
+    openedWith.current = opening;
+    setDraft(opening);
     setEditing(field);
     messages.retry(scope);
   }
@@ -245,7 +267,8 @@ export function RuleRow({ rule: stored, active, detail, hidden, onOpen }: {
   function commit(fromBlur = false) {
     const field = editing;
     if (!field || pending || cancelled.current) return;
-    if (!isChanged(rule, field, draft)) {
+    if (!isChanged(rule, field, draft) || (openedWith.current !== null && draft === openedWith.current)) {
+      refusedDraft.current = null;
       setEditing(null);
       return;
     }
@@ -301,7 +324,7 @@ export function RuleRow({ rule: stored, active, detail, hidden, onOpen }: {
               {shown || <span className="note">Empty, click to add</span>}
             </button>
           )}
-          {isText && <ExpandButton label={`Open ${label} in a Large Box`} onClick={() => setPopup(field)} disabled={pending} />}
+          {isText && <ExpandButton label={`Open ${label} in a Large Box`} onClick={() => { popupOpenedWith.current = editing === field ? openedWith.current : String(rule[field]); setPopup(field); }} disabled={pending} />}
         </div>
       </td>
     );
@@ -313,7 +336,7 @@ export function RuleRow({ rule: stored, active, detail, hidden, onOpen }: {
         {cell("name")}
         <td className="col-kind"><code>{rule.kind}</code></td>
         {cell("points")}
-        <FactorCell form={factors} reasons={reasonFormOf(rule)} label={rule.name} disabled={pending} onChange={chooseFactor} onReason={setReasonPopup}>
+        <FactorCell form={factors} reasons={reasonFormOf(rule)} label={rule.name} disabled={pending} onChange={chooseFactor} onReason={(k) => { reasonOpenedWith.current = reasonFormOf(rule)[k]; setReasonPopup(k); }}>
           {reasonPopup && (
             <ReasonDialog
               factor={reasonPopup}
@@ -341,8 +364,9 @@ export function RuleRow({ rule: stored, active, detail, hidden, onOpen }: {
               value={editing === popup ? draft : String(rule[popup])}
               maxLength={FIELD_MAX[popup]}
               onSave={async (text) => {
-                const refused = await save(popup, text);
-                if (refused === null && editing === popup) setEditing(null);
+                // Words unchanged since the large box opened are no edit: nothing is saved over a newer value.
+                const refused = text === popupOpenedWith.current ? null : await save(popup, text);
+                if (refused === null && editing === popup) { refusedDraft.current = null; setEditing(null); }
                 return refused;
               }}
               onClose={() => setPopup(null)}
